@@ -6,7 +6,7 @@ import { structurallyEqual } from "./document-values";
 const CommentsValue = "comments";
 function decomposeComments(
   comments: DocumentComment[],
-  existingStates: Map<string, Record<string, unknown>> | undefined,
+  existingStates: ReadonlyMap<string, Readonly<Record<string, unknown>>> | undefined,
   stateCache: Map<string, Record<string, unknown>>,
 ): void {
   for (let value of comments) {
@@ -24,7 +24,7 @@ function decomposeComments(
   }
 }
 function composeComments(
-  commentStates: Map<string, Record<string, unknown>>,
+  commentStates: ReadonlyMap<string, Readonly<Record<string, unknown>>>,
 ): DocumentComment[] {
   let items: DocumentComment[] = [],
     value = CommentsValue + "/";

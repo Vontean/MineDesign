@@ -1,7 +1,5 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { FrameHostOwnWindow, HostCommandInput, HostDestination, HostExport, HostExportHandler, HostExportInput, HostFrameBridge, HostFrameOptions, HostIncomingData, HostSaveReport, HostSaveStatus, HostSnapshot, ProtocolGlobal } from "../contracts/frame-host";
 import { exportRequestIdPattern as EXPORT_REQUEST_ID_PATTERN, maxExportFormats as MAX_EXPORT_FORMATS, maxExportVariants as MAX_EXPORT_VARIANTS, maxExportDestinations as MAX_DESTINATIONS, maxFooterInset as MAX_FOOT_INSET, normalizeExportWindowMs, exportFormatPattern as EXPORT_FORMAT_PATTERN, exportVariantIdPattern as EXPORT_VARIANT_ID_PATTERN, exportDestinationIdPattern as DESTINATION_ID_PATTERN, footerGroundColorPattern as FOOT_GROUND_PATTERN, hostFindActionId, hostReact as React, hostSaveActionId } from "./frame-host-validation";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react } from "../dependencies";
@@ -9,11 +7,11 @@ import { toModuleNamespace } from "../module-helpers";
 
 var DEFAULT_HOST_ORIGINS: never[];
 var allowedFrameHostOrigins: string[];
-var cachedFrameHostBridge: Dynamic;
+var cachedFrameHostBridge: HostFrameBridge | null;
 const PanelValue = "panel";
 const PopoverValue = "popover";
-var reactPlatformFrameHostBridge: Dynamic;
-function hostSaveStatus(status?: string | undefined) {
+var reactPlatformFrameHostBridge: typeof import("react");
+function hostSaveStatus(status?: string | undefined): HostSaveStatus | null | undefined {
   switch (status) {
     case "loading":
       return null;
@@ -31,14 +29,15 @@ function hostSaveStatus(status?: string | undefined) {
       return "unsaved";
   }
 }
-function getHostOrigins(hostWindow?: Dynamic) {
-  let origins: Dynamic = hostWindow.__FRAME_PREAMBLE?.origins;
+function getHostOrigins(hostWindow?: ProtocolGlobal): string[] {
+  // hostWindow 在调用处始终是 window，保持原属性访问写法。
+  let origins: unknown = hostWindow!.__FRAME_PREAMBLE?.origins;
   return Array.isArray(origins)
-    ? origins.filter((origin?: Dynamic) => typeof origin == "string")
+    ? origins.filter((origin: unknown): origin is string => typeof origin == "string")
     : DEFAULT_HOST_ORIGINS;
 }
-function isAllowedHostOrigin(origin?: Dynamic, allowedOrigins?: Dynamic) {
-  for (let allowedOrigin of allowedOrigins as Dynamic)
+function isAllowedHostOrigin(origin: string, allowedOrigins: readonly string[]): boolean {
+  for (let allowedOrigin of allowedOrigins)
     if (allowedOrigin.endsWith(":*"))
       try {
         let url = new URL(origin);
@@ -47,10 +46,10 @@ function isAllowedHostOrigin(origin?: Dynamic, allowedOrigins?: Dynamic) {
     else if (origin === allowedOrigin) return true;
   return false;
 }
-function normalizeHostExports(formats?: Dynamic): Dynamic {
-  let normalizedFormats = [],
-    seenFormats = new Set();
-  for (let entry of formats as Dynamic) {
+function normalizeHostExports(formats: readonly HostExportInput[]): HostExport[] {
+  let normalizedFormats: HostExport[] = [],
+    seenFormats: Set<string> = new Set();
+  for (let entry of formats) {
     if (
       typeof entry.format != "string" ||
       !EXPORT_FORMAT_PATTERN.test(entry.format) ||
@@ -58,8 +57,8 @@ function normalizeHostExports(formats?: Dynamic): Dynamic {
     )
       continue;
     seenFormats.add(entry.format);
-    let isHandoff = entry.handoff === true,
-      format: Dynamic = {
+    let isHandoff: boolean = entry.handoff === true,
+      format: HostExport = {
         format: entry.format,
         ...(entry.disabled === true && {
           disabled: true,
@@ -76,7 +75,7 @@ function normalizeHostExports(formats?: Dynamic): Dynamic {
           handoff: isHandoff,
         }),
       },
-      variants: Dynamic =
+      variants: HostDestination[] =
         !isHandoff && Array.isArray(entry.variants)
           ? normalizeHostFindCommands(entry.variants)
           : [];
@@ -86,10 +85,10 @@ function normalizeHostExports(formats?: Dynamic): Dynamic {
   }
   return normalizedFormats;
 }
-function normalizeHostFindCommands(commands?: Dynamic): Dynamic {
-  let normalizedCommands = [],
-    seenIds = new Set();
-  for (let command of commands as Dynamic)
+function normalizeHostFindCommands(commands: readonly HostCommandInput[]): HostDestination[] {
+  let normalizedCommands: HostDestination[] = [],
+    seenIds: Set<string> = new Set();
+  for (let command of commands)
     if (
       !(
         typeof command?.id != "string" ||
@@ -112,10 +111,10 @@ function normalizeHostFindCommands(commands?: Dynamic): Dynamic {
       break;
   return normalizedCommands;
 }
-function normalizeHostCanvasCommands(commands?: Dynamic): Dynamic {
-  let normalizedCommands = [],
-    seenIds = new Set();
-  for (let command of commands as Dynamic)
+function normalizeHostCanvasCommands(commands: readonly HostCommandInput[]): HostDestination[] {
+  let normalizedCommands: HostDestination[] = [],
+    seenIds: Set<string> = new Set();
+  for (let command of commands)
     if (
       !(
         typeof command.id != "string" ||
@@ -138,61 +137,61 @@ function normalizeHostCanvasCommands(commands?: Dynamic): Dynamic {
       break;
   return normalizedCommands;
 }
-function normalizeHostSelectionPaths(paths?: Dynamic) {
+function normalizeHostSelectionPaths(paths?: unknown): string[] {
   return Array.isArray(paths) &&
     paths.length <= 8 &&
-    paths.every((path?: Dynamic) => typeof path == "string")
+    paths.every((path: unknown): path is string => typeof path == "string")
     ? paths
     : [];
 }
-function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
-  let parentWindow: Dynamic = bridgeOptions.parentWindow,
+function createFrameHostBridge(bridgeOptions: HostFrameOptions): HostFrameBridge {
+  let parentWindow: Window | null = bridgeOptions.parentWindow,
     // MineDesign: trustParent (from __FRAME_PREAMBLE) trusts window.parent itself instead of an origin list.
     // The desktop parent page is file:// (opaque origin "null", which postMessage cannot target), so replies go to "*".
-    trustParent = bridgeOptions.trustParent === true,
-    replyOrigin: Dynamic = null,
+    trustParent: boolean = bridgeOptions.trustParent === true,
+    replyOrigin: string | null = null,
     hostShowsRows = false,
-    hostFeatures = new Set(),
-    canOpenFind = false,
-    openFindHandler: Dynamic = null,
-    saveState: Dynamic = null,
-    exportFormats: Dynamic = null,
-    destinations: Dynamic = null,
-    foot: Dynamic = null,
-    leaveWorkHolds: Dynamic = 0,
-    snapshot: Dynamic = null,
-    serializedSnapshot: Dynamic,
-    saveNowHandler: Dynamic = null,
-    destinationHandler: Dynamic = null,
-    exportHandler: Dynamic = null,
-    chromeListeners = new Set(),
-    showsSave: Dynamic = (): Dynamic => hostShowsRows && snapshot?.saved !== undefined,
-    showsReadOnly: Dynamic = (): Dynamic =>
+    hostFeatures: Set<string> = new Set(),
+    canOpenFind: boolean | undefined = false,
+    openFindHandler: (() => void) | null = null,
+    saveState: HostSaveReport | null = null,
+    exportFormats: HostExport[] | null = null,
+    destinations: HostDestination[] | null = null,
+    foot: { footInset?: number; ground?: string } | null = null,
+    leaveWorkHolds = 0,
+    snapshot: HostSnapshot | null = null,
+    serializedSnapshot: string | undefined,
+    saveNowHandler: (() => void) | null = null,
+    destinationHandler: ((id: string) => void) | null = null,
+    exportHandler: HostExportHandler | null | undefined = null,
+    chromeListeners: Set<() => void> = new Set(),
+    showsSave: () => boolean = (): boolean => hostShowsRows && snapshot?.saved !== undefined,
+    showsReadOnly: () => boolean = (): boolean =>
       hostShowsRows && hostFeatures.has("readonly") && snapshot?.saved === "readonly",
-    showsClaudeTips: Dynamic = (): Dynamic => hostShowsRows && hostFeatures.has("claude_tips"),
-    handlesRetry: Dynamic = (): Dynamic =>
+    showsClaudeTips: () => boolean = (): boolean => hostShowsRows && hostFeatures.has("claude_tips"),
+    handlesRetry: () => boolean = (): boolean =>
       showsSave() &&
       saveNowHandler !== null &&
       snapshot?.actions?.some(
-        (action?: Dynamic) => action.id === hostSaveActionId,
+        (action: { id: string }) => action.id === hostSaveActionId,
       ) === true,
-    chromeStateKey: Dynamic = () =>
+    chromeStateKey: () => string = (): string =>
       String(showsSave()) +
       String(handlesRetry()) +
       String(showsReadOnly()) +
       String(showsClaudeTips()),
-    lastChromeStateKey: Dynamic = chromeStateKey(),
-    notifyChromeListeners: Dynamic = () => {
-      let nextChromeStateKey: Dynamic = chromeStateKey();
+    lastChromeStateKey: string = chromeStateKey(),
+    notifyChromeListeners: () => void = (): void => {
+      let nextChromeStateKey: string = chromeStateKey();
       if (nextChromeStateKey !== lastChromeStateKey) {
         lastChromeStateKey = nextChromeStateKey;
-        for (let listener of chromeListeners as Dynamic)
+        for (let listener of chromeListeners)
           try {
             listener();
           } catch {}
       }
     },
-    buildSnapshot: Dynamic = (): Dynamic => {
+    buildSnapshot: () => HostSnapshot | null = (): HostSnapshot | null => {
       if (
         saveState === null &&
         exportFormats === null &&
@@ -201,7 +200,7 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
         leaveWorkHolds === 0
       )
         return null;
-      let state: Dynamic = {
+      let state: HostSnapshot = {
         v: 1,
       };
       saveState !== null &&
@@ -214,15 +213,15 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
             ]
           : []));
       leaveWorkHolds > 0 && (state.leaveLosesWork = true);
-      let exports: Dynamic =
+      let exports: HostExport[] =
           exportFormats?.filter(
-            (format?: Dynamic) => format.handoff !== true,
+            (format: HostExport) => format.handoff !== true,
           ) ?? [],
-        handoffs: Dynamic =
+        handoffs: HostExport[] =
           exportFormats
-            ?.filter((format?: Dynamic) => format.handoff === true)
+            ?.filter((format: HostExport) => format.handoff === true)
             .map(
-              ({ handoff: _handoff, ...props }: Dynamic): Dynamic => props,
+              ({ handoff: _handoff, ...props }: HostExport): HostExport => props,
             ) ?? [];
       exports.length > 0 && (state.exports = exports);
       handoffs.length > 0 && (state.handoffs = handoffs);
@@ -231,12 +230,12 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
       foot?.ground !== undefined && (state.ground = foot.ground);
       return state;
     },
-    refreshSnapshot: Dynamic = () => {
-      let baseSnapshot: Dynamic = buildSnapshot(),
-        snapshotWithDefaults: Dynamic = baseSnapshot ?? {
+    refreshSnapshot: () => void = (): void => {
+      let baseSnapshot: HostSnapshot | null = buildSnapshot(),
+        snapshotWithDefaults: HostSnapshot = baseSnapshot ?? {
           v: 1,
         },
-        nextSnapshot: Dynamic = canOpenFind
+        nextSnapshot: HostSnapshot | null = canOpenFind
           ? {
               ...snapshotWithDefaults,
               actions: [
@@ -254,23 +253,23 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
         replyOrigin !== null && postSnapshot(nextSnapshot, replyOrigin),
         notifyChromeListeners());
     },
-    canExport: Dynamic = (format?: string, variantId?: Dynamic) => {
-      let exportFormat: Dynamic = [
+    canExport: (format: string, variantId?: string) => boolean = (format?: string, variantId?: string): boolean => {
+      let exportFormat: HostExport | undefined = [
         ...(snapshot?.exports ?? []),
         ...(snapshot?.handoffs ?? []),
       ].find(
-        (entry?: Dynamic) =>
+        (entry: HostExport) =>
           entry.format === format && entry.disabled !== true,
       );
       return exportFormat === undefined
         ? false
         : variantId === undefined ||
             exportFormat.variants?.some(
-              (variant?: Dynamic) =>
+              (variant: HostDestination) =>
                 variant.id === variantId && variant.disabled !== true,
             ) === true;
     },
-    postSnapshot: Dynamic = (snapshotToPost?: Dynamic, targetOrigin?: Dynamic) => {
+    postSnapshot: (snapshotToPost: HostSnapshot | null, targetOrigin: string) => void = (snapshotToPost: HostSnapshot | null, targetOrigin: string): void => {
       try {
         parentWindow?.postMessage(
           {
@@ -281,14 +280,14 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
         );
       } catch {}
     },
-    handleHostMessage: Dynamic = (event?: Dynamic) => {
+    handleHostMessage: (event: MessageEvent) => void = (event: MessageEvent): void => {
       if (
         parentWindow === null ||
         event.source !== parentWindow ||
         (!trustParent && !isAllowedHostOrigin(event.origin, bridgeOptions.origins))
       )
         return;
-      let data: Dynamic = event.data,
+      let data: HostIncomingData = event.data,
         isHandshake = data?.__frame_chrome_poke === true,
         isCommand = data?.__frame_chrome_cmd === true;
       if (!(!isHandshake && !isCommand)) {
@@ -303,7 +302,7 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
           data?.cmd === "action" &&
           data.id === hostFindActionId &&
           snapshot?.actions?.some(
-            (action?: Dynamic) =>
+            (action: { id: string }) =>
               action.id === hostFindActionId,
           )
         )
@@ -319,7 +318,7 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
           data?.cmd === "action" &&
           data.id === hostSaveActionId &&
           snapshot?.actions?.some(
-            (action?: Dynamic) => action.id === hostSaveActionId,
+            (action: { id: string }) => action.id === hostSaveActionId,
           )
         )
           try {
@@ -330,8 +329,8 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
               : console.error(error);
           }
         if (isCommand && data?.cmd === "action" && typeof data.id == "string") {
-          let destination: Dynamic = snapshot?.destinations?.find(
-            (entry?: Dynamic) => entry.id === data.id,
+          let destination: HostDestination | undefined = snapshot?.destinations?.find(
+            (entry: HostDestination) => entry.id === data.id,
           );
           if (destination !== undefined && destination.disabled !== true)
             try {
@@ -351,7 +350,7 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
             bundle: bundle,
             windowMs: windowMs,
             sender: sender,
-          }: Dynamic = data;
+          }: HostIncomingData = data;
           if (
             typeof format == "string" &&
             EXPORT_FORMAT_PATTERN.test(format) &&
@@ -385,7 +384,7 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
     };
   if (parentWindow !== null) {
     bridgeOptions.ownWindow.addEventListener("message", handleHostMessage);
-    for (let origin of (trustParent ? ["*"] : bridgeOptions.origins) as Dynamic)
+    for (let origin of (trustParent ? ["*"] : bridgeOptions.origins))
       if (!origin.endsWith(":*"))
         try {
           parentWindow.postMessage(
@@ -397,7 +396,7 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
         } catch {}
   }
   return {
-    report(status: Dynamic, canSaveNow = false) {
+    report(status: string | null | undefined, canSaveNow = false) {
       parentWindow !== null &&
         ((saveState =
           status === null
@@ -408,23 +407,23 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
               }),
         refreshSnapshot());
     },
-    setSaveNowHandler(handler: Dynamic) {
+    setSaveNowHandler(handler: (() => void) | null) {
       saveNowHandler = handler;
       notifyChromeListeners();
     },
-    setDestinations(entries: Dynamic) {
+    setDestinations(entries: readonly HostDestination[] | null) {
       if (parentWindow === null) return;
-      let normalizedDestinations: Dynamic =
+      let normalizedDestinations: HostDestination[] =
         entries === null ? [] : normalizeHostCanvasCommands(entries);
       destinations = normalizedDestinations.length === 0 ? null : normalizedDestinations;
       refreshSnapshot();
     },
-    setDestinationHandler(handler: Dynamic) {
+    setDestinationHandler(handler: ((id: string) => void) | null) {
       destinationHandler = handler;
     },
-    setFoot(layout: Dynamic) {
+    setFoot(layout: { inset?: number; ground?: string } | null) {
       if (parentWindow === null) return;
-      let normalizedFoot: Dynamic = {};
+      let normalizedFoot: { footInset?: number; ground?: string } = {};
       layout !== null &&
         typeof layout.inset == "number" &&
         Number.isFinite(layout.inset) &&
@@ -432,7 +431,7 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
           Math.max(0, Math.round(layout.inset)),
           MAX_FOOT_INSET,
         ));
-      let ground: Dynamic =
+      let ground: string | null =
         typeof layout?.ground == "string"
           ? layout.ground.toLowerCase()
           : null;
@@ -445,27 +444,29 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
           : normalizedFoot;
       refreshSnapshot();
     },
-    setExports(formats: Dynamic) {
+    setExports(formats: readonly HostExport[] | null | undefined) {
       if (parentWindow === null) return;
-      let normalizedFormats: Dynamic =
-        formats === null ? [] : normalizeHostExports(formats);
+      let normalizedFormats: HostExport[] =
+        // 调用方可能传 undefined，保持原有 normalize 行为。
+        formats === null ? [] : normalizeHostExports(formats as readonly HostExport[]);
       exportFormats = normalizedFormats.length === 0 ? null : normalizedFormats;
       refreshSnapshot();
     },
-    setExportHandler(handler: Dynamic) {
+    setExportHandler(handler: HostExportHandler | null | undefined) {
       exportHandler = handler;
     },
-    setFind(enabled: Dynamic, handler: Dynamic) {
+    setFind(enabled: boolean | undefined, handler: (() => void) | null) {
       openFindHandler = handler;
       !(parentWindow === null || canOpenFind === enabled) &&
         ((canOpenFind = enabled), refreshSnapshot());
     },
-    declineExport(requestId: Dynamic, cancelled = false) {
+    declineExport(requestId: string | undefined, cancelled = false) {
       if (
         !(
           parentWindow === null ||
           replyOrigin === null ||
-          !EXPORT_REQUEST_ID_PATTERN.test(requestId)
+          // 保持原行为：undefined 会由正则转成字符串再测试。
+          !EXPORT_REQUEST_ID_PATTERN.test(requestId as string)
         )
       )
         try {
@@ -481,7 +482,7 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
           );
         } catch {}
     },
-    holdLeaveLosesWork(): Dynamic {
+    holdLeaveLosesWork(): () => void {
       if (parentWindow === null) return () => {};
       let released = false;
       leaveWorkHolds += 1;
@@ -490,12 +491,12 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
         released || ((released = true), (leaveWorkHolds -= 1), refreshSnapshot());
       };
     },
-    witnessed: (): Dynamic => hostShowsRows,
+    witnessed: (): boolean => hostShowsRows,
     hostDrawsSave: showsSave,
     hostDrawsReadOnly: showsReadOnly,
     hostDrawsClaudeTips: showsClaudeTips,
     hostTakesRetry: handlesRetry,
-    subscribeHostDrawsSave(listener: Dynamic): Dynamic {
+    subscribeHostDrawsSave(listener: () => void): () => void {
       chromeListeners.add(listener);
       return () => {
         chromeListeners.delete(listener);
@@ -508,13 +509,13 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
     },
   };
 }
-function isTrustedHostOrigin(origin?: Dynamic) {
+function isTrustedHostOrigin(origin: string) {
   return isAllowedHostOrigin(origin, allowedFrameHostOrigins);
 }
 function postToFrameHost(
-  message?: Dynamic,
-  ownWindow = window,
-  allowedOrigins = allowedFrameHostOrigins,
+  message?: unknown,
+  ownWindow: FrameHostOwnWindow = window,
+  allowedOrigins: readonly string[] = allowedFrameHostOrigins,
 ) {
   if (ownWindow.parent === ownWindow) return;
   let ancestorOrigin = ownWindow.location.ancestorOrigins?.[0];
@@ -527,7 +528,7 @@ function postToFrameHost(
         ownWindow.parent.postMessage(message, origin);
       } catch {}
 }
-function getFrameHostBridge(): Dynamic {
+function getFrameHostBridge(): HostFrameBridge {
   if (cachedFrameHostBridge === null) {
     let hasParentFrame =
       typeof window == "object" && (window).parent !== window;
@@ -536,7 +537,8 @@ function getFrameHostBridge(): Dynamic {
       parentWindow: hasParentFrame ? (window).parent : null,
       origins: allowedFrameHostOrigins,
       // MineDesign: set by packages/design/src/editor before the runtime starts (docs/design/canvas §5).
-      trustParent: (window).__FRAME_PREAMBLE?.trustParent === true,
+      // 运行时保证：宿主会在 window 上注入 __FRAME_PREAMBLE。
+      trustParent: (window as ProtocolGlobal).__FRAME_PREAMBLE?.trustParent === true,
     });
   }
   return cachedFrameHostBridge;
@@ -544,24 +546,24 @@ function getFrameHostBridge(): Dynamic {
 function reportFrameSaveState(status?: string | null | undefined, canSaveNow?: boolean | undefined) {
   getFrameHostBridge().report(status, canSaveNow);
 }
-function setFrameExports(formats?: Dynamic): Dynamic {
+function setFrameExports(formats?: readonly HostExport[] | null): void {
   getFrameHostBridge().setExports(formats);
 }
-function setFrameExportHandler(handler?: Dynamic) {
+function setFrameExportHandler(handler?: HostExportHandler | null) {
   getFrameHostBridge().setExportHandler(handler);
 }
-function declineFrameExport(requestId?: string, cancelled?: boolean | undefined) {
+function declineFrameExport(requestId: string, cancelled?: boolean | undefined) {
   getFrameHostBridge().declineExport(requestId, cancelled);
 }
 function useFrameSaveState(status?: string | null, onSaveNow?: (() => void) | undefined) {
-  let lastWasError: Dynamic = (0, React.useRef)(false),
-    isRetrying: Dynamic = status === "loading" && lastWasError.current;
+  let lastWasError: { current: boolean } = (0, React.useRef)(false),
+    isRetrying: boolean = status === "loading" && lastWasError.current;
   status !== "loading" && (lastWasError.current = status === "error");
   let hostStatus =
       status === null ? null : isRetrying ? "saving" : hostSaveStatus(status),
     canSaveNow =
       onSaveNow !== undefined && (status === "error" || status === "dirty"),
-    onSaveNowRef: Dynamic = (0, React.useRef)(onSaveNow);
+    onSaveNowRef: { current: (() => void) | undefined } = (0, React.useRef)(onSaveNow);
   onSaveNowRef.current = onSaveNow;
   (0, React.useEffect)(() => {
     reportFrameSaveState(hostStatus, canSaveNow);
@@ -569,7 +571,7 @@ function useFrameSaveState(status?: string | null, onSaveNow?: (() => void) | un
   (0, React.useEffect)(
     () => (
       getFrameHostBridge().setSaveNowHandler(
-        (): Dynamic => onSaveNowRef.current?.(),
+        (): void => onSaveNowRef.current?.(),
       ),
       () => {
         getFrameHostBridge().setSaveNowHandler(null);
@@ -579,34 +581,35 @@ function useFrameSaveState(status?: string | null, onSaveNow?: (() => void) | un
     [],
   );
 }
-function useFrameFind(enabled?: Dynamic, onOpenFind?: Dynamic) {
-  let onOpenFindRef: Dynamic = (0, React.useRef)(onOpenFind);
+function useFrameFind(enabled?: boolean, onOpenFind?: () => void) {
+  let onOpenFindRef: { current: (() => void) | undefined } = (0, React.useRef)(onOpenFind);
   onOpenFindRef.current = onOpenFind;
   (0, React.useEffect)(
-    (): Dynamic => (
-      getFrameHostBridge().setFind(enabled, (): Dynamic => onOpenFindRef.current()),
-      (): Dynamic => getFrameHostBridge().setFind(false, null)
+    (): (() => void) => (
+      // 运行时保证：setFind 回调登记后才会被宿主调用，此时 current 已赋值。
+      getFrameHostBridge().setFind(enabled, (): void => onOpenFindRef.current!()),
+      (): void => getFrameHostBridge().setFind(false, null)
     ),
     [enabled],
   );
 }
-function hostDrawsSave(): Dynamic {
+function hostDrawsSave(): boolean {
   return getFrameHostBridge().hostDrawsSave();
 }
-function hostDrawsReadOnly(): Dynamic {
+function hostDrawsReadOnly(): boolean {
   return getFrameHostBridge().hostDrawsReadOnly();
 }
-function useHostDrawsClaudeTips(): Dynamic {
+function useHostDrawsClaudeTips(): boolean {
   return (0, React.useSyncExternalStore)(
     subscribeHostChrome,
-    (): Dynamic => getFrameHostBridge().hostDrawsClaudeTips(),
+    (): boolean => getFrameHostBridge().hostDrawsClaudeTips(),
     () => false,
   );
 }
-function hostHandlesRetry(): Dynamic {
+function hostHandlesRetry(): boolean {
   return getFrameHostBridge().hostTakesRetry();
 }
-function subscribeHostChrome(listener?: Dynamic): Dynamic {
+function subscribeHostChrome(listener: () => void): () => void {
   return getFrameHostBridge().subscribeHostDrawsSave(listener);
 }
 export {

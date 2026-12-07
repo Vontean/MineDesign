@@ -1,21 +1,64 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { DesignFilesListing, PortListedFile, PortReadText, PortVersion } from "./design-files-port";
 import { isRetryableAccessFailure, PlatformAccessRetryItems, retryAccessFailure } from "./access-retry";
 import { isNarrowedFileContext } from "./file-content";
 import { PlatformFilesHotReloadItems } from "./files-hot-reload";
 import { getHotReloadController } from "./hot-reload";
 import { IndexFileError } from "./index-state";
 
+type BootReadErrorCode = "unreadable" | "access_revoked" | "no_index";
+type BootstrapFailure = "newer_build" | "damaged_index" | "transient" | "no_index" | "access_revoked";
+interface BootReadEvent {
+  type: string;
+  [key: string]: unknown;
+}
+interface BootReadTimers {
+  setTimeout(run: () => void, delayMs?: number): unknown;
+}
+interface BootQueuedVersion {
+  from: PortVersion;
+  to: PortVersion;
+}
+interface BootEarlyUpdates {
+  queued: BootQueuedVersion[];
+}
+interface BootReadPort {
+  readonly narrowed?: boolean;
+  version(): PortVersion;
+  list(): Promise<DesignFilesListing>;
+  readText(filePath: string): Promise<PortReadText>;
+  readTextUnchecked?(filePath: string): Promise<PortReadText>;
+  noteAdopted?(version: PortVersion, previous?: PortVersion): void;
+  forgetBootListing?(): void;
+}
+interface BootReadOptions {
+  port: BootReadPort;
+  indexPath: string;
+  waits?: number[];
+  wants?(file: PortListedFile): boolean;
+  timers?: BootReadTimers;
+  early?: BootEarlyUpdates;
+  maxPasses?: number;
+  onEvent?(event: BootReadEvent): void;
+  mayWrite?: boolean;
+}
+interface BootReadResult {
+  version: PortVersion;
+  listing: DesignFilesListing;
+  index: PortReadText;
+  files: Map<string, PortReadText>;
+  retries: number;
+  passes: number;
+  narrowed?: boolean;
+}
 const BootReadError = class extends Error {
   declare name: string;
-  code: string;
+  code: BootReadErrorCode;
   path: string | undefined;
   status: number | undefined;
   narrowed: boolean | undefined;
   constructor(
-    code: string,
+    code: BootReadErrorCode,
     path: string | undefined,
     message: string,
     status?: number,
@@ -30,55 +73,58 @@ const BootReadError = class extends Error {
   }
 };
 const BOOT_READ_MAX_PASSES = 6;
-const getErrorHttpStatus = (error?: Dynamic) => {
-  let value: Dynamic = error?.status;
+type BootReadErrorInstance = InstanceType<typeof BootReadError>;
+const getErrorHttpStatus = (error?: unknown) => {
+  // 可选链对任何值都安全，这里只读取可能存在的 status 字段。
+  let value: unknown = (error as { status?: unknown } | null | undefined)?.status;
   return typeof value == "number" ? value : undefined;
 };
-const getErrorMessage = (error?: Dynamic) =>
-  error instanceof Error ? error.message : String(error?.message ?? error);
-const isPermanentBootstrapFailure = (error?: Dynamic) =>
+const getErrorMessage = (error?: unknown) =>
+  error instanceof Error ? error.message : String((error as { message?: unknown } | null | undefined)?.message ?? error);
+const isPermanentBootstrapFailure = (error?: unknown) =>
   classifyBootstrapFailure(error) !== "transient";
 const BOOT_RETRY_BACKOFF_MS = [2e3, 4e3, 8e3, 15e3, 3e4, 6e4, 12e4, 3e5];
 const DAMAGED_INDEX_RETRY_DELAY_MS = 6e4;
-async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
-  let { port: port, indexPath: indexPath }: Dynamic = readOptions,
-    readPort: Dynamic = port,
-    retryWaits: Dynamic =
+async function readBootFiles(readOptions: BootReadOptions): Promise<BootReadResult> {
+  let { port: port, indexPath: indexPath } = readOptions,
+    readPort: BootReadPort = port,
+    retryWaits: number[] =
       readOptions.waits ?? PlatformFilesHotReloadItems,
-    wantsFile: Dynamic = readOptions.wants ?? (() => false),
-    timers: Dynamic = readOptions.timers ?? {
-      setTimeout: (resolve?: Dynamic, delay?: number | undefined) =>
+    wantsFile: (file: PortListedFile) => boolean = readOptions.wants ?? (() => false),
+    timers: BootReadTimers = readOptions.timers ?? {
+      setTimeout: (resolve: () => void, delay?: number | undefined) =>
         setTimeout(resolve, delay),
     },
-    earlyUpdates: Dynamic =
+    earlyUpdates: BootEarlyUpdates | undefined =
       readOptions.early ?? getHotReloadController(),
     maxPasses = Math.max(
       1,
       readOptions.maxPasses ?? BOOT_READ_MAX_PASSES,
     ),
     passes = 0,
-    reportEvent: Dynamic = (event?: Dynamic) => {
+    reportEvent: (event: BootReadEvent) => void = (event: BootReadEvent) => {
       try {
         readOptions.onEvent?.(event);
       } catch {}
     },
-    sleep: Dynamic = (milliseconds?: Dynamic) =>
-      new Promise((resolveSleep?) => {
+    sleep: (milliseconds?: number) => Promise<void> = (milliseconds?: number) =>
+      new Promise<void>((resolveSleep) => {
         timers.setTimeout(resolveSleep, milliseconds);
       });
   function adoptQueuedVersion() {
-    let queuedVersions: Dynamic = earlyUpdates?.queued;
+    let queuedVersions: BootQueuedVersion[] | undefined = earlyUpdates?.queued;
     if (queuedVersions === undefined || queuedVersions.length === 0) return;
-    let latestVersion: Dynamic = queuedVersions[queuedVersions.length - 1];
+    let latestVersion: BootQueuedVersion = queuedVersions[queuedVersions.length - 1];
     if (port.version().version !== latestVersion.to.version)
       try {
         readPort.noteAdopted?.(latestVersion.to, queuedVersions[0].from);
       } catch {}
   }
-  function wrapReadError(error?: Dynamic, contextTag?: string | undefined): Dynamic {
+  function wrapReadError(error?: unknown, contextTag?: string | undefined): BootReadErrorInstance {
     if (error instanceof BootReadError) return error;
-    let status: Dynamic = getErrorHttpStatus(error);
-    return error?.code === "redirected"
+    let status: number | undefined = getErrorHttpStatus(error);
+    // 可选链对任何值都安全，这里只读取可能存在的 code 字段。
+    return (error as { code?: unknown } | null | undefined)?.code === "redirected"
       ? new BootReadError(
           "unreadable",
           contextTag,
@@ -92,17 +138,18 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
         );
   }
   async function value(
-    pathValue?: Dynamic,
-    path?: Dynamic,
-  ): Promise<Dynamic> {
+    pathValue: unknown,
+    path: string,
+  ): Promise<PortReadText | undefined> {
+    // 可选链对任何值都安全，这里只读取可能存在的 code 字段。
     if (
       !(
-        pathValue?.code !== "redirected" ||
+        (pathValue as { code?: unknown } | null | undefined)?.code !== "redirected" ||
         readPort.readTextUnchecked === undefined
       )
     )
       try {
-        let fileText: Dynamic = await readPort.readTextUnchecked(path);
+        let fileText: PortReadText = await readPort.readTextUnchecked(path);
         reportEvent({
           type: "boot-took-redirected",
           path: path,
@@ -112,12 +159,22 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
         return;
       }
   }
-  async function readWithRetry(
-    filePath?: string,
-    readAttempt?: Dynamic,
-    onNotFound?: Dynamic,
-    onRetry?: Dynamic,
-  ): Promise<Dynamic> {
+  function readWithRetry<Result>(
+    filePath: string,
+    readAttempt: () => Promise<Result>,
+  ): Promise<Result>;
+  function readWithRetry<Result>(
+    filePath: string,
+    readAttempt: () => Promise<Result>,
+    onNotFound?: () => Promise<boolean> | boolean,
+    onRetry?: (error: unknown) => Promise<Result | undefined> | Result | undefined,
+  ): Promise<Result | null>;
+  async function readWithRetry<Result>(
+    filePath: string,
+    readAttempt: () => Promise<Result>,
+    onNotFound?: () => Promise<boolean> | boolean,
+    onRetry?: (error: unknown) => Promise<Result | undefined> | Result | undefined,
+  ): Promise<Result | null> {
     for (let attemptIndex = 0; ; attemptIndex++)
       try {
         return await readAttempt();
@@ -131,7 +188,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
         )
           return null;
         if (attemptIndex >= retryWaits.length) {
-          let fallbackValue: Dynamic = await onRetry?.(error);
+          let fallbackValue: Result | undefined = await onRetry?.(error);
           if (fallbackValue !== undefined) return fallbackValue;
           throw wrapReadError(error, filePath);
         }
@@ -151,8 +208,8 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
         await sleep(retryWaits[attemptIndex]);
       }
   }
-  async function readIndexFile(): Promise<Dynamic> {
-    let getIndexFile: Dynamic = (): Dynamic =>
+  async function readIndexFile(): Promise<PortReadText> {
+    let getIndexFile: () => BootReadErrorInstance = (): BootReadErrorInstance =>
         new BootReadError(
           "no_index",
           indexPath,
@@ -160,15 +217,15 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
           undefined,
           true,
         ),
-      activeRetryWaits: Dynamic =
+      activeRetryWaits: number[] =
         readOptions.mayWrite === true
           ? retryWaits
           : PlatformAccessRetryItems;
     try {
       return await retryAccessFailure(
-        (): Dynamic => port.readText(indexPath),
+        (): Promise<PortReadText> => port.readText(indexPath),
         timers,
-        (attempt?: Dynamic, error?: Dynamic) => {
+        (attempt: number, error?: unknown) => {
           passes += 1;
           reportEvent({
             type: "boot-retry",
@@ -185,7 +242,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
         activeRetryWaits,
       );
     } catch (error) {
-      let fallbackValue: Dynamic = await value(error, indexPath);
+      let fallbackValue: PortReadText | undefined = await value(error, indexPath);
       if (fallbackValue !== undefined) return fallbackValue;
       throw readOptions.mayWrite !== true || getErrorHttpStatus(error) === 404
         ? getIndexFile()
@@ -198,11 +255,11 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
     }
   }
   let index = 0;
-  async function readProjectFiles(): Promise<Dynamic> {
+  async function readProjectFiles(): Promise<DesignFilesListing> {
     for (;;) {
-      let indexFile: Dynamic = await readWithRetry(
+      let indexFile: DesignFilesListing = await readWithRetry(
         "_files.json",
-        (): Dynamic => port.list(),
+        (): Promise<DesignFilesListing> => port.list(),
       );
       if (
         readOptions.mayWrite !== true ||
@@ -210,7 +267,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
         index >= retryWaits.length
       )
         return indexFile;
-      let waitMs: Dynamic = retryWaits[index];
+      let waitMs: number = retryWaits[index];
       index += 1;
       passes += 1;
       reportEvent({
@@ -226,27 +283,27 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
       } catch {}
     }
   }
-  let callback: Dynamic =
-      (path?: Dynamic): Dynamic =>
-      async (): Promise<Dynamic> => {
+  let callback: (path: string) => () => Promise<boolean> =
+      (path: string): (() => Promise<boolean>) =>
+      async (): Promise<boolean> => {
         adoptQueuedVersion();
-        let files: Dynamic = await port.list().catch(() => {});
+        let files = await port.list().catch(() => {});
         return (
           files !== undefined &&
           !isNarrowedFileContext(files, port) &&
-          !files.some((file?: Dynamic) => file.path === path)
+          !files.some((file: PortListedFile) => file.path === path)
         );
       },
-    fileVersion: Dynamic,
-    entries: Dynamic = new Map(),
-    fileHashes: Dynamic = new Map();
+    fileVersion: PortReadText | undefined,
+    entries: Map<string, PortReadText> = new Map(),
+    fileHashes: Map<string, string> = new Map();
   for (let count = 1; ; count++) {
     adoptQueuedVersion();
-    let version: Dynamic = port.version().version,
-      listedFiles: Dynamic = await readProjectFiles(),
-      isNarrowed: Dynamic = isNarrowedFileContext(listedFiles, port),
-      indexEntries = new Map(
-        listedFiles.map((file?: Dynamic): Dynamic => [file.path, file]),
+    let version: string = port.version().version,
+      listedFiles: DesignFilesListing = await readProjectFiles(),
+      isNarrowed: boolean = isNarrowedFileContext(listedFiles, port),
+      indexEntries: Map<string, PortListedFile> = new Map(
+        listedFiles.map((file: PortListedFile): [string, PortListedFile] => [file.path, file]),
       ),
       entry = indexEntries.get(indexPath);
     if (entry === undefined) {
@@ -260,27 +317,27 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
         );
       fileVersion = await readIndexFile();
     }
-    for (let path of [...entries.keys()] as Dynamic) {
+    for (let path of [...entries.keys()]) {
       let indexEntry = indexEntries.get(path);
       (indexEntry === undefined || !wantsFile(indexEntry)) &&
         (entries.delete(path), fileHashes.delete(path));
     }
-    let filesToRead: Dynamic = [
+    let filesToRead: PortListedFile[] = [
       ...(entry !== undefined ? [entry] : []),
       ...listedFiles.filter(
-        (file?: Dynamic): Dynamic =>
+        (file: PortListedFile): boolean =>
           file.path !== indexPath && wantsFile(file),
       ),
     ].filter(
-      (file?: Dynamic) => fileHashes.get(file.path) !== file.sha256,
+      (file: PortListedFile) => fileHashes.get(file.path) !== file.sha256,
     );
     await Promise.all(
-      filesToRead.map(async (file?: Dynamic): Promise<Dynamic> => {
-        let fileContent: Dynamic = await readWithRetry(
+      filesToRead.map(async (file: PortListedFile): Promise<void> => {
+        let fileContent: PortReadText | null = await readWithRetry(
           file.path,
-          (): Dynamic => port.readText(file.path),
+          (): Promise<PortReadText> => port.readText(file.path),
           callback(file.path),
-          (error?: Dynamic): Dynamic => value(error, file.path),
+          (error?: unknown): Promise<PortReadText | undefined> => value(error, file.path),
         );
         if (fileContent === null) {
           reportEvent({
@@ -299,7 +356,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
       }),
     );
     adoptQueuedVersion();
-    let nextVersion: Dynamic = port.version().version;
+    let nextVersion: string = port.version().version;
     if (nextVersion === version || count >= maxPasses) {
       if (fileVersion === undefined)
         throw new BootReadError(
@@ -328,7 +385,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
     });
   }
 }
-function classifyBootstrapFailure(error?: Dynamic): Dynamic {
+function classifyBootstrapFailure(error?: unknown): BootstrapFailure {
   return error instanceof IndexFileError
     ? error.code === "newer_version"
       ? "newer_build"
@@ -340,9 +397,10 @@ function classifyBootstrapFailure(error?: Dynamic): Dynamic {
       ? error.code
       : "transient";
 }
-function getBootstrapRetryDelay(error?: Dynamic, attempt?: Dynamic) {
+function getBootstrapRetryDelay(error?: unknown, attempt?: number) {
   let retryIndex = Number.isFinite(attempt)
-    ? Math.floor(attempt)
+    // Number.isFinite 为真时已确认是数字。
+    ? Math.floor(attempt as number)
     : 0;
   return isPermanentBootstrapFailure(error)
     ? undefined
@@ -351,19 +409,19 @@ function getBootstrapRetryDelay(error?: Dynamic, attempt?: Dynamic) {
       ];
 }
 function getRestartDelay(
-  error?: Dynamic,
-  update?: Dynamic,
-  indexPath?: Dynamic,
-  elapsedMs?: Dynamic,
+  error: unknown,
+  update: { changed: { path: string }[] },
+  indexPath: string,
+  elapsedMs: number,
 ) {
-  let failureCategory: Dynamic = classifyBootstrapFailure(error);
+  let failureCategory: BootstrapFailure = classifyBootstrapFailure(error);
   if (failureCategory === "transient")
     return Math.max(0, BOOT_RETRY_BACKOFF_MS[0] - elapsedMs);
   if (
     !(
       failureCategory !== "access_revoked" &&
       !update.changed.some(
-        (file?: Dynamic) => file.path === indexPath,
+        (file: { path: string }) => file.path === indexPath,
       )
     )
   )

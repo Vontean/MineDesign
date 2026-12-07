@@ -1,7 +1,7 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { Artboard, CanvasMetadata } from "../contracts/canvas";
+import type { JsonValue } from "../contracts/storage";
+import type { DocumentComment } from "./database-document-store";
 import { setDesignSystems } from "../design-system/store";
 import { DesignSystemsKey, DesignSystemTypeDeclarationsGetLength, getArtboardHtmlReference, getHtmlReferenceState, getReferencedHtml, htmlReferenceForText, isKnownHtmlReference, knownHtmlReferenceState, scheduleHtmlUpload, setArtboardHtmlReferences, setInstanceFileReferences } from "../design-system/type-declarations";
 import { CommentsValue, composeComments, decomposeComments } from "./comment-documents";
@@ -13,21 +13,87 @@ import { InstanceValue } from "./file-references";
 import { isBlobAssetUrl } from "./image-upload";
 import { updateMovedToFilesState } from "./migration-state";
 
+type DataRecord = Record<string, unknown>;
+interface HtmlReference {
+  ref: string;
+  bytes: number;
+}
+interface DanglingBoard {
+  path: string;
+  after: string | null;
+}
+interface DesignDocumentCarry {
+  dangling?: DanglingBoard[];
+  cover?: string;
+}
+interface DesignDocumentContent {
+  files: Record<string, string>;
+}
+interface DesignDocumentEnvelope {
+  title: string;
+  content: DesignDocumentContent;
+  comments: DocumentComment[];
+}
+interface DocumentEntry {
+  path: string;
+  html?: string;
+  htmlRef?: string;
+  htmlBytes?: number;
+  data?: string;
+  dataRef?: string;
+  dataBytes?: number;
+  kind?: string;
+  title?: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  d?: string;
+  src?: string;
+  text?: string;
+  boardOrder?: unknown;
+  cover?: unknown;
+  launch?: unknown;
+  pages?: unknown;
+  migrated?: unknown;
+  [key: string]: unknown;
+}
+interface ComposedDesignDocument {
+  title: string;
+  content: {
+    files: Record<string, string>;
+  };
+  comments: DocumentComment[];
+  carry: DesignDocumentCarry;
+  dangling: string[];
+}
+interface BoardRecord {
+  spec: DataRecord;
+  html: string;
+}
+interface DesignDocumentStorageAdapter {
+  collections: string[];
+  metaPath: string;
+  decompose: typeof decomposeDesignDocument;
+  compose: typeof composeDesignDocument;
+  refuse: typeof describeDesignPublishRefusal;
+}
 const PlatformDesignDocumentAdapterResolvedValue = 240 * 1024;
 const PlatformDesignDocumentAdapterLimit = 30;
-const isLoadingArtboardHtml = (html?: Dynamic): Dynamic =>
-  html.includes("data-dc-board-loading");
+const isLoadingArtboardHtml = (html: unknown): boolean =>
+  // 运行时保证：调用方传入画板 HTML 字符串。
+  (html as string).includes("data-dc-board-loading");
 const DoctypeHtmlHtmlDataDcBoardLoadingBodyStyleMarginDisplayGridMessage = '<!doctype html><html data-dc-board-loading><body style="margin:0;display:grid;place-items:center;height:100vh;font:14px system-ui;color:#888">Loading this artboard\u2026</body></html>';
-var isSafeProjectPathAlias: Dynamic;
+var isSafeProjectPathAlias: typeof isSafeProjectPath;
 let PlatformDesignDocumentAdapterAlias = 0;
-const PlatformDesignDocumentAdapterHandler = (bytes?: Dynamic) =>
+const PlatformDesignDocumentAdapterHandler = (bytes: number): string =>
   String(Math.round(bytes / 1024));
-var designDocumentStorageAdapter: Dynamic;
+var designDocumentStorageAdapter: DesignDocumentStorageAdapter;
 function shouldStoreArtboardByReference(
-  artboard?: Dynamic,
-  html?: Dynamic,
-): Dynamic {
-  let existingReference: Dynamic = getArtboardHtmlReference(artboard.file);
+  artboard: Artboard,
+  html: string,
+): boolean {
+  let existingReference: HtmlReference | undefined = getArtboardHtmlReference(artboard.file);
   return (
     isLoadingArtboardHtml(html) ||
     (existingReference !== undefined &&
@@ -37,7 +103,7 @@ function shouldStoreArtboardByReference(
     ) > maxInlineArtboardBytes
   );
 }
-function shallowDocumentEqual(left?: Dynamic, right?: Dynamic) {
+function shallowDocumentEqual(left: DataRecord, right: DataRecord) {
   let keys = Object.keys(left);
   if (keys.length !== Object.keys(right).length) return false;
   for (let key of keys)
@@ -50,12 +116,12 @@ function shallowDocumentEqual(left?: Dynamic, right?: Dynamic) {
   return true;
 }
 function setUnchangedDocumentValue(
-  nextEntries?: Dynamic,
-  previousEntries?: Dynamic,
-  documentPath?: string,
-  nextValue?: Dynamic,
+  nextEntries: Map<string, DataRecord>,
+  previousEntries: ReadonlyMap<string, DataRecord> | undefined,
+  documentPath: string,
+  nextValue: DataRecord,
 ) {
-  let previousValue: Dynamic = previousEntries?.get(documentPath);
+  let previousValue: DataRecord | undefined = previousEntries?.get(documentPath);
   nextEntries.set(
     documentPath,
     previousValue !== undefined && shallowDocumentEqual(previousValue, nextValue)
@@ -64,31 +130,31 @@ function setUnchangedDocumentValue(
   );
 }
 function decomposeDesignDocument(
-  document?: Dynamic,
-  previousEntries?: Dynamic,
-  carriedMetadata?: Dynamic,
-): Dynamic {
-  let files: Dynamic = document.content.files,
-    manifest = parseCanvasMetadata(
+  document: DesignDocumentEnvelope,
+  previousEntries?: ReadonlyMap<string, DataRecord>,
+  carriedMetadata?: DesignDocumentCarry,
+): Map<string, DataRecord> {
+  let files: Record<string, string> = document.content.files,
+    manifest: CanvasMetadata = parseCanvasMetadata(
       files[canvasMetadataFile],
       files,
     ),
-    documentEntries: Dynamic = new Map(),
-    boardOrder: Dynamic = manifest.artboards.map(
-      (artboard?: Dynamic): Dynamic => artboard.file,
+    documentEntries: Map<string, DataRecord> = new Map(),
+    boardOrder: string[] = manifest.artboards.map(
+      (artboard: Artboard): string => artboard.file,
     );
-  for (let danglingBoard of (carriedMetadata?.dangling ?? []) as Dynamic) {
+  for (let danglingBoard of (carriedMetadata?.dangling ?? [])) {
     if (boardOrder.includes(danglingBoard.path)) continue;
-    let predecessorIndex: Dynamic =
+    let predecessorIndex: number =
       danglingBoard.after === null ? -1 : boardOrder.indexOf(danglingBoard.after);
     danglingBoard.after !== null && predecessorIndex < 0
       ? boardOrder.push(danglingBoard.path)
       : boardOrder.splice(predecessorIndex + 1, 0, danglingBoard.path);
   }
   for (let artboard of manifest.artboards) {
-    let html: Dynamic = files[artboard.file] ?? "",
-      existingReference: Dynamic = getArtboardHtmlReference(artboard.file),
-      boardDocument: Dynamic = artboardDocument(artboard, html);
+    let html: string = files[artboard.file] ?? "",
+      existingReference: HtmlReference | undefined = getArtboardHtmlReference(artboard.file),
+      boardDocument: Record<string, JsonValue> = artboardDocument(artboard, html);
     if (
       existingReference !== undefined &&
       (isLoadingArtboardHtml(html) ||
@@ -104,7 +170,7 @@ function decomposeDesignDocument(
       html ===
         DoctypeHtmlHtmlDataDcBoardLoadingBodyStyleMarginDisplayGridMessage
     ) {
-      let previousBoardDocument: Dynamic = previousEntries?.get(
+      let previousBoardDocument: DataRecord | undefined = previousEntries?.get(
         BoardsValue +
           "/" +
           encodeStorePathSegment(artboard.file),
@@ -121,7 +187,7 @@ function decomposeDesignDocument(
       serializedDocumentBytes(boardDocument) >
       maxInlineArtboardBytes
     ) {
-      let uploadedReference: Dynamic = htmlReferenceForText(html);
+      let uploadedReference: string | undefined = htmlReferenceForText(html);
       uploadedReference !== undefined
         ? (boardDocument = {
             ...artboardDocument(artboard, ""),
@@ -161,7 +227,7 @@ function decomposeDesignDocument(
         projectFileDocument(filePath, files[filePath]),
       );
   decomposeComments(document.comments, previousEntries, documentEntries);
-  let cover: Dynamic =
+  let cover: string | undefined =
     manifest.cover ??
     (carriedMetadata?.cover !== undefined && boardOrder.includes(carriedMetadata.cover)
       ? carriedMetadata.cover
@@ -183,11 +249,12 @@ function decomposeDesignDocument(
   );
   return documentEntries;
 }
-function asString(candidate?: Dynamic) {
+function asString(candidate?: unknown): string | undefined {
   return typeof candidate == "string" ? candidate : undefined;
 }
-function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dynamic): Dynamic {
-  let designMetadata: Dynamic = documentEntries.get(designMetadataPath);
+function composeDesignDocument(documentEntries: ReadonlyMap<string, DataRecord>, _composeOptions?: unknown): ComposedDesignDocument {
+  // 运行时保证：design 集合的记录由 decomposeDesignDocument 按 DocumentEntry 写入。
+  let designMetadata: DocumentEntry | undefined = documentEntries.get(designMetadataPath) as DocumentEntry | undefined;
   updateMovedToFilesState(designMetadata);
   setInstanceFileReferences(
     documentEntries.get(DesignValue + "/" + InstanceValue),
@@ -198,18 +265,19 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
   updateDesignSourceFile(
     documentEntries.get(designSourceDocumentPath),
   );
-  let boardsByPath: Dynamic = new Map(),
-    htmlReferences: Dynamic = new Map(),
-    inlineFiles: Dynamic = new Map(),
-    externalReferences: Dynamic = new Map(),
-    usedStoreSegments = new Set(),
+  let boardsByPath: Map<string, BoardRecord> = new Map(),
+    htmlReferences: Map<string, HtmlReference> = new Map(),
+    inlineFiles: Map<string, string> = new Map(),
+    externalReferences: Map<string, HtmlReference> = new Map(),
+    usedStoreSegments: Set<string> = new Set(),
     invalidDocumentCount = 0;
-  for (let [documentPath, documentValue] of documentEntries as Dynamic) {
-    let firstSlash: Dynamic = documentPath.indexOf("/"),
-      collection: Dynamic = firstSlash < 0 ? "" : documentPath.slice(0, firstSlash);
+  // 运行时保证：记录由 decomposeDesignDocument 按固定字段写入，读取时按 DocumentEntry。
+  for (let [documentPath, documentValue] of documentEntries as ReadonlyMap<string, DocumentEntry>) {
+    let firstSlash: number = documentPath.indexOf("/"),
+      collection: string = firstSlash < 0 ? "" : documentPath.slice(0, firstSlash);
     if (!(documentPath.indexOf("/", firstSlash + 1) >= 0)) {
       if (collection === BoardsValue) {
-        let filePath: Dynamic = documentValue.path,
+        let filePath: string = documentValue.path,
           html = asString(documentValue.html);
         if (
           !isSafeProjectPathAlias(filePath) ||
@@ -222,7 +290,7 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
         }
         let htmlRef = asString(documentValue.htmlRef);
         if (html === undefined && htmlRef === undefined) continue;
-        let artboardSpec: Dynamic = {
+        let artboardSpec: DataRecord = {
           file: filePath,
         };
         for (let property of PlatformFileContentXYWValues)
@@ -245,14 +313,15 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
         } else
           boardsByPath.set(filePath, {
             spec: artboardSpec,
-            html: html,
+            // 走到这里 htmlRef 未定义，上面的 continue 已排除 html 为 undefined。
+            html: html as string,
           });
       } else if (collection === FilesValue) {
         usedStoreSegments.add(basename(documentPath));
-        let filePath: Dynamic = documentValue.path,
+        let filePath: string = documentValue.path,
           fileContent = asString(documentValue.data),
           dataRef = asString(documentValue.dataRef),
-          isReferenceableText: Dynamic =
+          isReferenceableText: boolean =
             (isProjectTextFilePath(filePath) &&
               /\.(css|m?js)$/i.test(filePath)) ||
             isTypeDeclarationPath(filePath);
@@ -298,18 +367,18 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
           String(invalidDocumentCount) +
           ' store document(s) whose name or kind is outside the rules (names: letters, digits, "_", then also space, "." and "-"; files/ = images, .css, .js, .mjs, .jsx, .tsx, .json)',
       ));
-  let storedBoardOrder: Dynamic = Array.isArray(designMetadata?.boardOrder)
+  let storedBoardOrder: string[] = Array.isArray(designMetadata?.boardOrder)
       ? designMetadata.boardOrder.filter(
-          (filePath?: Dynamic) => typeof filePath == "string",
+          (filePath: unknown): filePath is string => typeof filePath == "string",
         )
       : [],
-    danglingBoards: Dynamic = [],
-    danglingDocumentPaths = [],
-    availableBoardPaths: Dynamic = [],
-    previousBoardPath: Dynamic = null;
-  for (let filePath of storedBoardOrder as Dynamic)
+    danglingBoards: DanglingBoard[] = [],
+    danglingDocumentPaths: string[] = [],
+    availableBoardPaths: string[] = [],
+    previousBoardPath: string | null = null;
+  for (let filePath of storedBoardOrder)
     availableBoardPaths.includes(filePath) ||
-      danglingBoards.some((danglingBoard?: Dynamic) => danglingBoard.path === filePath) ||
+      danglingBoards.some((danglingBoard: DanglingBoard) => danglingBoard.path === filePath) ||
       (boardsByPath.has(filePath)
         ? availableBoardPaths.push(filePath)
         : (danglingBoards.push({
@@ -326,16 +395,18 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
       (previousBoardPath = filePath));
   setArtboardHtmlReferences(htmlReferences);
   setExternalFileReferences(externalReferences, undefined, usedStoreSegments);
-  let files: Dynamic = {};
-  for (let filePath of availableBoardPaths as Dynamic)
-    files[filePath] = boardsByPath.get(filePath).html;
+  let files: Record<string, string> = {};
+  for (let filePath of availableBoardPaths)
+    // 运行时保证：availableBoardPaths 只收集 boardsByPath 已有的路径。
+    files[filePath] = (boardsByPath.get(filePath) as BoardRecord).html;
   for (let [filePath, fileContent] of [...inlineFiles].sort(
-    ([earlierPath]: Dynamic, [laterPath]: Dynamic) =>
+    ([earlierPath]: [string, string], [laterPath]: [string, string]) =>
       earlierPath < laterPath ? -1 : earlierPath > laterPath ? 1 : 0,
-  ) as Dynamic)
+  ))
     files[filePath] = fileContent;
-  let annotations = [];
-  for (let [documentPath, noteRecord] of documentEntries as Dynamic) {
+  let annotations: DataRecord[] = [];
+  // 运行时保证：记录由 decomposeDesignDocument 写入，读取时按 DocumentEntry。
+  for (let [documentPath, noteRecord] of documentEntries as ReadonlyMap<string, DocumentEntry>) {
     if (
       !documentPath.startsWith(NotesValue + "/") ||
       documentPath.indexOf("/", NotesValue.length + 1) >= 0 ||
@@ -343,7 +414,7 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
       typeof noteRecord.y != "number"
     )
       continue;
-    let hasNumericFields: Dynamic = (firstField?: Dynamic, secondField?: Dynamic) =>
+    let hasNumericFields: (firstField: string, secondField: string) => boolean = (firstField: string, secondField: string): boolean =>
       typeof noteRecord[firstField] == "number" &&
       typeof noteRecord[secondField] == "number";
     (noteRecord.kind === "rect" || noteRecord.kind === "oval"
@@ -362,7 +433,8 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
   }
   let serializedManifest = JSON.stringify({
     artboards: availableBoardPaths.map(
-      (filePath?: Dynamic): Dynamic => boardsByPath.get(filePath).spec,
+      // 运行时保证：availableBoardPaths 只收集 boardsByPath 已有的路径。
+      (filePath: string): DataRecord => (boardsByPath.get(filePath) as BoardRecord).spec,
     ),
     annotations: annotations,
     ...(designMetadata?.launch !== undefined
@@ -393,7 +465,7 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
   let storedCover = asString(designMetadata?.cover),
     danglingCover =
       storedCover !== undefined &&
-      danglingBoards.some((danglingBoard?: Dynamic) => danglingBoard.path === storedCover)
+      danglingBoards.some((danglingBoard: DanglingBoard) => danglingBoard.path === storedCover)
         ? storedCover
         : undefined;
   return {
@@ -414,12 +486,13 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
   };
 }
 function describeDesignPublishRefusal(
-  documentPath?: Dynamic,
-  documentValue?: Dynamic,
-  collectionBytes?: Dynamic,
-) {
-  let collection: Dynamic = documentPath.slice(0, documentPath.indexOf("/")),
-    documentBytes = serializedDocumentBytes(documentValue);
+  documentPath: string,
+  documentValue: DocumentEntry,
+  collectionBytes: number,
+): string | undefined {
+  let collection: string = documentPath.slice(0, documentPath.indexOf("/")),
+    // 运行时保证：文档记录最终以 JSON 序列化存储，值均为 JsonValue。
+    documentBytes = serializedDocumentBytes(documentValue as JsonValue);
   if (
     collection === BoardsValue &&
     documentBytes > maxSyncedArtboardBytes

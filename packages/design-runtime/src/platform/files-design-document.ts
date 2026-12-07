@@ -105,7 +105,7 @@ interface BootReadResult {
   listing: DesignFilesListing;
   index?: BootReadIndex;
   files: Map<string, PortReadText>;
-  narrowed: boolean;
+  narrowed?: boolean;
 }
 interface CrashStashEdit {
   path: string;
