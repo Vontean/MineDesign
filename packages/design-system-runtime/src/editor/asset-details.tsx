@@ -755,7 +755,7 @@ function AssetDetailsDialog({
                       onCopyPath !== undefined ? (
                         <Button
                           key={"copy-path"}
-                          variant={"outline"}
+                          variant={"secondary"}
                           icon={"Copy"}
                           onClick={() => onCopyPath(asset)}
                           data-testid={"ds-asset-lb-copy-path"}
@@ -766,7 +766,7 @@ function AssetDetailsDialog({
                       onCopySvg !== undefined && asset.kind === "svg" ? (
                         <Button
                           key={"copy-svg"}
-                          variant={"outline"}
+                          variant={"secondary"}
                           icon={"Code"}
                           onClick={() => onCopySvg(asset)}
                           data-testid={"ds-asset-lb-copy-svg"}
