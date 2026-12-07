@@ -1,19 +1,39 @@
-import type { Dynamic } from "./types";
 /** 流式预览：补全未闭合标签里的 SVG data URL。扫描进度存在传入的 previewState.g。 */
-export const HTML_ENTITIES: Dynamic = {
+export interface SvgPreviewScanner {
+  from: number;
+  i: number;
+  Q: string;
+  aq: string;
+  depth: number;
+  tag: number;
+  q: string;
+  name: string;
+  closing: boolean;
+  slash: boolean;
+  cut: number;
+  done: boolean;
+  was: number;
+  out: string | null;
+  s0: number;
+  tail: string;
+}
+export interface SvgPreviewState {
+  g?: unknown;
+}
+export const HTML_ENTITIES: Record<string, string> = {
   "&quot;": '"',
   "&#39;": "'",
   "&apos;": "'",
   "&lt;": "<",
   "&gt;": ">",
 };
-export const UNSAFE_SVG_ELEMENTS: Dynamic = new Set([
+export const UNSAFE_SVG_ELEMENTS: Set<string> = new Set([
   "style",
   "script",
   "foreignobject",
   "text",
 ]);
-export const VOID_ELEMENTS: Dynamic = new Set([
+export const VOID_ELEMENTS: Set<string> = new Set([
   "img",
   "input",
   "br",
@@ -22,28 +42,29 @@ export const VOID_ELEMENTS: Dynamic = new Set([
   "embed",
 ]);
 export function completeSvgDataUrl(
-  html?: Dynamic,
-  tagStart?: Dynamic,
-  previewState?: Dynamic,
-  ..._unusedCompleteSvgArgs: Dynamic[]
-): Dynamic {
-  let scanner: Dynamic = previewState.g;
+  html: string,
+  tagStart: number,
+  previewState: SvgPreviewState,
+  ..._unusedCompleteSvgArgs: unknown[]
+): string | null {
+  // 运行时保证：previewState.g 只会是本模块写入的扫描器、null 或测试传入的 undefined。
+  let scanner = previewState.g as SvgPreviewScanner | null | undefined;
   if (scanner === null) return null;
-  let abandon: Dynamic = (..._unusedArgs: Dynamic[]): Dynamic => {
+  let abandon = (..._unusedArgs: unknown[]): null => {
     previewState.g = null;
     return null;
   };
   if (scanner && scanner.from !== tagStart) return abandon();
   if (!scanner) {
-    let attributeMatch: Dynamic =
+    let attributeMatch =
       /^<([A-Za-z][\w-]*)((?:\s+[\w:-]+(?:=(?:"[^"]*"|'[^']*'))?)*)\s+[\w:-]+=(["'])/.exec(
         html.slice(tagStart),
       );
     if (!attributeMatch) return html.length - tagStart > 400 ? abandon() : null;
-    let attributeStart: Dynamic = tagStart + attributeMatch[0].length;
-    let slice: Dynamic = html.slice(attributeStart);
+    let attributeStart = tagStart + attributeMatch[0].length;
+    let slice = html.slice(attributeStart);
     if (slice.includes(attributeMatch[3])) return abandon();
-    let svgUrlMatch: Dynamic =
+    let svgUrlMatch =
       /url\(\s*(&quot;|&#39;|&apos;|'|")data:image\/svg\+xml((?:;[\w=-]+)*),/i.exec(
         slice,
       );
@@ -80,12 +101,12 @@ export function completeSvgDataUrl(
     };
   }
   while (scanner.i < html.length && !scanner.done) {
-    let decodedCharacter: Dynamic = html[scanner.i];
-    let count: Dynamic = 1;
-    let sourceToken: Dynamic = decodedCharacter;
+    let decodedCharacter = html[scanner.i];
+    let count = 1;
+    let sourceToken = decodedCharacter;
     if (decodedCharacter === "&") {
-      let match: Dynamic = Object.keys(HTML_ENTITIES).find(
-        (entity?: Dynamic, ..._unusedCallbackArgs: Dynamic[]): Dynamic =>
+      let match = Object.keys(HTML_ENTITIES).find(
+        (entity: string, ..._unusedCallbackArgs: unknown[]): boolean =>
           html.startsWith(entity, scanner.i),
       );
       if (match) {
@@ -98,9 +119,10 @@ export function completeSvgDataUrl(
     if (scanner.i - scanner.s0 > 12000) return abandon();
     if (!scanner.tag) {
       if (decodedCharacter === "<") {
-        let svgTagMatch: Dynamic = /^(\/?)([A-Za-z][\w:.-]*)(?=[\s/>]|&gt;)/.exec(
-          html.slice(scanner.i + count, scanner.i + count + 40),
-        );
+        let svgTagMatch =
+          /^(\/?)([A-Za-z][\w:.-]*)(?=[\s/>]|&gt;)/.exec(
+            html.slice(scanner.i + count, scanner.i + count + 40),
+          );
         if (!svgTagMatch) {
           if (
             html.length - scanner.i - count < 40 &&

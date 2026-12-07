@@ -1,21 +1,29 @@
-import type { Dynamic } from "./types";
 /** CSS 声明文本的纯计算：解析、折叠 flex 简写、序列化与替换。不依赖 DOM。 */
+export interface CssDeclaration {
+  prop: string;
+  value: string;
+  text?: string;
+  fresh?: boolean;
+}
+export interface ParsedCssDeclaration extends CssDeclaration {
+  text: string;
+}
 export function parseCssDeclarations(
-  css?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  let declarations: Dynamic = [];
-  let parenthesisDepth: Dynamic = 0;
-  let quote: Dynamic = "";
-  let declarationStart: Dynamic = 0;
-  for (let index: Dynamic = 0; index <= css.length; index++) {
-    let character: Dynamic = css[index];
+  css: string,
+  ..._unusedArgs: unknown[]
+): ParsedCssDeclaration[] {
+  let declarations: ParsedCssDeclaration[] = [];
+  let parenthesisDepth = 0;
+  let quote = "";
+  let declarationStart = 0;
+  for (let index = 0; index <= css.length; index++) {
+    let character = css[index];
     if (
       index === css.length ||
       (character === ";" && !parenthesisDepth && !quote)
     ) {
-      let text: Dynamic = css.slice(declarationStart, index).trim();
-      let colonIndex: Dynamic = text.indexOf(":");
+      let text = css.slice(declarationStart, index).trim();
+      let colonIndex = text.indexOf(":");
       if (((declarationStart = index + 1), colonIndex > 0))
         declarations.push({
           prop: text.slice(0, colonIndex).trim().toLowerCase(),
@@ -30,53 +38,53 @@ export function parseCssDeclarations(
   }
   return declarations;
 }
-export const cssDeclarationMap: Dynamic = (
-  declarations?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic =>
+export const cssDeclarationMap = (
+  declarations: string,
+  ..._unusedArgs: unknown[]
+): Map<string, string> =>
   new Map(
     parseCssDeclarations(declarations).map(
-      (declaration?: Dynamic, ..._unusedCallbackArgs: Dynamic[]): Dynamic => [
+      (declaration: CssDeclaration, ..._unusedCallbackArgs: unknown[]): [string, string] => [
         declaration.prop,
         declaration.value,
       ],
     ),
   );
-export const matchesCssDeclarations: Dynamic = (
-  declarations?: Dynamic,
-  expectedDeclarations?: Dynamic,
-  seenProperties?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic => {
+export const matchesCssDeclarations = (
+  declarations: Map<string, string>,
+  expectedDeclarations: Map<string, string>,
+  seenProperties: Set<string>,
+  ..._unusedArgs: unknown[]
+): boolean => {
   if (!declarations.size) return false;
   for (let [propertyName, declaration] of declarations)
     if (expectedDeclarations.get(propertyName) !== declaration || seenProperties.has(propertyName)) return false;
   return true;
 };
-export const freshCssDeclaration: Dynamic = (
-  property?: Dynamic,
-  cssValue?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic => ({
+export const freshCssDeclaration = (
+  property: string,
+  cssValue: string,
+  ..._unusedArgs: unknown[]
+): CssDeclaration => ({
   prop: property,
   value: cssValue,
   fresh: true,
 });
 export function collapseFlexShorthand(
-  declarations?: Dynamic,
-  ..._unusedCollapseArgs: Dynamic[]
-): Dynamic {
-  let findDeclaration: Dynamic = (
-    property?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic =>
+  declarations: CssDeclaration[],
+  ..._unusedCollapseArgs: unknown[]
+): CssDeclaration[] {
+  let findDeclaration = (
+    property: string,
+    ..._unusedArgs: unknown[]
+  ): CssDeclaration | undefined =>
     declarations.find(
-      (declaration?: Dynamic, ..._unusedCallbackArgs: Dynamic[]): Dynamic =>
+      (declaration: CssDeclaration, ..._unusedCallbackArgs: unknown[]): boolean | undefined =>
         declaration.fresh && declaration.prop === property,
     );
-  let flexGrow: Dynamic = findDeclaration("flex-grow");
-  let flexShrink: Dynamic = findDeclaration("flex-shrink");
-  let flexBasis: Dynamic = findDeclaration("flex-basis");
+  let flexGrow = findDeclaration("flex-grow");
+  let flexShrink = findDeclaration("flex-shrink");
+  let flexBasis = findDeclaration("flex-basis");
   if (
     flexGrow &&
     flexShrink &&
@@ -86,7 +94,7 @@ export function collapseFlexShorthand(
   ) {
     flexGrow.prop = "flex";
     declarations = declarations.filter(
-      (declaration?: Dynamic, ..._unusedCallbackArgs: Dynamic[]): Dynamic =>
+      (declaration: CssDeclaration, ..._unusedCallbackArgs: unknown[]): boolean =>
         declaration !== flexShrink && declaration !== flexBasis,
     );
   }
@@ -95,38 +103,38 @@ export function collapseFlexShorthand(
       declaration.value = declaration.value.replace(/^(\d+(?:\.\d+)?) 1 0%$/, "$1");
   return declarations;
 }
-export const serializeCssDeclarations: Dynamic = (
-  declarations?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic =>
+export const serializeCssDeclarations = (
+  declarations: CssDeclaration[],
+  ..._unusedArgs: unknown[]
+): string =>
   declarations
     .map(
-      (declaration?: Dynamic, ..._unusedCallbackArgs: Dynamic[]): Dynamic =>
+      (declaration: CssDeclaration, ..._unusedCallbackArgs: unknown[]): string | undefined =>
         declaration.fresh
           ? declaration.prop + ": " + declaration.value
           : declaration.text,
     )
     .join("; ");
-export const kebabCaseCssProperty: Dynamic = (
-  propertyName?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic =>
+export const kebabCaseCssProperty = (
+  propertyName: string,
+  ..._unusedArgs: unknown[]
+): string =>
   String(propertyName)
     .replace(/^ms(?=[A-Z])/, "-ms")
     .replace(
       /[A-Z]/g,
-      (character?: Dynamic, ..._unusedCallbackArgs: Dynamic[]): Dynamic =>
+      (character: string, ..._unusedCallbackArgs: unknown[]): string =>
         "-" + character.toLowerCase(),
     );
-export const extractBackgroundUrl: Dynamic = (
-  cssText?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic => {
-  let urlStart: Dynamic = cssText.search(/url\(/i);
+export const extractBackgroundUrl = (
+  cssText: string,
+  ..._unusedArgs: unknown[]
+): string => {
+  let urlStart = cssText.search(/url\(/i);
   if (urlStart < 0) return "";
-  let text: Dynamic = "";
-  for (let index: Dynamic = urlStart + 4; index < cssText.length; index++) {
-    let character: Dynamic = cssText[index];
+  let text = "";
+  for (let index = urlStart + 4; index < cssText.length; index++) {
+    let character = cssText[index];
     if (text) {
       if (character === text) text = "";
     } else if (character === '"' || character === "'") text = character;
@@ -135,14 +143,14 @@ export const extractBackgroundUrl: Dynamic = (
   return "";
 };
 export function replaceCssDeclaration(
-  cssText?: Dynamic,
-  propertyName?: Dynamic,
-  propertyValue?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  let declarations: Dynamic = parseCssDeclarations(cssText);
-  let replaced: Dynamic = false;
-  let items: Dynamic = [];
+  cssText: string,
+  propertyName: string,
+  propertyValue: string,
+  ..._unusedArgs: unknown[]
+): string {
+  let declarations = parseCssDeclarations(cssText);
+  let replaced = false;
+  let items: string[] = [];
   for (let declaration of declarations)
     if (declaration.prop !== propertyName) items.push(declaration.text);
     else if (!replaced) {
