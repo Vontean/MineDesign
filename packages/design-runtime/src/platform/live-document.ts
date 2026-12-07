@@ -1,149 +1,350 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { JsonValue } from "../contracts/storage";
 import { CommentsValue } from "./comment-documents";
 import { maxDocumentComments, parseDocumentComments } from "./comments";
 import { DATABASE_ACCESS_DENIED_CODES, normalizeDatabaseError } from "./database-adapter";
-import { normalizeDocumentTitle, normalizeNewDocumentTitle } from "./database-document-store";
+import { normalizeDocumentTitle, normalizeNewDocumentTitle, type DocumentComment, type DocumentCommentDraft, type DocumentState } from "./database-document-store";
 import { countRecordNulls, deepMerge, DELETE_DOCUMENT, diffRecord, dirname, isPlainRecord, mergeCompatibleRecords, removeNullValues, serializedDocumentBytes, structurallyEqual } from "./document-values";
 import { recordEdit } from "./edit-count";
 import { markDueWrites, selectNextWrite as selectNextWriteFrom } from "./live-document-write-order";
-import { createSaveStateReporter, formatSyncTime, pluralizeSyncCount } from "./live-document-save-state";
+import { createSaveStateReporter, formatSyncTime, pluralizeSyncCount, type LiveLoadState, type LiveSaveState } from "./live-document-save-state";
 import {
   applyPendingPatch,
   combinePendingPatches,
   createEffectiveDocuments,
   effectivePathValue as effectivePathValueOf,
   rebaseReplacementPatch,
+  type DocumentValue,
   type PathState,
+  type PendingWrite,
 } from "./live-document-effective";
 
-var liveDocumentFlushers: Dynamic;
-var LIVE_WRITE_DEBOUNCE_MS: Dynamic;
-var LIVE_WRITE_MAX_WAIT_MS: Dynamic;
-var LIVE_INITIAL_LOAD_TIMEOUT_MS: Dynamic;
-var LIVE_RECONNECT_BACKOFF_MS: Dynamic;
-var LIVE_RECENT_RECONNECT_DELAY_MS: Dynamic;
-var LIVE_RECENT_RECONNECT_WINDOW_MS: Dynamic;
-var LIVE_MAX_RECOVERY_RETRIES: Dynamic;
-var LIVE_WRITE_ACK_TIMEOUT_MS: Dynamic;
-var LIVE_STUCK_WRITE_TIMEOUT_MS: Dynamic;
-var LIVE_MAX_PATCH_PROPERTY_COUNT: Dynamic;
-var LIVE_CONFLICT_RETRY_MS: Dynamic;
-var LIVE_WRITE_RETRY_INITIAL_BACKOFF_MS: Dynamic;
-var LIVE_MAX_WRITE_RETRY_BACKOFF_MS: Dynamic;
-var LIVE_RETRY_INITIAL_BACKOFF_MS: Dynamic;
-var LIVE_RETRY_MAX_BACKOFF_MS: Dynamic;
-var LIVE_ERROR_SURFACE_DELAY_MS: Dynamic;
-var LIVE_FRAME_FALLBACK_DELAY_MS: Dynamic;
-var LIVE_MAX_ACKNOWLEDGED_WRITES: Dynamic;
-var LIVE_EXTENDED_LOAD_TIMEOUT_MS: Dynamic;
-var LIVE_MAX_INFLIGHT_WRITES: Dynamic;
-var LIVE_SYNC_EXPLANATION: Dynamic;
-function registerLiveDocumentFlusher(flush?: Dynamic): Dynamic {
+const liveDocumentFlushers = new Set<LiveDocumentFlusher>();
+const LIVE_WRITE_DEBOUNCE_MS = 350;
+const LIVE_WRITE_MAX_WAIT_MS = 1500;
+const LIVE_INITIAL_LOAD_TIMEOUT_MS = 1e4;
+const LIVE_RECONNECT_BACKOFF_MS = [2e3, 4e3, 8e3, 15e3, 3e4, 6e4];
+const LIVE_RECENT_RECONNECT_DELAY_MS = 5e3;
+const LIVE_RECENT_RECONNECT_WINDOW_MS = 3e5;
+const LIVE_MAX_RECOVERY_RETRIES = 3;
+const LIVE_WRITE_ACK_TIMEOUT_MS = 5e3;
+const LIVE_STUCK_WRITE_TIMEOUT_MS = 6e4;
+const LIVE_MAX_PATCH_PROPERTY_COUNT = 64;
+const LIVE_CONFLICT_RETRY_MS = [300, 800];
+const LIVE_WRITE_RETRY_INITIAL_BACKOFF_MS = 2e3;
+const LIVE_MAX_WRITE_RETRY_BACKOFF_MS = 3e4;
+const LIVE_RETRY_INITIAL_BACKOFF_MS = 1e3;
+const LIVE_RETRY_MAX_BACKOFF_MS = 8e3;
+const LIVE_ERROR_SURFACE_DELAY_MS = 3e4;
+const LIVE_FRAME_FALLBACK_DELAY_MS = 16;
+const LIVE_MAX_ACKNOWLEDGED_WRITES = 8;
+const LIVE_EXTENDED_LOAD_TIMEOUT_MS = 35e3;
+const LIVE_MAX_INFLIGHT_WRITES = 4;
+const LIVE_SYNC_EXPLANATION = "Edits sync as you go; if two people change the same thing, the last change wins.";
+/** 一条服务端变化：集合内文档的新增、修改或删除。 */
+export interface LiveDocumentChange {
+  type: "added" | "modified" | "removed";
+  path: string;
+  data?: DocumentValue;
+  /** 来自本地缓存快照时标记 */
+  cached?: boolean;
+}
+
+/** 集合快照的元信息：是否来自缓存、是否还有本地待同步写入。 */
+export interface LiveSnapshotInfo {
+  fromCache: boolean;
+  hasPendingWrites: boolean;
+}
+
+/** 数据库端口：按集合订阅快照，按路径整篇写入、补丁写入或删除。 */
+export interface LiveDocumentDatabase {
+  subscribe(
+    collection: string,
+    onSnapshot: (changes: LiveDocumentChange[], snapshotInfo: LiveSnapshotInfo) => void,
+    onError: (error: unknown) => void,
+  ): () => void;
+  set(path: string, body: DocumentValue): Promise<unknown>;
+  update(path: string, body: DocumentValue): Promise<unknown>;
+  del(path: string): Promise<unknown>;
+}
+
+/** 调度端口：定时器与随机数由入口注入，测试可完全控制时间。定时器句柄的类型随宿主而定。 */
+export interface LiveDocumentTimers<Timer = ReturnType<typeof setTimeout>> {
+  setTimeout(run: () => void, delayMs: number): Timer;
+  clearTimeout(timer: Timer): void;
+  now(): number;
+  random(): number;
+  frame?: (run: () => void) => unknown;
+}
+
+/** 一次已发出的写入；delete 不带载荷。 */
+interface LiveWriteBase {
+  path: string;
+  op: PendingWrite;
+  sent: number;
+}
+interface LiveWriteSet extends LiveWriteBase {
+  verb: "set";
+  body: DocumentValue;
+}
+interface LiveWriteUpdate extends LiveWriteBase {
+  verb: "update";
+  body: DocumentValue;
+}
+interface LiveWriteDelete extends LiveWriteBase {
+  verb: "delete";
+}
+type LiveWrite = LiveWriteSet | LiveWriteUpdate | LiveWriteDelete;
+
+/** 只带补丁的写入操作：待发、在途与递归分解共用。 */
+interface PatchOperation {
+  patch: DocumentValue;
+  replace?: boolean;
+}
+
+/** 已确认的写入：另外记录发送、确认与投递时间；删除用 del 标记，补丁必为文档记录。 */
+interface AcknowledgedWrite extends PatchOperation {
+  del?: boolean;
+  at: number;
+  sent: number;
+  since: number;
+}
+
+/** 入口维护的每路径状态；同步状态之外的字段只在本模块使用。 */
+interface LivePathState extends Omit<PathState, "acked"> {
+  /** 存储里是否存在该文档 */
+  exists: boolean;
+  failures: number;
+  reAdd?: boolean;
+  createBase?: DocumentValue;
+  createTheirs?: DocumentValue;
+  goneNoticed?: boolean;
+  deliveredAt?: number;
+  stuckSaid?: number;
+  acked: AcknowledgedWrite[];
+}
+
+/** 最近一次同步错误：归类编号、说明与涉及的文档路径。 */
+export interface LiveDocumentError {
+  code: string;
+  message: string;
+  path?: string;
+}
+
+/** 批注的同步状态。 */
+export interface CommentSyncState {
+  status: "error" | "publishing" | "idle";
+  pending: number;
+  message?: string;
+}
+
+/** 写入进度概要，供调试与健康上报读取。 */
+export interface SyncDetail {
+  pending: number;
+  inflight: string | null;
+  flights: number;
+  lastSyncedAt?: number;
+  lastError?: LiveDocumentError;
+}
+
+/** 写入长时间得不到回显时的两种情形。 */
+export type StuckReason = "ghost" | "stale";
+
+/** 未落盘改动的刷新入口，页面卸载前由统一入口调用。 */
+export interface LiveDocumentFlusher {
+  dirty(): boolean;
+  flushNow(): void;
+}
+
+/** 未落盘变化订阅者；远端变化时带 remote 标记。 */
+export type ContentListener = (change?: { remote: true }) => void;
+
+/** 编解码器分解时读取的状态：标题与内容；批注等字段由具体编解码器按需读取。 */
+export interface DecomposeState {
+  title: string;
+  content: unknown;
+}
+
+/** 编解码器合成的结果：标题、内容、批注、跨次携带的状态与无法解析的路径。 */
+export interface ComposedDocument {
+  title?: unknown;
+  content?: unknown;
+  comments?: unknown;
+  carry?: unknown;
+  dangling: string[];
+}
+
+/** 作品文档的编解码器：集合与元数据路径、合成/分解、容量拒绝与整体替换策略。 */
+export interface LiveDocumentCodec {
+  collections: string[];
+  metaPath: string;
+  compose(documents: Map<string, DocumentValue>, carry: unknown): ComposedDocument;
+  decompose(state: DecomposeState, previous: Map<string, DocumentValue>, carry: unknown): Iterable<[string, DocumentValue]>;
+  /** 超过容量时的拒绝说明；undefined 表示接受 */
+  refuse?(path: string, document: DocumentValue, collectionBytes: number): string | undefined;
+  /** 该路径只能整篇替换 */
+  replaceOnly?(path: string): boolean;
+}
+
+/** 实时文档的入口参数。 */
+export interface LiveDocumentOptions<Timer = ReturnType<typeof setTimeout>> {
+  codec: LiveDocumentCodec;
+  db: LiveDocumentDatabase;
+  timers?: LiveDocumentTimers<Timer>;
+  canWrite: boolean;
+  readOnlyReason?: string;
+  defaultTitle?: string;
+  initialContent: unknown;
+  parseContent(raw: unknown): unknown;
+  /** 远端内容暂不生效（正在本地编辑）时返回 true */
+  holdRemote?(path: string, document: DocumentValue): boolean;
+  onStoreUnavailable(reason: string): void;
+  onNotice?(message: string): void;
+}
+
+/** 实时文档的对外接口。 */
+export interface LiveDocument {
+  saveMode(): "auto";
+  state(): DocumentState;
+  content(): unknown;
+  title(): string;
+  comments(): DocumentComment[];
+  dirty(): boolean;
+  readOnly(): boolean;
+  saveState(): LiveSaveState;
+  commentSync(): CommentSyncState;
+  pendingCommentIds(): Set<string>;
+  retryCommentPublish(): void;
+  setContent(content: unknown): void;
+  updateContent(update: (content: unknown) => unknown, updateOptions?: { auto?: boolean }): void;
+  setTitle(title: string): void;
+  addComment(commentDraft: DocumentCommentDraft): DocumentComment | undefined;
+  removeComment(commentId: string): void;
+  documentBytes(): number;
+  save(): Promise<void>;
+  stashOffer(): undefined;
+  restoreStash(): undefined;
+  discardStash(): void;
+  restoreCount(): number;
+  subscribe(listener: ContentListener): () => boolean;
+  subscribeSave(listener: (state: LiveSaveState) => void): () => boolean;
+  subscribeStuck(listener: (reason: StuckReason) => void): () => boolean;
+  loadState(): LiveLoadState;
+  shown(): boolean;
+  cachedSettled(): boolean;
+  subscribeLoad(listener: () => void): () => boolean;
+  flushNow(): void;
+  retryLoad(): void;
+  storeUntouched(): boolean;
+  releaseHold(path: string): void;
+  syncDetail(): SyncDetail;
+  dispose(): void;
+}
+
+function registerLiveDocumentFlusher(flush: LiveDocumentFlusher): () => void {
   liveDocumentFlushers.add(flush);
-  return (): Dynamic => {
+  return () => {
     liveDocumentFlushers.delete(flush);
   };
 }
-function createLiveDocumentTimers(): Dynamic {
+function createLiveDocumentTimers(): LiveDocumentTimers<ReturnType<typeof setTimeout>> {
   return {
-    setTimeout: (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
+    setTimeout: (run: () => void, delayMs: number) =>
       setTimeout(run, delayMs),
-    clearTimeout: (timer?: Dynamic): Dynamic => clearTimeout(timer),
-    now: (): Dynamic => Date.now(),
-    random: (): Dynamic => Math.random(),
+    clearTimeout: (timer: ReturnType<typeof setTimeout>) => clearTimeout(timer),
+    now: () => Date.now(),
+    random: () => Math.random(),
     frame:
       typeof requestAnimationFrame == "function"
-        ? (run?: Dynamic): Dynamic =>
-            requestAnimationFrame((): Dynamic => run())
+        ? (run: () => void) =>
+            requestAnimationFrame((): void => run())
         : undefined,
   };
 }
-function createLiveDocument(liveOptions?: Dynamic): Dynamic {
-  let { codec: codec, db: database }: Dynamic = liveOptions,
-    timers: Dynamic = liveOptions.timers ?? createLiveDocumentTimers(),
-    collections: Dynamic = codec.collections,
-    metaPath: Dynamic = codec.metaPath,
-    canWrite: Dynamic = liveOptions.canWrite;
+function createLiveDocument<Timer = ReturnType<typeof setTimeout>>(liveOptions: LiveDocumentOptions<Timer>): LiveDocument {
+  let { codec: codec, db: database }: LiveDocumentOptions<Timer> = liveOptions,
+    // 断言：未注入计时器时使用默认实现，句柄类型随宿主（Timer 的默认值即默认实现的句柄）。
+    timers: LiveDocumentTimers<Timer> = liveOptions.timers ?? (createLiveDocumentTimers() as LiveDocumentTimers<Timer>),
+    collections: string[] = codec.collections,
+    metaPath: string = codec.metaPath,
+    canWrite: boolean = liveOptions.canWrite;
   function parseContentOrFallback(
-    rawContent?: Dynamic,
-    fallbackContent?: Dynamic,
-  ): Dynamic {
+    rawContent?: unknown,
+    fallbackContent?: unknown,
+  ): unknown {
     try {
       return liveOptions.parseContent(rawContent);
     } catch {
       return fallbackContent;
     }
   }
-  function normalizeTitle(title?: Dynamic, fallbackTitle?: Dynamic): Dynamic {
+  function normalizeTitle(title: unknown, fallbackTitle: string): string {
     return (
       normalizeDocumentTitle(
         typeof title == "string" ? title.trim() : title,
       ) ?? fallbackTitle
     );
   }
-  let state: Dynamic = {
+  let state: DocumentState = {
       title: normalizeTitle(liveOptions.defaultTitle, "Appifact"),
       content: liveOptions.initialContent,
       comments: [],
     },
-    pathStates: Map<string, PathState> = new Map(),
-    decomposedDocuments: Dynamic = new Map(),
-    composeCarry: Dynamic,
-    loadState: Dynamic = "loading",
-    loadedCollections: Dynamic = new Set(),
-    collectionSubscriptions: Dynamic = [],
-    subscriptionGeneration: Dynamic = 0,
-    initialLoadTimer: Dynamic,
-    reconnecting: Dynamic = false,
-    hasCachedSnapshot: Dynamic = false,
-    lastSnapshotAt: Dynamic = 0,
-    refreshPathsByCollection: Dynamic,
-    recreatedPaths: Dynamic = new Set(),
-    hasMetadataSnapshot: Dynamic = false,
-    recoveryWaitingForMetadata: Dynamic = false,
-    recoveryTimer: Dynamic,
-    reconnectTimer: Dynamic,
-    reconnectAttempts: Dynamic = 0,
-    hasRetriedAfterWrite: Dynamic = false,
-    hasUnresolvedDocuments: Dynamic = false,
-    hasReceivedDocument: Dynamic = false,
-    recoveryAttempts: Dynamic = 0,
-    firstLiveAt: Dynamic,
-    shouldKeepRecovering: Dynamic = (): Dynamic =>
+    pathStates: Map<string, LivePathState> = new Map(),
+    decomposedDocuments: Map<string, DocumentValue> = new Map(),
+    composeCarry: unknown,
+    loadState: LiveLoadState = "loading",
+    loadedCollections = new Set<string>(),
+    collectionSubscriptions: (() => void)[] = [],
+    subscriptionGeneration = 0,
+    initialLoadTimer: Timer | undefined,
+    reconnecting = false,
+    hasCachedSnapshot = false,
+    lastSnapshotAt = 0,
+    refreshPathsByCollection: Map<string, Set<string>> | undefined,
+    recreatedPaths = new Set<string>(),
+    hasMetadataSnapshot = false,
+    recoveryWaitingForMetadata = false,
+    recoveryTimer: Timer | undefined,
+    reconnectTimer: Timer | undefined,
+    reconnectAttempts = 0,
+    hasRetriedAfterWrite = false,
+    hasUnresolvedDocuments = false,
+    hasReceivedDocument = false,
+    recoveryAttempts = 0,
+    firstLiveAt: number | undefined,
+    shouldKeepRecovering: () => boolean = (): boolean =>
       (!hasMetadataSnapshot || hasUnresolvedDocuments) && (!hasReceivedDocument || recoveryAttempts < LIVE_MAX_RECOVERY_RETRIES),
-    liveSyncError: Dynamic,
-    inFlightWrites: Dynamic = new Map(),
-    parkedWrites: Dynamic = new Map(),
-    writeSequence: Dynamic = 0,
-    writeFlushTimer: Dynamic,
-    needsDecompose: Dynamic = false,
-    writesPausedUntil: Dynamic = 0,
-    rateLimitFailures: Dynamic = 0,
-    firstRateLimitAt: Dynamic,
-    hasWriteBackoffError: Dynamic = false,
-    collectionsWithPendingWrites: Dynamic = new Set(),
-    seenCollections: Dynamic = new Set(),
-    cachedCollections: Dynamic = new Set(),
-    hasShownContent: Dynamic = false,
-    initialLoadExtended: Dynamic = false,
-    cachedReconnectAvailable: Dynamic = false,
-    cachedReconnectAvailabilityTimer: Dynamic,
-    serializeWrites: Dynamic = false,
-    lastAcknowledgedAt: Dynamic,
-    lastWriteRetryAt: Dynamic,
-    lastSyncedAt: Dynamic,
-    lastError: Dynamic,
-    hasSyncedWrite: Dynamic = false,
-    disposed: Dynamic = false,
-    contentListeners: Dynamic = new Set(),
-    stuckListeners: Dynamic = new Set(),
-    loadListeners: Dynamic = new Set();
-  function ensurePathState(path?: Dynamic): Dynamic {
-    let entry: Dynamic = pathStates.get(path);
+    liveSyncError: LiveDocumentError | undefined,
+    inFlightWrites: Map<string, LiveWrite> = new Map(),
+    parkedWrites: Map<string, string> = new Map(),
+    writeSequence = 0,
+    writeFlushTimer: Timer | undefined,
+    needsDecompose = false,
+    writesPausedUntil = 0,
+    rateLimitFailures = 0,
+    firstRateLimitAt: number | undefined,
+    hasWriteBackoffError = false,
+    collectionsWithPendingWrites = new Set<string>(),
+    seenCollections = new Set<string>(),
+    cachedCollections = new Set<string>(),
+    hasShownContent = false,
+    initialLoadExtended = false,
+    cachedReconnectAvailable = false,
+    cachedReconnectAvailabilityTimer: Timer | undefined,
+    serializeWrites = false,
+    lastAcknowledgedAt: number | undefined,
+    lastWriteRetryAt: number | undefined,
+    lastSyncedAt: number | undefined,
+    lastError: LiveDocumentError | undefined,
+    hasSyncedWrite = false,
+    disposed = false,
+    contentListeners = new Set<ContentListener>(),
+    stuckListeners = new Set<(reason: StuckReason) => void>(),
+    loadListeners = new Set<() => void>();
+  function ensurePathState(path: string): LivePathState {
+    let entry = pathStates.get(path);
     entry === undefined &&
       ((entry = {
         exists: false,
@@ -162,27 +363,27 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
   }
   // 本地视角的文档缓存；pathStates 由入口维护，这里只读取
   const effective = createEffectiveDocuments(pathStates);
-  const effectiveDocuments: Map<string, Dynamic> = effective.documents;
-  function effectivePathValue(path?: Dynamic): Dynamic {
+  const effectiveDocuments: Map<string, DocumentValue> = effective.documents;
+  function effectivePathValue(path: string): DocumentValue | undefined {
     return effectivePathValueOf(pathStates.get(path));
   }
-  function updateEffectiveDocument(path?: Dynamic): Dynamic {
+  function updateEffectiveDocument(path: string): boolean {
     return effective.update(path);
   }
   function collectionContentSize(
-    collectionPath?: Dynamic,
-    excludePath?: Dynamic,
-  ): Dynamic {
+    collectionPath: string,
+    excludePath?: string | undefined,
+  ): number {
     return effective.collectionContentSize(collectionPath, excludePath);
   }
-  function isLoaded(): Dynamic {
+  function isLoaded(): boolean {
     return loadState === "live" || loadState === "cached";
   }
-  function pendingWriteCount(): Dynamic {
-    let count: Dynamic = 0;
-    for (let pathState of pathStates.values() as Dynamic)
+  function pendingWriteCount(): number {
+    let count = 0;
+    for (let pathState of pathStates.values())
       pathState.pending !== undefined && (count += 1);
-    for (let path of inFlightWrites.keys() as Dynamic)
+    for (let path of inFlightWrites.keys())
       pathStates.get(path)?.pending === undefined && (count += 1);
     return count + (needsDecompose ? 1 : 0);
   }
@@ -190,38 +391,38 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
   const saveReporter = createSaveStateReporter(
     {
       canWrite,
-      readOnlyReason: (): Dynamic => liveOptions.readOnlyReason,
-      liveSyncEnded: (): Dynamic => liveSyncError !== undefined,
-      loadState: (): Dynamic => loadState,
-      reconnecting: (): Dynamic => reconnecting,
+      readOnlyReason: (): string | undefined => liveOptions.readOnlyReason,
+      liveSyncEnded: () => liveSyncError !== undefined,
+      loadState: (): LiveLoadState => loadState,
+      reconnecting: (): boolean => reconnecting,
       pendingWriteCount,
-      inFlightCount: (): Dynamic => inFlightWrites.size,
-      parkedWrites: (): Dynamic => parkedWrites,
-      collectionsWithPendingWritesCount: (): Dynamic => collectionsWithPendingWrites.size,
-      lastErrorCode: (): Dynamic => lastError?.code,
-      hasWriteBackoffError: (): Dynamic => hasWriteBackoffError,
-      firstRateLimitAt: (): Dynamic => firstRateLimitAt,
-      lastAcknowledgedAt: (): Dynamic => lastAcknowledgedAt,
-      lastSyncedAt: (): Dynamic => lastSyncedAt,
-      hasSyncedWrite: (): Dynamic => hasSyncedWrite,
-      now: (): Dynamic => timers.now(),
-      errorSurfaceDelayMs: (): Dynamic => LIVE_ERROR_SURFACE_DELAY_MS,
-      writeAckTimeoutMs: (): Dynamic => LIVE_WRITE_ACK_TIMEOUT_MS,
-      syncExplanation: (): Dynamic => LIVE_SYNC_EXPLANATION,
+      inFlightCount: (): number => inFlightWrites.size,
+      parkedWrites: (): Map<string, string> => parkedWrites,
+      collectionsWithPendingWritesCount: (): number => collectionsWithPendingWrites.size,
+      lastErrorCode: (): string | undefined => lastError?.code,
+      hasWriteBackoffError: (): boolean => hasWriteBackoffError,
+      firstRateLimitAt: (): number | undefined => firstRateLimitAt,
+      lastAcknowledgedAt: (): number | undefined => lastAcknowledgedAt,
+      lastSyncedAt: (): number | undefined => lastSyncedAt,
+      hasSyncedWrite: (): boolean => hasSyncedWrite,
+      now: (): number => timers.now(),
+      errorSurfaceDelayMs: () => LIVE_ERROR_SURFACE_DELAY_MS,
+      writeAckTimeoutMs: () => LIVE_WRITE_ACK_TIMEOUT_MS,
+      syncExplanation: () => LIVE_SYNC_EXPLANATION,
     },
     {
-      setTimeout: (run: () => void, delayMs: number): Dynamic => timers.setTimeout(run, delayMs),
-      clearTimeout: (timer: Dynamic): Dynamic => timers.clearTimeout(timer),
+      setTimeout: (run: () => void, delayMs: number): Timer => timers.setTimeout(run, delayMs),
+      clearTimeout: (timer: Timer): void => timers.clearTimeout(timer),
     },
   );
-  function getSaveState(): Dynamic {
+  function getSaveState() {
     return saveReporter.current();
   }
-  function notifySaveState(): Dynamic {
+  function notifySaveState() {
     saveReporter.notify();
   }
-  function notifyContent(isRemote?: Dynamic): Dynamic {
-    for (let listener of [...contentListeners] as Dynamic)
+  function notifyContent(isRemote?: boolean) {
+    for (let listener of [...contentListeners])
       listener(
         isRemote
           ? {
@@ -231,19 +432,19 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       );
     notifySaveState();
   }
-  function setLoadState(nextLoadState?: Dynamic): Dynamic {
+  function setLoadState(nextLoadState: LiveLoadState) {
     if (loadState !== nextLoadState) {
       loadState = nextLoadState;
-      for (let listener of [...loadListeners] as Dynamic) listener();
+      for (let listener of [...loadListeners]) listener();
       notifySaveState();
     }
   }
-  function composeDocument(isRemote?: Dynamic): Dynamic {
+  function composeDocument(isRemote?: boolean) {
     needsDecompose && decomposeChanges();
-    let composition: Dynamic;
+    let composition: ComposedDocument;
     try {
       composition = codec.compose(effectiveDocuments, composeCarry);
-    } catch (error: Dynamic) {
+    } catch (error) {
       console.error(
         "appifact sync: compose failed; keeping the current content",
         error,
@@ -252,7 +453,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     }
     composeCarry = composition.carry;
     hasUnresolvedDocuments = composition.dangling.some(
-      (path?: Dynamic): Dynamic =>
+      (path) =>
         pathStates.get(path)?.removedSeen !== true,
     );
     loadState === "live" &&
@@ -269,47 +470,47 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     );
     notifyContent(isRemote);
   }
-  function changeDocument(nextDocument?: Dynamic): Dynamic {
+  function changeDocument(nextDocument: DocumentState) {
     state = nextDocument;
     if (!needsDecompose) {
       needsDecompose = true;
-      let isPageHidden: Dynamic =
+      let isPageHidden =
         typeof document !== "undefined" &&
-        (document as Dynamic).visibilityState === "hidden";
+        (document).visibilityState === "hidden";
       timers.frame !== undefined && !isPageHidden
         ? timers.frame(decomposeChanges)
         : timers.setTimeout(decomposeChanges, LIVE_FRAME_FALLBACK_DELAY_MS);
     }
     notifyContent(false);
   }
-  function decomposeChanges(): Dynamic {
+  function decomposeChanges() {
     if (!needsDecompose || disposed) return;
     needsDecompose = false;
-    let nextDocuments: Dynamic = new Map(
+    let nextDocuments = new Map(
         codec.decompose(state, decomposedDocuments, composeCarry),
       ),
-      previousDocuments: Dynamic = decomposedDocuments;
+      previousDocuments: Map<string, DocumentValue> = decomposedDocuments;
     decomposedDocuments = nextDocuments;
     if (liveSyncError !== undefined || !canWrite || !isLoaded()) {
       notifySaveState();
       return;
     }
-    let now: Dynamic = timers.now(),
-      queuedWrites: Dynamic = false;
-    for (let [path, document] of nextDocuments as Dynamic) {
-      let previousDocument: Dynamic = previousDocuments.get(path);
+    let now: number = timers.now(),
+      queuedWrites = false;
+    for (let [path, document] of nextDocuments) {
+      let previousDocument: DocumentValue | undefined = previousDocuments.get(path);
       if (previousDocument === document) continue;
-      let patch: Dynamic = diffRecord(previousDocument, document);
+      let patch = diffRecord(previousDocument, document);
       if (patch === null) continue;
-      let pathState: Dynamic = pathStates.get(path),
-        hasNoStoredDocument: Dynamic =
+      let pathState = pathStates.get(path),
+        hasNoStoredDocument =
           pathState === undefined ||
           (pathState.server === undefined &&
             !pathState.exists &&
             !pathState.removedSeen &&
             pathState.inflight === undefined &&
             pathState.pending === undefined),
-        isDeletedMetadata: Dynamic =
+        isDeletedMetadata: boolean =
           path === metaPath &&
           pathState !== undefined &&
           pathState.removedSeen &&
@@ -327,19 +528,19 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
           : queuePatch(path, patch, previousDocument === undefined, now);
       queuedWrites = true;
     }
-    for (let path of previousDocuments.keys() as Dynamic)
+    for (let path of previousDocuments.keys())
       nextDocuments.has(path) ||
         (queueDeletion(path, now), (queuedWrites = true));
     queuedWrites ? scheduleWriteFlush() : notifySaveState();
   }
   function queuePatch(
-    path?: Dynamic,
-    patch?: Dynamic,
-    isNewDocument?: Dynamic,
-    queuedAt?: Dynamic,
-  ): Dynamic {
-    let pathState: Dynamic = ensurePathState(path),
-      pending: Dynamic = pathState.pending;
+    path: string,
+    patch: DocumentValue,
+    isNewDocument?: boolean,
+    queuedAt?: number,
+  ) {
+    let pathState: LivePathState = ensurePathState(path),
+      pending: PendingWrite | undefined = pathState.pending;
     touchPendingState(pathState, queuedAt, pending === undefined);
     pending === undefined || pending.patch === DELETE_DOCUMENT
       ? ((pathState.pending = {
@@ -347,16 +548,18 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
           replace: pending !== undefined || isNewDocument,
         }),
         pathState.pending.replace && (pathState.reAdd = !pathState.exists))
-      : pending.replace
+        : pending.replace
         ? (pathState.pending = {
             patch: removeNullValues(
-              deepMerge(pending.patch, patch),
+              // 断言：上面的分支已排除删除标记，待发补丁只可能是文档记录。
+              deepMerge(pending.patch as DocumentValue, patch),
             ),
             replace: true,
           })
         : ((pathState.pending = undefined),
           (pathState.pending = combinePendingPatches(
-            pending.patch,
+            // 断言：同上，此分支的待发补丁不是删除标记。
+            pending.patch as DocumentValue,
             patch,
             effectivePathValue(path),
           )),
@@ -366,12 +569,12 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     updateEffectiveDocument(path);
   }
   function queueReplacement(
-    path?: Dynamic,
-    document?: Dynamic,
-    queuedAt?: Dynamic,
-    createBase?: Dynamic,
-  ): Dynamic {
-    let pathState: Dynamic = ensurePathState(path);
+    path: string,
+    document: DocumentValue,
+    queuedAt?: number,
+    createBase?: DocumentValue,
+  ) {
+    let pathState: LivePathState = ensurePathState(path);
     touchPendingState(pathState, queuedAt, pathState.pending === undefined);
     pathState.pending = {
       patch: removeNullValues(document),
@@ -382,8 +585,8 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     validatePendingWrite(path, pathState);
     updateEffectiveDocument(path);
   }
-  function queueDeletion(path?: Dynamic, queuedAt?: Dynamic): Dynamic {
-    let pathState: Dynamic = ensurePathState(path);
+  function queueDeletion(path: string, queuedAt?: number) {
+    let pathState: LivePathState = ensurePathState(path);
     touchPendingState(pathState, queuedAt, pathState.pending === undefined);
     pathState.pending = {
       patch: DELETE_DOCUMENT,
@@ -394,33 +597,36 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     updateEffectiveDocument(path);
   }
   function touchPendingState(
-    pathState?: Dynamic,
-    queuedAt?: Dynamic,
-    isFirstPendingWrite?: Dynamic,
-  ): Dynamic {
+    pathState: LivePathState,
+    queuedAt: number | undefined,
+    isFirstPendingWrite?: boolean,
+  ) {
     isFirstPendingWrite &&
-      ((pathState.firstAt = queuedAt),
+      // 断言：三个调用点都会传入入队时间（原实现直接写入该字段）。
+      ((pathState.firstAt = queuedAt!),
       (pathState.seq = ++writeSequence),
       (pathState.notBefore = 0));
-    pathState.lastAt = queuedAt;
+    // 断言：同上，入队时间由调用方提供。
+    pathState.lastAt = queuedAt!;
     pathState.due = false;
   }
   function validatePendingWrite(
-    path?: Dynamic,
-    pathState?: Dynamic,
-  ): Dynamic {
+    path: string,
+    pathState: LivePathState,
+  ) {
     if (
       codec.refuse === undefined ||
       pathState.pending === undefined ||
       pathState.pending.patch === DELETE_DOCUMENT
     )
       return;
-    let document: Dynamic = effectivePathValue(path);
+    let document: DocumentValue | undefined = effectivePathValue(path);
     if (document === undefined) return;
-    let collectionBytes: Dynamic =
+    let collectionBytes: number =
         collectionContentSize(dirname(path), path) +
-        serializedDocumentBytes(document),
-      refusal: Dynamic = codec.refuse(path, document, collectionBytes);
+        // 断言：文档记录来自 JSON 解码，容量按 JSON 值计算。
+        serializedDocumentBytes(document as JsonValue),
+      refusal: string | undefined = codec.refuse(path, document, collectionBytes);
     if (refusal === undefined) {
       pathState.parked !== undefined &&
         ((pathState.parked = undefined), parkedWrites.delete(path));
@@ -434,11 +640,11 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       path: path,
     };
   }
-  function scheduleWriteFlush(): Dynamic {
+  function scheduleWriteFlush() {
     if (disposed || liveSyncError !== undefined) return;
     writeFlushTimer !== undefined &&
       (timers.clearTimeout(writeFlushTimer), (writeFlushTimer = undefined));
-    let now: Dynamic = timers.now(),
+    let now: number = timers.now(),
       nextWakeAt: number = markDueWrites(pathStates.values(), now, {
         debounceMs: LIVE_WRITE_DEBOUNCE_MS,
         maxWaitMs: LIVE_WRITE_MAX_WAIT_MS,
@@ -448,7 +654,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     nextWakeAt !== 1 / 0 &&
       writeFlushTimer === undefined &&
       (writeFlushTimer = timers.setTimeout(
-        (): Dynamic => {
+        () => {
           writeFlushTimer = undefined;
           scheduleWriteFlush();
         },
@@ -456,15 +662,15 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       ));
     notifySaveState();
   }
-  function selectNextWrite(): Dynamic {
+  function selectNextWrite() {
     return selectNextWriteFrom(pathStates, {
       now: timers.now(),
       collections,
       metaPath,
-      isInFlight: (path: string): Dynamic => inFlightWrites.has(path),
+      isInFlight: (path: string): boolean => inFlightWrites.has(path),
     });
   }
-  function shouldPauseWrites(): Dynamic {
+  function shouldPauseWrites(): boolean {
     return (
       disposed ||
       liveSyncError !== undefined ||
@@ -474,20 +680,22 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       inFlightWrites.size >= (serializeWrites ? 1 : LIVE_MAX_INFLIGHT_WRITES)
     );
   }
-  function flushDueWrites(): Dynamic {
-    let sentWrite: Dynamic = false;
+  function flushDueWrites() {
+    let sentWrite = false;
     for (; !shouldPauseWrites() && writesPausedUntil <= timers.now(); ) {
-      let path: Dynamic = selectNextWrite();
+      let path: string | undefined = selectNextWrite();
       if (path === undefined) break;
       sendWrite(path) && (sentWrite = true);
     }
     sentWrite && notifySaveState();
   }
-  function sendWrite(path?: Dynamic): Dynamic {
-    let entry: Dynamic = pathStates.get(path),
-      pending: Dynamic = entry.pending;
+  function sendWrite(path: string): boolean {
+    // 断言：sendWrite 只由 selectNextWrite 选出的已有路径调用。
+    let entry: LivePathState = pathStates.get(path)!,
+      // 断言：选中的路径一定有待发改动。
+      pending: PendingWrite = entry.pending!;
     entry.pending = undefined;
-    let write: Dynamic;
+    let write: LiveWrite;
     if (pending.patch === DELETE_DOCUMENT)
       write = {
         path: path,
@@ -512,9 +720,9 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         entry.goneNoticed = true;
         return false;
       }
-      let documentAfterWrite: Dynamic = previewInflightValue(path, entry, pending);
+      let documentAfterWrite: DocumentValue | undefined = previewInflightValue(path, entry, pending);
       if (documentAfterWrite === undefined) return false;
-      let operation: Dynamic = {
+      let operation: PendingWrite = {
         patch: pending.patch,
         replace: pending.replace,
       };
@@ -524,8 +732,8 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         entry.server === undefined &&
         entry.removedSeen
       ) {
-        let effectiveDocument: Dynamic = effectivePathValue(path),
-          recreatePatch: Dynamic =
+        let effectiveDocument: DocumentValue | undefined = effectivePathValue(path),
+          recreatePatch =
             effectiveDocument === undefined
               ? undefined
               : diffRecord(
@@ -539,7 +747,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
             replace: false,
           });
       }
-      let shouldCompactByReplacing: Dynamic =
+      let shouldCompactByReplacing =
           !operation.replace &&
           loadState === "live" &&
           !reconnecting &&
@@ -547,9 +755,10 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
           entry.acked.length === 0 &&
           entry.server !== undefined &&
           countRecordNulls(
-            deepMerge(entry.server, operation.patch),
+            // 断言：拒绝的删除标记在前面已单独发送，这里的操作补丁是文档记录。
+            deepMerge(entry.server, operation.patch as DocumentValue),
           ) > LIVE_MAX_PATCH_PROPERTY_COUNT,
-        sentAt: Dynamic = timers.now();
+        sentAt: number = timers.now();
       write = operation.replace
         ? {
             path: path,
@@ -572,7 +781,8 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
           : {
               path: path,
               verb: "update",
-              body: operation.patch,
+              // 断言：上面已为删除标记单独发送，这里的操作补丁是文档记录。
+              body: operation.patch as DocumentValue,
               op: operation,
               sent: sentAt,
             };
@@ -586,8 +796,8 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         ? database.update(path, write.body)
         : database.del(path)
     ).then(
-      (): Dynamic => handleWriteSuccess(write),
-      (error?: Dynamic): Dynamic =>
+      (): void => handleWriteSuccess(write),
+      (error?: unknown): void =>
         handleWriteFailure(
           write,
           normalizeDatabaseError(error),
@@ -596,22 +806,22 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     return true;
   }
   function previewInflightValue(
-    path?: Dynamic,
-    pathState?: Dynamic,
-    operation?: Dynamic,
-  ): Dynamic {
-    let inflight: Dynamic = pathState.inflight;
+    path: string,
+    pathState: LivePathState,
+    operation: PendingWrite,
+  ): DocumentValue | undefined {
+    let inflight: PendingWrite | undefined = pathState.inflight;
     pathState.inflight = operation;
-    let document: Dynamic = effectivePathValue(path);
+    let document: DocumentValue | undefined = effectivePathValue(path);
     pathState.inflight = inflight;
     return document;
   }
-  function handleWriteSuccess(write?: Dynamic): Dynamic {
+  function handleWriteSuccess(write: LiveWrite) {
     if (disposed) return;
-    let pathState: Dynamic = ensurePathState(write.path);
+    let pathState: LivePathState = ensurePathState(write.path);
     inFlightWrites.delete(write.path);
     pathState.inflight = undefined;
-    let alreadyEchoed: Dynamic = pathState.inflightEchoed === true;
+    let alreadyEchoed = pathState.inflightEchoed === true;
     pathState.inflightEchoed = undefined;
     pathState.failures = 0;
     hasSyncedWrite = true;
@@ -627,9 +837,9 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     lastAcknowledgedAt = lastSyncedAt;
     serializeWrites = false;
     clearRecoveredWriteError();
-    let acknowledgedAt: Dynamic = timers.now();
+    let acknowledgedAt: number = timers.now();
     if (write.verb === "delete") {
-      let existed: Dynamic = pathState.server !== undefined || pathState.exists;
+      let existed: boolean = pathState.server !== undefined || pathState.exists;
       pathState.exists = false;
       existed
         ? (pathState.acked.push({
@@ -654,7 +864,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         pathState.createTheirs !== undefined &&
         write.verb === "set"
       ) {
-        let rebasedDocument: Dynamic = deepMerge(
+        let rebasedDocument = deepMerge(
             pathState.createTheirs,
             rebaseReplacementPatch(
               pathState.createBase,
@@ -662,9 +872,9 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
               pathState.createTheirs,
             ) ?? {},
           ),
-          rebasedPatch: Dynamic = diffRecord(write.body, rebasedDocument);
+          rebasedPatch = diffRecord(write.body, rebasedDocument);
         if (rebasedPatch !== null) {
-          let pending: Dynamic = pathState.pending;
+          let pending: PendingWrite | undefined = pathState.pending;
           pathState.pending =
             pending === undefined
               ? {
@@ -673,22 +883,27 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
                 }
               : pending.patch === DELETE_DOCUMENT || pending.replace
                 ? pending
-                : combinePendingPatches(rebasedPatch, pending.patch, write.body);
+                : combinePendingPatches(
+                    rebasedPatch,
+                    // 断言：上面的分支已排除删除标记。
+                    pending.patch as DocumentValue,
+                    write.body,
+                  );
           pathState.pending !== undefined &&
             ((pathState.due = true),
             pathState.seq === 0 && (pathState.seq = ++writeSequence));
         }
       }
       pathState.createBase = pathState.createTheirs = undefined;
-      let isReplacement: Dynamic = write.verb === "set",
-        matchesServer: Dynamic =
+      let isReplacement = write.verb === "set",
+        matchesServer: boolean =
           pathState.acked.length === 0 &&
           pathState.server !== undefined &&
           (isReplacement
             ? structurallyEqual(pathState.server, write.body)
             : containsServerPatch(pathState.server, write.body));
       if (alreadyEchoed || matchesServer) {
-        for (let acknowledged of pathState.acked as Dynamic)
+        for (let acknowledged of pathState.acked)
           advanceHeldBase(pathState, acknowledged);
         advanceHeldBase(pathState, {
           patch: write.body,
@@ -711,13 +926,13 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         scheduleStuckCheck(write.path),
         pathState.acked.length > LIVE_MAX_ACKNOWLEDGED_WRITES)
       ) {
-        let leadingDeletes: Dynamic = pathState.acked[0].del
+        let leadingDeletes: AcknowledgedWrite[] = pathState.acked[0].del
             ? pathState.acked.slice(0, 1)
             : [],
-          [earlierWrite, laterWrite, ...remainingWrites]: Dynamic = pathState.acked.slice(
+          [earlierWrite, laterWrite, ...remainingWrites] = pathState.acked.slice(
             leadingDeletes.length,
           ),
-          combinedPatch: Dynamic =
+          combinedPatch =
             laterWrite.del || laterWrite.replace || earlierWrite.del
               ? undefined
               : earlierWrite.replace
@@ -726,18 +941,18 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
                     earlierWrite.patch,
                     laterWrite.patch,
                   ),
-          useDeliveryTime: Dynamic =
+          useDeliveryTime: boolean | undefined =
             earlierWrite.replace &&
             pathState.server === undefined &&
             pathState.removedSeen &&
             pathState.deliveredAt !== undefined &&
             earlierWrite.at <= pathState.deliveredAt &&
             pathState.deliveredAt < laterWrite.at,
-          firstWriteTimes: Dynamic = {
+          firstWriteTimes: { sent: number; since: number } = {
             sent: earlierWrite.sent,
             since: earlierWrite.since,
           },
-          mergedWrite: Dynamic = laterWrite.del
+          mergedWrite: AcknowledgedWrite | undefined = laterWrite.del
             ? {
                 patch: {},
                 replace: false,
@@ -758,7 +973,8 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
                     patch: combinedPatch,
                     replace: earlierWrite.replace,
                     del: false,
-                    at: useDeliveryTime ? pathState.deliveredAt : laterWrite.at,
+                    // 断言：useDeliveryTime 为真时 deliveredAt 已确定。
+                    at: useDeliveryTime ? pathState.deliveredAt! : laterWrite.at,
                     ...firstWriteTimes,
                   }
                 : undefined;
@@ -772,11 +988,11 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     releaseDeferredEcho(write.path, write.op);
     scheduleWriteFlush();
   }
-  let ackPruningTimer: Dynamic;
+  let ackPruningTimer: Timer | undefined;
   function acknowledgementDeadline(
-    pathState?: Dynamic,
-    acknowledgedWrite?: Dynamic,
-  ): Dynamic {
+    pathState: LivePathState,
+    acknowledgedWrite: AcknowledgedWrite,
+  ): number | undefined {
     if (pathState.deliveredAt === undefined || pathState.deliveredAt < acknowledgedWrite.sent)
       return;
     if (pathState.server !== undefined || !pathState.removedSeen)
@@ -787,30 +1003,30 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         pathState.inflight.patch !== DELETE_DOCUMENT)
     )
       return;
-    let latestChangeAt: Dynamic = Math.max(pathState.deliveredAt, acknowledgedWrite.at);
-    for (let write of pathState.acked as Dynamic)
+    let latestChangeAt = Math.max(pathState.deliveredAt, acknowledgedWrite.at);
+    for (let write of pathState.acked)
       !write.del &&
         !write.replace &&
         (latestChangeAt = Math.max(latestChangeAt, write.at));
     return latestChangeAt + LIVE_WRITE_ACK_TIMEOUT_MS;
   }
   function pruneAcknowledgedWrites(
-    path?: Dynamic,
-    pathState?: Dynamic,
-    now?: Dynamic,
-  ): Dynamic {
-    let previousAckCount: Dynamic = pathState.acked.length,
-      hasExpired: Dynamic = (write?: Dynamic): Dynamic =>
+    path: string,
+    pathState: LivePathState,
+    now: number,
+  ): boolean {
+    let previousAckCount: number = pathState.acked.length,
+      hasExpired: (write: AcknowledgedWrite) => boolean = (write) =>
         (acknowledgementDeadline(pathState, write) ?? 1 / 0) <= now;
-    for (let write of pathState.acked as Dynamic)
+    for (let write of pathState.acked)
       hasExpired(write) && advanceHeldBase(pathState, write);
     pathState.acked = pathState.acked.filter(
-      (write?: Dynamic): Dynamic => !hasExpired(write),
+      (write) => !hasExpired(write),
     );
     pathState.server === undefined &&
       pathState.removedSeen &&
       pathState.exists &&
-      (!pathState.acked.some((write?: Dynamic): Dynamic => write.replace) ||
+      (!pathState.acked.some((write) => write.replace) ||
         pathState.acked[pathState.acked.length - 1].del) &&
       ((pathState.exists = false),
       discardInvalidPending(path, pathState, true) &&
@@ -826,27 +1042,27 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     );
   }
   function discardInvalidPending(
-    path?: Dynamic,
-    pathState?: Dynamic,
-    discardReplacement?: Dynamic,
-  ): Dynamic {
+    path: string,
+    pathState: LivePathState,
+    discardReplacement?: boolean,
+  ): boolean {
     return pathState.pending === undefined ||
       pathState.pending.patch === DELETE_DOCUMENT ||
       (pathState.pending.replace && !discardReplacement)
       ? false
       : (withdrawPendingWrite(path, pathState), true);
   }
-  function advanceHeldBase(pathState?: Dynamic, acknowledgedWrite?: Dynamic): Dynamic {
+  function advanceHeldBase(pathState: LivePathState, acknowledgedWrite: AcknowledgedWrite) {
     !pathState.held ||
       pathState.heldBase === undefined ||
       acknowledgedWrite.del ||
       (pathState.heldBase =
         applyPendingPatch(pathState.heldBase ?? undefined, acknowledgedWrite) ?? null);
   }
-  function scheduleStuckCheck(path?: Dynamic): Dynamic {
+  function scheduleStuckCheck(path: string) {
     stuckListeners.size !== 0 &&
-      timers.setTimeout((): Dynamic => {
-        let entry: Dynamic = pathStates.get(path);
+      timers.setTimeout(() => {
+        let entry = pathStates.get(path);
         if (
           disposed ||
           liveSyncError !== undefined ||
@@ -857,8 +1073,8 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
           entry.inflight !== undefined
         )
           return;
-        let oldestPendingEchoAt: Dynamic = entry.acked.reduce(
-          (earliest?: Dynamic, write?: Dynamic): Dynamic =>
+        let oldestPendingEchoAt: number | undefined = entry.acked.reduce<number | undefined>(
+          (earliest, write) =>
             earliest === undefined || write.since < earliest
               ? write.since
               : earliest,
@@ -870,8 +1086,8 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
           entry.stuckSaid === oldestPendingEchoAt
         )
           return;
-        let effectiveDocument: Dynamic = effectivePathValue(path),
-          stuckReason: Dynamic =
+        let effectiveDocument: DocumentValue | undefined = effectivePathValue(path),
+          stuckReason: StuckReason | undefined =
             entry.server === undefined
               ? entry.removedSeen && effectiveDocument !== undefined
                 ? "ghost"
@@ -881,28 +1097,28 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
                 : "stale";
         if (stuckReason !== undefined) {
           entry.stuckSaid = oldestPendingEchoAt;
-          for (let listener of [...stuckListeners] as Dynamic)
+          for (let listener of [...stuckListeners])
             listener(stuckReason);
         }
       }, LIVE_STUCK_WRITE_TIMEOUT_MS + LIVE_FRAME_FALLBACK_DELAY_MS);
   }
-  function scheduleAckPruning(): Dynamic {
+  function scheduleAckPruning() {
     if (ackPruningTimer !== undefined) return;
-    let firstDeadline: Dynamic = 1 / 0,
-      scheduledAt: Dynamic = timers.now();
-    for (let pathState of pathStates.values() as Dynamic)
-      for (let write of pathState.acked as Dynamic)
+    let firstDeadline = 1 / 0,
+      scheduledAt: number = timers.now();
+    for (let pathState of pathStates.values())
+      for (let write of pathState.acked)
         firstDeadline = Math.min(
           firstDeadline,
           acknowledgementDeadline(pathState, write) ?? 1 / 0,
         );
     firstDeadline !== 1 / 0 &&
       (ackPruningTimer = timers.setTimeout(
-        (): Dynamic => {
+        () => {
           ackPruningTimer = undefined;
-          let now: Dynamic = timers.now(),
-            documentsChanged: Dynamic = false;
-          for (let [path, pathState] of pathStates as Dynamic)
+          let now: number = timers.now(),
+            documentsChanged = false;
+          for (let [path, pathState] of pathStates)
             pathState.acked.length > 0 &&
               pruneAcknowledgedWrites(path, pathState, now) &&
               (documentsChanged = true);
@@ -912,9 +1128,9 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         Math.max(LIVE_FRAME_FALLBACK_DELAY_MS, firstDeadline - scheduledAt),
       ));
   }
-  function clearRecoveredWriteError(): Dynamic {
+  function clearRecoveredWriteError() {
     [...pathStates.values()].some(
-      (pathState?: Dynamic): Dynamic =>
+      (pathState) =>
         pathState.failures > 0 &&
         (pathState.pending !== undefined || pathState.inflight !== undefined),
     ) ||
@@ -924,9 +1140,9 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       (firstRateLimitAt = undefined));
   }
   function withdrawPendingWrite(
-    path?: Dynamic,
-    pathState?: Dynamic,
-  ): Dynamic {
+    path: string,
+    pathState: LivePathState,
+  ) {
     pathState.pending = undefined;
     pathState.parked = undefined;
     parkedWrites.delete(path);
@@ -935,29 +1151,32 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     parkedWrites.size === 0 && (lastError = undefined);
     clearRecoveredWriteError();
   }
-  function writeFailureBackoff(failures?: Dynamic): Dynamic {
+  function writeFailureBackoff(failures: number): number {
     return Math.min(
       LIVE_MAX_WRITE_RETRY_BACKOFF_MS,
       LIVE_WRITE_RETRY_INITIAL_BACKOFF_MS * 2 ** Math.max(0, failures - 2),
     );
   }
-  function restoreFailedWrite(failedWrite?: Dynamic, pathState?: Dynamic): Dynamic {
-    let pending: Dynamic = pathState.pending;
+  function restoreFailedWrite(failedWrite: LiveWrite, pathState: LivePathState) {
+    let pending: PendingWrite | undefined = pathState.pending;
     if (
       failedWrite.op.replace &&
       failedWrite.op.patch !== DELETE_DOCUMENT &&
       pathState.createBase !== undefined &&
       pathState.server !== undefined
     ) {
-      let replacement: Dynamic =
+      let replacement: DocumentValue =
           pending !== undefined && pending.patch !== DELETE_DOCUMENT
             ? pending.replace
-              ? pending.patch
+              ? // 断言：上面的条件已排除删除标记，待发补丁是文档记录。
+                (pending.patch as DocumentValue)
               : removeNullValues(
-                  deepMerge(failedWrite.op.patch, pending.patch),
+                  // 断言：同上的删除标记排除，在途与待发补丁都是文档记录。
+                  deepMerge(failedWrite.op.patch as DocumentValue, pending.patch as DocumentValue),
                 )
-            : failedWrite.op.patch,
-        rebasedPatch: Dynamic = rebaseReplacementPatch(
+            : // 断言：进入该分支前已排除删除标记。
+              (failedWrite.op.patch as DocumentValue),
+        rebasedPatch: DocumentValue | null = rebaseReplacementPatch(
           pathState.createBase,
           replacement,
           pathState.server,
@@ -985,19 +1204,21 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       else if (failedWrite.op.replace)
         pathState.pending = {
           patch: removeNullValues(
-            deepMerge(failedWrite.op.patch, pending.patch),
+            // 断言：外层分支已排除删除标记，两处补丁都是文档记录。
+            deepMerge(failedWrite.op.patch as DocumentValue, pending.patch as DocumentValue),
           ),
           replace: true,
         };
       else {
-        let server: Dynamic = pathState.server;
-        for (let write of pathState.acked as Dynamic)
+        let server: DocumentValue | undefined = pathState.server;
+        for (let write of pathState.acked)
           server = write.del
             ? undefined
             : applyPendingPatch(server, write);
         pathState.pending = combinePendingPatches(
-          failedWrite.op.patch,
-          pending.patch,
+          // 断言：上面的 else-if 已确认两处补丁都不是删除标记。
+          failedWrite.op.patch as DocumentValue,
+          pending.patch as DocumentValue,
           server,
         );
         pathState.pending === undefined &&
@@ -1007,11 +1228,11 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       ((pathState.due = true),
       pathState.seq === 0 && (pathState.seq = ++writeSequence));
   }
-  function handleWriteFailure(write?: Dynamic, error?: Dynamic): Dynamic {
+  function handleWriteFailure(write: LiveWrite, error: LiveDocumentError): void {
     if (disposed) return;
-    let pathState: Dynamic = ensurePathState(write.path),
-      entry: Dynamic = deferredChanges.get(write.path),
-      canRetry: Dynamic =
+    let pathState: LivePathState = ensurePathState(write.path),
+      entry: LiveDocumentChange | undefined = deferredChanges.get(write.path),
+      canRetry =
         error.code === "unavailable" ||
         error.code === "resource_exhausted";
     entry?.type === "removed"
@@ -1020,7 +1241,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     inFlightWrites.delete(write.path);
     pathState.inflight = undefined;
     pathState.inflightEchoed = undefined;
-    let failedAt: Dynamic = timers.now();
+    let failedAt: number = timers.now();
     if (DATABASE_ACCESS_DENIED_CODES.includes(error.code)) {
       restoreFailedWrite(write, pathState);
       return endLiveSync(error);
@@ -1033,7 +1254,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       restoreFailedWrite(write, pathState);
       if (pathState.pending !== undefined)
         if (pathState.failures === 1) {
-          let [minRetryDelayMs, maxRetryDelayMs]: Dynamic = LIVE_CONFLICT_RETRY_MS;
+          let [minRetryDelayMs, maxRetryDelayMs] = LIVE_CONFLICT_RETRY_MS;
           pathState.notBefore =
             failedAt + minRetryDelayMs + timers.random() * (maxRetryDelayMs - minRetryDelayMs);
         } else {
@@ -1087,14 +1308,14 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     scheduleWriteFlush();
   }
   function parkRejectedWrite(
-    write?: Dynamic,
-    pathState?: Dynamic,
-    error?: Dynamic,
-  ): Dynamic {
+    write: LiveWrite,
+    pathState: LivePathState,
+    error: LiveDocumentError,
+  ) {
     restoreFailedWrite(write, pathState);
     if (pathState.pending === undefined) return;
-    let document: Dynamic = effectivePathValue(write.path),
-      reason: Dynamic =
+    let document: DocumentValue | undefined = effectivePathValue(write.path),
+      reason: string =
         (document !== undefined
           ? codec.refuse?.(
               write.path,
@@ -1111,25 +1332,25 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       path: write.path,
     };
   }
-  function retryParkedWrites(): Dynamic {
-    for (let [path, pathState] of pathStates as Dynamic)
+  function retryParkedWrites() {
+    for (let [path, pathState] of pathStates)
       pathState.parked !== undefined &&
         ((pathState.parked = undefined),
         parkedWrites.delete(path),
         validatePendingWrite(path, pathState),
         pathState.parked === undefined && (pathState.due = true));
   }
-  function flushPendingNow(): Dynamic {
+  function flushPendingNow() {
     needsDecompose && decomposeChanges();
-    let now: Dynamic = timers.now();
-    for (let pathState of pathStates.values() as Dynamic)
+    let now: number = timers.now();
+    for (let pathState of pathStates.values())
       pathState.pending !== undefined &&
         ((pathState.due = true),
         (pathState.notBefore = Math.min(pathState.notBefore, now)));
     writesPausedUntil = 0;
     scheduleWriteFlush();
   }
-  function endLiveSync(error?: Dynamic): Dynamic {
+  function endLiveSync(error: LiveDocumentError): void {
     if (liveSyncError === undefined) {
       unsubscribeCollections();
       clearTimers();
@@ -1143,14 +1364,14 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       }
       liveSyncError = error;
       loadState === "cached" && (cachedReconnectAvailable = true);
-      for (let listener of [...loadListeners] as Dynamic) listener();
+      for (let listener of [...loadListeners]) listener();
       liveOptions.onNotice?.(
         "Live sync ended for this view. Reload the page to continue editing.",
       );
       notifyContent(false);
     }
   }
-  function clearTimers(): Dynamic {
+  function clearTimers() {
     for (let timer of [
       writeFlushTimer,
       initialLoadTimer,
@@ -1160,7 +1381,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       recoveryTimer,
       cachedReconnectAvailabilityTimer,
       cachedReconnectTimer,
-    ] as Dynamic)
+    ])
       timer !== undefined && timers.clearTimeout(timer);
     writeFlushTimer =
       initialLoadTimer =
@@ -1173,31 +1394,33 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         undefined;
     saveReporter.clearTimer();
   }
-  let pendingServerChanges: Dynamic = [],
-    serverFlushScheduled: Dynamic = false,
-    resumeWritesAfterReconnect: Dynamic = false,
-    reconnectTimeoutExtended: Dynamic = false,
-    cachedReconnectTimer: Dynamic,
-    cachedReconnectAttempts: Dynamic = 0,
-    deferredChanges: Dynamic = new Map(),
-    deferredOperations: Dynamic = new Map();
+  let pendingServerChanges: LiveDocumentChange[] = [],
+    serverFlushScheduled = false,
+    resumeWritesAfterReconnect = false,
+    reconnectTimeoutExtended = false,
+    cachedReconnectTimer: Timer | undefined,
+    cachedReconnectAttempts = 0,
+    deferredChanges: Map<string, LiveDocumentChange> = new Map(),
+    deferredOperations: Map<string, PendingWrite> = new Map();
   function deferPendingServerEcho(
-    change?: Dynamic,
-    snapshotInfo?: Dynamic,
-  ): Dynamic {
+    change: LiveDocumentChange,
+    snapshotInfo: LiveSnapshotInfo,
+  ): boolean {
     if (!snapshotInfo.hasPendingWrites || !inFlightWrites.has(change.path))
       return false;
     if (
       change.type === "removed" &&
-      inFlightWrites.get(change.path).verb !== "delete"
+      // 断言：上面已确认该路径有在途写入。
+      inFlightWrites.get(change.path)!.verb !== "delete"
     ) {
       deferredChanges.delete(change.path);
       return false;
     }
     deferredChanges.set(change.path, change);
-    deferredOperations.set(change.path, inFlightWrites.get(change.path).op);
-    let entry: Dynamic = pathStates.get(change.path),
-      inflight: Dynamic = entry?.inflight;
+    // 断言：同上，在途写入存在。
+    deferredOperations.set(change.path, inFlightWrites.get(change.path)!.op);
+    let entry = pathStates.get(change.path),
+      inflight: PendingWrite | undefined = entry?.inflight;
     entry !== undefined &&
       entry.createBase !== undefined &&
       change.type !== "removed" &&
@@ -1208,9 +1431,9 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       (entry.createTheirs = change.data ?? {});
     return true;
   }
-  function releaseDeferredEcho(path?: Dynamic, completedOperation?: Dynamic): Dynamic {
-    let entry: Dynamic = deferredChanges.get(path),
-      deferredOperation: Dynamic = deferredOperations.get(path);
+  function releaseDeferredEcho(path: string, completedOperation: PendingWrite) {
+    let entry: LiveDocumentChange | undefined = deferredChanges.get(path),
+      deferredOperation: PendingWrite | undefined = deferredOperations.get(path);
     deferredChanges.delete(path);
     deferredOperations.delete(path);
     entry !== undefined &&
@@ -1218,9 +1441,9 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         (pendingServerChanges.push(entry), applyServerChanges()));
   }
   function equalPendingOperations(
-    left?: Dynamic,
-    right?: Dynamic,
-  ): Dynamic {
+    left: PendingWrite,
+    right: PendingWrite,
+  ): boolean {
     return left === right
       ? true
       : left.patch === DELETE_DOCUMENT ||
@@ -1230,10 +1453,10 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
           structurallyEqual(left.patch, right.patch);
   }
   function handleCollectionSnapshot(
-    collectionPath?: Dynamic,
-    changes?: Dynamic,
-    snapshotInfo?: Dynamic,
-  ): Dynamic {
+    collectionPath: string,
+    changes: LiveDocumentChange[],
+    snapshotInfo: LiveSnapshotInfo,
+  ) {
     if (disposed || liveSyncError !== undefined) return;
     reconnecting && collectionSubscriptions.length > 0 && !snapshotInfo.fromCache
       ? ((reconnecting = false),
@@ -1248,45 +1471,45 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         !reconnectTimeoutExtended &&
         ((reconnectTimeoutExtended = true),
         scheduleReconnectTimeout(LIVE_EXTENDED_LOAD_TIMEOUT_MS));
-    let applicableChanges: Dynamic = (
+    let applicableChanges: LiveDocumentChange[] = (
       snapshotInfo.fromCache
         ? changes.map(
-            (change?: Dynamic): Dynamic => ({
+            (change) => ({
               ...change,
               cached: true,
             }),
           )
         : changes
     ).filter(
-      (change?: Dynamic): Dynamic => !deferPendingServerEcho(change, snapshotInfo),
+      (change) => !deferPendingServerEcho(change, snapshotInfo),
     );
-    for (let change of changes as Dynamic)
+    for (let change of changes)
       (!snapshotInfo.hasPendingWrites || !inFlightWrites.has(change.path)) &&
         deferredChanges.delete(change.path);
-    for (let change of applicableChanges as Dynamic) pendingServerChanges.push(change);
+    for (let change of applicableChanges) pendingServerChanges.push(change);
     snapshotInfo.fromCache ? (hasCachedSnapshot = true) : loadedCollections.add(collectionPath);
     if (snapshotInfo.fromCache) cachedCollections.add(collectionPath);
     else if (cachedCollections.delete(collectionPath)) {
-      let deliveredAt: Dynamic = timers.now();
-      for (let [path, pathState] of pathStates as Dynamic)
+      let deliveredAt: number = timers.now();
+      for (let [path, pathState] of pathStates)
         dirname(path) === collectionPath &&
           (pathState.deliveredAt = deliveredAt);
     }
     seenCollections.add(collectionPath);
     snapshotInfo.hasPendingWrites ? collectionsWithPendingWrites.add(collectionPath) : collectionsWithPendingWrites.delete(collectionPath);
-    applicableChanges.some((change?: Dynamic): Dynamic => change.type !== "removed") &&
+    applicableChanges.some((change) => change.type !== "removed") &&
       (hasReceivedDocument = true);
     !hasMetadataSnapshot &&
       applicableChanges.some(
-        (change?: Dynamic): Dynamic =>
+        (change) =>
           change.type !== "removed" && change.path === metaPath,
       ) &&
       ((hasMetadataSnapshot = true), scheduleReconnectRecovery());
     (loadState === "loading" || loadState === "failed") &&
       scheduleInitialLoadTimeout();
-    let refreshedPaths: Dynamic = refreshPathsByCollection?.get(collectionPath);
+    let refreshedPaths: Set<string> | undefined = refreshPathsByCollection?.get(collectionPath);
     if (refreshedPaths !== undefined) {
-      for (let change of changes as Dynamic)
+      for (let change of changes)
         change.type === "removed"
           ? refreshedPaths.delete(change.path)
           : refreshedPaths.add(change.path);
@@ -1296,17 +1519,17 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     serverFlushScheduled || ((serverFlushScheduled = true), queueMicrotask(applyServerChanges));
   }
   function resolveNestedServerPatch(
-    previousServerDocument?: Dynamic,
-    nextServerDocument?: Dynamic,
-    patch?: Dynamic,
-    queuedOperations: Dynamic = [],
-  ): Dynamic {
-    let resolvedPatch: Dynamic,
-      remainingFieldCount: Dynamic = 0;
-    for (let key of Object.keys(patch) as Dynamic) {
-      let patchValue: Dynamic = patch[key],
-        previousValue: Dynamic = previousServerDocument[key],
-        nextValue: Dynamic = nextServerDocument[key];
+    previousServerDocument: DocumentValue,
+    nextServerDocument: DocumentValue,
+    patch: DocumentValue,
+    queuedOperations: PatchOperation[] = [],
+  ): DocumentValue | undefined {
+    let resolvedPatch: DocumentValue | undefined,
+      remainingFieldCount = 0;
+    for (let key of Object.keys(patch)) {
+      let patchValue: unknown = patch[key],
+        previousValue: unknown = previousServerDocument[key],
+        nextValue: unknown = nextServerDocument[key];
       if (
         isPlainRecord(patchValue) &&
         isPlainRecord(previousValue) &&
@@ -1327,7 +1550,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         isPlainRecord(previousValue) &&
         isPlainRecord(nextValue)
       ) {
-        let nestedPatch: Dynamic = resolveNestedServerPatch(
+        let nestedPatch: DocumentValue | undefined = resolveNestedServerPatch(
           previousValue,
           nextValue,
           patchValue,
@@ -1348,19 +1571,19 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     return resolvedPatch === undefined ? patch : remainingFieldCount > 0 ? resolvedPatch : undefined;
   }
   function pendingWritesObjectField(
-    operations?: Dynamic,
-    key?: Dynamic,
-  ): Dynamic {
-    let lastWriteReplacesObject: Dynamic = false;
-    for (let operation of operations as Dynamic)
+    operations: PatchOperation[],
+    key: string,
+  ): boolean {
+    let lastWriteReplacesObject = false;
+    for (let operation of operations)
       (operation.replace || Object.hasOwn(operation.patch, key)) &&
         (lastWriteReplacesObject = !isPlainRecord(operation.patch[key]));
     return lastWriteReplacesObject;
   }
-  function pendingFieldPatches(operations?: Dynamic, key?: Dynamic): Dynamic {
-    let fieldOperations: Dynamic = [];
-    for (let operation of operations as Dynamic) {
-      let fieldPatch: Dynamic = operation.patch[key];
+  function pendingFieldPatches(operations: PatchOperation[], key: string): PatchOperation[] {
+    let fieldOperations: PatchOperation[] = [];
+    for (let operation of operations) {
+      let fieldPatch: unknown = operation.patch[key];
       isPlainRecord(fieldPatch)
         ? fieldOperations.push({
             patch: fieldPatch,
@@ -1374,10 +1597,10 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     }
     return fieldOperations;
   }
-  function containsServerPatch(serverDocument?: Dynamic, patch?: Dynamic): Dynamic {
-    for (let key of Object.keys(patch) as Dynamic) {
-      let patchValue: Dynamic = patch[key],
-        serverValue: Dynamic = serverDocument[key];
+  function containsServerPatch(serverDocument: DocumentValue, patch: DocumentValue): boolean {
+    for (let key of Object.keys(patch)) {
+      let patchValue: unknown = patch[key],
+        serverValue: unknown = serverDocument[key];
       if (patchValue === null) {
         if (serverValue != null) return false;
       } else if (
@@ -1390,38 +1613,38 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     }
     return true;
   }
-  function applyServerChanges(): Dynamic {
+  function applyServerChanges(): void {
     serverFlushScheduled = false;
-    let changes: Dynamic = pendingServerChanges;
+    let changes: LiveDocumentChange[] = pendingServerChanges;
     pendingServerChanges = [];
     if (disposed || liveSyncError !== undefined) return;
-    let changedPaths: Dynamic = new Set(),
-      now: Dynamic = timers.now(),
-      discardedLocalEdits: Dynamic = false;
-    for (let change of changes as Dynamic) {
-      let pathState: Dynamic = ensurePathState(change.path);
+    let changedPaths = new Set<string>(),
+      now: number = timers.now(),
+      discardedLocalEdits = false;
+    for (let change of changes) {
+      let pathState: LivePathState = ensurePathState(change.path);
       (!change.cached || change.type === "removed") &&
         (pathState.deliveredAt = now);
       if (change.type === "removed") {
-        let previouslyExisted: Dynamic = pathState.exists;
+        let previouslyExisted: boolean = pathState.exists;
         pathState.server = undefined;
         pathState.removedSeen = true;
         pathState.createBase =
           pathState.createTheirs =
           pathState.heldBase =
             undefined;
-        let lastLocalDeleteIndex: Dynamic = pathState.acked.findIndex(
-          (write?: Dynamic): Dynamic =>
+        let lastLocalDeleteIndex: number = pathState.acked.findIndex(
+          (write) =>
             write.del && now - write.at < LIVE_WRITE_ACK_TIMEOUT_MS,
         );
         if (recreatedPaths.delete(change.path) && lastLocalDeleteIndex < 0)
           for (
-            let index: Dynamic = 0;
+            let index = 0;
             index < pathState.acked.length;
             index++
           )
             pathState.acked[index].del && (lastLocalDeleteIndex = index);
-        let wasLocalDeletion: Dynamic =
+        let wasLocalDeletion =
           lastLocalDeleteIndex >= 0 || pathState.inflight?.patch === DELETE_DOCUMENT;
         pathState.acked = lastLocalDeleteIndex < 0 ? [] : pathState.acked.slice(lastLocalDeleteIndex + 1);
         pathState.exists =
@@ -1444,21 +1667,22 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
           ) &&
           ((discardedLocalEdits = true), (pathState.goneNoticed = true));
       } else {
-        let previousServerDocument: Dynamic = pathState.server;
+        let previousServerDocument: DocumentValue | undefined = pathState.server;
         pathState.server = change.data ?? {};
         pathState.exists = true;
         change.cached || (pathState.reAdd = undefined);
         pathState.removedSeen = false;
         pathState.goneNoticed = undefined;
-        let nextServerDocument: Dynamic = pathState.server,
-          inflight: Dynamic = pathState.inflight,
-          matchesInflightWrite: Dynamic = false;
+        let nextServerDocument: DocumentValue = pathState.server,
+          inflight: PendingWrite | undefined = pathState.inflight,
+          matchesInflightWrite = false;
         inflight !== undefined &&
           inflight.patch !== DELETE_DOCUMENT &&
           pathState.inflightEchoed !== true &&
           ((pathState.inflightEchoed = inflight.replace
             ? structurallyEqual(nextServerDocument, inflight.patch)
-            : containsServerPatch(nextServerDocument, inflight.patch)),
+            // 断言：上面的 && 链已排除删除标记，在途补丁是文档记录。
+            : containsServerPatch(nextServerDocument, inflight.patch as DocumentValue)),
           (matchesInflightWrite = pathState.inflightEchoed === true));
         if (pathState.createBase !== undefined)
           if (pathState.inflightEchoed === true)
@@ -1474,9 +1698,10 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
               ? (pathState.createTheirs = nextServerDocument)
               : (pathState.createBase = undefined);
           else {
-            let rebasedPatch: Dynamic = rebaseReplacementPatch(
+            let rebasedPatch: DocumentValue | null = rebaseReplacementPatch(
               pathState.createBase,
-              pathState.pending.patch,
+              // 断言：进入该分支前已排除删除标记。
+              pathState.pending.patch as DocumentValue,
               nextServerDocument,
             );
             pathState.createBase = undefined;
@@ -1487,12 +1712,13 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
                   replace: false,
                 });
           }
-        let echoedWrites: Dynamic = [],
-          inflightAsAcknowledged: Dynamic =
+        let echoedWrites: AcknowledgedWrite[] = [],
+          inflightAsAcknowledged: AcknowledgedWrite | undefined =
             inflight !== undefined &&
             inflight.patch !== DELETE_DOCUMENT
               ? {
-                  patch: inflight.patch,
+                  // 断言：上面的 && 链已排除删除标记，在途补丁是文档记录。
+                  patch: inflight.patch as DocumentValue,
                   replace: inflight.replace,
                   del: false,
                   at: 0,
@@ -1507,9 +1733,9 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
               : pathState.acked;
           pathState.acked = [];
         } else {
-          let lastMatchingWriteIndex: Dynamic = -1;
+          let lastMatchingWriteIndex = -1;
           pathState.acked.forEach(
-            (write?: Dynamic, index?: Dynamic): Dynamic => {
+            (write, index) => {
               !write.del &&
                 (write.replace
                   ? structurallyEqual(nextServerDocument, write.patch)
@@ -1527,14 +1753,15 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
           pathState.pending.patch !== DELETE_DOCUMENT &&
           !pathState.pending.replace
         ) {
-          let applicableWrites: Dynamic = echoedWrites.filter(
-              (write?: Dynamic): Dynamic =>
+          let applicableWrites: AcknowledgedWrite[] = echoedWrites.filter(
+              (write) =>
                 !write.del && (write !== inflightAsAcknowledged || matchesInflightWrite),
             ),
-            resolvedPatch: Dynamic = resolveNestedServerPatch(
+            resolvedPatch: DocumentValue | undefined = resolveNestedServerPatch(
               previousServerDocument,
               nextServerDocument,
-              pathState.pending.patch,
+              // 断言：上面的条件已排除删除标记。
+              pathState.pending.patch as DocumentValue,
               applicableWrites,
             );
           resolvedPatch !== pathState.pending.patch &&
@@ -1546,7 +1773,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
                   replace: false,
                 }));
         }
-        let held: Dynamic = pathState.held;
+        let held: boolean = pathState.held;
         pathState.held =
           isLoaded() &&
           liveOptions.holdRemote?.(change.path, pathState.server) === true;
@@ -1555,7 +1782,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
           (pathState.heldBase =
             previousServerDocument ?? effectiveDocuments.get(change.path) ?? null);
         if (pathState.held)
-          for (let write of echoedWrites as Dynamic)
+          for (let write of echoedWrites)
             advanceHeldBase(pathState, write);
         else pathState.heldBase = undefined;
       }
@@ -1567,9 +1794,9 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       liveOptions.onNotice?.(
         "An item you were editing was deleted by someone else.",
       );
-    for (let change of changes as Dynamic) {
+    for (let change of changes) {
       if (change.type !== "removed") continue;
-      let entry: Dynamic = pathStates.get(change.path);
+      let entry = pathStates.get(change.path);
       entry &&
         entry.pending === undefined &&
         entry.inflight === undefined &&
@@ -1584,7 +1811,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       loadState === "failed" && setLoadState("loading");
       if (
         collections.every(
-          (collectionPath?: Dynamic): Dynamic => loadedCollections.has(collectionPath),
+          (collectionPath) => loadedCollections.has(collectionPath),
         )
       ) {
         enterLiveMode();
@@ -1592,56 +1819,56 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       }
       if (loadState !== "cached") return;
     }
-    let changedEffectiveDocuments: Dynamic = false;
-    for (let path of changedPaths as Dynamic)
+    let changedEffectiveDocuments = false;
+    for (let path of changedPaths)
       pathStates.get(path)?.held ||
         (updateEffectiveDocument(path) && (changedEffectiveDocuments = true));
     needsDecompose && decomposeChanges();
     changedEffectiveDocuments ? composeDocument(true) : notifySaveState();
     resumeWritesAfterSnapshot();
   }
-  function resumeWritesAfterSnapshot(): Dynamic {
+  function resumeWritesAfterSnapshot() {
     resumeWritesAfterReconnect && ((resumeWritesAfterReconnect = false), scheduleWriteFlush());
   }
-  function refreshEffectiveDocuments(): Dynamic {
-    let documentsChanged: Dynamic = false,
-      paths: Dynamic = new Set([
+  function refreshEffectiveDocuments(): boolean {
+    let documentsChanged = false,
+      paths = new Set([
         ...pathStates.keys(),
         ...effectiveDocuments.keys(),
       ]);
-    for (let path of paths as Dynamic)
+    for (let path of paths)
       pathStates.get(path)?.held ||
         (updateEffectiveDocument(path) && (documentsChanged = true));
     return documentsChanged;
   }
-  function enterCachedMode(): Dynamic {
+  function enterCachedMode() {
     initialLoadTimer !== undefined &&
       (timers.clearTimeout(initialLoadTimer), (initialLoadTimer = undefined));
     needsDecompose && decomposeChanges();
     loadState = "cached";
     hasShownContent = true;
-    cachedReconnectAvailabilityTimer = timers.setTimeout((): Dynamic => {
+    cachedReconnectAvailabilityTimer = timers.setTimeout(() => {
       cachedReconnectAvailabilityTimer = undefined;
       if (!(loadState !== "cached" || disposed)) {
         cachedReconnectAvailable = true;
-        for (let listener of [...loadListeners] as Dynamic) listener();
+        for (let listener of [...loadListeners]) listener();
         scheduleCachedReconnect();
       }
     }, LIVE_EXTENDED_LOAD_TIMEOUT_MS - LIVE_INITIAL_LOAD_TIMEOUT_MS);
     refreshEffectiveDocuments();
     composeDocument(true);
-    for (let listener of [...loadListeners] as Dynamic) listener();
+    for (let listener of [...loadListeners]) listener();
   }
-  function composeCachedSnapshot(): Dynamic {
+  function composeCachedSnapshot(): boolean {
     if (
       !hasCachedSnapshot ||
       !hasMetadataSnapshot ||
-      !collections.every((collectionPath?: Dynamic): Dynamic => seenCollections.has(collectionPath))
+      !collections.every((collectionPath) => seenCollections.has(collectionPath))
     )
       return false;
-    let cachedDocuments: Dynamic = new Map();
-    for (let path of pathStates.keys() as Dynamic) {
-      let document: Dynamic = effectivePathValue(path);
+    let cachedDocuments: Map<string, DocumentValue> = new Map();
+    for (let path of pathStates.keys()) {
+      let document: DocumentValue | undefined = effectivePathValue(path);
       document !== undefined &&
         cachedDocuments.set(path, removeNullValues(document));
     }
@@ -1649,14 +1876,14 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       return codec
         .compose(cachedDocuments, undefined)
         .dangling.every(
-          (path?: Dynamic): Dynamic =>
+          (path) =>
             pathStates.get(path)?.removedSeen === true,
         );
     } catch {
       return false;
     }
   }
-  function enterLiveMode(): Dynamic {
+  function enterLiveMode() {
     initialLoadTimer !== undefined &&
       (timers.clearTimeout(initialLoadTimer), (initialLoadTimer = undefined));
     needsDecompose && decomposeChanges();
@@ -1671,22 +1898,22 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     hasMetadataSnapshot || schedulePeriodicRefresh();
     refreshEffectiveDocuments();
     composeDocument(true);
-    for (let listener of [...loadListeners] as Dynamic) listener();
+    for (let listener of [...loadListeners]) listener();
   }
-  let resubscribeTimer: Dynamic,
-    resubscribeAttempts: Dynamic = 0;
-  function clearReconnectTimer(): Dynamic {
+  let resubscribeTimer: Timer | undefined,
+    resubscribeAttempts = 0;
+  function clearReconnectTimer() {
     reconnectTimer !== undefined && timers.clearTimeout(reconnectTimer);
     reconnectTimer = undefined;
   }
-  function reconnectDelay(): Dynamic {
-    let backoffMs: Dynamic =
+  function reconnectDelay(): number {
+    let backoffMs =
         LIVE_RECONNECT_BACKOFF_MS[
           Math.min(reconnectAttempts, LIVE_RECONNECT_BACKOFF_MS.length - 1)
         ],
-      isPageHidden: Dynamic =
+      isPageHidden =
         typeof document !== "undefined" &&
-        (document as Dynamic).visibilityState === "hidden";
+        (document).visibilityState === "hidden";
     return !hasReceivedDocument &&
       !isPageHidden &&
       firstLiveAt !== undefined &&
@@ -1694,16 +1921,16 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       ? Math.min(backoffMs, LIVE_RECENT_RECONNECT_DELAY_MS)
       : backoffMs;
   }
-  function schedulePeriodicRefresh(delayMs: Dynamic = reconnectDelay()): Dynamic {
+  function schedulePeriodicRefresh(delayMs: number = reconnectDelay()) {
     clearReconnectTimer();
     !(!shouldKeepRecovering() || disposed || liveSyncError !== undefined) &&
       (hasMetadataSnapshot || (recoveryWaitingForMetadata = true),
-      (reconnectTimer = timers.setTimeout((): Dynamic => {
+      (reconnectTimer = timers.setTimeout(() => {
         reconnectTimer = undefined;
         if (!shouldKeepRecovering() || disposed || liveSyncError !== undefined) return;
-        let isPageHidden: Dynamic =
+        let isPageHidden =
           typeof document !== "undefined" &&
-          (document as Dynamic).visibilityState === "hidden";
+          (document).visibilityState === "hidden";
         loadState === "live" &&
           !reconnecting &&
           !isPageHidden &&
@@ -1713,11 +1940,11 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         schedulePeriodicRefresh();
       }, delayMs)));
   }
-  function scheduleReconnectRecovery(): Dynamic {
+  function scheduleReconnectRecovery() {
     recoveryWaitingForMetadata &&
       ((recoveryWaitingForMetadata = false),
       clearReconnectTimer(),
-      (recoveryTimer = timers.setTimeout((): Dynamic => {
+      (recoveryTimer = timers.setTimeout(() => {
         recoveryTimer = undefined;
         !disposed &&
           liveSyncError === undefined &&
@@ -1728,31 +1955,32 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         hasUnresolvedDocuments && schedulePeriodicRefresh();
       }, 250)));
   }
-  function subscribeCollections(): Dynamic {
+  function subscribeCollections() {
     unsubscribeCollections();
     loadedCollections.clear();
     seenCollections.clear();
     collectionsWithPendingWrites.clear();
-    let generation: Dynamic = subscriptionGeneration;
+    let generation: number = subscriptionGeneration;
     collectionSubscriptions = collections.map(
-      (collectionPath?: Dynamic): Dynamic =>
+      (collectionPath): (() => void) =>
         database.subscribe(
           collectionPath,
-          (changes?: Dynamic, snapshotInfo?: Dynamic): Dynamic => {
+          (changes, snapshotInfo) => {
             generation === subscriptionGeneration &&
               handleCollectionSnapshot(collectionPath, changes, snapshotInfo);
           },
-          (error?: Dynamic): Dynamic => {
-            generation === subscriptionGeneration && handleStoreError(error);
+          (error) => {
+            // 断言：订阅错误由数据库适配层归一化为 { code, message }。
+            generation === subscriptionGeneration && handleStoreError(error as LiveDocumentError);
           },
         ),
     );
     loadState === "loading" && scheduleInitialLoadTimeout();
   }
-  function scheduleInitialLoadTimeout(): Dynamic {
+  function scheduleInitialLoadTimeout() {
     initialLoadTimer !== undefined && timers.clearTimeout(initialLoadTimer);
     initialLoadTimer = timers.setTimeout(
-      (): Dynamic => {
+      (): void => {
         initialLoadTimer = undefined;
         if (loadState === "loading") {
           if (composeCachedSnapshot()) return enterCachedMode();
@@ -1772,14 +2000,14 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         : LIVE_INITIAL_LOAD_TIMEOUT_MS,
     );
   }
-  function unsubscribeCollections(): Dynamic {
+  function unsubscribeCollections() {
     subscriptionGeneration += 1;
-    for (let unsubscribe of collectionSubscriptions as Dynamic) unsubscribe();
+    for (let unsubscribe of collectionSubscriptions) unsubscribe();
     collectionSubscriptions = [];
     resubscribeTimer !== undefined &&
       (timers.clearTimeout(resubscribeTimer), (resubscribeTimer = undefined));
   }
-  function handleStoreError(error?: Dynamic): Dynamic {
+  function handleStoreError(error: LiveDocumentError): void {
     if (!disposed) {
       if (DATABASE_ACCESS_DENIED_CODES.includes(error.code))
         return endLiveSync(error);
@@ -1798,7 +2026,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         reconnecting = true;
         resubscribeAttempts += 1;
         resubscribeTimer = timers.setTimeout(
-          (): Dynamic => {
+          () => {
             resubscribeTimer = undefined;
             !(disposed || liveSyncError !== undefined || !reconnecting) &&
               restartSubscriptions();
@@ -1812,15 +2040,15 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       }
     }
   }
-  function refreshCollectionSnapshots(): Dynamic {
+  function refreshCollectionSnapshots() {
     refreshPathsByCollection = new Map(
-      collections.map((collectionPath?: Dynamic): Dynamic => [collectionPath, new Set()]),
+      collections.map((collectionPath): [string, Set<string>] => [collectionPath, new Set<string>()]),
     );
     subscribeCollections();
   }
-  function restartSubscriptions(): Dynamic {
+  function restartSubscriptions() {
     refreshPathsByCollection = new Map(
-      collections.map((collectionPath?: Dynamic): Dynamic => [collectionPath, new Set()]),
+      collections.map((collectionPath): [string, Set<string>] => [collectionPath, new Set<string>()]),
     );
     subscribeCollections();
     reconnectTimeoutExtended = false;
@@ -1828,9 +2056,9 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     notifySaveState();
     scheduleWriteFlush();
   }
-  function scheduleReconnectTimeout(timeoutMs?: Dynamic): Dynamic {
+  function scheduleReconnectTimeout(timeoutMs: number) {
     resubscribeTimer !== undefined && timers.clearTimeout(resubscribeTimer);
-    resubscribeTimer = timers.setTimeout((): Dynamic => {
+    resubscribeTimer = timers.setTimeout(() => {
       resubscribeTimer = undefined;
       !(!reconnecting || disposed || liveSyncError !== undefined) &&
         ((reconnecting = false),
@@ -1841,31 +2069,32 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     }, timeoutMs);
   }
   function reconcileRemovedDocuments(
-    collectionPath?: Dynamic,
-    refreshedPaths?: Dynamic,
-  ): Dynamic {
-    refreshPathsByCollection.delete(collectionPath);
-    let now: Dynamic = timers.now();
-    for (let [path, pathState] of pathStates as Dynamic) {
+    collectionPath: string,
+    refreshedPaths: Set<string>,
+  ) {
+    // 断言：刷新路径表由 refreshCollectionSnapshots 在调用前建立。
+    refreshPathsByCollection!.delete(collectionPath);
+    let now: number = timers.now();
+    for (let [path, pathState] of pathStates) {
       if (
         dirname(path) !== collectionPath ||
         pathState.server === undefined ||
         refreshedPaths.has(path)
       )
         continue;
-      let lastDeleteIndex: Dynamic = -1;
-      for (let index: Dynamic = 0; index < pathState.acked.length; index++)
+      let lastDeleteIndex = -1;
+      for (let index = 0; index < pathState.acked.length; index++)
         pathState.acked[index].del && (lastDeleteIndex = index);
-      let willWriteAgain: Dynamic =
+      let willWriteAgain =
           (pathState.inflight !== undefined &&
             pathState.inflight.patch !== DELETE_DOCUMENT) ||
           (pathState.pending !== undefined &&
             pathState.pending.patch !== DELETE_DOCUMENT &&
             pathState.parked === undefined),
-        hasRecentReplacement: Dynamic =
+        hasRecentReplacement: boolean =
           (lastDeleteIndex >= 0 && willWriteAgain) ||
           pathState.acked.some(
-            (write?: Dynamic, index?: Dynamic): Dynamic =>
+            (write, index) =>
               index > lastDeleteIndex &&
               (write.replace || lastDeleteIndex >= 0) &&
               now - write.at < LIVE_WRITE_ACK_TIMEOUT_MS,
@@ -1873,7 +2102,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       hasRecentReplacement && lastDeleteIndex >= 0 && recreatedPaths.add(path);
       !(pathState.inflight !== undefined || (hasRecentReplacement && lastDeleteIndex < 0)) &&
         (pendingServerChanges.some(
-          (change?: Dynamic): Dynamic =>
+          (change) =>
             change.type === "removed" && change.path === path,
         ) ||
           pendingServerChanges.push({
@@ -1881,9 +2110,10 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
             path: path,
           }));
     }
-    refreshPathsByCollection.size === 0 && (refreshPathsByCollection = undefined);
+    // 断言：同上，刷新路径表在调用前已建立。
+    refreshPathsByCollection!.size === 0 && (refreshPathsByCollection = undefined);
   }
-  function retryLiveSync(): Dynamic {
+  function retryLiveSync() {
     disposed ||
       liveSyncError !== undefined ||
       (loadState === "failed"
@@ -1899,13 +2129,13 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
             refreshCollectionSnapshots(),
             scheduleCachedReconnect()));
   }
-  function scheduleCachedReconnect(): Dynamic {
+  function scheduleCachedReconnect() {
     cachedReconnectTimer !== undefined && timers.clearTimeout(cachedReconnectTimer);
-    let delayMs: Dynamic =
+    let delayMs =
       LIVE_RECONNECT_BACKOFF_MS[
         Math.min(cachedReconnectAttempts, LIVE_RECONNECT_BACKOFF_MS.length - 1)
       ];
-    cachedReconnectTimer = timers.setTimeout((): Dynamic => {
+    cachedReconnectTimer = timers.setTimeout(() => {
       cachedReconnectTimer = undefined;
       !(loadState !== "cached" || disposed || liveSyncError !== undefined || reconnecting) &&
         ((cachedReconnectAttempts += 1),
@@ -1913,8 +2143,8 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         scheduleCachedReconnect());
     }, delayMs);
   }
-  function releaseHeldDocument(path?: Dynamic): Dynamic {
-    let entry: Dynamic = pathStates.get(path);
+  function releaseHeldDocument(path: string) {
+    let entry = pathStates.get(path);
     entry === undefined ||
       !entry.held ||
       ((entry.held = false),
@@ -1922,41 +2152,41 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       updateEffectiveDocument(path),
       composeDocument(true));
   }
-  let onVisibilityChange: Dynamic = (): Dynamic => {
+  let onVisibilityChange: () => void = () => {
       if (
         typeof document !== "undefined" &&
-        (document as Dynamic).visibilityState === "visible"
+        (document).visibilityState === "visible"
       ) {
         reconnectTimer !== undefined && schedulePeriodicRefresh(LIVE_RECONNECT_BACKOFF_MS[0]);
         return;
       }
       flushPendingNow();
     },
-    onPageHide: Dynamic = (): Dynamic => flushPendingNow(),
-    onBeforeUnload: Dynamic = (event?: Dynamic): Dynamic => {
+    onPageHide: () => void = (): void => flushPendingNow(),
+    onBeforeUnload: (event: BeforeUnloadEvent) => void = (event) => {
       (pendingWriteCount() === 0 && inFlightWrites.size === 0) ||
         (event.preventDefault(), (event.returnValue = ""));
     },
-    canListenToVisibility: Dynamic =
+    canListenToVisibility =
       typeof document !== "undefined" &&
-      typeof (document as Dynamic).addEventListener == "function";
+      typeof (document).addEventListener == "function";
   typeof addEventListener == "function" &&
     (canListenToVisibility &&
-      (document as Dynamic).addEventListener("visibilitychange", onVisibilityChange),
+      (document).addEventListener("visibilitychange", onVisibilityChange),
     addEventListener("pagehide", onPageHide),
     canWrite && addEventListener("beforeunload", onBeforeUnload));
-  let unregisterFlusher: Dynamic = canWrite
+  let unregisterFlusher: (() => void) | undefined = canWrite
     ? registerLiveDocumentFlusher({
-        dirty: (): Dynamic =>
+        dirty: () =>
           pendingWriteCount() > 0 || inFlightWrites.size > 0,
         flushNow: flushPendingNow,
       })
     : undefined;
-  function removeLifecycleListeners(): Dynamic {
+  function removeLifecycleListeners() {
     unregisterFlusher?.();
     typeof removeEventListener == "function" &&
       (canListenToVisibility &&
-        (document as Dynamic).removeEventListener(
+        (document).removeEventListener(
           "visibilitychange",
           onVisibilityChange,
         ),
@@ -1964,28 +2194,28 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       removeEventListener("beforeunload", onBeforeUnload));
   }
   subscribeCollections();
-  let commentsPathPrefix: Dynamic = CommentsValue + "/";
-  function unsavedCommentPaths(): Dynamic {
-    let paths: Dynamic = [];
-    for (let [path, pathState] of pathStates as Dynamic)
+  let commentsPathPrefix = CommentsValue + "/";
+  function unsavedCommentPaths(): string[] {
+    let paths: string[] = [];
+    for (let [path, pathState] of pathStates)
       path.startsWith(commentsPathPrefix) &&
         (pathState.pending !== undefined || pathState.inflight !== undefined) &&
         paths.push(path);
     return paths;
   }
   return {
-    saveMode: (): Dynamic => "auto",
-    state: (): Dynamic => state,
-    content: (): Dynamic => state.content,
-    title: (): Dynamic => state.title,
-    comments: (): Dynamic => state.comments,
-    dirty: (): Dynamic => pendingWriteCount() > 0 || inFlightWrites.size > 0,
-    readOnly: (): Dynamic => !canWrite || liveSyncError !== undefined,
+    saveMode: () => "auto",
+    state: (): DocumentState => state,
+    content: (): unknown => state.content,
+    title: (): string => state.title,
+    comments: (): DocumentComment[] => state.comments,
+    dirty: () => pendingWriteCount() > 0 || inFlightWrites.size > 0,
+    readOnly: () => !canWrite || liveSyncError !== undefined,
     saveState: getSaveState,
-    commentSync(): Dynamic {
-      let pendingPaths: Dynamic = unsavedCommentPaths(),
-        rejectedPath: Dynamic = [...parkedWrites.keys()].find(
-          (path?: Dynamic): Dynamic => path.startsWith(commentsPathPrefix),
+    commentSync(): CommentSyncState {
+      let pendingPaths: string[] = unsavedCommentPaths(),
+        rejectedPath: string | undefined = [...parkedWrites.keys()].find(
+          (path): boolean => path.startsWith(commentsPathPrefix),
         );
       return rejectedPath !== undefined
         ? {
@@ -2003,18 +2233,18 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
               pending: 0,
             };
     },
-    pendingCommentIds(): Dynamic {
+    pendingCommentIds() {
       return new Set(
         unsavedCommentPaths().map(
-          (path?: Dynamic): Dynamic => path.slice(commentsPathPrefix.length),
+          (path): string => path.slice(commentsPathPrefix.length),
         ),
       );
     },
-    retryCommentPublish(): Dynamic {
+    retryCommentPublish() {
       retryParkedWrites();
       flushPendingNow();
     },
-    setContent(content: Dynamic): Dynamic {
+    setContent(content: unknown) {
       content !== state.content &&
         (changeDocument({
           ...state,
@@ -2022,8 +2252,8 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         }),
         recordEdit());
     },
-    updateContent(update: Dynamic, updateOptions: Dynamic): Dynamic {
-      let content: Dynamic = update(state.content);
+    updateContent(update: (content: unknown) => unknown, updateOptions?: { auto?: boolean }) {
+      let content: unknown = update(state.content);
       content !== state.content &&
         (changeDocument({
           ...state,
@@ -2031,8 +2261,8 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         }),
         updateOptions?.auto !== true && recordEdit());
     },
-    setTitle(newTitle: Dynamic): Dynamic {
-      let title: Dynamic = normalizeNewDocumentTitle(newTitle);
+    setTitle(newTitle: string) {
+      let title: string = normalizeNewDocumentTitle(newTitle);
       title.length === 0 ||
         title === state.title ||
         (changeDocument({
@@ -2041,9 +2271,9 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         }),
         recordEdit());
     },
-    addComment(commentDraft: Dynamic): Dynamic {
+    addComment(commentDraft: DocumentCommentDraft): DocumentComment | undefined {
       if (state.comments.length >= maxDocumentComments) return;
-      let comment: Dynamic = parseDocumentComments([
+      let comment: DocumentComment | undefined = parseDocumentComments([
         {
           ...commentDraft,
           id: crypto.randomUUID().slice(0, 8),
@@ -2054,28 +2284,28 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
         changeDocument({
           ...state,
           comments: [...state.comments, comment].sort(
-            (left?: Dynamic, right?: Dynamic): Dynamic =>
+            (left, right) =>
               left.at - right.at,
           ),
         });
         return comment;
       }
     },
-    removeComment(commentId: Dynamic): Dynamic {
+    removeComment(commentId: string) {
       state.comments.some(
-        (comment?: Dynamic): Dynamic => comment.id === commentId,
+        (comment) => comment.id === commentId,
       ) &&
         changeDocument({
           ...state,
           comments: state.comments.filter(
-            (comment?: Dynamic): Dynamic => comment.id !== commentId,
+            (comment) => comment.id !== commentId,
           ),
         });
     },
-    documentBytes(): Dynamic {
+    documentBytes() {
       return effective.totalBytes();
     },
-    async save(): Promise<Dynamic> {
+    async save(): Promise<void> {
       (loadState === "failed" ||
         reconnecting ||
         (loadState === "cached" && cachedReconnectAvailable)) &&
@@ -2083,38 +2313,38 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       retryParkedWrites();
       flushPendingNow();
     },
-    stashOffer: (): Dynamic => {},
-    restoreStash: (): Dynamic => {},
-    discardStash: (): Dynamic => {},
-    restoreCount: (): Dynamic => 0,
-    subscribe(listener: Dynamic): Dynamic {
+    stashOffer: () => {},
+    restoreStash: () => {},
+    discardStash: () => {},
+    restoreCount: () => 0,
+    subscribe(listener: ContentListener): () => boolean {
       contentListeners.add(listener);
-      return (): Dynamic => contentListeners.delete(listener);
+      return (): boolean => contentListeners.delete(listener);
     },
-    subscribeSave(listener: Dynamic): Dynamic {
+    subscribeSave(listener: (state: LiveSaveState) => void) {
       return saveReporter.subscribe(listener);
     },
-    subscribeStuck(listener: Dynamic): Dynamic {
+    subscribeStuck(listener: (reason: StuckReason) => void): () => boolean {
       stuckListeners.add(listener);
-      return (): Dynamic => stuckListeners.delete(listener);
+      return (): boolean => stuckListeners.delete(listener);
     },
-    loadState: (): Dynamic => loadState,
-    shown: (): Dynamic => isLoaded(),
-    cachedSettled: (): Dynamic => cachedReconnectAvailable,
-    subscribeLoad(listener: Dynamic): Dynamic {
+    loadState: (): LiveLoadState => loadState,
+    shown: (): boolean => isLoaded(),
+    cachedSettled: (): boolean => cachedReconnectAvailable,
+    subscribeLoad(listener: () => void): () => boolean {
       loadListeners.add(listener);
-      return (): Dynamic => loadListeners.delete(listener);
+      return (): boolean => loadListeners.delete(listener);
     },
     flushNow: flushPendingNow,
     retryLoad: retryLiveSync,
-    storeUntouched: (): Dynamic =>
+    storeUntouched: () =>
       loadState === "live" &&
       !hasReceivedDocument &&
       !hasSyncedWrite &&
       inFlightWrites.size === 0 &&
       pendingWriteCount() === 0,
     releaseHold: releaseHeldDocument,
-    syncDetail: (): Dynamic => ({
+    syncDetail: (): SyncDetail => ({
       pending: pendingWriteCount(),
       inflight: inFlightWrites.keys().next().value ?? null,
       flights: inFlightWrites.size,
@@ -2129,7 +2359,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
           }
         : {}),
     }),
-    dispose(): Dynamic {
+    dispose() {
       disposed = true;
       unsubscribeCollections();
       clearTimers();
@@ -2166,30 +2396,3 @@ export {
   pluralizeSyncCount,
   registerLiveDocumentFlusher,
 };
-export function installPlatformLiveDocument(): () => void {
-  return () => {
-    liveDocumentFlushers = new Set();
-    LIVE_WRITE_DEBOUNCE_MS = 350;
-    LIVE_WRITE_MAX_WAIT_MS = 1500;
-    LIVE_INITIAL_LOAD_TIMEOUT_MS = 1e4;
-    LIVE_RECONNECT_BACKOFF_MS = [2e3, 4e3, 8e3, 15e3, 3e4, 6e4];
-    LIVE_RECENT_RECONNECT_DELAY_MS = 5e3;
-    LIVE_RECENT_RECONNECT_WINDOW_MS = 3e5;
-    LIVE_MAX_RECOVERY_RETRIES = 3;
-    LIVE_WRITE_ACK_TIMEOUT_MS = 5e3;
-    LIVE_STUCK_WRITE_TIMEOUT_MS = 6e4;
-    LIVE_MAX_PATCH_PROPERTY_COUNT = 64;
-    LIVE_CONFLICT_RETRY_MS = [300, 800];
-    LIVE_WRITE_RETRY_INITIAL_BACKOFF_MS = 2e3;
-    LIVE_MAX_WRITE_RETRY_BACKOFF_MS = 3e4;
-    LIVE_RETRY_INITIAL_BACKOFF_MS = 1e3;
-    LIVE_RETRY_MAX_BACKOFF_MS = 8e3;
-    LIVE_ERROR_SURFACE_DELAY_MS = 3e4;
-    LIVE_FRAME_FALLBACK_DELAY_MS = 16;
-    LIVE_MAX_ACKNOWLEDGED_WRITES = 8;
-    LIVE_EXTENDED_LOAD_TIMEOUT_MS = 35e3;
-    LIVE_MAX_INFLIGHT_WRITES = 4;
-    LIVE_SYNC_EXPLANATION =
-      "Edits sync as you go; if two people change the same thing, the last change wins.";
-  };
-}

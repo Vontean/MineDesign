@@ -1,49 +1,74 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { ArtboardFrame } from "../canvas/artboard-frame";
 import { markCaptureFramesReady } from "../canvas/frame-readiness";
 import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { EditorChromeRoot } from "../editor/chrome/root";
 import { EditorToastProvider } from "../editor/chrome/toast";
-import { toModuleNamespace } from "../module-helpers";
+import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
 import { isLoadingArtboardHtml } from "../platform/design-document-adapter";
 import { artboardRadiusCss, canvasMetadataFile, designPageContents, designPageId, isArtboardFile, parseCanvasMetadata, primaryDesignFile } from "../platform/file-content";
+import type { Artboard } from "../contracts/canvas";
+import type { ApplicationBootDocument } from "../contracts/application-boot";
+import type { RuntimeAssets } from "../preview/runtime-loading";
 
-var ReactCover: Dynamic;
-var MAX_COVER_ARTBOARDS: Dynamic;
-var COVER_VIEWPORT_PADDING: Dynamic;
-var COVER_ASPECT_LIMITS: Dynamic;
-var coverJsxRuntime: Dynamic;
-var ignoreCoverCallback: Dynamic;
-var COVER_PAINT_TIMEOUT_MS: Dynamic;
+/** 封面显示的画板尺寸与缩放。 */
+interface CoverBounds {
+  left: number;
+  top: number;
+  w: number;
+  h: number;
+  scale: number;
+}
+/** 封面选中的画板与是否为快照封面。 */
+interface CoverSelection {
+  boards: Artboard[];
+  snapshot: boolean;
+}
+/** 封面读取的作品内容。 */
+interface CoverContent {
+  files: Record<string, string>;
+}
+/** 封面画板组件：完整画板道具的子集即可渲染。 */
+type CoverBoardComponent = {
+  bivarianceHack(props: Partial<import("react").ComponentProps<typeof ArtboardFrame>>): React.ReactNode;
+}["bivarianceHack"];
+
+var ReactCover: ModuleNamespace<typeof import("react")>;
+const MAX_COVER_ARTBOARDS: number = 24;
+const COVER_VIEWPORT_PADDING: number = 24;
+const COVER_ASPECT_LIMITS: { narrow: number; wide: number } = {
+  narrow: 1.5,
+  wide: 2.5,
+};
+var coverJsxRuntime: ModuleNamespace<typeof import("react/jsx-runtime")>;
+const ignoreCoverCallback: () => void = (): void => {};
+const COVER_PAINT_TIMEOUT_MS: number = 6e3;
 function computeCoverBounds(
-  boards?: Dynamic,
-  viewportWidth?: Dynamic,
-  viewportHeight?: Dynamic,
-): Dynamic {
-  let left: Dynamic = Math.min(
-      ...boards.map((board?: Dynamic): Dynamic => board.x),
+  boards: readonly Artboard[],
+  viewportWidth: number,
+  viewportHeight: number,
+): CoverBounds {
+  let left: number = Math.min(
+      ...boards.map((board: Artboard): number => board.x),
     ),
-    top: Dynamic = Math.min(
-      ...boards.map((board?: Dynamic): Dynamic => board.y),
+    top: number = Math.min(
+      ...boards.map((board: Artboard): number => board.y),
     ),
-    width: Dynamic =
+    width: number =
       Math.max(
-        ...boards.map((board?: Dynamic): Dynamic => board.x + board.w),
+        ...boards.map((board: Artboard): number => board.x + board.w),
       ) - left,
-    height: Dynamic =
+    height: number =
       Math.max(
-        ...boards.map((board?: Dynamic): Dynamic => board.y + board.h),
+        ...boards.map((board: Artboard): number => board.y + board.h),
       ) - top,
-    availableWidth: Dynamic = Math.min(
+    availableWidth: number = Math.min(
       viewportWidth - 2 * COVER_VIEWPORT_PADDING,
       viewportHeight * COVER_ASPECT_LIMITS.narrow,
     ),
-    availableHeight: Dynamic = Math.min(
+    availableHeight: number = Math.min(
       viewportHeight - 2 * COVER_VIEWPORT_PADDING,
       viewportWidth / COVER_ASPECT_LIMITS.wide,
     );
@@ -58,61 +83,61 @@ function computeCoverBounds(
         : 0,
   };
 }
-function selectCoverArtboard(content?: Dynamic): Dynamic {
-  let manifest: Dynamic = parseCanvasMetadata(
+function selectCoverArtboard(content: CoverContent): Artboard | undefined {
+  let manifest = parseCanvasMetadata(
       content.files[canvasMetadataFile] ?? null,
       content.files,
     ),
-    hasContent: Dynamic = (board?: Dynamic): Dynamic =>
+    hasContent = (board: Artboard): boolean =>
       !isLoadingArtboardHtml(content.files[board.file] ?? ""),
-    coverBoard: Dynamic = manifest.artboards.find(
-      (board?: Dynamic): Dynamic => board.file === manifest.cover,
+    coverBoard: Artboard | undefined = manifest.artboards.find(
+      (board: Artboard): boolean => board.file === manifest.cover,
     );
   return coverBoard !== undefined && hasContent(coverBoard)
     ? coverBoard
     : (manifest.artboards.find(
-        (board?: Dynamic): Dynamic => !board.frameless && hasContent(board),
+        (board: Artboard): boolean => !board.frameless && hasContent(board),
       ) ?? manifest.artboards.find(hasContent));
 }
-function selectCoverSnapshotBoards(content?: Dynamic): Dynamic {
-  let manifest: Dynamic = parseCanvasMetadata(
+function selectCoverSnapshotBoards(content: CoverContent): Artboard[] | undefined {
+  let manifest = parseCanvasMetadata(
     content.files[canvasMetadataFile] ?? null,
     content.files,
   );
   if (manifest.cover !== undefined) return;
-  let isSnapshotBoard: Dynamic = (board?: Dynamic): Dynamic =>
+  let isSnapshotBoard = (board: Artboard): boolean =>
       !board.frameless &&
       !isLoadingArtboardHtml(content.files[board.file] ?? ""),
-    firstBoard: Dynamic = manifest.artboards.find(isSnapshotBoard);
+    firstBoard: Artboard | undefined = manifest.artboards.find(isSnapshotBoard);
   if (firstBoard === undefined) return;
-  let boardsForPage: Dynamic = (pageId: string): Dynamic =>
+  let boardsForPage = (pageId: string): Artboard[] =>
       designPageContents(manifest, pageId)
         .artboards.filter(isSnapshotBoard)
         .slice(0, MAX_COVER_ARTBOARDS),
-    launchFile: Dynamic =
+    launchFile: string | null =
       manifest.launch?.view === "focused"
         ? manifest.launch.file
         : primaryDesignFile(content),
-    launchBoard: Dynamic = manifest.artboards.find(
-      (board?: Dynamic): Dynamic => board.file === launchFile,
+    launchBoard: Artboard | undefined = manifest.artboards.find(
+      (board: Artboard): boolean => board.file === launchFile,
     ),
-    launchPage: Dynamic =
+    launchPage: string | undefined =
       manifest.launch?.view === "canvas" && manifest.launch.page !== undefined
         ? manifest.launch.page
         : launchBoard !== undefined
           ? designPageId(launchBoard, manifest.pages)
           : undefined,
-    pageBoards: Dynamic =
+    pageBoards: Artboard[] =
       launchPage !== undefined ? boardsForPage(launchPage) : [];
   return pageBoards.length > 0
     ? pageBoards
     : boardsForPage(designPageId(firstBoard, manifest.pages));
 }
 function selectDesignCover(
-  content?: Dynamic,
-  allowSnapshot: Dynamic = true,
-): Dynamic {
-  let snapshotBoards: Dynamic = allowSnapshot
+  content: CoverContent,
+  allowSnapshot: boolean = true,
+): CoverSelection | undefined {
+  let snapshotBoards: Artboard[] | undefined = allowSnapshot
     ? selectCoverSnapshotBoards(content)
     : undefined;
   if (snapshotBoards !== undefined)
@@ -120,7 +145,7 @@ function selectDesignCover(
       boards: snapshotBoards,
       snapshot: true,
     };
-  let coverBoard: Dynamic = selectCoverArtboard(content);
+  let coverBoard: Artboard | undefined = selectCoverArtboard(content);
   return coverBoard !== undefined
     ? {
         boards: [coverBoard],
@@ -133,63 +158,68 @@ function DesignCover({
   assets: assets,
   maySnapshot = true,
   Board = ArtboardFrame,
-}: Dynamic): Dynamic {
+}: {
+  doc: ApplicationBootDocument;
+  assets: RuntimeAssets;
+  maySnapshot?: boolean;
+  Board?: CoverBoardComponent;
+}): React.ReactNode {
   useUiLocale();
-  let exitGuardRef: Dynamic = (0, ReactCover.useRef)(null),
-    textEditOpenRef: Dynamic = (0, ReactCover.useRef)(null),
-    settleSessionRef: Dynamic = (0, ReactCover.useRef)(null),
-    actionsRef: Dynamic = (0, ReactCover.useRef)(null),
-    content: Dynamic = (0, ReactCover.useSyncExternalStore)(
+  let exitGuardRef = (0, ReactCover.useRef)(null),
+    textEditOpenRef = (0, ReactCover.useRef)(null),
+    settleSessionRef = (0, ReactCover.useRef)(null),
+    actionsRef = (0, ReactCover.useRef)(null),
+    content: CoverContent = (0, ReactCover.useSyncExternalStore)(
       (0, ReactCover.useCallback)(
-        (onChange?: Dynamic): Dynamic => doc.subscribe((): Dynamic => onChange()),
+        (onChange: () => void): (() => void) => doc.subscribe((): void => onChange()),
         [doc],
       ),
-      (): Dynamic => doc.content(),
+      (): CoverContent => doc.content(),
     ),
-    isLoaded: Dynamic = (0, ReactCover.useSyncExternalStore)(
+    isLoaded: boolean = (0, ReactCover.useSyncExternalStore)(
       (0, ReactCover.useCallback)(
-        (onChange?: Dynamic): Dynamic =>
+        (onChange: () => void): (() => void) =>
           "subscribeLoad" in doc
             ? doc.subscribeLoad(onChange)
-            : (): Dynamic => {},
+            : (): void => {},
         [doc],
       ),
-      (): Dynamic => !("loadState" in doc) || doc.loadState() === "live",
+      (): boolean => !("loadState" in doc) || doc.loadState() === "live",
     );
-  (0, ReactCover.useEffect)((): Dynamic => {
-    let value: Dynamic = doc.title();
+  (0, ReactCover.useEffect)((): void => {
+    let value: string = doc.title();
     value !== "" &&
-      value !== (document as Dynamic).title &&
-      ((document as Dynamic).title = value);
+      value !== document.title &&
+      (document.title = value);
   }, [doc, content]);
-  let coverRef: Dynamic = (0, ReactCover.useRef)(undefined);
+  let coverRef: { current: CoverSelection | undefined } = (0, ReactCover.useRef)(undefined);
   isLoaded &&
     coverRef.current === undefined &&
     (coverRef.current = selectDesignCover(content, maySnapshot));
-  let hasCover: Dynamic = coverRef.current !== undefined,
-    boards: Dynamic = coverRef.current?.boards ?? [],
-    isSnapshot: Dynamic = coverRef.current?.snapshot ?? false,
-    hasArtboards: Dynamic = Object.keys(content.files).some(
+  let hasCover: boolean = coverRef.current !== undefined,
+    boards: Artboard[] = coverRef.current?.boards ?? [],
+    isSnapshot: boolean = coverRef.current?.snapshot ?? false,
+    hasArtboards: boolean = Object.keys(content.files).some(
       isArtboardFile,
     ),
-    [paintStates, setPaintStates]: Dynamic = (0, ReactCover.useState)(
-      (): Dynamic => new Map(),
+    [paintStates, setPaintStates] = (0, ReactCover.useState)(
+      (): Map<string, "painted" | "failed"> => new Map(),
     ),
-    onBoardPainted: Dynamic = (0, ReactCover.useCallback)(
-      (file: string): Dynamic =>
+    onBoardPainted = (0, ReactCover.useCallback)(
+      (file: string): void =>
         setPaintStates(
-          (previousStates?: Dynamic): Dynamic =>
+          (previousStates: Map<string, "painted" | "failed">): Map<string, "painted" | "failed"> =>
             previousStates.get(file) === "painted"
               ? previousStates
               : new Map(previousStates).set(file, "painted"),
         ),
       [],
     ),
-    onBoardBlocked: Dynamic = (0, ReactCover.useCallback)(
-      (file?: string, isBlocked?: Dynamic): Dynamic => {
+    onBoardBlocked = (0, ReactCover.useCallback)(
+      (file: string, isBlocked?: boolean): void => {
         isBlocked &&
           setPaintStates(
-            (previousStates?: Dynamic): Dynamic =>
+            (previousStates: Map<string, "painted" | "failed">): Map<string, "painted" | "failed"> =>
               previousStates.get(file) === "failed"
                 ? previousStates
                 : new Map(previousStates).set(file, "failed"),
@@ -197,28 +227,28 @@ function DesignCover({
       },
       [],
     ),
-    hasPaintedBoard: Dynamic = [...paintStates.values()].includes("painted"),
-    [paintTimeoutElapsed, setPaintTimeoutElapsed]: Dynamic = (0,
+    hasPaintedBoard: boolean = [...paintStates.values()].includes("painted"),
+    [paintTimeoutElapsed, setPaintTimeoutElapsed] = (0,
     ReactCover.useState)(false);
-  (0, ReactCover.useEffect)((): Dynamic => {
+  (0, ReactCover.useEffect)((): (() => void) | undefined => {
     if (!hasCover) return;
-    let value: Dynamic = setTimeout(
-      (): Dynamic => setPaintTimeoutElapsed(true),
+    let value = setTimeout(
+      (): void => setPaintTimeoutElapsed(true),
       COVER_PAINT_TIMEOUT_MS,
     );
-    return (): Dynamic => clearTimeout(value);
+    return (): void => clearTimeout(value);
   }, [hasCover]);
-  let thumbnailReady: Dynamic = hasCover
+  let thumbnailReady: boolean = hasCover
     ? paintStates.size >= boards.length ||
       (paintTimeoutElapsed && hasPaintedBoard)
     : isLoaded && !hasArtboards;
-  (0, ReactCover.useEffect)((): Dynamic => {
+  (0, ReactCover.useEffect)((): void => {
     thumbnailReady &&
       requestAnimationFrame(
-        (): Dynamic => markCaptureFramesReady(),
+        (): void => markCaptureFramesReady(),
       );
   }, [thumbnailReady]);
-  let renderBoard: Dynamic = (board?: Dynamic): Dynamic =>
+  let renderBoard = (board: Artboard): React.ReactNode =>
       (() => {
         const _Component = Board;
         const _props = {
@@ -245,14 +275,14 @@ function DesignCover({
         const _key = board.file;
         return <_Component key={_key} {..._props} />;
       })(),
-    firstBoard: Dynamic = boards[0];
+    firstBoard: Artboard | undefined = boards[0];
   return (
     <EditorChromeRoot>
       <EditorToastProvider>
         {isSnapshot ? (<CanvasSnapshotCover
             boards={boards}
             veiled={!hasPaintedBoard}
-            empty={(board?: Dynamic): Dynamic =>
+            empty={(board: Artboard): boolean =>
               paintStates.get(board.file) !== "painted"
             }
           >
@@ -273,14 +303,19 @@ function SingleArtboardCover({
   h: height,
   veiled: veiled,
   children: children,
-}: Dynamic): Dynamic {
+}: {
+  w?: number;
+  h?: number;
+  veiled: boolean;
+  children: React.ReactNode;
+}): React.ReactNode {
   useUiLocale();
-  let containerRef: Dynamic = (0, ReactCover.useRef)(null),
-    [scale, setScale]: Dynamic = (0, ReactCover.useState)(1);
-  (0, ReactCover.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = containerRef.current;
+  let containerRef: { current: HTMLDivElement | null } = (0, ReactCover.useRef)(null),
+    [scale, setScale] = (0, ReactCover.useState)(1);
+  (0, ReactCover.useLayoutEffect)((): (() => void) | undefined => {
+    let current = containerRef.current;
     if (!current || width === undefined || height === undefined) return;
-    let callback: Dynamic = (): Dynamic =>
+    let callback = (): void =>
       setScale(
         Math.max(
           current.clientWidth / width,
@@ -288,9 +323,9 @@ function SingleArtboardCover({
         ) || 1,
       );
     callback();
-    let observer: Dynamic = new ResizeObserver(callback);
+    let observer = new ResizeObserver(callback);
     observer.observe(current);
-    return (): Dynamic => observer.disconnect();
+    return (): void => observer.disconnect();
   }, [width, height]);
   return (
     <div
@@ -331,25 +366,30 @@ function CanvasSnapshotCover({
   veiled: veiled,
   empty: isEmptyBoard,
   children: renderBoard,
-}: Dynamic): Dynamic {
+}: {
+  boards: Artboard[];
+  veiled: boolean;
+  empty: (board: Artboard) => boolean;
+  children: (board: Artboard) => React.ReactNode;
+}): React.ReactNode {
   useUiLocale();
-  let containerRef: Dynamic = (0, ReactCover.useRef)(null),
-    [viewport, setViewport]: Dynamic = (0, ReactCover.useState)({
+  let containerRef: { current: HTMLDivElement | null } = (0, ReactCover.useRef)(null),
+    [viewport, setViewport] = (0, ReactCover.useState)({
       w: 0,
       h: 0,
     });
-  (0, ReactCover.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = containerRef.current;
+  (0, ReactCover.useLayoutEffect)((): (() => void) | undefined => {
+    let current = containerRef.current;
     if (!current) return;
-    let callback: Dynamic = (): Dynamic =>
+    let callback = (): void =>
       setViewport({
         w: current.clientWidth,
         h: current.clientHeight,
       });
     callback();
-    let observer: Dynamic = new ResizeObserver(callback);
+    let observer = new ResizeObserver(callback);
     observer.observe(current);
-    return (): Dynamic => observer.disconnect();
+    return (): void => observer.disconnect();
   }, []);
   let {
       left: left,
@@ -357,8 +397,8 @@ function CanvasSnapshotCover({
       w: width,
       h: height,
       scale: scale,
-    }: Dynamic = computeCoverBounds(boards, viewport.w, viewport.h),
-    borderShadow: Dynamic =
+    } = computeCoverBounds(boards, viewport.w, viewport.h),
+    borderShadow: string =
       "0 0 0 " + String(scale > 0 ? 1 / scale : 0) + "px var(--cds-border)";
   return (
     <div
@@ -385,7 +425,7 @@ function CanvasSnapshotCover({
           }}
         >
           {boards.map(
-            (board?: Dynamic): Dynamic =>
+            (board: Artboard): React.ReactNode =>
               (() => {
                 const BoardElement = "div";
                 const boardProps = {
@@ -440,20 +480,13 @@ export {
   selectDesignCover,
   SingleArtboardCover,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react、load_react_jsx_runtime 取得 React 运行时命名空间，须在启动注入 React 后执行）
 export function installApplicationDesignCover(): () => void {
   return () => {
     ReactCover = toModuleNamespace(load_react(), 1);
-    MAX_COVER_ARTBOARDS = 24;
-    COVER_VIEWPORT_PADDING = 24;
-    COVER_ASPECT_LIMITS = {
-      narrow: 1.5,
-      wide: 2.5,
-    };
     coverJsxRuntime = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
-    ignoreCoverCallback = (): Dynamic => {};
-    COVER_PAINT_TIMEOUT_MS = 6e3;
   };
 }

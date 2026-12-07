@@ -34,7 +34,7 @@ import {
   restoreCanvasPageSpec,
   retargetCanvasPageHistory,
 } from "../page-operations";
-import { isTextEditHistoryKind, updateTextEditHistoryCounts } from "../working-state";
+import { isTextEditHistoryKind, updateTextEditHistoryCounts, type TextEditHistoryCounts } from "../working-state";
 import { emptyCanvasSelectionFiles } from "./shared";
 
 type Ref<T> = { current: T };
@@ -108,7 +108,8 @@ export function recordCanvasHistoryStep(
     return;
   }
   host.invalidateRedo();
-  if (host.textEdit.current !== null) updateTextEditHistoryCounts(host.textEdit.current, "clear-redo");
+  // 断言依据：文字编辑引用里存的就是带计数的编辑记录。
+  if (host.textEdit.current !== null) updateTextEditHistoryCounts(host.textEdit.current as TextEditHistoryCounts, "clear-redo");
   const sessionDepths: HistoryDepth[] = host.manifest.artboards
     .filter((artboard) => !excludedFiles.has(artboard.file))
     .map((artboard) => [artboard.file, stacks.localDepths.get(artboard.file) ?? 0]);

@@ -1,16 +1,23 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
+import type { AnnotationCrop } from "../../contracts/canvas";
+import type { Rectangle } from "../../contracts/geometry";
+import type {
+  CropDrag,
+  CropDragHandlers,
+  CropGesture,
+  MediaCropEditorProps,
+  WebKitGestureEvent,
+} from "../../contracts/media-crop-editor";
 import { ComponentsSelectionRingPointPointStrokeGripHitConfig } from "@minedesign/cds/components/selection-ring";
 import { announce } from "../accessibility/announcer";
 import { cropIntoFrame, imageCropRect, resizeImageCropCorner, resizeImageCropFrame, sameImageCrop, translateImageCrop, zoomImageCrop } from "./crop-geometry";
 import { PropertiesSidesArrowLeftArrowRightArrowUpConfig, PropertiesSidesConstant as wheelZoomSensitivity, dimmedMediaOpacity, keyboardZoomFactor, PropertiesSidesNESConfig, PropertiesSidesNESValues, PropertiesSidesNSEConfig, PropertiesSidesNwNeSeConfig, PropertiesSidesNwNeSeValues, reactPropertiesSides, RESIZE_EDGE_MIN_LENGTH_PX, RESIZE_HANDLE_HIT_SIZE_PX, RESIZE_HANDLE_LENGTH_PX, RESIZE_HANDLE_THICKNESS_PX } from "../properties/sides";
 
-function blurBeforeCrop(): Dynamic {
-  let activeElement: Dynamic = (document as Dynamic).activeElement;
+function blurBeforeCrop() {
+  let activeElement = (document).activeElement;
   !(activeElement instanceof HTMLElement) ||
     activeElement.closest("[data-media-crop-keep]") ||
     ((activeElement.isContentEditable ||
@@ -35,9 +42,9 @@ function MediaCropEditor({
   minFrame = 0,
   snapFrame: snapFrame,
   onSideStart: onSideStart,
-}: Dynamic): Dynamic {
+}: MediaCropEditorProps) {
   useUiLocale();
-  let latestPropsRef: Dynamic = (0, reactPropertiesSides.useRef)({
+  let latestPropsRef = (0, reactPropertiesSides.useRef)({
     frame: frame,
     natural: natural,
     crop: crop,
@@ -61,21 +68,21 @@ function MediaCropEditor({
     onGesture: onGesture,
     onFrame: onFrame,
   };
-  let containerRef: Dynamic = (0, reactPropertiesSides.useRef)(null),
-    gestureRef: Dynamic = (0, reactPropertiesSides.useRef)(null),
-    frameOriginRef: Dynamic = (0, reactPropertiesSides.useRef)({
+  let containerRef: { current: HTMLDivElement | null } = (0, reactPropertiesSides.useRef)(null),
+    gestureRef: { current: CropGesture | null } = (0, reactPropertiesSides.useRef)(null),
+    frameOriginRef = (0, reactPropertiesSides.useRef)({
       x: 0,
       y: 0,
     }),
-    externalDragActiveRef: Dynamic = (0, reactPropertiesSides.useRef)(false),
-    [isDragging, setIsDragging]: Dynamic = (0, reactPropertiesSides.useState)(
+    externalDragActiveRef = (0, reactPropertiesSides.useRef)(false),
+    [isDragging, setIsDragging] = (0, reactPropertiesSides.useState)(
       false,
     ),
-    [isShowingImageBounds, setIsShowingImageBounds]: Dynamic = (0, reactPropertiesSides.useState)(
+    [isShowingImageBounds, setIsShowingImageBounds] = (0, reactPropertiesSides.useState)(
       false,
     ),
-    applyCrop: Dynamic = (nextCrop?: Dynamic, nextFrame?: Dynamic): Dynamic => {
-      let current: Dynamic = latestPropsRef.current;
+    applyCrop = (nextCrop?: AnnotationCrop, nextFrame?: Rectangle): void => {
+      let current = latestPropsRef.current;
       nextFrame && current.onFrame
         ? ((frameOriginRef.current = {
             x: nextFrame.x,
@@ -88,8 +95,8 @@ function MediaCropEditor({
         : sameImageCrop(nextCrop, current.crop) ||
           current.onLive(nextCrop);
     },
-    endGesture: Dynamic = (shouldRevert?: Dynamic): Dynamic => {
-      let current: Dynamic = gestureRef.current;
+    endGesture = (shouldRevert?: boolean): void => {
+      let current = gestureRef.current;
       current &&
         ((gestureRef.current = null),
         current.el.hasPointerCapture(current.pid) &&
@@ -107,8 +114,8 @@ function MediaCropEditor({
         setIsDragging(false),
         latestPropsRef.current.onGesture?.(false));
     };
-  (0, reactPropertiesSides.useEffect)((): Dynamic => {
-    let current: Dynamic = latestPropsRef.current;
+  (0, reactPropertiesSides.useEffect)(() => {
+    let current = latestPropsRef.current;
     announce(
       "Cropping. Press Enter when done. " +
         (current.onFrame ? uiMessage("inspector.cropEditor.dragAnEdgeToCrop") : "") +
@@ -117,9 +124,9 @@ function MediaCropEditor({
           ? " Plus and minus zoom it."
           : ""),
     );
-    let handleKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
-        let latest: Dynamic = latestPropsRef.current,
-          target: Dynamic = event.target;
+    let handleKeyDown = (event: KeyboardEvent): void => {
+        let latest = latestPropsRef.current,
+          target = event.target;
         if (
           externalDragActiveRef.current ||
           (target instanceof HTMLElement &&
@@ -130,11 +137,11 @@ function MediaCropEditor({
             target.closest('button, a[href], [role="button"]'))
         )
           return;
-        let isUndoRedoKey: Dynamic =
+        let isUndoRedoKey =
             (event.metaKey || event.ctrlKey) &&
             (event.key.toLowerCase() === "z" ||
               event.key.toLowerCase() === "y"),
-          zoomFactor: Dynamic =
+          zoomFactor =
             !event.metaKey && !event.ctrlKey && !event.altKey
               ? event.key === "+" || event.key === "="
                 ? keyboardZoomFactor
@@ -142,7 +149,7 @@ function MediaCropEditor({
                   ? 1 / keyboardZoomFactor
                   : 0
               : 0,
-          arrowDirection: Dynamic =
+          arrowDirection =
             !event.metaKey && !event.ctrlKey && !event.altKey
               ? PropertiesSidesArrowLeftArrowRightArrowUpConfig[
                   event.key
@@ -172,7 +179,7 @@ function MediaCropEditor({
         if (gestureRef.current)
           return event.key === "Escape" ? endGesture(true) : undefined;
         if (arrowDirection) {
-          let step: Dynamic = (event.shiftKey ? 10 : 1) / latest.scale;
+          let step = (event.shiftKey ? 10 : 1) / latest.scale;
           applyCrop(
             translateImageCrop(
               latest.frame,
@@ -200,8 +207,8 @@ function MediaCropEditor({
                 latest.onDone(false)
               : latest.onDone(true);
       },
-      handlePointerDown: Dynamic = (event?: Dynamic): Dynamic => {
-        let targetElement: Dynamic =
+      handlePointerDown = (event: PointerEvent): void => {
+        let targetElement =
           event.target instanceof Element ? event.target : null;
         externalDragActiveRef.current ||
           (event.button === 0 &&
@@ -209,28 +216,28 @@ function MediaCropEditor({
             !targetElement?.closest("[data-media-crop-keep]") &&
             latestPropsRef.current.onDone(true));
       },
-      zoomAtPoint: Dynamic = (
-        clientX?: Dynamic,
-        clientY?: Dynamic,
-        factor?: Dynamic,
-      ): Dynamic => {
-        let latest: Dynamic = latestPropsRef.current,
-          container: Dynamic = containerRef.current;
+      zoomAtPoint = (
+        clientX: number,
+        clientY: number,
+        factor: number,
+      ): void => {
+        let latest = latestPropsRef.current,
+          container = containerRef.current;
         if (!container || gestureRef.current || externalDragActiveRef.current) return;
-        let bounds: Dynamic = container.getBoundingClientRect(),
-          [offsetX, offsetY]: Dynamic = [
+        let bounds = container.getBoundingClientRect(),
+          [offsetX, offsetY] = [
             (clientX - (bounds.left + bounds.width / 2)) / latest.scale,
             (clientY - (bounds.top + bounds.height / 2)) / latest.scale,
           ],
-          [cosRotation, sinRotation]: Dynamic = [
+          [cosRotation, sinRotation] = [
             Math.cos(-latest.rotation),
             Math.sin(-latest.rotation),
           ],
-          origin: Dynamic = {
+          origin = {
             x: latest.frame.w / 2 + offsetX * cosRotation - offsetY * sinRotation,
             y: latest.frame.h / 2 + offsetX * sinRotation + offsetY * cosRotation,
           },
-          nextCrop: Dynamic = zoomImageCrop(
+          nextCrop = zoomImageCrop(
             latest.frame,
             latest.natural,
             latest.crop,
@@ -240,12 +247,12 @@ function MediaCropEditor({
         sameImageCrop(nextCrop, latest.crop) ||
           latest.onLive(nextCrop);
       },
-      [pinchScale, pinchStartedAt]: Dynamic = [0, 0],
-      cancelEvent: Dynamic = (event?: Dynamic): Dynamic => (
+      [pinchScale, pinchStartedAt] = [0, 0],
+      cancelEvent = (event: Event): void => (
         event.preventDefault(),
         event.stopPropagation()
       ),
-      handleWheel: Dynamic = (event?: Dynamic): Dynamic => {
+      handleWheel = (event: WheelEvent): void => {
         !(event.ctrlKey || event.metaKey) ||
           latestPropsRef.current.zoomDisabledReason !== undefined ||
           (cancelEvent(event),
@@ -257,16 +264,16 @@ function MediaCropEditor({
               Math.exp(-event.deltaY * wheelZoomSensitivity),
             ));
       },
-      hasZoomDisabledReason: Dynamic = (): Dynamic =>
+      hasZoomDisabledReason = () =>
         latestPropsRef.current.zoomDisabledReason !== undefined,
-      handleGestureStart: Dynamic = (event?: Dynamic): Dynamic => {
+      handleGestureStart = (event: Event): void => {
         hasZoomDisabledReason() ||
           (cancelEvent(event), ([pinchScale, pinchStartedAt] = [1, Date.now()]));
       },
-      handleGestureChange: Dynamic = (event?: Dynamic): Dynamic => {
+      handleGestureChange = (event: WebKitGestureEvent): void => {
         if (hasZoomDisabledReason()) return;
         cancelEvent(event);
-        let gestureEvent: Dynamic = event;
+        let gestureEvent = event;
         pinchScale === 0 ||
           !(typeof gestureEvent.scale == "number" && gestureEvent.scale > 0) ||
           (zoomAtPoint(
@@ -276,21 +283,21 @@ function MediaCropEditor({
           ),
           ([pinchScale, pinchStartedAt] = [gestureEvent.scale, Date.now()]));
       },
-      handleGestureEnd: Dynamic = (event?: Dynamic): Dynamic => {
+      handleGestureEnd = (event: Event): void => {
         hasZoomDisabledReason() || (cancelEvent(event), (pinchScale = 0));
       },
-      containerElement: Dynamic = containerRef.current;
-    (window as Dynamic).addEventListener("keydown", handleKeyDown, true);
-    (window as Dynamic).addEventListener("pointerdown", handlePointerDown, true);
+      containerElement = containerRef.current;
+    (window).addEventListener("keydown", handleKeyDown, true);
+    (window).addEventListener("pointerdown", handlePointerDown, true);
     containerElement?.addEventListener("wheel", handleWheel, {
       passive: false,
     });
     containerElement?.addEventListener("gesturestart", handleGestureStart);
     containerElement?.addEventListener("gesturechange", handleGestureChange);
     containerElement?.addEventListener("gestureend", handleGestureEnd);
-    return (): Dynamic => {
-      (window as Dynamic).removeEventListener("keydown", handleKeyDown, true);
-      (window as Dynamic).removeEventListener("pointerdown", handlePointerDown, true);
+    return () => {
+      (window).removeEventListener("keydown", handleKeyDown, true);
+      (window).removeEventListener("pointerdown", handlePointerDown, true);
       containerElement?.removeEventListener("wheel", handleWheel);
       containerElement?.removeEventListener("gesturestart", handleGestureStart);
       containerElement?.removeEventListener("gesturechange", handleGestureChange);
@@ -298,7 +305,7 @@ function MediaCropEditor({
       endGesture(false);
     };
   }, []);
-  let startGesture: Dynamic = (event?: Dynamic, drag?: Dynamic): Dynamic => {
+  let startGesture = (event: React.PointerEvent<Element>, drag: CropDrag): void => {
       if (!(event.button !== 0 || gestureRef.current)) {
         event.preventDefault();
         event.stopPropagation();
@@ -324,23 +331,23 @@ function MediaCropEditor({
         onGesture?.(true);
       }
     },
-    moveGesture: Dynamic = (event?: Dynamic): Dynamic => {
-      let current: Dynamic = gestureRef.current;
+    moveGesture = (event: React.PointerEvent<Element>): void => {
+      let current = gestureRef.current;
       if (!current || event.pointerId !== current.pid) return;
-      let [deltaX, deltaY]: Dynamic = [
+      let [deltaX, deltaY] = [
           (event.clientX - current.sx) / scale,
           (event.clientY - current.sy) / scale,
         ],
-        [cosRotation, sinRotation]: Dynamic = [
+        [cosRotation, sinRotation] = [
           Math.cos(-rotation),
           Math.sin(-rotation),
         ],
-        [rotatedDeltaX, rotatedDeltaY]: Dynamic = [
+        [rotatedDeltaX, rotatedDeltaY] = [
           deltaX * cosRotation - deltaY * sinRotation,
           deltaX * sinRotation + deltaY * cosRotation,
         ];
       if (current.drag.of === "side") {
-        let resized: Dynamic = resizeImageCropFrame(
+        let resized = resizeImageCropFrame(
             current.frame,
             natural,
             current.start,
@@ -349,14 +356,14 @@ function MediaCropEditor({
             rotatedDeltaY,
             Math.max(RESIZE_HANDLE_HIT_SIZE_PX / scale, minFrame),
           ),
-          rawFrame: Dynamic = {
+          rawFrame: Rectangle = {
             x: current.base.x + resized.frame.x,
             y: current.base.y + resized.frame.y,
             w: resized.frame.w,
             h: resized.frame.h,
           },
-          finalFrame: Dynamic = snapFrame ? snapFrame(rawFrame) : rawFrame,
-          finalCrop: Dynamic = snapFrame
+          finalFrame: Rectangle = snapFrame ? snapFrame(rawFrame) : rawFrame,
+          finalCrop: AnnotationCrop = snapFrame
             ? cropIntoFrame(
                 current.frame,
                 natural,
@@ -392,16 +399,16 @@ function MediaCropEditor({
               ),
         );
     },
-    createDragHandlers: Dynamic = (drag?: Dynamic, onStart?: Dynamic): Dynamic => ({
-      onPointerDown: (event?: Dynamic): Dynamic => {
+    createDragHandlers = (drag: CropDrag, onStart?: () => void): CropDragHandlers => ({
+      onPointerDown: (event: React.PointerEvent<Element>): void => {
         event.button === 0 && (onStart?.(), startGesture(event, drag));
       },
       onPointerMove: moveGesture,
-      onPointerUp: (event?: Dynamic): Dynamic =>
+      onPointerUp: (event: React.PointerEvent<Element>) =>
         gestureRef.current?.pid === event.pointerId && endGesture(false),
-      onPointerCancel: (event?: Dynamic): Dynamic =>
+      onPointerCancel: (event: React.PointerEvent<Element>) =>
         gestureRef.current?.pid === event.pointerId && endGesture(true),
-      onLostPointerCapture: (event?: Dynamic): Dynamic => {
+      onLostPointerCapture: (event: React.PointerEvent<Element>): void => {
         if (gestureRef.current?.pid === event.pointerId) {
           if (event.buttons === 0) return endGesture(false);
           try {
@@ -412,102 +419,102 @@ function MediaCropEditor({
         }
       },
     }),
-    createSideHandlers: Dynamic = (side?: Dynamic): Dynamic => {
-      let baseHandlers: Dynamic = createDragHandlers(
+    createSideHandlers = (side: string): CropDragHandlers => {
+      let baseHandlers = createDragHandlers(
         {
           of: "side",
           side: side,
         },
-        (): Dynamic => setIsShowingImageBounds(false),
+        () => setIsShowingImageBounds(false),
       );
       return {
         ...baseHandlers,
-        onPointerDown: (downEvent?: Dynamic): Dynamic => {
+        onPointerDown: (downEvent: React.PointerEvent<Element>): void => {
           if (downEvent.button !== 0 || !onSideStart?.(side, downEvent))
             return baseHandlers.onPointerDown(downEvent);
           setIsShowingImageBounds(false);
           externalDragActiveRef.current = true;
-          let pointerId: Dynamic = downEvent.pointerId,
-            endExternalDrag: Dynamic = (): Dynamic => {
+          let pointerId = downEvent.pointerId,
+            endExternalDrag = (): void => {
               externalDragActiveRef.current = false;
-              (window as Dynamic).removeEventListener(
+              (window).removeEventListener(
                 "pointerup",
                 handleExternalPointerEnd,
                 true,
               );
-              (window as Dynamic).removeEventListener(
+              (window).removeEventListener(
                 "pointercancel",
                 handleExternalPointerEnd,
                 true,
               );
-              (window as Dynamic).removeEventListener("blur", endExternalDrag);
+              (window).removeEventListener("blur", endExternalDrag);
             },
-            handleExternalPointerEnd: Dynamic = (event?: Dynamic): Dynamic => {
+            handleExternalPointerEnd = (event: PointerEvent): void => {
               event.pointerId === pointerId && endExternalDrag();
             };
-          (window as Dynamic).addEventListener("pointerup", handleExternalPointerEnd, true);
-          (window as Dynamic).addEventListener(
+          (window).addEventListener("pointerup", handleExternalPointerEnd, true);
+          (window).addEventListener(
             "pointercancel",
             handleExternalPointerEnd,
             true,
           );
-          (window as Dynamic).addEventListener("blur", endExternalDrag);
+          (window).addEventListener("blur", endExternalDrag);
         },
       };
     },
-    createDisabledHandlers: Dynamic = (message?: Dynamic): Dynamic => ({
-      onPointerDown: (event?: Dynamic): Dynamic => (
+    createDisabledHandlers = (message: string): Partial<CropDragHandlers> => ({
+      onPointerDown: (event: React.PointerEvent<Element>): void => (
         event.preventDefault(),
         event.stopPropagation(),
         announce(message)
       ),
     }),
-    imageRect: Dynamic = imageCropRect(frame, natural, crop),
-    isCoarsePointer: Dynamic =
+    imageRect = imageCropRect(frame, natural, crop),
+    isCoarsePointer =
       typeof matchMedia == "function" &&
       matchMedia("(pointer: coarse)").matches,
-    cornerHitSize: Dynamic =
+    cornerHitSize =
       (isCoarsePointer
         ? ComponentsSelectionRingPointPointStrokeGripHitConfig
             .gripHitTouch
         : ComponentsSelectionRingPointPointStrokeGripHitConfig.grip +
           4) / scale,
-    cornerDotSize: Dynamic =
+    cornerDotSize =
       ComponentsSelectionRingPointPointStrokeGripHitConfig.grip /
       scale,
-    sideHitSize: Dynamic =
+    sideHitSize =
       (isCoarsePointer
         ? ComponentsSelectionRingPointPointStrokeGripHitConfig
             .gripHitTouch
         : 20) / scale,
-    isZoomLocked: Dynamic = zoomDisabledReason !== undefined,
-    canResizeFrame: Dynamic = onFrame !== undefined,
-    [handleLength, handleThickness]: Dynamic = [
+    isZoomLocked = zoomDisabledReason !== undefined,
+    canResizeFrame = onFrame !== undefined,
+    [handleLength, handleThickness] = [
       RESIZE_HANDLE_LENGTH_PX / scale,
       RESIZE_HANDLE_THICKNESS_PX / scale,
     ],
-    handleStyle: Dynamic = {
+    handleStyle: React.CSSProperties = {
       position: "absolute",
       background: "var(--t-app-accent)",
       boxShadow: "0 0 0 " + String(1 / scale) + "px #fff",
       borderRadius: handleThickness / 2,
     },
-    accentHandleStyle: Dynamic = {
+    accentHandleStyle: React.CSSProperties = {
       ...handleStyle,
       boxShadow: undefined,
     },
-    whiteHandleStyle: Dynamic = {
+    whiteHandleStyle: React.CSSProperties = {
       ...handleStyle,
       background: "#fff",
     },
-    [clipLeft, clipTop, clipRight, clipBottom]: Dynamic = [
+    [clipLeft, clipTop, clipRight, clipBottom] = [
       -imageRect.x,
       -imageRect.y,
       -imageRect.x + frame.w,
       -imageRect.y + frame.h,
-    ].map((coordinate?: Dynamic): Dynamic => String(coordinate) + "px"),
-    clipPath: Dynamic = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${clipLeft} ${clipTop}, ${clipLeft} ${clipBottom}, ${clipRight} ${clipBottom}, ${clipRight} ${clipTop}, ${clipLeft} ${clipTop})`,
-    mediaStyle: Dynamic = {
+    ].map((coordinate: number): string => String(coordinate) + "px"),
+    clipPath: string = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${clipLeft} ${clipTop}, ${clipLeft} ${clipBottom}, ${clipRight} ${clipBottom}, ${clipRight} ${clipTop}, ${clipLeft} ${clipTop})`,
+    mediaStyle: React.CSSProperties = {
       position: "absolute",
       inset: 0,
       width: "100%",
@@ -517,7 +524,7 @@ function MediaCropEditor({
       userSelect: "none",
       clipPath: clipPath,
     },
-    panStyle: Dynamic = {
+    panStyle: React.CSSProperties = {
       position: "absolute",
       cursor: isDragging ? "grabbing" : "grab",
       touchAction: "none",
@@ -547,7 +554,7 @@ function MediaCropEditor({
           {
             of: "media",
           },
-          (): Dynamic => setIsShowingImageBounds(true),
+          () => setIsShowingImageBounds(true),
         )}
       >
         {src !== null && (video ? (<video
@@ -568,7 +575,7 @@ function MediaCropEditor({
             {
               of: "media",
             },
-            (): Dynamic => setIsShowingImageBounds(false),
+            () => setIsShowingImageBounds(false),
           )}
         />)}
       <div
@@ -596,16 +603,16 @@ function MediaCropEditor({
             outlineColor: "var(--t-app-accent)",
           }}
         />)}
-      {canResizeFrame && (PropertiesSidesNESValues.map((side?: Dynamic): Dynamic => {
-          let disabledReason: Dynamic = frameHandleOff?.[side],
-            isCorner: Dynamic = side.length === 2;
+      {canResizeFrame && (PropertiesSidesNESValues.map((side: string) => {
+          let disabledReason = frameHandleOff?.[side],
+            isCorner = side.length === 2;
           if (
             !isCorner &&
             (side === "n" || side === "s" ? frame.w : frame.h) * scale <
               RESIZE_EDGE_MIN_LENGTH_PX
           )
             return null;
-          let [anchorX, anchorY]: Dynamic = [
+          let [anchorX, anchorY] = [
               side.includes("w")
                 ? 0
                 : side.includes("e")
@@ -617,9 +624,9 @@ function MediaCropEditor({
                   ? frame.h
                   : frame.h / 2,
             ],
-            directionX: Dynamic = side.includes("e") ? -1 : 1,
-            directionY: Dynamic = side.includes("s") ? -1 : 1,
-            [barOffsetX, barOffsetY]: Dynamic = [
+            directionX = side.includes("e") ? -1 : 1,
+            directionY = side.includes("s") ? -1 : 1,
+            [barOffsetX, barOffsetY] = [
               directionX > 0
                 ? sideHitSize / 2 - handleThickness / 2
                 : sideHitSize / 2 + handleThickness / 2 - handleLength,
@@ -656,7 +663,7 @@ function MediaCropEditor({
                 : createSideHandlers(side))}
             >
               {isCorner ? ([whiteHandleStyle, accentHandleStyle].map(
-                  (style?: Dynamic, index?: Dynamic): Dynamic => (
+                  (style: React.CSSProperties, index: number) => (
                     <reactPropertiesSides.Fragment key={index}>
                       <div
                         style={{
@@ -699,7 +706,7 @@ function MediaCropEditor({
           );
         }))}
       {(!canResizeFrame || isShowingImageBounds) && (PropertiesSidesNwNeSeValues.map(
-          (corner?: Dynamic): Dynamic => (
+          (corner: string) => (
             <div
               key={corner}
               data-media-crop-handle={corner}
@@ -734,7 +741,8 @@ function MediaCropEditor({
                 pointerEvents: "auto",
               }}
               {...(isZoomLocked
-                ? createDisabledHandlers(zoomDisabledReason)
+                // isZoomLocked 就是 zoomDisabledReason !== undefined 的结果。
+                ? createDisabledHandlers(zoomDisabledReason as string)
                 : createDragHandlers({
                     of: "corner",
                     corner: corner,

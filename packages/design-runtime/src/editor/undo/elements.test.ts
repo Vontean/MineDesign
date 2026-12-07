@@ -1,4 +1,4 @@
-import { beforeAll, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import {
   applyElementUndo,
   modelHistoryCompatibility,
@@ -7,10 +7,6 @@ import {
   type ElementUndoState,
   type UndoElementModel,
 } from "./elements";
-import { installPlatformImageUpload } from "../../platform/image-upload";
-
-// blob 路径的正则由 image-upload 的初始化函数提供
-beforeAll(() => installPlatformImageUpload()());
 
 class FakeModel implements UndoElementModel {
   constructor(readonly id: string) {}

@@ -1,5 +1,4 @@
 import { beforeAll, expect, it } from 'vitest';
-import { installModuleHelpers } from '../../module-helpers';
 import { installEditorAttributeValidation } from '../attribute-validation';
 import {
   collectTemplateTextValues,
@@ -10,7 +9,6 @@ import {
 } from './text-edits';
 
 beforeAll(() => {
-  installModuleHelpers()();
   installEditorAttributeValidation()();
 });
 

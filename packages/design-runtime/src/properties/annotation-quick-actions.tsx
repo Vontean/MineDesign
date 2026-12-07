@@ -6,7 +6,7 @@ import { SegmentedControl } from "@minedesign/cds/components/selection-points";
 import { keyboardShortcutLabel } from "../editor/keyboard/shortcuts";
 import { MediaPlaybackControlsQuerySelector, VideoPlayControl } from "../editor/media/playback-controls";
 import { VideoMp4VideoWebmVideoQuicktimeMovValue } from "../editor/media/video-upload";
-import { getNoteFormattingState, noteFormattingRefusal, NotesFormattingGetSelection, toggleNoteFormatting, toggleNoteList } from "../editor/notes/formatting";
+import { getNoteFormattingState, noteFormattingRefusal, NotesFormattingGetSelection, toggleNoteFormatting, toggleNoteList, type NoteFormattingRefusalInput } from "../editor/notes/formatting";
 import { NotesLinkEditingHandler, resolveAnnotationTextColor } from "../editor/notes/link-editing";
 import { NumericInput } from "../editor/properties/numeric-input";
 import { PropertyOptionIcon } from "../editor/properties/tool-options";
@@ -102,7 +102,7 @@ function TextSelectionCount({
   testid: testid,
 }: {
   base: AnnotationTextStyle;
-  words?: string;
+  words?: NoteFormattingRefusalInput;
   chords?: boolean;
   testid?: string;
 }) {
@@ -733,6 +733,7 @@ export {
   TextSelectionCount,
 };
 /** 等平台常量就绪后填入便签字号预设；返回清理函数。 */
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 uiMessage；并读取 PlatformFileContentSMLConfig）
 export function installPropertiesAnnotationQuickActions(): () => void {
   return () => {
     

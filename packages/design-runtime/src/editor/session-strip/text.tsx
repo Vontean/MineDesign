@@ -1,25 +1,108 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { reactInspectorArtboardRadius } from "../inspector/artboard-radius";
 import { keyboardShortcutLabel } from "../keyboard/shortcuts";
 import { EditorIcon } from "../properties/primitives";
 import { TextAlignCenterValue, TextAlignJustifyValue, TextAlignLeftValue, TextAlignRightValue } from "../properties/tooltip";
 import { SessionActionsPopover, SessionChoicePopup, SessionTypographyPopup } from "./popups";
+import type { SessionActionsPopoverProps, SessionTypographyPopupProps } from "../../contracts/session-strip-popups";
 import { SelectionSessionActions } from "./selection-actions";
 import { SessionStripButton, SessionStripDivider, SessionStripGroup } from "./session-strip";
 import { toModuleNamespace } from "../../module-helpers";
 
-var jsxSessionStripText: Dynamic;
-var SessionStripTextNoneBulletNumberConfig: Dynamic;
-var SessionStripTextItems: Dynamic;
-var SessionStripTextStartCenterEndConfig: Dynamic;
-var textAlignmentIcons: Dynamic;
-var SessionStripTextClassNames: Dynamic;
+/** 文字工具条链接编辑器。 */
+interface SessionLinkInputProps {
+  value: string;
+  invalid?: boolean;
+  invalidHint?: string;
+  onChange(text: string): void;
+  onKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void;
+  onBlur(event: React.FocusEvent<HTMLInputElement>): void;
+  onCancel(): void;
+  onRemove?: () => void;
+}
+/** 文字工具条的按钮配置。 */
+interface SessionTextButtonConfig {
+  disabledReason?: string | null;
+  title?: string;
+  pressed?: boolean;
+  onClick?(event: React.MouseEvent<HTMLElement>): void;
+}
+/** 链接配置。 */
+interface SessionTextLinkConfig {
+  disabledReason?: string | null;
+  editable?: boolean;
+  href?: string | null;
+  invalidHint?: string;
+  normalize?(rawLink: string): string | null;
+  onChange(href: string | undefined): void;
+}
+/** 文字工具条属性。 */
+export interface TextSessionStripProps {
+  testidPrefix?: string;
+  link?: SessionTextLinkConfig | SessionTextButtonConfig;
+  shortcuts?: boolean;
+  selKey?: string | number;
+  align?: {
+    value?: string | null;
+    options?: string[];
+    disabledReasons?: Record<string, string | undefined>;
+    onChange(value: string): void;
+  };
+  style?: SessionTypographyPopupProps;
+  color?: SessionActionsPopoverProps;
+  bold?: SessionTextButtonConfig;
+  italic?: SessionTextButtonConfig;
+  underline?: SessionTextButtonConfig;
+  list?: {
+    value?: string | null;
+    disabledReason?: string | null;
+    onChange(value: string): void;
+  };
+  compact?: boolean;
+  extra?: React.ReactNode;
+  trailing?: React.ReactNode;
+  onEdit?: () => void;
+  onComment?: ((target: HTMLElement) => void) | null;
+  onOpenInspector?: () => void;
+  inspectorDisabledReason?: string | Record<string, string | undefined>;
+  tailTestids?: { comment?: string; delete?: string; more?: string };
+}
+
+var jsxSessionStripText: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+const SessionStripTextNoneBulletNumberConfig: Record<string, string> = {
+  get none() { return uiMessage("inspector.text.none"); },
+  get bullet() { return uiMessage("inspector.text.bulletedList"); },
+  get number() { return uiMessage("inspector.text.numberedList"); },
+};
+const SessionStripTextItems: Array<{ value: string; label: string; icon: string }> = [
+  {
+    value: "none",
+    get label() { return SessionStripTextNoneBulletNumberConfig.none; },
+    icon: "Prohibit",
+  },
+  {
+    value: "bullet",
+    get label() { return SessionStripTextNoneBulletNumberConfig.bullet; },
+    icon: "ListBullet",
+  },
+  {
+    value: "number",
+    get label() { return SessionStripTextNoneBulletNumberConfig.number; },
+    icon: "ListNumbered",
+  },
+];
+const SessionStripTextStartCenterEndConfig: Record<string, string> = {
+  start: "Left",
+  center: "Center",
+  end: "Right",
+  get justify() { return uiMessage("inspector.text.justify"); },
+};
+var textAlignmentIcons: Record<string, string>;
+const SessionStripTextClassNames = "h-control w-72 rounded bg-fill-field px-2 text-body text-primary shadow-field-ring outline-none placeholder:text-muted focus-visible:outline-hidden focus-visible:shadow-focus aria-[invalid]:shadow-[0_0_0_2px_var(--cds-color-border-danger,#d9534f)] pointer-coarse:h-10 pointer-coarse:w-56";
 function SessionLinkInput({
   value: linkText,
   invalid: invalid,
@@ -29,13 +112,13 @@ function SessionLinkInput({
   onBlur: onBlur,
   onCancel: onCancel,
   onRemove: onRemove,
-}: Dynamic): Dynamic {
+}: SessionLinkInputProps) {
   useUiLocale();
   return (
     <span
       className={"flex items-center gap-1"}
       data-link-mode={""}
-      onKeyDown={(event?: Dynamic): Dynamic => {
+      onKeyDown={(event: React.KeyboardEvent<HTMLElement>): void => {
         event.key !== "Escape" ||
           event.defaultPrevented ||
           (event.preventDefault(), event.stopPropagation(), onCancel());
@@ -55,10 +138,10 @@ function SessionLinkInput({
         placeholder={"https://\u2026"}
         value={linkText}
         aria-invalid={invalid || undefined}
-        onChange={(event?: Dynamic): Dynamic => onChange(event.target.value)}
-        onPointerDown={(event?: Dynamic): Dynamic => event.stopPropagation()}
+        onChange={(event: React.ChangeEvent<HTMLInputElement>): void => onChange(event.target.value)}
+        onPointerDown={(event: React.PointerEvent<HTMLInputElement>): void => event.stopPropagation()}
         onBlur={onBlur}
-        onKeyDown={(event?: Dynamic): Dynamic => {
+        onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>): void => {
           event.stopPropagation();
           onKeyDown(event);
         }}
@@ -82,30 +165,32 @@ function SessionLinkInput({
     </span>
   );
 }
-function normalizeSessionLink(rawLink?: Dynamic): Dynamic {
-  let url: Dynamic = /^https?:\/\//i.test(rawLink.trim())
+function normalizeSessionLink(rawLink: string): string | null {
+  let url: string = /^https?:\/\//i.test(rawLink.trim())
     ? rawLink.trim()
     : "https://" + rawLink.trim();
   url = url.replace(
     /^https?:\/\//i,
-    (scheme?: Dynamic): Dynamic => scheme.toLowerCase(),
+    (scheme: string): string => scheme.toLowerCase(),
   );
   return /^https?:\/\/\S+$/.test(url) && url.length <= 2048
     ? url
     : null;
 }
-function TextSessionStrip(props?: Dynamic): Dynamic {
+function TextSessionStrip(props: TextSessionStripProps) {
   useUiLocale();
-  let testidPrefix: Dynamic = props.testidPrefix ?? "frame-text",
-    [linkDraft, setLinkDraft]: Dynamic = (0,
-    reactInspectorArtboardRadius.useState)(null),
-    [isLinkInvalid, setIsLinkInvalid]: Dynamic = (0,
+  let testidPrefix: string = props.testidPrefix ?? "frame-text",
+    // 初值为 null，后续会写入字符串链接。
+    [linkDraft, setLinkDraft]: [string | null, React.Dispatch<React.SetStateAction<string | null>>] = (0,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+    reactInspectorArtboardRadius.useState)(null as string | null),
+    [isLinkInvalid, setIsLinkInvalid] = (0,
     reactInspectorArtboardRadius.useState)(false),
-    closeLinkEditor: Dynamic = (): Dynamic => {
+    closeLinkEditor = (): void => {
       setLinkDraft(null);
       setIsLinkInvalid(false);
     },
-    linkConfig: Dynamic =
+    linkConfig: SessionTextLinkConfig | null =
       props.link !== undefined && "onChange" in props.link
         ? props.link
         : null;
@@ -115,27 +200,27 @@ function TextSessionStrip(props?: Dynamic): Dynamic {
         value={linkDraft}
         invalid={isLinkInvalid}
         invalidHint={linkConfig.invalidHint}
-        onChange={(text: string): Dynamic => {
+        onChange={(text: string) => {
           setIsLinkInvalid(false);
           setLinkDraft(text);
         }}
-        onBlur={(event?: Dynamic): Dynamic => {
+        onBlur={(event: React.FocusEvent<HTMLInputElement>): void => {
           event.relatedTarget?.closest("[data-link-mode]") || closeLinkEditor();
         }}
         onCancel={closeLinkEditor}
         onRemove={
           linkConfig.editable && linkConfig.href !== undefined
-            ? (): Dynamic => {
+            ? () => {
                 linkConfig.onChange(undefined);
                 closeLinkEditor();
               }
             : undefined
         }
-        onKeyDown={(event?: Dynamic): Dynamic => {
+        onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>): void => {
           event.key === "Escape" && (event.preventDefault(), closeLinkEditor());
           if (event.key === "Enter") {
             event.preventDefault();
-            let normalizedLink: Dynamic = (linkConfig.normalize ?? normalizeSessionLink)(
+            let normalizedLink: string | null = (linkConfig.normalize ?? normalizeSessionLink)(
               linkDraft,
             );
             if (normalizedLink === null) return setIsLinkInvalid(true);
@@ -145,31 +230,35 @@ function TextSessionStrip(props?: Dynamic): Dynamic {
         }}
       />
     );
-  let selKey: Dynamic = props.selKey,
-    renderFormatButton: Dynamic = (
-      label?: Dynamic,
-      iconName?: Dynamic,
-      buttonConfig?: Dynamic,
-      shortcutKey?: Dynamic,
-    ): Dynamic => (
+  let selKey: string | number | undefined = props.selKey,
+    // 按钮配置缺失时与原来一样在读取时抛错。
+    renderFormatButton = (
+      label: string,
+      iconName: string,
+      buttonConfig: SessionTextButtonConfig | undefined,
+      shortcutKey?: string,
+    ): React.ReactNode => (
       <SessionStripButton
         data-testid={testidPrefix + "-" + label.toLowerCase()}
         title={
-          (buttonConfig.disabledReason) ?? ((buttonConfig.title ?? (({ Bold: uiMessage("inspector.text.bold"), Italic: uiMessage("inspector.text.italic"), Underline: uiMessage("inspector.text.underline"), Link: uiMessage("inspector.text.link") } as Record<string, string>)[label])) + (shortcutKey !== undefined && props.shortcuts !== false ? (((" (") + (keyboardShortcutLabel(shortcutKey))) + (")")) : ("")))
+          (buttonConfig!.disabledReason) ?? ((buttonConfig!.title ?? (({ Bold: uiMessage("inspector.text.bold"), Italic: uiMessage("inspector.text.italic"), Underline: uiMessage("inspector.text.underline"), Link: uiMessage("inspector.text.link") } as Record<string, string>)[label])) + (shortcutKey !== undefined && props.shortcuts !== false ? (((" (") + (keyboardShortcutLabel(shortcutKey))) + (")")) : ("")))
         }
         aria-label={({ Bold: uiMessage("inspector.text.bold"), Italic: uiMessage("inspector.text.italic"), Underline: uiMessage("inspector.text.underline"), Link: uiMessage("inspector.text.link") } as Record<string, string>)[label]}
         aria-pressed={
-          buttonConfig.disabledReason != null ? undefined : buttonConfig.pressed
+// 保持原实现：缺失时与原来一样抛错。
+          buttonConfig!.disabledReason != null ? undefined : buttonConfig!.pressed
         }
-        disabled={buttonConfig.disabledReason != null}
+// 保持原实现：缺失时与原来一样抛错。
+        disabled={buttonConfig!.disabledReason != null}
         icon={iconName}
-        onClick={buttonConfig.onClick}
+// 保持原实现：缺失时与原来一样抛错。
+        onClick={buttonConfig!.onClick}
       />
     ),
-    alignOptions: Dynamic = (
+    alignOptions: Array<{ value: string; label: string; icon: string; disabledReason?: string }> = (
       props.align?.options ?? ["start", "center", "end", "justify"]
     ).map(
-      (alignment?: Dynamic): Dynamic => ({
+      (alignment: string): { value: string; label: string; icon: string; disabledReason?: string } => ({
         value: alignment,
         label: SessionStripTextStartCenterEndConfig[alignment],
         icon: textAlignmentIcons[alignment],
@@ -205,7 +294,7 @@ function TextSessionStrip(props?: Dynamic): Dynamic {
               }
               aria-pressed={linkConfig.href !== undefined}
               disabled={linkConfig.disabledReason != null}
-              onClick={(): Dynamic =>
+              onClick={(): void =>
                 linkConfig.editable
                   ? setLinkDraft(linkConfig.href ?? "")
                   : linkConfig.href !== undefined
@@ -217,12 +306,13 @@ function TextSessionStrip(props?: Dynamic): Dynamic {
       {(props.list !== undefined || props.align !== undefined) && (<jsxSessionStripText.Fragment>
           {props.compact ? (null) : (<SessionStripDivider />)}
           <SessionStripGroup wrap={true}>
+            {/* 列表值为 null 时上层已换成“混合”文案；查表只用字符串键。 */}
             {props.list !== undefined && (<SessionChoicePopup
                 key={"li:" + selKey}
                 testid={testidPrefix + "-list"}
                 title={
                   props.list.disabledReason ?? (uiMessage("inspector.text.list", { style: String(props.list.value === null ? (uiMessage("inspector.text.mixed")) : (SessionStripTextNoneBulletNumberConfig[
-                          props.list.value
+                  props.list.value as string
                         ])) }))
                 }
                 face={
@@ -235,11 +325,14 @@ function TextSessionStrip(props?: Dynamic): Dynamic {
                 onChange={props.list.onChange}
                 disabled={props.list.disabledReason != null}
               />)}
+            {/* 对齐值为 null 时上层已换成“混合”文案；查表只用字符串键。 */}
             {props.align !== undefined && (<SessionChoicePopup
                 key={"al:" + selKey}
                 testid={testidPrefix + "-align"}
                 title={
-                  uiMessage("inspector.text.alignment", { alignment: String(props.align.value === null ? (uiMessage("inspector.text.mixed")) : (SessionStripTextStartCenterEndConfig[props.align.value])) })
+                  uiMessage("inspector.text.alignment", { alignment: String(props.align.value === null ? (uiMessage("inspector.text.mixed")) : (SessionStripTextStartCenterEndConfig[
+                  props.align.value as string
+                                    ])) })
                 }
                 face={
                   textAlignmentIcons[
@@ -299,47 +392,18 @@ export {
   textAlignmentIcons,
   TextSessionStrip,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react_jsx_runtime 取得 React 运行时命名空间，须在启动注入 React 后执行；并读取 TextAlignLeftValue、TextAlignCenterValue 等）
 export function installEditorSessionStripText(): () => void {
   return () => {
     jsxSessionStripText = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
-    SessionStripTextNoneBulletNumberConfig = {
-      get none() { return uiMessage("inspector.text.none"); },
-      get bullet() { return uiMessage("inspector.text.bulletedList"); },
-      get number() { return uiMessage("inspector.text.numberedList"); },
-    };
-    SessionStripTextItems = [
-      {
-        value: "none",
-        get label() { return SessionStripTextNoneBulletNumberConfig.none; },
-        icon: "Prohibit",
-      },
-      {
-        value: "bullet",
-        get label() { return SessionStripTextNoneBulletNumberConfig.bullet; },
-        icon: "ListBullet",
-      },
-      {
-        value: "number",
-        get label() { return SessionStripTextNoneBulletNumberConfig.number; },
-        icon: "ListNumbered",
-      },
-    ];
-    SessionStripTextStartCenterEndConfig = {
-      start: "Left",
-      center: "Center",
-      end: "Right",
-      get justify() { return uiMessage("inspector.text.justify"); },
-    };
     textAlignmentIcons = {
       start: TextAlignLeftValue,
       center: TextAlignCenterValue,
       end: TextAlignRightValue,
       justify: TextAlignJustifyValue,
     };
-    SessionStripTextClassNames =
-      "h-control w-72 rounded bg-fill-field px-2 text-body text-primary shadow-field-ring outline-none placeholder:text-muted focus-visible:outline-hidden focus-visible:shadow-focus aria-[invalid]:shadow-[0_0_0_2px_var(--cds-color-border-danger,#d9534f)] pointer-coarse:h-10 pointer-coarse:w-56";
   };
 }

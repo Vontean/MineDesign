@@ -165,10 +165,11 @@ function PropertyAssetPopup({
         align={"start"}
         sideOffset={4}
         collisionPadding={8}
-        initialFocus={(openReason?: string): unknown => {
+        initialFocus={(openReason?: string): boolean | HTMLElement | null => {
           if (openReason === "touch") return true;
           if (editsAreUndoSteps && openReason !== "keyboard")
-            return contentRef.current?.closest('[data-cds="Popover"]') ?? true;
+            // 运行时 Popover 容器是 HTML 元素。
+            return (contentRef.current?.closest('[data-cds="Popover"]') as HTMLElement | null) ?? true;
           let firstInput = contentRef.current?.querySelector(
             'input:not([disabled]):not([type="hidden"]):not([aria-hidden="true"])',
           ) as HTMLInputElement | null;

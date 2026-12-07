@@ -12,7 +12,7 @@ export type ElementPasteTarget = PastePoint & (
 export function resolveElementPasteTarget(
   selection: Selection,
   artboards: readonly Artboard[],
-  pointer: ElementPastePointer | null,
+  pointer: { x: number; y: number; file?: string | null; overAnnotation?: boolean } | null,
   camera: PastePoint & { scale: number },
   viewport: { w: number; h: number; top: number },
 ): ElementPasteTarget {
@@ -25,7 +25,8 @@ export function resolveElementPasteTarget(
   if (pointer) {
     const { x, y, file } = pointer;
     if (!pointer.overAnnotation && file !== null && artboards.some(board => board.file === file)) {
-      return { x, y, file, placement: "pointer" };
+      // 运行时保证：命中画板时文件字段已由上面的比较确定为字符串。
+      return { x, y, file: file as string, placement: "pointer" };
     }
     return { x, y, file: null, placement: "new" };
   }

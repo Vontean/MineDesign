@@ -1,26 +1,28 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { load_react, load_react_jsx_runtime } from "../dependencies";
-import { toModuleNamespace } from "../module-helpers";
+import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
 import { CreationWorkingAnnouncement, EmptyCanvasPrompt } from "./creation-prompt";
 import { getCanvasLoadFailure, subscribeCanvasLoadFailure } from "../platform/migration-input";
 
-var react_HAt: Dynamic;
-var jsx_H_: Dynamic;
+var react_HAt: ModuleNamespace<typeof import("react")>;
+var jsx_H_: ModuleNamespace<typeof import("react/jsx-runtime")>;
+interface EmptyCanvasReadOnlyNoticeProps {
+  editable: boolean;
+  reason?: string;
+  wholeCanvas: boolean;
+}
 function EmptyCanvasReadOnlyNotice({
   editable: editable,
   reason: reason,
   wholeCanvas: wholeCanvas,
-}: Dynamic): Dynamic {
+}: EmptyCanvasReadOnlyNoticeProps) {
   useUiLocale();
-  let value: Dynamic = (0, react_HAt.useSyncExternalStore)(
+  let value: string | undefined = (0, react_HAt.useSyncExternalStore)(
     subscribeCanvasLoadFailure,
     getCanvasLoadFailure,
-    (): Dynamic => {},
+    (): undefined => {},
   );
   return !editable && wholeCanvas && value !== undefined ? (
     <p
@@ -46,6 +48,7 @@ export {
   jsx_H_,
   react_HAt,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react、load_react_jsx_runtime 取得 React 运行时命名空间，须在启动注入 React 后执行）
 export function installCanvasEmptyNotice(): () => void {
   return () => {
     react_HAt = toModuleNamespace(load_react(), 1);
@@ -67,7 +70,7 @@ interface EmptyStateOptions {
   showEditingPrompt: boolean;
   reserveToolbarSpace: boolean;
   workingLabel: boolean;
-  readOnlyReason?: Dynamic;
+  readOnlyReason?: string;
   addArtboard(): void;
 }
 

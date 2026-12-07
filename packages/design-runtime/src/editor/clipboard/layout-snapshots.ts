@@ -1,23 +1,189 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { ClipboardHtmlSanitizationAZPattern, ClipboardHtmlSanitizationExpressionMozBindingPattern, ClipboardHtmlSanitizationScriptDataDcScriptPattern, decodeCssEscapes, removeCssStrings } from "./html-sanitization";
 import { isUnsafeCssProperty } from "../css/declarations";
 
-var ClipboardLayoutSnapshotsScriptStyleXmpSet: Dynamic;
-var ClipboardLayoutSnapshotsLeftTopRightSet: Dynamic;
-var ClipboardLayoutSnapshotsPattern: Dynamic;
-var ClipboardLayoutSnapshotsMarginGridAreaConfig: Dynamic;
-var ClipboardLayoutSnapshotsBeforeAfterIntoSet: Dynamic;
-var ClipboardLayoutSnapshotsIsArray: Dynamic;
-var ClipboardLayoutSnapshotsHandler: Dynamic;
-var ClipboardLayoutSnapshotsPositivePxPattern: Dynamic;
-var ClipboardLayoutSnapshotsStrokeStrokeWidthStrokeLinecapSet: Dynamic;
-function normalizeFrozenLayoutStyle(style?: Dynamic): Dynamic {
-  let state: Dynamic = {};
+interface ClipboardPastedElementInput {
+  tid: number;
+  absStyles?: unknown;
+  freezeStyle?: unknown;
+  fixed?: unknown;
+}
+interface ClipboardPastedRect {
+  tid: number;
+  absStyles: Record<string, string>;
+  fixed: boolean;
+  freezeStyle?: object;
+}
+interface ClipboardPastedKind {
+  tid: number;
+  freezeStyle?: object;
+}
+interface ClipboardGroupSibling {
+  tid: number;
+  left: number;
+  top: number;
+  w: number;
+  h: number;
+  static: boolean;
+}
+interface ClipboardGroupLayoutSnapshot {
+  parentTid: number | null;
+  parentStatic: boolean;
+  w: number;
+  h: number;
+  siblings: ClipboardGroupSibling[];
+}
+interface ClipboardElementMoveInput {
+  tid: number;
+  targetTid?: unknown;
+  position?: unknown;
+  alt?: unknown;
+  absolute?: unknown;
+  followers?: unknown;
+  group?: unknown;
+  breakout?: unknown;
+  fixed?: unknown;
+  absStyles?: unknown;
+  parentNeedsPositioning?: unknown;
+  flatten?: unknown;
+  clearPositioning?: unknown;
+  freezeStyle?: unknown;
+}
+interface ClipboardLandingMove {
+  tid: number;
+  targetTid: number | null;
+  position: string;
+  absolute: boolean;
+  absStyles?: Record<string, string>;
+  parentNeedsPositioning?: true;
+}
+interface ClipboardElementMoveSnapshot extends ClipboardLandingMove {
+  alt: boolean;
+  breakout?: true;
+  fixed?: true;
+  absStyles?: Record<string, string>;
+  flatten?: ClipboardGroupLayoutSnapshot;
+  followers?: ClipboardPastedRect[];
+  group?: ClipboardPastedKind[];
+  block: null;
+  clearPositioning?: true;
+  freezeStyle?: object;
+}
+interface ClipboardGroupMoveInput {
+  container?: unknown;
+  members?: unknown;
+}
+interface ClipboardGroupMemberInput {
+  tid: number;
+  refused?: unknown;
+  targetTid?: unknown;
+  position?: unknown;
+  absolute?: unknown;
+  absStyles?: unknown;
+  parentNeedsPositioning?: unknown;
+}
+interface ClipboardGroupMovePlan {
+  container: number | null;
+  landing: ClipboardLandingMove[];
+  refused: number[];
+}
+export interface ClipboardPastedVectorInput {
+  tid: number;
+  styles?: unknown;
+  angle?: unknown;
+  stroke?: unknown;
+  fixed?: unknown;
+}
+interface ClipboardStrokeRecord {
+  unitScale?: unknown;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  d: string;
+  isArrow?: unknown;
+  paint?: unknown;
+  svgPaint?: unknown;
+}
+interface ClipboardPastedVectorStroke {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  d: string;
+  isArrow: boolean;
+  unitScale: number;
+  paint: Record<string, string>;
+  svgPaint: Record<string, string>;
+}
+interface ClipboardPastedVectorItem {
+  tid: number;
+  styles?: Record<string, string>;
+  fixed?: true;
+  angle?: number;
+  stroke?: ClipboardPastedVectorStroke;
+}
+
+const ClipboardLayoutSnapshotsScriptStyleXmpSet = new Set([
+  "script",
+  "style",
+  "xmp",
+  "iframe",
+  "noembed",
+  "noframes",
+  "plaintext",
+  "noscript",
+]);
+const ClipboardLayoutSnapshotsLeftTopRightSet = new Set([
+  "left",
+  "top",
+  "right",
+  "bottom",
+  "width",
+  "height",
+]);
+const ClipboardLayoutSnapshotsPattern = /^-?\d{1,6}(?:\.\d{1,4})?px$/;
+const ClipboardLayoutSnapshotsMarginGridAreaConfig: Record<string, string> = {
+  margin: "0px",
+  "grid-area": "auto",
+};
+const ClipboardLayoutSnapshotsBeforeAfterIntoSet = new Set([
+  "before",
+  "after",
+  "into",
+  "root-end",
+]);
+const ClipboardLayoutSnapshotsIsArray = (candidate: unknown): object | undefined =>
+  candidate != null && typeof candidate == "object" && !Array.isArray(candidate)
+    ? candidate
+    : undefined;
+const ClipboardLayoutSnapshotsHandler = (tid: unknown): number | null | undefined =>
+  tid == null
+    ? null
+    // Number.isInteger 已保证这里是整数数字。
+    : Number.isInteger(tid) && (tid as number) >= 0 && (tid as number) <= 1e6
+      ? (tid as number)
+      : undefined;
+const ClipboardLayoutSnapshotsPositivePxPattern = /^\d{1,6}(?:\.\d{1,4})?px$/;
+const ClipboardLayoutSnapshotsStrokeStrokeWidthStrokeLinecapSet = new Set([
+  "stroke",
+  "stroke-width",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "stroke-opacity",
+  "stroke-miterlimit",
+  "vector-effect",
+]);
+function normalizeFrozenLayoutStyle(style: unknown): Record<string, string> {
+  let state: Record<string, string> = {};
   if (typeof style != "object" || style == null) return state;
-  for (let [propertyName, propertyValue] of Object.entries(style) as Dynamic) {
+  // 上面的 typeof 与非 null 判断已保证这里是可按字段读取的样式对象。
+  for (let [propertyName, propertyValue] of Object.entries(
+    // 上面的 typeof 与非 null 判断已保证这里是可按字段读取的样式对象。
+    style as Record<string, unknown>,
+  )) {
     if (Object.hasOwn(ClipboardLayoutSnapshotsMarginGridAreaConfig, propertyName)) {
       propertyValue === ClipboardLayoutSnapshotsMarginGridAreaConfig[propertyName] &&
         (state[propertyName] = propertyValue);
@@ -32,18 +198,18 @@ function normalizeFrozenLayoutStyle(style?: Dynamic): Dynamic {
   }
   return state;
 }
-function parsePastedElementRects(elements: Element[]): Dynamic {
-  let values: Dynamic = new Set(),
-    items: Dynamic = [];
-  for (let element of elements.slice(0, 500) as Dynamic) {
+function parsePastedElementRects(elements: ClipboardPastedElementInput[]): ClipboardPastedRect[] {
+  let values: Set<number> = new Set(),
+    items: ClipboardPastedRect[] = [];
+  for (let element of elements.slice(0, 500)) {
     if (element == null || typeof element != "object") continue;
-    let tid: Dynamic = element.tid;
+    let tid = element.tid;
     if (!Number.isInteger(tid) || values.has(tid)) continue;
-    let absStyles: Dynamic = normalizeFrozenLayoutStyle(element.absStyles);
+    let absStyles = normalizeFrozenLayoutStyle(element.absStyles);
     if (Object.keys(absStyles).length === 0) continue;
     values.add(tid);
-    let freezeStyle: Dynamic = element.freezeStyle,
-      freezeStyleObject: Dynamic =
+    let freezeStyle = element.freezeStyle,
+      freezeStyleObject: object | undefined =
         freezeStyle != null &&
         typeof freezeStyle == "object" &&
         !Array.isArray(freezeStyle)
@@ -62,18 +228,21 @@ function parsePastedElementRects(elements: Element[]): Dynamic {
   }
   return items;
 }
-function parsePastedElementKinds(elements: Element[]): Dynamic {
-  let values: Dynamic = new Set(),
-    items: Dynamic = [];
-  for (let element of elements.slice(0, 500) as Dynamic) {
-    let tid: Dynamic =
+function parsePastedElementKinds(elements: ClipboardPastedElementInput[]): ClipboardPastedKind[] {
+  let values: Set<number> = new Set(),
+    items: ClipboardPastedKind[] = [];
+  for (let element of elements.slice(0, 500)) {
+    let tid: number | undefined =
       element != null && typeof element == "object" ? element.tid : undefined;
-    if (!Number.isInteger(tid) || tid < 0 || values.has(tid))
+    // Number.isInteger 已保证后面的 tid 是整数数字。
+    if (!Number.isInteger(tid) || tid! < 0 || values.has(tid!))
       continue;
-    values.add(tid);
-    let freezeStyle: Dynamic = element.freezeStyle;
+    // Number.isInteger 已保证 tid 是整数数字。
+    values.add(tid!);
+    let freezeStyle = element.freezeStyle;
     items.push({
-      tid: tid,
+      // Number.isInteger 已保证 tid 是整数数字。
+      tid: tid!,
       freezeStyle:
         freezeStyle != null &&
         typeof freezeStyle == "object" &&
@@ -84,17 +253,19 @@ function parsePastedElementKinds(elements: Element[]): Dynamic {
   }
   return items;
 }
-function parseGroupLayoutSnapshot(rawSnapshot?: Dynamic): Dynamic {
+function parseGroupLayoutSnapshot(rawSnapshot: unknown): ClipboardGroupLayoutSnapshot | undefined {
   if (rawSnapshot == null || typeof rawSnapshot != "object") return;
-  let snapshot: Dynamic = rawSnapshot,
-    parentTid: Dynamic = ClipboardLayoutSnapshotsHandler(snapshot.parentTid);
+  // 上面的 typeof 与非 null 判断已保证这里是可按字段读取的对象。
+  let snapshot = rawSnapshot as Record<string, unknown>,
+    parentTid = ClipboardLayoutSnapshotsHandler(snapshot.parentTid);
   if (parentTid === undefined) return;
-  let toFiniteNumber: Dynamic = (numericValue?: Dynamic): Dynamic =>
+  let toFiniteNumber = (numericValue: unknown): number =>
       typeof numericValue == "number" && Number.isFinite(numericValue) ? numericValue : 0,
-    siblings: Dynamic = Array.isArray(snapshot.siblings)
-      ? snapshot.siblings.slice(0, 200).flatMap((sibling?: Dynamic): Dynamic => {
+    siblings: ClipboardGroupSibling[] = Array.isArray(snapshot.siblings)
+      ? snapshot.siblings.slice(0, 200).flatMap((sibling: unknown): ClipboardGroupSibling[] => {
           if (sibling == null || typeof sibling != "object") return [];
-          let siblingRecord: Dynamic = sibling;
+          // 上一行的判断已保证这里是可按字段读取的兄弟记录。
+          let siblingRecord = sibling as Record<string, unknown> & { tid: number };
           return Number.isInteger(siblingRecord.tid)
             ? [
                 {
@@ -118,33 +289,34 @@ function parseGroupLayoutSnapshot(rawSnapshot?: Dynamic): Dynamic {
   };
 }
 function parseElementMoveSnapshot(
-  rawMove?: Dynamic,
-  movableTids?: Dynamic,
-): Dynamic {
+  rawMove: unknown,
+  movableTids: number[],
+): ClipboardElementMoveSnapshot | null {
   if (rawMove == null || typeof rawMove != "object") return null;
-  let move: Dynamic = rawMove;
+  // 运行时保证：预览侧序列化的移动计划，字段在下面逐项校验。
+  let move = rawMove as ClipboardElementMoveInput;
   if (
     !Number.isInteger(move.tid) ||
     !movableTids.includes(move.tid) ||
     move.alt === true
   )
     return null;
-  let targetTid: Dynamic = ClipboardLayoutSnapshotsHandler(move.targetTid);
+  let targetTid = ClipboardLayoutSnapshotsHandler(move.targetTid);
   if (
     targetTid === undefined ||
     typeof move.position != "string" ||
     !ClipboardLayoutSnapshotsBeforeAfterIntoSet.has(move.position)
   )
     return null;
-  let isAbsolute: Dynamic = move.absolute === true,
-    followers: Dynamic = Array.isArray(move.followers)
+  let isAbsolute: boolean = move.absolute === true,
+    followers: ClipboardPastedRect[] | undefined = Array.isArray(move.followers)
       ? parsePastedElementRects(move.followers).filter(
-          (follower?: Dynamic): Dynamic => movableTids.includes(follower.tid),
+          (follower): boolean => movableTids.includes(follower.tid),
         )
       : undefined,
-    group: Dynamic = Array.isArray(move.group)
+    group: ClipboardPastedKind[] | undefined = Array.isArray(move.group)
       ? parsePastedElementKinds(move.group).filter(
-          (groupItem?: Dynamic): Dynamic => movableTids.includes(groupItem.tid),
+          (groupItem): boolean => movableTids.includes(groupItem.tid),
         )
       : undefined;
   return {
@@ -201,22 +373,24 @@ function parseElementMoveSnapshot(
       : {}),
   };
 }
-function parseGroupMoveSnapshot(rawMove?: Dynamic, memberTids?: Dynamic): Dynamic {
+function parseGroupMoveSnapshot(rawMove: unknown, memberTids: number[]): ClipboardGroupMovePlan | null {
   if (rawMove == null || typeof rawMove != "object") return null;
-  let move: Dynamic = rawMove,
-    container: Dynamic = ClipboardLayoutSnapshotsHandler(move.container);
+  // 运行时保证：预览侧序列化的组移动计划，字段在下面逐项校验。
+  let move = rawMove as ClipboardGroupMoveInput,
+    container = ClipboardLayoutSnapshotsHandler(move.container);
   if (
     container === undefined ||
     !Array.isArray(move.members) ||
     move.members.length > 500
   )
     return null;
-  let landingMoves: Dynamic = [],
-    refusedTids: Dynamic = [],
-    handledTids: Dynamic = new Set();
-  for (let member of move.members as Dynamic) {
+  let landingMoves: ClipboardLandingMove[] = [],
+    refusedTids: number[] = [],
+    handledTids: Set<number> = new Set();
+  for (let member of move.members) {
     if (member == null || typeof member != "object") continue;
-    let memberRecord: Dynamic = member;
+    // 上一行的判断已保证这里是可按字段读取的成员记录。
+    let memberRecord = member as ClipboardGroupMemberInput;
     if (
       !Number.isInteger(memberRecord.tid) ||
       !memberTids.includes(memberRecord.tid) ||
@@ -228,7 +402,7 @@ function parseGroupMoveSnapshot(rawMove?: Dynamic, memberTids?: Dynamic): Dynami
       refusedTids.push(memberRecord.tid);
       continue;
     }
-    let targetTid: Dynamic = ClipboardLayoutSnapshotsHandler(memberRecord.targetTid);
+    let targetTid = ClipboardLayoutSnapshotsHandler(memberRecord.targetTid);
     if (
       targetTid === undefined ||
       typeof memberRecord.position != "string" ||
@@ -236,20 +410,20 @@ function parseGroupMoveSnapshot(rawMove?: Dynamic, memberTids?: Dynamic): Dynami
       (memberRecord.position === "root-end" ? targetTid !== null : targetTid === null)
     )
       continue;
-    let isAbsolute: Dynamic = memberRecord.absolute === true;
+    let isAbsolute: boolean = memberRecord.absolute === true;
     if (
       isAbsolute &&
       memberRecord.position !== "into" &&
       memberRecord.position !== "root-end"
     )
       continue;
-    let absStyles: Dynamic = isAbsolute
+    let absStyles: Record<string, string> | undefined = isAbsolute
         ? normalizeFrozenLayoutStyle(memberRecord.absStyles)
         : undefined,
-      positionStyles: Dynamic = absStyles
+      positionStyles: Record<string, string> | undefined = absStyles
         ? Object.fromEntries(
             Object.entries(absStyles).filter(
-              ([propertyName]: Dynamic): Dynamic =>
+              ([propertyName]): boolean =>
                 propertyName === "left" ||
                 propertyName === "top" ||
                 propertyName === "width" ||
@@ -276,7 +450,7 @@ function parseGroupMoveSnapshot(rawMove?: Dynamic, memberTids?: Dynamic): Dynami
           : {}),
       }));
   }
-  for (let tid of memberTids as Dynamic)
+  for (let tid of memberTids)
     handledTids.has(tid) || refusedTids.push(tid);
   return {
     container: container,
@@ -284,7 +458,7 @@ function parseGroupMoveSnapshot(rawMove?: Dynamic, memberTids?: Dynamic): Dynami
     refused: refusedTids,
   };
 }
-function normalizePasteScale(scale?: Dynamic): Dynamic {
+function normalizePasteScale(scale: unknown): number | null {
   return scale === undefined
     ? 1
     : typeof scale == "number" &&
@@ -294,10 +468,14 @@ function normalizePasteScale(scale?: Dynamic): Dynamic {
       ? scale
       : null;
 }
-function normalizeSvgStrokeProperties(properties?: Dynamic): Dynamic {
-  let state: Dynamic = {};
+function normalizeSvgStrokeProperties(properties: unknown): Record<string, string> {
+  let state: Record<string, string> = {};
   if (properties == null || typeof properties != "object") return state;
-  for (let [propertyName, propertyValue] of Object.entries(properties) as Dynamic)
+  // 上一行的 typeof 与非 null 判断已保证这里是可按字段读取的对象。
+  for (let [propertyName, propertyValue] of Object.entries(
+    // 上一行的 typeof 与非 null 判断已保证这里是可按字段读取的对象。
+    properties as Record<string, unknown>,
+  ))
     ClipboardLayoutSnapshotsStrokeStrokeWidthStrokeLinecapSet.has(propertyName) &&
       typeof propertyValue == "string" &&
       propertyValue.length <= 64 &&
@@ -306,15 +484,15 @@ function normalizeSvgStrokeProperties(properties?: Dynamic): Dynamic {
       (state[propertyName] = propertyValue);
   return state;
 }
-function parseVectorElements(elements: Element[]): Dynamic {
-  let items: Dynamic = [];
+function parseVectorElements(elements: ClipboardPastedVectorInput[]): ClipboardPastedVectorItem[] {
+  let items: ClipboardPastedVectorItem[] = [];
   if (!Array.isArray(elements)) return items;
-  let seenTids: Dynamic = new Set(),
-    isReasonableNumber: Dynamic = (numericValue?: Dynamic): Dynamic =>
+  let seenTids: Set<number> = new Set(),
+    isReasonableNumber = (numericValue: unknown): boolean =>
       typeof numericValue == "number" &&
       Number.isFinite(numericValue) &&
       Math.abs(numericValue) < 1e6;
-  for (let element of elements.slice(0, 500) as Dynamic) {
+  for (let element of elements.slice(0, 500)) {
     if (element == null || typeof element != "object") continue;
     let {
       tid: tid,
@@ -322,19 +500,20 @@ function parseVectorElements(elements: Element[]): Dynamic {
       angle: angle,
       stroke: stroke,
       fixed: fixed,
-    }: Dynamic = element;
+    } = element;
     if (!Number.isInteger(tid) || tid < 0 || seenTids.has(tid))
       continue;
-    let state: Dynamic = {
+    let state: ClipboardPastedVectorItem = {
       tid: tid,
     };
     if (typeof styles == "object" && styles != null) {
-      let normalizedStyles: Dynamic = normalizeFrozenLayoutStyle(styles),
-        styleOverrides: Dynamic = {};
-      for (let edge of ["left", "top", "right", "bottom"] as Dynamic)
+      let normalizedStyles = normalizeFrozenLayoutStyle(styles),
+        styleOverrides: Record<string, string> = {};
+      for (let edge of ["left", "top", "right", "bottom"])
         normalizedStyles[edge] !== undefined && (styleOverrides[edge] = normalizedStyles[edge]);
-      for (let dimension of ["width", "height"] as Dynamic) {
-        let dimensionValue: Dynamic = styles[dimension];
+      for (let dimension of ["width", "height"]) {
+        // 上面的 typeof 判断已保证 styles 可按字段读取。
+        let dimensionValue = (styles as Record<string, unknown>)[dimension];
         typeof dimensionValue == "string" &&
           ClipboardLayoutSnapshotsPositivePxPattern.test(dimensionValue) &&
           parseFloat(dimensionValue) >= 1 &&
@@ -350,8 +529,9 @@ function parseVectorElements(elements: Element[]): Dynamic {
       Math.abs(angle) <= 360 &&
       (state.angle = angle);
     if (typeof stroke == "object" && stroke != null) {
-      let strokeRecord: Dynamic = stroke,
-        unitScale: Dynamic = normalizePasteScale(strokeRecord.unitScale);
+      // 运行时保证：下面的 isReasonableNumber 与正则逐个校验笔画字段。
+      let strokeRecord = stroke as ClipboardStrokeRecord,
+        unitScale = normalizePasteScale(strokeRecord.unitScale);
       unitScale != null &&
         isReasonableNumber(strokeRecord.left) &&
         isReasonableNumber(strokeRecord.top) &&
@@ -377,10 +557,14 @@ function parseVectorElements(elements: Element[]): Dynamic {
   }
   return items;
 }
-function normalizeComputedStyleCarry(styles?: Dynamic): Dynamic {
-  let state: Dynamic = {};
+function normalizeComputedStyleCarry(styles: unknown): Record<string, string> {
+  let state: Record<string, string> = {};
   if (typeof styles != "object" || styles == null) return state;
-  for (let [propertyName, propertyValue] of Object.entries(styles) as Dynamic) {
+  // 上面的 typeof 与非 null 判断已保证这里是可按字段读取的样式对象。
+  for (let [propertyName, propertyValue] of Object.entries(
+    // 上面的 typeof 与非 null 判断已保证这里是可按字段读取的样式对象。
+    styles as Record<string, unknown>,
+  )) {
     if (
       !/^(?:--[A-Za-z0-9_-]+|-?[A-Za-z][A-Za-z0-9-]*)$/.test(propertyName) ||
       isUnsafeCssProperty(propertyName) ||
@@ -390,7 +574,7 @@ function normalizeComputedStyleCarry(styles?: Dynamic): Dynamic {
       typeof propertyValue != "string"
     )
       continue;
-    let trimmedValue: Dynamic = propertyValue.trim();
+    let trimmedValue = propertyValue.trim();
     trimmedValue.length === 0 ||
       trimmedValue.length > 2048 ||
       /;|[\r\n]/.test(trimmedValue) ||
@@ -434,58 +618,3 @@ export {
   parsePastedElementRects,
   parseVectorElements,
 };
-export function installEditorClipboardLayoutSnapshots(): () => void {
-  return () => {
-    ClipboardLayoutSnapshotsScriptStyleXmpSet = new Set([
-      "script",
-      "style",
-      "xmp",
-      "iframe",
-      "noembed",
-      "noframes",
-      "plaintext",
-      "noscript",
-    ]);
-    ClipboardLayoutSnapshotsLeftTopRightSet = new Set([
-      "left",
-      "top",
-      "right",
-      "bottom",
-      "width",
-      "height",
-    ]);
-    ClipboardLayoutSnapshotsPattern = /^-?\d{1,6}(?:\.\d{1,4})?px$/;
-    ClipboardLayoutSnapshotsMarginGridAreaConfig = {
-      margin: "0px",
-      "grid-area": "auto",
-    };
-    ClipboardLayoutSnapshotsBeforeAfterIntoSet = new Set([
-      "before",
-      "after",
-      "into",
-      "root-end",
-    ]);
-    ClipboardLayoutSnapshotsIsArray = (candidate?: Dynamic): Dynamic =>
-      candidate != null && typeof candidate == "object" && !Array.isArray(candidate)
-        ? candidate
-        : undefined;
-    ClipboardLayoutSnapshotsHandler = (tid: number): Dynamic =>
-      tid == null
-        ? null
-        : Number.isInteger(tid) && tid >= 0 && tid <= 1e6
-          ? tid
-          : undefined;
-    ClipboardLayoutSnapshotsPositivePxPattern = /^\d{1,6}(?:\.\d{1,4})?px$/;
-    ClipboardLayoutSnapshotsStrokeStrokeWidthStrokeLinecapSet = new Set([
-      "stroke",
-      "stroke-width",
-      "stroke-linecap",
-      "stroke-linejoin",
-      "stroke-dasharray",
-      "stroke-dashoffset",
-      "stroke-opacity",
-      "stroke-miterlimit",
-      "vector-effect",
-    ]);
-  };
-}

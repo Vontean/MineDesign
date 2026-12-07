@@ -419,6 +419,7 @@ export async function produceStandaloneHtmlExport(
 }
 
 /** 从宿主下载模块取单个导出文件的字节上限（该值由其他模块的 install 提供）。 */
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 maxExportFileBytes）
 export function installExportHtmlProducer(): () => void {
   return () => {
     designExportRuntimeSource = maxExportFileBytes;

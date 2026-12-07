@@ -1,4 +1,3 @@
-import type { Dynamic } from "../runtime-types";
 import { announce } from "../editor/accessibility/announcer";
 import { normalizeStyleEdits } from "../editor/css/edit-validation";
 import { canStartCanvasDrag } from "../editor/geometry/resize";
@@ -8,6 +7,8 @@ import { holdPickerStyle, patchPickerStyle, pickerGesturePhase, resizePickerSele
 import { registerElementSession, registerLateGesture, unregisterElementSession } from "../editor/session/element-state";
 import { createPreviewHandle } from "../preview/evaluation";
 import { focusCanvasDocument } from "./focus";
+import type { AnnotationCrop } from "../contracts/canvas";
+import type { Rectangle, Size } from "../contracts/geometry";
 import type { ArtboardBox } from "./frame-payloads";
 import { reactCanvasShape } from "./shape";
 
@@ -26,20 +27,46 @@ type GripHandle =
   | { kind: "rotate"; corner: string }
   | { kind: "endpoint"; which: 0 | 1 };
 
+/** 裁剪中的媒体：元素、当前裁剪与写回状态。 */
+interface CropSelectedMedia {
+  tid: number;
+  live: AnnotationCrop;
+  at: { frame: Size; natural: Size };
+  el: Element;
+  token: string;
+  wrote?: string;
+  closed?: "dropped" | "wrote" | "held";
+}
+
+/** 选中媒体的界面状态（裁剪会话的 setState 形状）。 */
+interface CropSelectedMediaView {
+  tid: number;
+  live: AnnotationCrop;
+  src: string | null;
+  noZoom: string | undefined;
+}
+
+/** 当前渲染的媒体盒子。 */
+interface ActiveMediaBounds {
+  w: number;
+  h: number;
+  media?: { autoW?: unknown; autoH?: unknown };
+}
+
 interface ArtboardPointerOptions {
   iframeRef: { current: HTMLIFrameElement | null };
   chromeSlot: HTMLElement | null | undefined;
   box: ArtboardBox | null | undefined;
   artboardComponentId: string;
   crop: {
-    selectedMediaRef: { current: Dynamic };
-    activeMediaRef: { current: Dynamic };
+    selectedMediaRef: { current: CropSelectedMedia | null };
+    activeMediaRef: { current: ActiveMediaBounds | null };
     readCropEnabled(): boolean;
     readCropState(): number | null;
-    setSelectedMedia: Dynamic;
+    setSelectedMedia(updater: (state: CropSelectedMediaView | null) => CropSelectedMediaView | null): void;
   };
   applyStyleEdit(element: Element): number;
-  replayStyleEdit(element: Element, editCount: number, edits: Dynamic): void;
+  replayStyleEdit(element: Element, editCount: number, edits: Array<[string, string | null]>): void;
   onHostGesture?(type: "element-crop" | "element-grip", active: boolean): void;
 }
 
@@ -57,11 +84,13 @@ export function useArtboardPointerGestures({
   const pointerActive = (0, reactCanvasShape.useRef)(false);
 
   const handleCropPointerDown: ArtboardCropPointerHandler = (directions, cropPointerEvent, cropContext) => {
-    let selectedMedia: Dynamic = selectedMediaRef.current,
-      previewHandle: Dynamic = createPreviewHandle(
+    // 上一行只读取 ref；缺失时下面的判空会提前返回。
+    let selectedMedia: CropSelectedMedia = selectedMediaRef.current!,
+      previewHandle = createPreviewHandle(
         iframeRef.current,
       ),
-      mediaBounds: Dynamic = activeMediaRef.current;
+      // 上一行只读取 ref；缺失时下面的判空会提前返回。
+      mediaBounds: ActiveMediaBounds = activeMediaRef.current!;
     if (
       !selectedMedia ||
       !previewHandle ||
@@ -80,52 +109,52 @@ export function useArtboardPointerGestures({
       cropPointerEvent.currentTarget.setPointerCapture(cropPointerEvent.pointerId);
     } catch {}
     onHostGesture?.("element-crop", true);
-    let [pointerId, pointerStartX, pointerStartY, chromeElement]: Dynamic = [
+    let [pointerId, pointerStartX, pointerStartY, chromeElement]: [number, number, number, HTMLElement] = [
         cropPointerEvent.pointerId,
         cropPointerEvent.clientX,
         cropPointerEvent.clientY,
         chromeSlot,
       ],
-      getCanvasScale: Dynamic = (): Dynamic => {
-        let bounds: Dynamic = chromeElement.getBoundingClientRect();
+      getCanvasScale: () => number = (): number => {
+        let bounds: DOMRect = chromeElement.getBoundingClientRect();
         return bounds.width > 0 ? bounds.width / boardBox.w : 1;
       },
-      toCanvasPoint: Dynamic = (
-        clientX?: Dynamic,
-        clientY?: Dynamic,
-      ): Dynamic => {
-        let bounds: Dynamic = chromeElement.getBoundingClientRect();
+      toCanvasPoint: (clientX: number, clientY: number) => { x: number; y: number } = (
+        clientX: number,
+        clientY: number,
+      ): { x: number; y: number } => {
+        let bounds: DOMRect = chromeElement.getBoundingClientRect();
         return {
           x: (clientX - bounds.left) / getCanvasScale(),
           y: (clientY - bounds.top) / getCanvasScale(),
         };
       },
-      pointerStartPoint: Dynamic = toCanvasPoint(pointerStartX, pointerStartY),
+      pointerStartPoint = toCanvasPoint(pointerStartX, pointerStartY),
       {
         frame: cropFrame,
         natural: naturalImageSize,
         rot: rotation,
-      }: Dynamic = cropContext,
-      [liveCrop, supportsZoom, cropTid]: Dynamic = [
+      } = cropContext,
+      [liveCrop, supportsZoom, cropTid]: [AnnotationCrop, boolean, number] = [
         selectedMedia.live,
         MediaObjectCropSupports(),
         selectedMedia.tid,
       ],
-      isCurrentCrop: Dynamic = (): Dynamic =>
+      isCurrentCrop: () => boolean = (): boolean =>
         selectedMediaRef.current === selectedMedia && readCropState() === cropTid,
-      [widthDelta, heightDelta]: Dynamic = [
+      [widthDelta, heightDelta]: [number, number] = [
         mediaBounds.w - cropFrame.w,
         mediaBounds.h - cropFrame.h,
       ],
-      resizeCropFrame: Dynamic = (
-        direction?: Dynamic,
-        nextFrame?: Dynamic,
-      ): Dynamic => {
-        let nextWidth: Dynamic =
+      resizeCropFrame: (direction: string, nextFrame: Rectangle) => Rectangle = (
+        direction: string,
+        nextFrame: Rectangle,
+      ): Rectangle => {
+        let nextWidth: number =
             direction.includes("e") || direction.includes("w")
               ? Math.max(1, Math.round(nextFrame.w + widthDelta) - widthDelta)
               : cropFrame.w,
-          nextHeight: Dynamic =
+          nextHeight: number =
             direction.includes("n") || direction.includes("s")
               ? Math.max(1, Math.round(nextFrame.h + heightDelta) - heightDelta)
               : cropFrame.h;
@@ -136,11 +165,11 @@ export function useArtboardPointerGestures({
           h: nextHeight,
         };
       },
-      resizeForDirection: Dynamic = (direction?: Dynamic): Dynamic =>
+      resizeForDirection: (direction: Rectangle) => Rectangle = (direction: Rectangle): Rectangle =>
         resizeCropFrame(directions, direction),
-      { autoW: autoWidth, autoH: autoHeight }: Dynamic =
+      { autoW: autoWidth, autoH: autoHeight } =
         mediaBounds.media ?? {},
-      resizeDirection: Dynamic =
+      resizeDirection: string =
         directions.length === 2
           ? directions
           : directions === "e"
@@ -166,41 +195,44 @@ export function useArtboardPointerGestures({
       x: pointerStartPoint.x,
       y: pointerStartPoint.y,
     });
-    let [hasMoved, zoomWarningShown, didResize]: Dynamic = [false, false, false],
-      getCropStyleEdits: Dynamic = (
-        liveState?: Dynamic,
-        frameState?: Dynamic,
-      ): Dynamic =>
+    let [hasMoved, zoomWarningShown, didResize]: [boolean, boolean, boolean] = [false, false, false],
+      getCropStyleEdits: (
+        liveState: AnnotationCrop,
+        frameState: { w: number; h: number },
+      ) => Record<string, string> = (
+        liveState: AnnotationCrop,
+        frameState: { w: number; h: number },
+      ): Record<string, string> =>
         Object.fromEntries(
           imageCropStyleEdits(
             frameState,
             naturalImageSize,
             liveState,
           ).map(
-            ([propertyName, propertyValue]: Dynamic): Dynamic => [
+            ([propertyName, propertyValue]: [string, string | null]): [string, string] => [
               propertyName,
               propertyValue ?? "none",
             ],
           ),
         ),
-      updateCropState: Dynamic = (
-        liveState?: Dynamic,
-        frameState?: Dynamic,
-      ): Dynamic => {
+      updateCropState: (liveState: AnnotationCrop, frameState: { w: number; h: number }) => void = (
+        liveState: AnnotationCrop,
+        frameState: { w: number; h: number },
+      ): void => {
         selectedMedia.live = liveState;
         selectedMedia.at = {
           frame: frameState,
           natural: naturalImageSize,
         };
         setSelectedMedia(
-          (selectedMediaState?: Dynamic): Dynamic =>
+          (selectedMediaState: CropSelectedMediaView | null): CropSelectedMediaView | null =>
             selectedMediaState && {
               ...selectedMediaState,
               live: liveState,
             },
         );
       },
-      handleCropPointerMove: Dynamic = (moveEvent: PointerEvent) => {
+      handleCropPointerMove: (moveEvent: PointerEvent) => void = (moveEvent: PointerEvent): void => {
         if (
           moveEvent.pointerId !== pointerId ||
           (!hasMoved &&
@@ -210,21 +242,21 @@ export function useArtboardPointerGestures({
           return;
         if (!isCurrentCrop()) return finishCropGesture(false);
         hasMoved = true;
-        let currentPoint: Dynamic = toCanvasPoint(moveEvent.clientX, moveEvent.clientY),
-          [deltaX, deltaY, cosRotation, sinRotation]: Dynamic = [
+        let currentPoint = toCanvasPoint(moveEvent.clientX, moveEvent.clientY),
+          [deltaX, deltaY, cosRotation, sinRotation]: [number, number, number, number] = [
             currentPoint.x - pointerStartPoint.x,
             currentPoint.y - pointerStartPoint.y,
             Math.cos(rotation),
             Math.sin(rotation),
           ],
-          [rotatedDeltaX, rotatedDeltaY, minimumCropSize]: Dynamic = [
+          [rotatedDeltaX, rotatedDeltaY, minimumCropSize]: [number, number, number] = [
             deltaX * cosRotation + deltaY * sinRotation,
             deltaY * cosRotation - deltaX * sinRotation,
             Math.max(16 / getCanvasScale(), 8),
           ],
-          exceedsZoomLimit: Dynamic = (cropResult?: Dynamic): Dynamic =>
+          exceedsZoomLimit: (cropResult: AnnotationCrop) => boolean = (cropResult: AnnotationCrop): boolean =>
             !supportsZoom && cropResult.zoom > Math.max(1, liveCrop.zoom) + 0.001,
-          resizedCrop: Dynamic = resizeImageCropFrame(
+          resizedCrop = resizeImageCropFrame(
             cropFrame,
             naturalImageSize,
             liveCrop,
@@ -233,8 +265,8 @@ export function useArtboardPointerGestures({
             rotatedDeltaY,
             minimumCropSize,
           ),
-          constrainedFrame: Dynamic = resizeForDirection(resizedCrop.frame),
-          nextCrop: Dynamic = cropIntoFrame(
+          constrainedFrame = resizeForDirection(resizedCrop.frame),
+          nextCrop = cropIntoFrame(
             cropFrame,
             naturalImageSize,
             liveCrop,
@@ -242,8 +274,8 @@ export function useArtboardPointerGestures({
           );
         for (let alternateDirection of (exceedsZoomLimit(nextCrop) && directions.length === 2
           ? [directions[1], directions[0]]
-          : []) as Dynamic) {
-          let alternateCrop: Dynamic = resizeImageCropFrame(
+          : [])) {
+          let alternateCrop = resizeImageCropFrame(
               cropFrame,
               naturalImageSize,
               liveCrop,
@@ -252,7 +284,7 @@ export function useArtboardPointerGestures({
               rotatedDeltaY,
               minimumCropSize,
             ),
-            [alternateFrame, alternateCropResult]: Dynamic = [
+            [alternateFrame, alternateCropResult]: [Rectangle, AnnotationCrop] = [
               resizeCropFrame(alternateDirection, alternateCrop.frame),
               cropIntoFrame(
                 cropFrame,
@@ -266,7 +298,7 @@ export function useArtboardPointerGestures({
             break;
           }
         }
-        let cropTooSmall: Dynamic =
+        let cropTooSmall: boolean =
           (constrainedFrame.w < selectedMedia.at.frame.w ||
             constrainedFrame.h < selectedMedia.at.frame.h) &&
           MediaObjectCropZoom(
@@ -287,12 +319,12 @@ export function useArtboardPointerGestures({
           zoomWarningShown = true;
           return;
         }
-        let edgeOffsetX: Dynamic = directions.includes("e")
+        let edgeOffsetX: number = directions.includes("e")
             ? resizedCrop.frame.w - cropFrame.w
             : directions.includes("w")
               ? resizedCrop.frame.x
               : 0,
-          edgeOffsetY: Dynamic = directions.includes("s")
+          edgeOffsetY: number = directions.includes("s")
             ? resizedCrop.frame.h - cropFrame.h
             : directions.includes("n")
               ? resizedCrop.frame.y
@@ -314,7 +346,7 @@ export function useArtboardPointerGestures({
           h: constrainedFrame.h,
         });
       },
-      finishCropGesture: Dynamic = (shouldCommit?: Dynamic): Dynamic => {
+      finishCropGesture: (shouldCommit?: boolean) => void = (shouldCommit?: boolean): void => {
         window.removeEventListener(
           "pointermove",
           handleCropPointerMove,
@@ -337,26 +369,26 @@ export function useArtboardPointerGestures({
           selectedMedia.el,
           didResize,
         );
-        let shouldPersistCrop: Dynamic =
+        let shouldPersistCrop: boolean | undefined =
           shouldCommit &&
           hasMoved &&
           isCurrentCrop() &&
           (Math.abs(selectedMedia.at.frame.w - cropFrame.w) >= 0.5 ||
             Math.abs(selectedMedia.at.frame.h - cropFrame.h) >= 0.5);
         if (shouldPersistCrop) {
-          let normalizedEdits: Dynamic = normalizeStyleEdits(
+          let normalizedEdits: Array<[string, string | null]> = normalizeStyleEdits(
               imageCropStyleEdits(
                 selectedMedia.at.frame,
                 naturalImageSize,
                 selectedMedia.live,
               ),
             ),
-            serializedEdits: Dynamic = JSON.stringify(normalizedEdits),
-            editCount: Dynamic = applyStyleEdit(selectedMedia.el);
+            serializedEdits: string = JSON.stringify(normalizedEdits),
+            editCount: number = applyStyleEdit(selectedMedia.el);
           registerLateGesture(artboardComponentId, cropTid, {
             el: selectedMedia.el,
             edits: normalizedEdits,
-            lapsed: (status?: Dynamic): Dynamic => {
+            lapsed: (status?: string): void => {
               if (status === "stale") return void (selectedMedia.wrote = "");
               selectedMediaRef.current === selectedMedia
                 ? ((selectedMedia.wrote = ""),
@@ -392,13 +424,13 @@ export function useArtboardPointerGestures({
             selectedMedia.token,
           );
       },
-      handlePointerUp: Dynamic = (pointerEvent: PointerEvent) => {
+      handlePointerUp: (pointerEvent: PointerEvent) => void = (pointerEvent: PointerEvent): void => {
         pointerEvent.pointerId === pointerId && finishCropGesture(true);
       },
-      handlePointerCancel: Dynamic = (pointerEvent: PointerEvent) => {
+      handlePointerCancel: (pointerEvent: PointerEvent) => void = (pointerEvent: PointerEvent): void => {
         pointerEvent.pointerId === pointerId && finishCropGesture(false);
       },
-      handleCropKeyDown: Dynamic = (event: KeyboardEvent) => {
+      handleCropKeyDown: (event: KeyboardEvent) => void = (event: KeyboardEvent): void => {
         /^(Shift|Control|Alt|AltGraph|Meta|OS|CapsLock|NumLock)$/.test(
           event.key,
         ) ||
@@ -406,7 +438,7 @@ export function useArtboardPointerGestures({
           event.stopImmediatePropagation(),
           event.key === "Escape" && finishCropGesture(false));
       },
-      handleWindowBlur: Dynamic = (): Dynamic => finishCropGesture(true);
+      handleWindowBlur: () => void = (): void => finishCropGesture(true);
     window.addEventListener("pointermove", handleCropPointerMove);
     window.addEventListener("pointerup", handlePointerUp);
     window.addEventListener("pointercancel", handlePointerCancel);

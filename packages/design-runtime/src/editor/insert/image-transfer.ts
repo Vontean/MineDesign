@@ -1,25 +1,39 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { MediaDropContext } from "../../contracts/session-editor";
 import { afterNextPaint, createDropGhost, isSvgFile, markDropPerformance } from "../../canvas/working-state";
 import { canDecodeRasterImage } from "../clipboard/image-validation";
 import { createElementEditId } from "../geometry/snapping";
 import { DcTplAttribute } from "../html/authoring";
 import { StyleValue } from "./file-drops";
 
-const InsertImageTransferLimit: Dynamic = 12;
+/** 拖放占位图从 createDropGhost 得到的操作集合。 */
+interface DropGhost {
+  replaced(): void;
+  cancel(): void;
+  landed(): void;
+  move(x?: number, y?: number): void;
+  place(rect?: { x: number; y: number; w: number; h: number }): void;
+}
+
+/** patchInsertedImages 需要的最少模型能力。 */
+interface InsertedImageModel {
+  elementsByAttr(attributeName: string, attributeValue: string): Element[];
+  setStyleProperty?(tid: number, property: string, propertyValue: string | null | undefined): boolean;
+  setAttribute(tid: number, attributeName: string, attributeValue: string | null | undefined): boolean;
+}
+
+const InsertImageTransferLimit: number = 12;
 function receiveFileDrops(
-  files?: Dynamic,
-  ghostFile?: Dynamic,
-  dropPoint?: Dynamic,
-): Dynamic {
+  files: File[],
+  ghostFile: string,
+  dropPoint: { x: number; y: number } | null,
+): MediaDropContext {
   markDropPerformance("received");
-  let ghosts: Dynamic =
+  let ghosts: DropGhost[] =
       dropPoint == null
         ? []
         : files.map(
-            (file?: string, index?: Dynamic): Dynamic =>
+            (file: File, index: number): DropGhost =>
               createDropGhost({
                 file: ghostFile,
                 page: null,
@@ -29,56 +43,61 @@ function receiveFileDrops(
                 h: 200,
               }),
           ),
-    hasLanded: Dynamic = false,
-    paintReady: Dynamic =
+    hasLanded: boolean = false,
+    paintReady: Promise<unknown> =
       ghosts.length > 0 ? afterNextPaint() : Promise.resolve();
   return {
     marks: files.map(
-      (file?: string, index?: Dynamic): Dynamic =>
+      (file: File, index: number): string =>
         createElementEditId(index),
     ),
     sized: files.map(
-      (file: string): Dynamic =>
+      (file: File): Promise<boolean> =>
         isSvgFile(file)
           ? Promise.resolve(false)
           : paintReady.then(
-              (): Dynamic => canDecodeRasterImage(file),
+              (): Promise<boolean> => canDecodeRasterImage(file),
             ),
     ),
-    place: (index?: Dynamic, placement?: Dynamic): Dynamic =>
+    place: (index: number, placement: { x: number; y: number; w: number; h: number }): void =>
       ghosts[index]?.place(placement),
-    landed: (): Dynamic => {
+    landed: (): void => {
       hasLanded = true;
-      for (let ghost of ghosts as Dynamic) ghost.landed();
+      for (let ghost of ghosts) ghost.landed();
     },
-    end: (): Dynamic => {
-      for (let ghost of ghosts.splice(0) as Dynamic) hasLanded || ghost.cancel();
+    end: (): void => {
+      for (let ghost of ghosts.splice(0)) hasLanded || ghost.cancel();
     },
   };
 }
-function rememberImageInsert(insertRecords?: Dynamic, insertRecord?: Dynamic): Dynamic {
-  insertRecords.push(insertRecord);
-  insertRecords.length > InsertImageTransferLimit &&
-    insertRecords.splice(0, insertRecords.length - InsertImageTransferLimit);
+function rememberImageInsert(insertRecords: unknown, insertRecord: Record<string, unknown>): void {
+  // 运行时保证：调用方用 useRef([]) 持有插入记录数组（session 侧注解更宽）。
+  (insertRecords as Record<string, unknown>[]).push(insertRecord);
+  // 运行时保证：同一个插入记录数组，长度与截断都在其上操作。
+  (insertRecords as Record<string, unknown>[]).length > InsertImageTransferLimit &&
+    (insertRecords as Record<string, unknown>[]).splice(0, (insertRecords as Record<string, unknown>[]).length - InsertImageTransferLimit);
 }
 function patchInsertedImages(
-  insertedImages?: Dynamic,
-  imageName?: Dynamic,
-  documentEditor?: Dynamic,
-): Dynamic {
-  let hasPatched: Dynamic = false;
-  for (let insertedImage of insertedImages as Dynamic)
+  insertedImages: unknown,
+  imageName: string,
+  documentEditor: InsertedImageModel,
+): boolean {
+  let hasPatched: boolean = false;
+  // 运行时保证：插入记录由 rememberImageInsert 收集，元素是上传回调写入的记录对象。
+  for (let insertedImage of insertedImages as Record<string, unknown>[])
     if (insertedImage.name === imageName)
       for (let element of documentEditor.elementsByAttr(
         "src",
-        insertedImage.src,
-      ) as Dynamic) {
-        let editId: Dynamic = parseInt(
+        // 运行时保证：记录里的 src 是上传回调写入的字符串地址。
+        insertedImage.src as string,
+      )) {
+        let editId: number = parseInt(
           element.getAttribute(DcTplAttribute) ?? "-1",
           10,
         );
         if (!(editId < 0)) {
-          for (let [attrName, attrValue] of Object.entries(insertedImage.attrs) as Dynamic)
+          // 运行时保证：记录里的 attrs 是插图回调写入的属性表，值为字符串或 null。
+          for (let [attrName, attrValue] of Object.entries(insertedImage.attrs as Record<string, string | null>))
             attrName.startsWith(StyleValue)
               ? documentEditor.setStyleProperty?.(
                   editId,
@@ -92,24 +111,24 @@ function patchInsertedImages(
   return hasPatched;
 }
 function droppedImageWidth(
-  image?: Dynamic,
-  containerWidth?: Dynamic,
-  containerHeight?: Dynamic,
-): Dynamic {
-  let widthLimit: Dynamic = Math.round(containerWidth * 0.45),
-    heightLimitedWidth: Dynamic = Math.round(
+  image: { width: number; height: number },
+  containerWidth: number,
+  containerHeight: number,
+): number {
+  let widthLimit: number = Math.round(containerWidth * 0.45),
+    heightLimitedWidth: number = Math.round(
       containerHeight * 0.5 * (image.width / Math.max(1, image.height)),
     );
   return Math.max(1, Math.min(image.width, widthLimit, heightLimitedWidth));
 }
 function clampDroppedImagePosition(
-  left?: Dynamic,
-  top?: Dynamic,
-  width?: Dynamic,
-  height?: Dynamic,
-  containerWidth?: Dynamic,
-  containerHeight?: Dynamic,
-): Dynamic {
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  containerWidth: number,
+  containerHeight: number,
+): { left: number; top: number } {
   return {
     left: Math.min(
       Math.max(Math.round(left), 0),

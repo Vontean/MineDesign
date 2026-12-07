@@ -1,6 +1,5 @@
 import { PickerBridgeInspectTimeoutMs as pickerInspectTimeoutMs } from "../../editor/picker/bridge";
 import { TokenBucket } from "../../platform/rate-limiter";
-import type { Dynamic } from "../../runtime-types";
 
 /**
  * 画布入口与 design-canvas/ 子模块、canvas/load-state、editor/session 共用的常量、纯函数与占位值。
@@ -8,29 +7,25 @@ import type { Dynamic } from "../../runtime-types";
  * 这些是 `export let`：由入口的 installCanvasDesignCanvas 在启动时调用 installCanvasShared() 赋值
  * （赋值依赖其他安装步骤先就绪，所以不在导入时求值），使用方在调用时读取（ESM live binding）。
  */
-export let noopCanvasSubscription: Dynamic;
-export let zeroCanvasRevision: Dynamic;
-export let artboardRevealSettleTimeoutMs: Dynamic;
+export const noopCanvasSubscription: () => () => void = (): (() => void) => () => {};
+export const zeroCanvasRevision: () => number = (): number => 0;
+export let artboardRevealSettleTimeoutMs: number;
 /** emptyCanvasSelectionFiles 与 emptyCanvasFileSet 是同一个共享的空集合实例。 */
-export let emptyCanvasFileSet: Dynamic;
-export let emptyCanvasSelectionFiles: Dynamic;
-export let singleCanvasCaptureSemaphore: Dynamic;
-export let parallelCanvasCaptureSemaphore: Dynamic;
-export let hasActiveUserGesture: Dynamic;
+export const emptyCanvasFileSet: Set<string> = new Set();
+export const emptyCanvasSelectionFiles: Set<string> = emptyCanvasFileSet;
+export let singleCanvasCaptureSemaphore: InstanceType<typeof TokenBucket>;
+export let parallelCanvasCaptureSemaphore: InstanceType<typeof TokenBucket>;
+export const hasActiveUserGesture: () => boolean = (): boolean =>
+  navigator.userActivation?.isActive === true;
 
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 pickerInspectTimeoutMs、TokenBucket）
 export function installCanvasShared(): void {
-  noopCanvasSubscription = (): Dynamic => (): Dynamic => {};
-  zeroCanvasRevision = (): Dynamic => 0;
   artboardRevealSettleTimeoutMs = 2 * pickerInspectTimeoutMs + 2e3;
-  emptyCanvasFileSet = new Set();
-  emptyCanvasSelectionFiles = emptyCanvasFileSet;
   singleCanvasCaptureSemaphore = new TokenBucket(1, 1);
   parallelCanvasCaptureSemaphore = new TokenBucket(6, 6);
-  hasActiveUserGesture = (): Dynamic =>
-    navigator.userActivation?.isActive === true;
 }
 
-export async function readCanvasClipboardText(): Promise<Dynamic> {
+export async function readCanvasClipboardText(): Promise<string> {
   try {
     return (await navigator.clipboard?.readText()) ?? "";
   } catch {
@@ -58,7 +53,9 @@ export function runWhenConditionReady(
     );
 }
 
-export function canvasSelectionsEqual(first?: Dynamic, second?: Dynamic): Dynamic {
+import type { CanvasSelection } from "../../editor/selection/canvas-selection";
+
+export function canvasSelectionsEqual(first: CanvasSelection, second: CanvasSelection): boolean {
   return first === second
     ? true
     : first.artboards.size !== second.artboards.size ||
@@ -66,13 +63,13 @@ export function canvasSelectionsEqual(first?: Dynamic, second?: Dynamic): Dynami
         first.elements.size !== second.elements.size
       ? false
       : [...first.artboards].every(
-          (artboardId?: Dynamic): Dynamic => second.artboards.has(artboardId),
+          (artboardId) => second.artboards.has(artboardId),
         ) &&
         [...first.notes].every(
-          (noteId?: Dynamic): Dynamic => second.notes.has(noteId),
+          (noteId) => second.notes.has(noteId),
         ) &&
         [...first.elements].every(
-          ([elementId, element]: Dynamic): Dynamic =>
+          ([elementId, element]) =>
             second.elements.get(elementId)?.tids.join() === element.tids.join(),
         );
 }

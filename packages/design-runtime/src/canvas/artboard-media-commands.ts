@@ -1,10 +1,10 @@
-import type { Dynamic } from "../runtime-types";
 import { DcTplAttribute } from "../editor/html/authoring";
 import { MediaObjectCropTest } from "../editor/media/object-crop";
 import { findPreviewMediaElement } from "../editor/media/playback-controls";
 import { validatePastedAttributeEdits } from "../editor/undo/elements";
 import { createVideoElementIdentity, isValidVideoDimensions, resolveVideoElementIdentity } from "./content-snapshots";
 import { reactCanvasShape } from "./shape";
+import type { DcEditorModelInstance, DcModelRuntime, EditorModelEntry } from "../contracts/editor-model";
 
 type ImageEdits = Record<string, string | null>;
 type VideoIdentity = { src: string; nth: number; of: number };
@@ -13,13 +13,13 @@ type VideoReplacement = { src: string; width: number; height: number };
 interface ArtboardMediaOptions {
   artboardComponentId: string;
   previewFile: string;
-  componentSessionRef: { current: Dynamic };
-  resolveComponentState(component: string): Dynamic;
+  componentSessionRef: { current: DcModelRuntime };
+  resolveComponentState(component: string): EditorModelEntry | null;
   finishCropRef: { current(commit: boolean): void };
   iframeRef: { current: HTMLIFrameElement | null };
 }
 
-function clearCropForReplacement(model: Dynamic, tid: number) {
+function clearCropForReplacement(model: DcEditorModelInstance, tid: number): void {
   if (!MediaObjectCropTest((property: string) => model.inlineStyleValue(tid, property))) return;
   model.setStyleProperty(tid, "object-view-box", null);
   model.setStyleProperty(tid, "object-position", null);
@@ -40,7 +40,7 @@ export function useArtboardMediaCommands({
       let updated = false;
       await componentSessionRef.current.mutate(
         artboardComponentId,
-        (_model: Dynamic, state: Dynamic) => {
+        (_model, state) => {
           if (state.path !== previewFile) return false;
           for (const element of state.model.elementsByAttr("src", source)) {
             if (element.tagName.toLowerCase() !== "img") continue;
@@ -66,7 +66,7 @@ export function useArtboardMediaCommands({
       finishCropRef.current(false);
       const status = await componentSessionRef.current.mutate(
         artboardComponentId,
-        (_model: Dynamic, state: Dynamic) => {
+        (_model, state) => {
           if (state.path !== previewFile) return false;
           const element = state.model.element(tid);
           if (!element || element.tagName.toLowerCase() !== "img") return false;
@@ -83,7 +83,7 @@ export function useArtboardMediaCommands({
     [artboardComponentId, previewFile],
   );
 
-  const videoElement = (0, reactCanvasShape.useCallback)((tid: number) => {
+  const videoElement = (0, reactCanvasShape.useCallback)((tid: number): Element | null => {
     try {
       return findPreviewMediaElement(iframeRef.current?.contentDocument, DcTplAttribute, tid, artboardComponentId);
     } catch {
@@ -91,19 +91,19 @@ export function useArtboardMediaCommands({
     }
   }, [artboardComponentId]);
 
-  const videoKey = (0, reactCanvasShape.useCallback)((tid: number) => {
+  const videoKey = (0, reactCanvasShape.useCallback)((tid: number): VideoIdentity | null => {
     const state = resolveComponentState(artboardComponentId);
     return state ? createVideoElementIdentity(state.model, tid) : null;
   }, [resolveComponentState, artboardComponentId]);
 
   const replaceVideoFor = (0, reactCanvasShape.useCallback)(
-    async (identity: VideoIdentity, video: VideoReplacement) => {
+    async (identity: VideoIdentity, video: VideoReplacement): Promise<string> => {
       if (!isValidVideoDimensions(video)) return "refused";
-      let failure = "gone";
+      let failure: string = "gone";
       finishCropRef.current(false);
       const status = await componentSessionRef.current.mutate(
         artboardComponentId,
-        (_model: Dynamic, state: Dynamic) => {
+        (_model, state) => {
           if (state.path !== previewFile) return false;
           const tid = resolveVideoElementIdentity(state.model, identity);
           if (typeof tid !== "number") {

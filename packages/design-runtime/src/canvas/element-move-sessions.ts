@@ -1,45 +1,65 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import type { Dynamic } from '../runtime-types';
+import type { DropPlan, DropPlanLanding, DragTravel, DragTraveller, PlacementMode } from "./design-canvas/drag-types";
+import type { PickerDropItem } from "../contracts/picker-bridge";
+import type { Point, Rectangle } from "../contracts/geometry";
+import type {
+  CanvasDragTarget,
+  ClientPoint,
+  ElementMoveGesture,
+  ElementMoveHost,
+  ElementMoveSessions,
+  ModifierKeys,
+  MoveDropPlan,
+  MoveFileState,
+  MoveMember,
+  MoveSession,
+  MoveTarget,
+  MoveTargetCandidate,
+  PointerModifiers,
+  TravellerMapEntry,
+  Travellers,
+  TravelPiece,
+} from "../contracts/element-move-session";
 
 const canvasTargetKey = "<canvas>";
-const readPointerModifiers = (event: Dynamic) => ({ alt: false, ctrl: event.ctrlKey, meta: event.metaKey, shift: event.shiftKey });
-const isPointerAltPressed = (event: Dynamic) => event.altKey;
-const placementModeForModifiers = (mods: Dynamic) => mods.ctrl ? "keep" : "flow";
-const isPrimaryModifierPressed = (event: Dynamic) => event.metaKey || event.ctrlKey;
+const readPointerModifiers = (event: ModifierKeys): PointerModifiers => ({ alt: false, ctrl: event.ctrlKey, meta: event.metaKey, shift: event.shiftKey });
+const isPointerAltPressed = (event: ModifierKeys): boolean => event.altKey;
+const placementModeForModifiers = (mods: PointerModifiers): PlacementMode => mods.ctrl ? "keep" : "flow";
+const isPrimaryModifierPressed = (event: ModifierKeys): boolean => event.metaKey || event.ctrlKey;
 export const releaseGuardMs = 5e3;
 export const travelCommitTimeoutMs = 3e4;
 
-function randomSessionToken(): Dynamic {
+function randomSessionToken(): string {
   return Array.from(
     crypto.getRandomValues(new Uint8Array(8)),
-    (byte?: Dynamic): Dynamic => byte.toString(16).padStart(2, "0"),
+    (byte: number): string => byte.toString(16).padStart(2, "0"),
   ).join("");
 }
-function pointerDelta(point?: Dynamic, origin?: Dynamic): Dynamic {
+function pointerDelta(point: Point, origin: Point): Point {
   return {
     x: point.x - origin.x,
     y: point.y - origin.y,
   };
 }
-function createElementMoveSessions(host?: Dynamic): Dynamic {
-  let activeMove: Dynamic = null,
-    closeTarget: Dynamic = (move?: Dynamic, target?: Dynamic): Dynamic => {
+function createElementMoveSessions(host: ElementMoveHost): ElementMoveSessions {
+  let activeMove: MoveSession | null = null,
+    closeTarget = (move: MoveSession, target: MoveTarget): void => {
       if (!target.pure || target.canvas) return;
-      let closePromise: Dynamic = (target.opened ?? Promise.resolve(true))
+      let closePromise: Promise<boolean | undefined> = (target.opened ?? Promise.resolve(true))
         .then(
-          (): Dynamic =>
+          (): Promise<boolean> | undefined =>
             host.handle(target.file)?.moveHost(move.key, "close"),
         )
-        .catch((): Dynamic => false);
+        .catch((): boolean => false);
       move.closing.set(target.file, closePromise);
     },
-    cancelMove: Dynamic = (event?: Dynamic): Dynamic => {
-      let target: Dynamic = event.target;
+    cancelMove = (event: MoveSession): void => {
+      let target = event.target;
       target &&
         (host.handle(target.file)?.dropPlanClear(event.key),
         closeTarget(event, target),
         (event.target = null));
-      for (let [file, fileState] of event.files as Dynamic)
+      for (let [file, fileState] of event.files)
         fileState.started && host.handle(file)?.moveCancel(event.key);
       event.live &&
         !event.canvasCommitted &&
@@ -49,15 +69,15 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
       releasedMove === event && (releasedMove = null);
       finishMove(event);
     },
-    finishMove: Dynamic = (explicitMove?: Dynamic): Dynamic => {
-      let move: Dynamic = explicitMove ?? activeMove;
+    finishMove = (explicitMove?: MoveSession): void => {
+      let move = explicitMove ?? activeMove;
       if (!move) return;
-      let isActive: Dynamic = activeMove === move;
+      let isActive = activeMove === move;
       isActive && (activeMove = null);
       move.done = true;
       move.off();
       clearInterval(move.keepalive);
-      for (let fileState of move.files.values() as Dynamic)
+      for (let fileState of move.files.values())
         fileState.raf && cancelAnimationFrame(fileState.raf);
       host.showGhost(null);
       if (!!isActive) {
@@ -68,22 +88,22 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
         } catch {}
       }
     },
-    cancelActive: Dynamic = (): Dynamic => {
+    cancelActive = (): void => {
       !activeMove || activeMove.releasing || cancelMove(activeMove);
     },
-    startFileMoves: Dynamic = async (move?: Dynamic): Promise<Dynamic> => {
-      let pressPoint: Dynamic = host.canvasPoint(
+    startFileMoves = async (move: MoveSession): Promise<void> => {
+      let pressPoint = host.canvasPoint(
         move.press.clientX,
         move.press.clientY,
       );
       await Promise.all(
         [...move.files].map(
-          async ([file, fileState]: Dynamic): Promise<Dynamic> => {
-            let fileHandle: Dynamic = host.handle(file),
-              origin: Dynamic = host.origin(file),
-              isLeader: Dynamic =
+          async ([file, fileState]: [string, MoveFileState]): Promise<void> => {
+            let fileHandle = host.handle(file),
+              origin = host.origin(file),
+              isLeader: boolean =
                 "file" in move.leader && move.leader.file === file,
-              leaderTid: Dynamic =
+              leaderTid: number | undefined =
                 isLeader && "tid" in move.leader
                   ? move.leader.tid
                   : fileState.tids[0];
@@ -96,10 +116,10 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
               move.dropped.push(file);
               return;
             }
-            let grabOffset: Dynamic = isLeader
+            let grabOffset: Point | null = isLeader
                 ? pointerDelta(pressPoint, origin)
                 : null,
-              startResult: Dynamic = await fileHandle
+              startResult = await fileHandle
                 .moveStart(
                   move.key,
                   leaderTid,
@@ -107,7 +127,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
                   move.last.mods,
                   fileState.tids,
                 )
-                .catch((): Dynamic => null);
+                .catch((): null => null);
             if (!startResult) {
               move.dropped.push(file);
               return;
@@ -133,14 +153,14 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
         ),
       );
     },
-    updateTarget: Dynamic = (event?: Dynamic): Dynamic => {
-      let hit: Dynamic = host.targetAt(
+    updateTarget = (event: MoveSession): void => {
+      let hit = host.targetAt(
         event.last.clientX,
         event.last.clientY,
       );
       event.blockedTarget = hit?.blocked ? hit.file : null;
-      let allowedHit: Dynamic = hit?.blocked ? null : hit,
-        nextTarget: Dynamic = allowedHit
+      let allowedHit = hit?.blocked ? null : hit,
+        nextTarget: MoveTargetCandidate | null = allowedHit
           ? event.files.get(allowedHit.file)?.started
             ? {
                 file: allowedHit.file,
@@ -157,17 +177,17 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
                 canvas: true,
               }
             : null,
-        target: Dynamic = event.target;
+        target = event.target;
       target &&
         (!nextTarget || nextTarget.file !== target.file) &&
         (target.canvas || host.handle(target.file)?.dropPlanClear(event.key),
         closeTarget(event, target),
         (event.dropPlan = null));
       if (nextTarget && (!target || target.file !== nextTarget.file)) {
-        let openPromise: Dynamic =
+        let openPromise: Promise<boolean> | null =
           nextTarget.pure && !nextTarget.canvas
             ? (event.closing.get(nextTarget.file) ?? Promise.resolve()).then(
-                (): Dynamic =>
+                (): boolean | Promise<boolean> =>
                   host.handle(nextTarget.file)?.moveHost(event.key, "open") ??
                   false,
               )
@@ -177,32 +197,32 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
           opened: openPromise,
         };
       } else nextTarget || (event.target = null);
-      let pointerPoint: Dynamic = host.canvasPoint(
+      let pointerPoint = host.canvasPoint(
           event.last.clientX,
           event.last.clientY,
         ),
-        pressPoint: Dynamic = host.canvasPoint(
+        pressPoint = host.canvasPoint(
           event.press.clientX,
           event.press.clientY,
         );
-      for (let [file, fileState] of event.files as Dynamic) {
+      for (let [file, fileState] of event.files) {
         if (!fileState.started) continue;
-        let isOutsideSource: Dynamic = (): Dynamic => {
-            let origin: Dynamic = host.origin(file),
-              bounds: Dynamic = host.bounds(file);
+        let isOutsideSource = (): boolean => {
+            let origin = host.origin(file),
+              bounds = host.bounds(file);
             if (!origin || !bounds) return true;
-            let isInBounds: Dynamic = (
-              x?: Dynamic,
-              y?: Dynamic,
-            ): Dynamic =>
+            let isInBounds = (
+              x: number,
+              y: number,
+            ): boolean =>
               x >= bounds.x &&
               y >= bounds.y &&
               x <= bounds.x + bounds.w &&
               y <= bounds.y + bounds.h;
-            return fileState.members.some((member?: Dynamic): Dynamic => {
-              let centerX: Dynamic =
+            return fileState.members.some((member: MoveMember): boolean => {
+              let centerX: number =
                   origin.x + member.rect.x + member.rect.w / 2,
-                centerY: Dynamic =
+                centerY: number =
                   origin.y + member.rect.y + member.rect.h / 2;
               return (
                 isInBounds(centerX, centerY) &&
@@ -213,7 +233,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
               );
             });
           },
-          shouldTravel: Dynamic =
+          shouldTravel: boolean =
             nextTarget != null &&
             (nextTarget.canvas
               ? event.last.alt || isOutsideSource()
@@ -227,19 +247,19 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
             host.handle(file)?.moveReturn(event.key));
       }
     },
-    collectTravellers: Dynamic = (move?: Dynamic): Dynamic => {
-      let pressPoint: Dynamic = host.canvasPoint(
+    collectTravellers = (move: MoveSession): Travellers => {
+      let pressPoint = host.canvasPoint(
           move.press.clientX,
           move.press.clientY,
         ),
-        items: Dynamic = [],
-        memberMap: Dynamic = [];
-      for (let [file, fileState] of move.files as Dynamic) {
+        items: PickerDropItem[] = [],
+        memberMap: TravellerMapEntry[] = [];
+      for (let [file, fileState] of move.files) {
         if (!fileState.travelling) continue;
-        let origin: Dynamic = host.origin(file);
+        let origin = host.origin(file);
         if (origin)
-          for (let member of fileState.members as Dynamic) {
-            let length: Dynamic = items.length;
+          for (let member of fileState.members) {
+            let length: number = items.length;
             items.push({
               tid: length,
               tag: member.tag,
@@ -260,39 +280,39 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
         map: memberMap,
       };
     },
-    planDrop: Dynamic = (
-      event?: Dynamic,
-      isForced: Dynamic = false,
-    ): Dynamic => {
-      let target: Dynamic = event.target;
+    planDrop: (event: MoveSession, isForced?: boolean) => Promise<void> | null = (
+      event: MoveSession,
+      isForced: boolean = false,
+    ): Promise<void> | null => {
+      let target = event.target;
       if (!target || target.canvas) return null;
       if (event.planInFlight) {
         event.planPending = true;
         return event.planInFlight;
       }
-      let { members: members, map: memberMap }: Dynamic = collectTravellers(event);
+      let { members: members, map: memberMap } = collectTravellers(event);
       if (members.length === 0) return null;
-      let origin: Dynamic = host.origin(target.file),
-        targetHandle: Dynamic = host.handle(target.file);
+      let origin = host.origin(target.file),
+        targetHandle = host.handle(target.file);
       if (!origin || !targetHandle) return null;
-      let state: Dynamic = {
+      let state: ClientPoint = {
           clientX: event.last.clientX,
           clientY: event.last.clientY,
         },
-        mode: Dynamic = placementModeForModifiers(event.last.mods),
-        isAlt: Dynamic = event.last.alt,
-        grabOffset: Dynamic = pointerDelta(
+        mode: PlacementMode = placementModeForModifiers(event.last.mods),
+        isAlt: boolean = event.last.alt,
+        grabOffset = pointerDelta(
           host.canvasPoint(state.clientX, state.clientY),
           origin,
         );
       event.planInFlight = (target.opened ?? Promise.resolve(true))
         .then(
-          (isOpened?: Dynamic): Dynamic =>
+          (isOpened?: boolean): Promise<DropPlan | null> | null =>
             isOpened
               ? targetHandle.dropPlanAt(event.key, grabOffset, members, mode)
               : null,
         )
-        .then((plan?: Dynamic): Dynamic => {
+        .then((plan?: DropPlan | null): void => {
           event.target?.file === target.file &&
             (event.dropPlan = plan
               ? {
@@ -305,10 +325,10 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
                 }
               : null);
         })
-        .catch((): Dynamic => {
+        .catch((): void => {
           event.target?.file === target.file && (event.dropPlan = null);
         })
-        .finally((): Dynamic => {
+        .finally((): void => {
           event.planInFlight = null;
           event.planPending &&
             !event.done &&
@@ -318,24 +338,24 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
         });
       return event.planInFlight;
     },
-    updateMove: Dynamic = (event?: Dynamic): Dynamic => {
+    updateMove = (event: MoveSession): void => {
       if (event.done) return;
       updateTarget(event);
-      let pointer: Dynamic = host.canvasPoint(
+      let pointer = host.canvasPoint(
           event.last.clientX,
           event.last.clientY,
         ),
-        press: Dynamic = host.canvasPoint(
+        press = host.canvasPoint(
           event.press.clientX,
           event.press.clientY,
         );
-      for (let [file, fileState] of event.files as Dynamic) {
+      for (let [file, fileState] of event.files) {
         if (!fileState.started || !fileState.anchor) continue;
         if (fileState.travelling) {
           host.handle(file)?.moveTouch(event.key);
           continue;
         }
-        let state: Dynamic = {
+        let state: Point = {
           x: fileState.anchor.x + (pointer.x - press.x),
           y: fileState.anchor.y + (pointer.y - press.y),
         };
@@ -344,9 +364,9 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
           mods: event.last.mods,
         };
         !fileState.raf &&
-          (fileState.raf = requestAnimationFrame((): Dynamic => {
+          (fileState.raf = requestAnimationFrame((): void => {
             fileState.raf = 0;
-            let pending: Dynamic = fileState.pending;
+            let pending = fileState.pending;
             fileState.pending = null;
             !(!pending || event.done) &&
               host.handle(file)?.moveMove(
@@ -360,10 +380,10 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
           }));
       }
       if (event.target) {
-        let target: Dynamic = event.target;
+        let target = event.target;
         target.pure &&
           (target.opened ?? Promise.resolve(true)).then(
-            (isOpened?: Dynamic): Dynamic => {
+            (isOpened?: boolean): void => {
               isOpened &&
                 event.target === target &&
                 !event.done &&
@@ -371,7 +391,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
             },
           );
         planDrop(event);
-        let { members: members }: Dynamic = collectTravellers(event);
+        let { members: members } = collectTravellers(event);
         if (members.length === 0) host.showGhost(null);
         else if (
           placementModeForModifiers(event.last.mods) === "keep" ||
@@ -379,7 +399,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
         )
           host.showGhost(
             members.map(
-              (member?: Dynamic): Dynamic => ({
+              (member: PickerDropItem): Rectangle => ({
                 x: pointer.x + member.dx,
                 y: pointer.y + member.dy,
                 w: member.w,
@@ -388,10 +408,10 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
             ),
           );
         else {
-          let y: Dynamic = pointer.y;
+          let y: number = pointer.y;
           host.showGhost(
-            members.map((member?: Dynamic): Dynamic => {
-              let state: Dynamic = {
+            members.map((member: PickerDropItem): Rectangle => {
+              let state: Rectangle = {
                 x: pointer.x - member.w / 2,
                 y: y,
                 w: member.w,
@@ -404,22 +424,23 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
         }
       } else host.showGhost(null);
     },
-    startMove: Dynamic = (move?: Dynamic): Dynamic => {
+    startMove = (move: MoveSession): void => {
       if (!(move.live || move.done)) {
         move.live = true;
         if (move.canvas.files.size > 0 || move.canvas.notes.size > 0) {
-          let firstCanvasItem: Dynamic = (): Dynamic => {
-              let [files]: Dynamic = move.canvas.files,
-                [notes]: Dynamic = move.canvas.notes;
+          let firstCanvasItem = (): CanvasDragTarget => {
+              let [files] = move.canvas.files,
+                [notes] = move.canvas.notes;
               return files !== undefined
                 ? {
                     file: files,
                   }
                 : {
-                    note: notes,
+                    // 运行时保证：进入这里说明 files 为空，调用前的条件已确认 notes 至少有一个成员。
+                    note: notes as string,
                   };
             },
-            leader: Dynamic =
+            leader: CanvasDragTarget =
               "canvas" in move.leader
                 ? move.leader.canvas
                 : "file" in move.leader
@@ -437,7 +458,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
           );
         }
         move.starting = (move.armWait ?? Promise.resolve(true)).then(
-          async (isArmed?: Dynamic): Promise<Dynamic> => {
+          async (isArmed?: boolean): Promise<void> => {
             if (!move.done) {
               if (!isArmed) {
                 cancelMove(move);
@@ -447,16 +468,16 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
             }
           },
         );
-        move.keepalive = (window as Dynamic).setInterval((): Dynamic => {
+        move.keepalive = window.setInterval((): void => {
           move.done || updateMove(move);
         }, 2e4);
       }
     },
-    commitMove: Dynamic = async (): Promise<Dynamic> => {
+    commitMove = async (): Promise<void> => {
       if (!activeMove) return;
-      let move: Dynamic = activeMove;
+      let move = activeMove;
       if (!move.live) {
-        let stillAction: Dynamic = move.stillAction;
+        let stillAction = move.stillAction;
         finishMove();
         stillAction?.();
         return;
@@ -464,22 +485,22 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
       move.releasing = true;
       releasedMove = move;
       releasedAt = Date.now();
-      let releasedStamp: Dynamic = releasedAt;
+      let releasedStamp: number = releasedAt;
       move.offPointer();
       host.showGhost(null);
       if (host.readOnly()) {
         cancelMove(move);
         return;
       }
-      let hasCanvasItems: Dynamic =
+      let hasCanvasItems: boolean =
           move.canvas.files.size > 0 || move.canvas.notes.size > 0,
-        isCanvasTravel: Dynamic =
+        isCanvasTravel: boolean =
           move.target?.canvas === true &&
           [...move.files.values()].some(
-            (fileState?: Dynamic): Dynamic =>
+            (fileState: MoveFileState): boolean =>
               fileState.started && fileState.travelling,
           ),
-        updateCanvasDrop: Dynamic = (): Dynamic =>
+        updateCanvasDrop: () => boolean = (): boolean =>
           hasCanvasItems
             ? host.canvas.update(
                 move.key,
@@ -492,7 +513,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
                 move.last.alt,
               )
             : true,
-        canvasDropOk: Dynamic = isCanvasTravel || move.last.alt ? true : updateCanvasDrop();
+        canvasDropOk: boolean = isCanvasTravel || move.last.alt ? true : updateCanvasDrop();
       move.canvasCommitted = true;
       move.blockedTarget &&
         move.files.size > 0 &&
@@ -502,29 +523,29 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
         );
       await move.starting;
       if (move.done) return;
-      let pointer: Dynamic = host.canvasPoint(
+      let pointer = host.canvasPoint(
           move.last.clientX,
           move.last.clientY,
         ),
-        press: Dynamic = host.canvasPoint(
+        press = host.canvasPoint(
           move.press.clientX,
           move.press.clientY,
         ),
-        entries: Dynamic = new Map(),
-        items: Dynamic = [],
-        target: Dynamic = move.target;
+        entries: Map<string, DropPlanLanding[]> = new Map(),
+        items: string[] = [],
+        target = move.target;
       if (target && !target.canvas) {
-        let awaitWithTimeout: Dynamic = (promise?: Dynamic): Dynamic =>
+        let awaitWithTimeout = (promise?: Promise<unknown> | null): Promise<unknown> =>
           promise
             ? Promise.race([
                 promise,
                 new Promise(
-                  (resolve?: Dynamic): Dynamic => setTimeout(resolve, 1500),
+                  (resolve) => setTimeout(resolve, 1500),
                 ),
               ])
             : Promise.resolve();
         await awaitWithTimeout(move.planInFlight);
-        let dropPlan: Dynamic = move.dropPlan;
+        let dropPlan = move.dropPlan;
         (!dropPlan ||
           dropPlan.file !== target.file ||
           dropPlan.at.clientX !== move.last.clientX ||
@@ -534,7 +555,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
           ((move.planPending = false),
           await awaitWithTimeout(planDrop(move, true)));
       }
-      let currentPlan: Dynamic =
+      let currentPlan: MoveDropPlan | null =
           target &&
           move.dropPlan &&
           move.dropPlan.file === target.file &&
@@ -544,12 +565,12 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
           move.dropPlan.alt === move.last.alt
             ? move.dropPlan
             : null,
-        travelPlan: Dynamic = null;
+        travelPlan: DragTravel | null = null;
       if (target && currentPlan) {
-        let travellerMap: Dynamic = new Map();
-        for (let member of currentPlan.members as Dynamic) {
+        let travellerMap: Map<string, { tid: number; index: number }[]> = new Map();
+        for (let member of currentPlan.members) {
           if (!move.files.get(member.file)?.travelling) continue;
-          let indices: Dynamic = travellerMap.get(member.file) ?? [];
+          let indices = travellerMap.get(member.file) ?? [];
           indices.push({
             tid: member.tid,
             index: member.index,
@@ -562,12 +583,12 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
             pureTarget: target.pure,
             plan: currentPlan.plan,
             travellers: [...travellerMap].map(
-              ([file, members]: Dynamic): Dynamic => ({
+              ([file, members]: [string, { tid: number; index: number }[]]): DragTraveller => ({
                 file: file,
                 members: members,
               }),
             ),
-            endHome: (file: string): Dynamic =>
+            endHome: (file: string): void =>
               host.handle(file)?.moveCancel(move.key),
             ...(move.last.alt
               ? {
@@ -576,10 +597,10 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
               : {}),
           });
       } else if (target?.canvas && isCanvasTravel) {
-        let { members: canvasMembers, map: canvasMap }: Dynamic = collectTravellers(move),
-          travellerMap: Dynamic = new Map();
-        for (let entry of canvasMap as Dynamic) {
-          let indices: Dynamic = travellerMap.get(entry.file) ?? [];
+        let { members: canvasMembers, map: canvasMap } = collectTravellers(move),
+          travellerMap: Map<string, { tid: number; index: number }[]> = new Map();
+        for (let entry of canvasMap) {
+          let indices = travellerMap.get(entry.file) ?? [];
           indices.push({
             tid: entry.tid,
             index: entry.index,
@@ -595,13 +616,13 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
             refused: [],
           },
           travellers: [...travellerMap].map(
-            ([file, members]: Dynamic): Dynamic => ({
+            ([file, members]: [string, { tid: number; index: number }[]]): DragTraveller => ({
               file: file,
               members: members,
             }),
           ),
-          pieces: canvasMap.map((entry?: Dynamic): Dynamic => {
-            let member: Dynamic = canvasMembers[entry.index];
+          pieces: canvasMap.map((entry: TravellerMapEntry): TravelPiece => {
+            let member = canvasMembers[entry.index];
             return {
               file: entry.file,
               tid: entry.tid,
@@ -614,7 +635,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
               },
             };
           }),
-          endHome: (file: string): Dynamic =>
+          endHome: (file: string): void =>
             host.handle(file)?.moveCancel(move.key),
           ...(move.last.alt
             ? {
@@ -623,15 +644,15 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
             : {}),
         };
       }
-      let isNothingDropped: Dynamic = move.last.alt && !travelPlan;
+      let isNothingDropped: boolean = move.last.alt && !travelPlan;
       if (isNothingDropped) {
         hasCanvasItems && host.canvas.cancel(move.key, move.pointerId);
-        for (let [file, fileState] of move.files as Dynamic)
+        for (let [file, fileState] of move.files)
           fileState.started &&
             (fileState.raf &&
               (cancelAnimationFrame(fileState.raf), (fileState.raf = 0)),
             host.handle(file)?.moveCancel(move.key));
-        let hint: Dynamic = move.blockedTarget
+        let hint: string = move.blockedTarget
           ? uiMessage("canvas.workingState.thatArtboardIsPlaying")
           : target && !target.canvas
             ? uiMessage("canvas.workingState.thatArtboardDidNotAnswer")
@@ -645,7 +666,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
           !target.canvas &&
           (host.handle(target.file)?.dropPlanClear(move.key),
           closeTarget(move, target));
-        for (let file of move.files.keys() as Dynamic)
+        for (let file of move.files.keys())
           host.handle(file)?.moveSettle();
         finishMove(move);
         move.committed = true;
@@ -655,9 +676,9 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
       } else move.last.alt && !isCanvasTravel && (canvasDropOk = updateCanvasDrop());
       await Promise.all(
         [...move.files].map(
-          async ([file, fileState]: Dynamic): Promise<Dynamic> => {
+          async ([file, fileState]: [string, MoveFileState]): Promise<void> => {
             if (!fileState.started || !fileState.anchor) return;
-            let handle: Dynamic = host.handle(file);
+            let handle = host.handle(file);
             if (!handle) return;
             fileState.raf &&
               (cancelAnimationFrame(fileState.raf), (fileState.raf = 0));
@@ -665,7 +686,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
               if (
                 travelPlan &&
                 travelPlan.travellers.some(
-                  (traveller?: Dynamic): Dynamic => traveller.file === file,
+                  (traveller: DragTraveller): boolean => traveller.file === file,
                 )
               )
                 return;
@@ -673,17 +694,17 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
               items.push(file);
               return;
             }
-            let state: Dynamic = {
+            let state: Point = {
                 x: fileState.anchor.x + (pointer.x - press.x),
                 y: fileState.anchor.y + (pointer.y - press.y),
               },
-              endResult: Dynamic = await Promise.race([
+              endResult = await Promise.race([
                 handle
                   .moveEnd(move.key, state, move.last.mods, fileState.tids)
-                  .catch((): Dynamic => null),
-                new Promise(
-                  (resolve?: Dynamic): Dynamic =>
-                    setTimeout((): Dynamic => resolve(null), 1500),
+                  .catch((): null => null),
+                new Promise<DropPlanLanding | null>(
+                  (resolve) =>
+                    setTimeout((): void => resolve(null), 1500),
                 ),
               ]);
             endResult
@@ -693,21 +714,21 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
         ),
       );
       finishMove(move);
-      let markCommitted: Dynamic = (): Dynamic => {
+      let markCommitted = (): void => {
           move.committed ||
             ((move.committed = true),
             move.offKeys(),
             releasedMove === move && (releasedMove = null));
         },
-        timeoutId: Dynamic = setTimeout(
+        timeoutId = setTimeout(
           markCommitted,
           travelPlan
             ? travelCommitTimeoutMs
             : Math.max(0, releaseGuardMs - (Date.now() - releasedAt)),
         ),
-        didLandOnTarget: Dynamic = false;
+        didLandOnTarget: boolean = false;
       try {
-        let commitResult: Dynamic = await host.commit({
+        let commitResult = await host.commit({
           token: move.key,
           releasedAt: releasedStamp,
           plans: entries,
@@ -715,7 +736,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
           canvasMoved: hasCanvasItems && !isNothingDropped,
           canvasDropped: hasCanvasItems && !isNothingDropped && !canvasDropOk,
           copy: move.last.alt,
-          canvas: isCanvasTravel ? updateCanvasDrop : (): Dynamic => {},
+          canvas: isCanvasTravel ? updateCanvasDrop : (): void => {},
           travel: travelPlan,
         });
         didLandOnTarget =
@@ -730,17 +751,17 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
           !target.canvas &&
           (didLandOnTarget && travelPlan && target.file === travelPlan.target
             ? (host.handle(target.file)?.dropPlanClear(move.key, true),
-              setTimeout((): Dynamic => closeTarget(move, target), 150))
+              setTimeout((): void => closeTarget(move, target), 150))
             : (host.handle(target.file)?.dropPlanClear(move.key),
               closeTarget(move, target)));
       }
     },
-    stopListening: Dynamic = null,
-    releasedMove: Dynamic = null,
-    releasedAt: Dynamic = 0;
+    stopListening: (() => void) | null = null,
+    releasedMove: MoveSession | null = null,
+    releasedAt = 0;
   return {
-    active: (): Dynamic => activeMove !== null,
-    begin(gesture: Dynamic): Dynamic {
+    active: (): boolean => activeMove !== null,
+    begin(gesture: ElementMoveGesture): boolean {
       if (
         releasedMove &&
         !releasedMove.committed &&
@@ -750,9 +771,9 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
       activeMove && cancelActive();
       stopListening?.();
       stopListening = null;
-      let moveKey: Dynamic = randomSessionToken(),
-        entries: Dynamic = new Map();
-      for (let [file, tids] of gesture.files as Dynamic)
+      let moveKey = randomSessionToken(),
+        entries: Map<string, MoveFileState> = new Map();
+      for (let [file, tids] of gesture.files)
         tids.length > 0 &&
           entries.set(file, {
             tids: [...tids],
@@ -763,7 +784,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
             members: [],
             travelling: false,
           });
-      let handlePointerMove: Dynamic = (pointerEvent?: Dynamic): Dynamic => {
+      let handlePointerMove = (pointerEvent: PointerEvent): void => {
           if (
             !(!activeMove || pointerEvent.pointerId !== activeMove.pointerId) &&
             ((activeMove.last = {
@@ -800,9 +821,9 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
             updateMove(activeMove);
           }
         },
-        handlePointerUp: Dynamic = (pointerEvent?: Dynamic): Dynamic => {
+        handlePointerUp = (pointerEvent: PointerEvent): void => {
           if (!activeMove || pointerEvent.pointerId !== activeMove.pointerId) return;
-          let previousAlt: Dynamic = activeMove.last.alt;
+          let previousAlt: boolean = activeMove.last.alt;
           activeMove.last = {
             clientX: pointerEvent.clientX,
             clientY: pointerEvent.clientY,
@@ -813,20 +834,20 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
           activeMove.live && activeMove.last.alt !== previousAlt && updateTarget(activeMove);
           commitMove();
         },
-        handlePointerCancel: Dynamic = (pointerEvent?: Dynamic): Dynamic => {
+        handlePointerCancel = (pointerEvent: PointerEvent): void => {
           !activeMove || pointerEvent.pointerId !== activeMove.pointerId || cancelActive();
         },
-        handleBlur: Dynamic = (): Dynamic => {
+        handleBlur = (): void => {
           isEscapeHeld = false;
           cancelActive();
           stopKeyListeners();
         },
-        isEscapeHeld: Dynamic = false,
-        isCutShortcut: Dynamic = (event?: Dynamic): Dynamic =>
+        isEscapeHeld: boolean = false,
+        isCutShortcut = (event: KeyboardEvent): boolean =>
           (event.metaKey || event.ctrlKey) &&
           !event.shiftKey &&
           event.key.toLowerCase() === "x",
-        handleKey: Dynamic = (event?: Dynamic): Dynamic => {
+        handleKey: (event: KeyboardEvent) => void = (event: KeyboardEvent): void => {
           if (moveSession.releasing && !moveSession.committed) {
             (event.key === "Escape" ||
               event.key === "Delete" ||
@@ -895,35 +916,35 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
               updateMove(activeMove));
           }
         },
-        stopKeyListeners: Dynamic = (): Dynamic => {
-          (window as Dynamic).removeEventListener(
+        stopKeyListeners: () => void = (): void => {
+          window.removeEventListener(
             "keydown",
             handleKey,
             true,
           );
-          (window as Dynamic).removeEventListener("keyup", handleKey, true);
+          window.removeEventListener("keyup", handleKey, true);
           stopListening === stopKeyListeners && (stopListening = null);
         };
-      (window as Dynamic).addEventListener("pointermove", handlePointerMove);
-      (window as Dynamic).addEventListener("pointerup", handlePointerUp);
-      (window as Dynamic).addEventListener("pointercancel", handlePointerCancel);
-      (window as Dynamic).addEventListener("blur", handleBlur);
-      (window as Dynamic).addEventListener("keydown", handleKey, true);
-      (window as Dynamic).addEventListener("keyup", handleKey, true);
-      let pressPoint: Dynamic = {
+      window.addEventListener("pointermove", handlePointerMove);
+      window.addEventListener("pointerup", handlePointerUp);
+      window.addEventListener("pointercancel", handlePointerCancel);
+      window.addEventListener("blur", handleBlur);
+      window.addEventListener("keydown", handleKey, true);
+      window.addEventListener("keyup", handleKey, true);
+      let pressPoint: ClientPoint = {
           clientX: gesture.clientX,
           clientY: gesture.clientY,
         },
-        stopPointerListeners: Dynamic = (): Dynamic => {
-          (window as Dynamic).removeEventListener("pointermove", handlePointerMove);
-          (window as Dynamic).removeEventListener("pointerup", handlePointerUp);
-          (window as Dynamic).removeEventListener(
+        stopPointerListeners = (): void => {
+          window.removeEventListener("pointermove", handlePointerMove);
+          window.removeEventListener("pointerup", handlePointerUp);
+          window.removeEventListener(
             "pointercancel",
             handlePointerCancel,
           );
-          (window as Dynamic).removeEventListener("blur", handleBlur);
+          window.removeEventListener("blur", handleBlur);
         },
-        moveSession: Dynamic = {
+        moveSession: MoveSession = {
           key: moveKey,
           pointerId: gesture.pointerId,
           captureEl: gesture.captureEl,
@@ -955,16 +976,16 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
           canvasCommitted: false,
           committed: false,
           offPointer: stopPointerListeners,
-          offKeys: (): Dynamic => {
+          offKeys: (): void => {
             isEscapeHeld ? (stopListening = stopKeyListeners) : stopKeyListeners();
           },
           target: null,
           blockedTarget: null,
           dropPlan: null,
-          closing: new Map(),
+          closing: new Map<string, Promise<boolean | undefined>>(),
           planInFlight: null,
           planPending: false,
-          off: (): Dynamic => {
+          off: (): void => {
             stopPointerListeners();
             (moveSession.releasing && !moveSession.committed) || moveSession.offKeys();
           },

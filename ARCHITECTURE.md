@@ -119,6 +119,8 @@ flowchart TB
 | | 宿主访问：文件读写、发布、事件 | `platform/`、design-system-runtime `host/`、`platform/`；跨 runtime 的部分在 `editor-host` |
 | | 文件协议与核心类型：作品、页面、画板、元素、选区、批注锚点、文件清单 | `contracts/canvas.ts`（作品 `CanvasDocument`、页面、画板、选区 `SessionSelection`）、`contracts/comment-anchor.ts`（批注锚点）；元素用 DOM `Element` 与 tid；文件清单 `FileListing` 在 `@minedesign/contracts/file-protocol` |
 
+类型约定：跨模块共用的类型放在 design-runtime 的 `src/contracts/`，这里只放类型声明，不放运行时代码。各领域按名称取用，例如拖拽手势 `source-drag.ts`、文本编辑会话 `text-edit.ts`、元素变形几何 `element-transform.ts`、画板交互层 `interaction-layer.ts`；同一个运行时形状只保留一份类型。`Dynamic`（`runtime-types.ts` 中的 `any` 别名）和 `installXxx` 延迟赋值只在已确认的例外中保留，包括 fast-edit 整体、缺陷导致的位置和四类 install。每处在模块内用一行注释注明原因，完整清单见 [类型补全 spec 的「例外」](docs/specs/typing-completion.md#例外)。新代码不再使用这两种写法。
+
 迁移期间的分层由 `tests/runtime-layers.test.mjs` 断言，反向 import 只能减少；质量数字（`Dynamic`、显式 `any`、tsc 错误、超过 800 行的文件、`installXxx` 导出）由 `tests/quality-metrics.test.mjs` 断言必须等于记录值（下降时同一提交下调），当前值用 `node scripts/quality-metrics.mjs` 查看。
 
 `__deck/*` 路由、`slidesHost` 等既有宿主能力名属于兼容协议，保留其线上值；不代表新增幻灯片产品功能。未使用的幻灯片编译器、整个应用协议目录和重复技能副本已从源码树移除。源文件中的原始版权声明继续保留。

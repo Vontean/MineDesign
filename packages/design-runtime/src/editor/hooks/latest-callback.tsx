@@ -1,22 +1,22 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactHooksLatestCallback: Dynamic;
-var reactForCanvasShape: Dynamic;
-var reactForVectorPathEditor: Dynamic;
-var reactForUseVectorEditor: Dynamic;
-var jsxHooksLatestCallback: Dynamic;
-function useLatestCallback(callback?: Dynamic): Dynamic {
-  let callbackRef: Dynamic = (0, reactHooksLatestCallback.useRef)(callback);
-  (0, reactHooksLatestCallback.useInsertionEffect)((): Dynamic => {
+var reactHooksLatestCallback: typeof import("react") & { default: typeof import("react") };
+var reactForCanvasShape: typeof import("react") & { default: typeof import("react") };
+var reactForVectorPathEditor: typeof import("react") & { default: typeof import("react") };
+var reactForUseVectorEditor: typeof import("react") & { default: typeof import("react") };
+var jsxHooksLatestCallback: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+function useLatestCallback<Args extends unknown[], Result>(
+  callback?: (...args: Args) => Result,
+): (...args: Args) => Result {
+  let callbackRef = (0, reactHooksLatestCallback.useRef)(callback);
+  (0, reactHooksLatestCallback.useInsertionEffect)((): void => {
     callbackRef.current = callback;
   });
   return (0, reactHooksLatestCallback.useCallback)(
-    (...callbackArgs: Dynamic[]): Dynamic => callbackRef.current(...callbackArgs),
+    // useInsertionEffect 已在提交阶段写入同一回调；首次渲染的调用与原来一样会抛错。
+    (...callbackArgs: Args): Result => callbackRef.current!(...callbackArgs),
     [],
   );
 }
@@ -28,6 +28,7 @@ export {
   reactForUseVectorEditor,
   useLatestCallback,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react、load_react_jsx_runtime 取得 React 运行时命名空间，须在启动注入 React 后执行）
 export function installEditorHooksLatestCallback(): () => void {
   return () => {
     reactHooksLatestCallback = toModuleNamespace(

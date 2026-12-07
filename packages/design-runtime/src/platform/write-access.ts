@@ -1,25 +1,22 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { readReadOnlyStash } from "./document-stash";
 import { getAssetsCapability } from "./image-upload";
 import { canRequestPublishCapability } from "./publish";
 import { getCurrentUserCanEdit, getCurrentUserPermission } from "./user-capabilities";
 
-const SIGN_IN_REQUIRED_REASON: Dynamic =
+const SIGN_IN_REQUIRED_REASON =
   // MineDesign: user-facing copy calls the agent "the agent", not Claude.
   "Sign in to see this content, then reload the page. If you\u2019re already signed in, you might not have access to it.";
-const EDITING_UNAVAILABLE_REASON: Dynamic = "Editing isn\u2019t available in this view.";
-const LIVE_READONLY_REASON: Dynamic = "Read-only. You can view live changes.";
-const CANVAS_READ_ERROR_REASON: Dynamic =
+const EDITING_UNAVAILABLE_REASON = "Editing isn\u2019t available in this view.";
+const LIVE_READONLY_REASON = "Read-only. You can view live changes.";
+const CANVAS_READ_ERROR_REASON =
   "Couldn\u2019t read the full file list. Reload to try again.";
-const unavailableEmbeddedCache: Dynamic = {
-  read: (): Dynamic => null,
-  write: (): Dynamic => false,
-  clear(): Dynamic {},
+const unavailableEmbeddedCache = {
+  read: () => null,
+  write: () => false,
+  clear() {},
 };
-const EMPTY_EMBEDDED_CONTENT: Dynamic = {
+const EMPTY_EMBEDDED_CONTENT = {
   title: "",
   readme: "",
   readmeMeta: "",
@@ -27,19 +24,23 @@ const EMPTY_EMBEDDED_CONTENT: Dynamic = {
   js: "",
   emulator: false,
 };
-async function resolveDesignWriteAccess(): Promise<Dynamic> {
+interface DesignWriteAccess {
+  canWrite: boolean;
+  reason?: string;
+}
+async function resolveDesignWriteAccess(): Promise<DesignWriteAccess> {
   if (!canRequestPublishCapability())
     return {
       canWrite: false,
       reason: EDITING_UNAVAILABLE_REASON,
     };
-  let value: Dynamic = readReadOnlyStash();
+  let value = readReadOnlyStash();
   if (value !== null)
     return {
       canWrite: false,
       reason: value,
     };
-  let [canWriteData, canWriteFiles, canEdit, assetsCapability]: Dynamic = await Promise.all([
+  let [canWriteData, canWriteFiles, canEdit, assetsCapability] = await Promise.all([
     getCurrentUserPermission("data.write"),
     getCurrentUserPermission("files.write"),
     getCurrentUserCanEdit(),
@@ -63,22 +64,22 @@ async function resolveDesignWriteAccess(): Promise<Dynamic> {
           canWrite: true,
         };
 }
-function createReadonlyEmbeddedCache(readOnlyReason?: Dynamic): Dynamic {
+function createReadonlyEmbeddedCache(readOnlyReason?: string) {
   return {
-    read: (): Dynamic => readOnlyReason,
-    write: (): Dynamic => false,
-    clear(): Dynamic {},
+    read: () => readOnlyReason,
+    write: () => false,
+    clear() {},
   };
 }
 function createEmbeddedReadonlyState(
-  content?: Dynamic,
-  readOnlyReason: Dynamic = SIGN_IN_REQUIRED_REASON,
-): Dynamic {
+  content?: unknown,
+  readOnlyReason = SIGN_IN_REQUIRED_REASON,
+) {
   return {
     embeddedState: {
       title:
         typeof document !== "undefined"
-          ? (document as Dynamic).title
+          ? (document).title
           : undefined,
       content: content,
       comments: [],

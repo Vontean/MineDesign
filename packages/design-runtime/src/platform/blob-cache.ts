@@ -1,20 +1,17 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { isBlobAssetUrl } from "./image-upload";
 
-var blobFetchPromises: Dynamic;
-var blobObjectUrls: Dynamic;
-var blobCacheSizes: Dynamic;
-var blobCacheBytes: Dynamic;
-var maxBlobCacheBytes: Dynamic;
-var blobFetchFailures: Dynamic;
-var blobFailureCooldownMs: Dynamic;
-function recordBlobCacheSize(assetUrl?: Dynamic, byteSize?: Dynamic): Dynamic {
+const blobFetchPromises: Map<string, Promise<string>> = new Map();
+const blobObjectUrls: Map<string, string> = new Map();
+const blobCacheSizes: Map<string, number> = new Map();
+let blobCacheBytes = 0;
+const maxBlobCacheBytes = 48 * 1024 * 1024;
+const blobFetchFailures: Map<string, number> = new Map();
+const blobFailureCooldownMs = 3e4;
+function recordBlobCacheSize(assetUrl: string, byteSize: number): void {
   blobCacheSizes.set(assetUrl, byteSize);
   blobCacheBytes += byteSize;
-  for (let [value, cachedSize] of blobCacheSizes as Dynamic) {
+  for (let [value, cachedSize] of blobCacheSizes) {
     if (blobCacheBytes <= maxBlobCacheBytes) break;
     value !== assetUrl &&
       (blobCacheSizes.delete(value),
@@ -24,29 +21,29 @@ function recordBlobCacheSize(assetUrl?: Dynamic, byteSize?: Dynamic): Dynamic {
   }
 }
 function fetchBlobAsset(
-  url?: Dynamic,
-  timeoutMs: Dynamic = 8e3,
-  fetchOptions: Dynamic = {},
-): Dynamic {
-  let entry: Dynamic = blobFetchPromises.get(url);
+  url: string,
+  timeoutMs = 8e3,
+  fetchOptions: { ignoreRecentFailure?: boolean } = {},
+): Promise<string> {
+  let entry = blobFetchPromises.get(url);
   if (entry !== undefined) return entry;
-  let recentFailureAt: Dynamic = blobFetchFailures.get(url);
+  let recentFailureAt = blobFetchFailures.get(url);
   if (
     recentFailureAt !== undefined &&
     fetchOptions.ignoreRecentFailure !== true &&
     Date.now() - recentFailureAt < blobFailureCooldownMs
   )
     return Promise.reject(new Error("blob fetch failed recently"));
-  let value: Dynamic = (async (): Promise<Dynamic> => {
+  let value = (async (): Promise<string> => {
     if (!isBlobAssetUrl(url))
       throw new Error("not a blob ref");
-    let abortController: Dynamic =
+    let abortController =
         typeof AbortController == "function"
           ? new AbortController()
           : undefined,
-      timeoutId: Dynamic = setTimeout((): Dynamic => abortController?.abort(), timeoutMs);
+      timeoutId = setTimeout(() => abortController?.abort(), timeoutMs);
     try {
-      let response: Dynamic = await fetch(url, {
+      let response = await fetch(url, {
         credentials: "same-origin",
         signal: abortController?.signal,
       });
@@ -57,12 +54,12 @@ function fetchBlobAsset(
             status: response.status,
           },
         );
-      let blob: Dynamic = await response.blob();
-      return await new Promise(
-        (resolveDataUrl?: Dynamic, rejectDataUrl?: Dynamic): Dynamic => {
-          let reader: Dynamic = new FileReader();
-          reader.onload = (): Dynamic => resolveDataUrl(String(reader.result));
-          reader.onerror = (): Dynamic =>
+      let blob = await response.blob();
+      return await new Promise<string>(
+        (resolveDataUrl: (dataUrl: string) => void, rejectDataUrl: (error: Error) => void) => {
+          let reader = new FileReader();
+          reader.onload = (): void => resolveDataUrl(String(reader.result));
+          reader.onerror = (): void =>
             rejectDataUrl(new Error("blob read failed"));
           reader.readAsDataURL(blob);
         },
@@ -73,18 +70,18 @@ function fetchBlobAsset(
   })();
   blobFetchPromises.set(url, value);
   value.then(
-    (items?: Dynamic): Dynamic => {
+    (items: string) => {
       blobObjectUrls.set(url, items);
       recordBlobCacheSize(url, items.length);
     },
-    (): Dynamic => {
+    () => {
       blobFetchPromises.delete(url);
       blobFetchFailures.set(url, Date.now());
     },
   );
   return value;
 }
-function getCachedBlobObjectUrl(assetUrl?: Dynamic): Dynamic {
+function getCachedBlobObjectUrl(assetUrl: string): string | undefined {
   return blobObjectUrls.get(assetUrl);
 }
 export {
@@ -99,14 +96,3 @@ export {
   maxBlobCacheBytes,
   recordBlobCacheSize,
 };
-export function installPlatformBlobCache(): () => void {
-  return () => {
-    blobFetchPromises = new Map();
-    blobObjectUrls = new Map();
-    blobCacheSizes = new Map();
-    blobCacheBytes = 0;
-    maxBlobCacheBytes = 48 * 1024 * 1024;
-    blobFetchFailures = new Map();
-    blobFailureCooldownMs = 3e4;
-  };
-}

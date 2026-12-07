@@ -1,8 +1,20 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { npm_useEventListener_bc } from "../../dependencies";
+import type {
+  DcEditorModelInstance,
+  DcModelRuntime,
+  EditorModelEntry,
+  EntryCheckResult,
+  ModelFileClient,
+  ModelHistoryKeeper,
+  ModelPublishResult,
+  ModelWriteCallOptions,
+  ParsedDcDocument,
+  UseDcModelMutateOptions,
+  UseDcModelOptions,
+  UseDcModelSyncOptions,
+  VersionedFileContent,
+} from "../../contracts/editor-model";
 
 /** `appifact:files-changed`（emitOmEvent 派发的窗口事件）的内容。 */
 interface FilesChangedDetail {
@@ -29,28 +41,38 @@ import { reactOutlineAnnotations } from "../outline/annotations";
 import { resetUndoHistory, trimUndoHistory } from "../undo/history";
 import { projectFilesystem, trackEmbeddedWrite } from "../../platform/file-content";
 
+/** 排队中的一次写回。 */
+interface QueuedWrite {
+  token: object;
+  models: Map<string | undefined, EditorModelEntry>;
+  payload: string;
+  pendingScript?: string;
+  pendingProps?: Record<string, string>;
+  run: Promise<string>;
+}
+
 function useDcModel(
-  projectPath?: Dynamic,
-  filePath?: Dynamic,
-  hookOptions?: Dynamic,
-): Dynamic {
+  projectPath: string,
+  filePath: string,
+  hookOptions: UseDcModelOptions,
+): DcModelRuntime {
   let {
       enabled: isEnabled,
       sessionHeld: sessionHeld,
       nonDcFile: nonDcFile = false,
-    }: Dynamic = hookOptions,
-    optionsRef: Dynamic = (0, reactOutlineAnnotations.useRef)(hookOptions);
+    } = hookOptions,
+    optionsRef: { current: UseDcModelOptions } = (0, reactOutlineAnnotations.useRef)(hookOptions);
   optionsRef.current = hookOptions;
-  let nonDcFileRef: Dynamic = (0, reactOutlineAnnotations.useRef)(nonDcFile);
+  let nonDcFileRef: { current: boolean } = (0, reactOutlineAnnotations.useRef)(nonDcFile);
   nonDcFileRef.current = nonDcFile;
-  let sessionHeldRef: Dynamic = (0, reactOutlineAnnotations.useRef)(sessionHeld);
+  let sessionHeldRef: { current: boolean } = (0, reactOutlineAnnotations.useRef)(sessionHeld);
   sessionHeldRef.current = sessionHeld;
-  let rootName: Dynamic = artboardComponentName(filePath),
-    directory: Dynamic = filePath.includes("/")
+  let rootName: string = artboardComponentName(filePath),
+    directory: string = filePath.includes("/")
       ? filePath.slice(0, filePath.lastIndexOf("/"))
       : "",
-    resolveFilePath: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (componentName?: Dynamic): Dynamic =>
+    resolveFilePath: (componentName?: string) => string = (0, reactOutlineAnnotations.useCallback)(
+      (componentName?: string): string =>
         componentName === rootName
           ? filePath
           : directory
@@ -58,12 +80,12 @@ function useDcModel(
             : `${componentName}.dc.html`,
       [directory, filePath, rootName],
     ),
-    entriesRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map()),
-    isMountedRef: Dynamic = (0, reactOutlineAnnotations.useRef)(false),
-    undoFloorsRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map()),
-    releaseEntry: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name: string): Dynamic => {
-        let entry: Dynamic = entriesRef.current.get(name);
+    entriesRef: { current: Map<string | undefined, EditorModelEntry> } = (0, reactOutlineAnnotations.useRef)(new Map()),
+    isMountedRef: { current: boolean } = (0, reactOutlineAnnotations.useRef)(false),
+    undoFloorsRef: { current: Map<string | undefined, number> } = (0, reactOutlineAnnotations.useRef)(new Map()),
+    releaseEntry: (name: string) => void = (0, reactOutlineAnnotations.useCallback)(
+      (name: string) => {
+        let entry = entriesRef.current.get(name);
         entry &&
           undoFloorsRef.current.set(
             name,
@@ -73,32 +95,35 @@ function useDcModel(
       },
       [],
     ),
-    ownWriteCountsRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map()),
-    deferredEchoPathsRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Set()),
-    retryPathsRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Set()),
-    reloadFromDiskRef: Dynamic = (0, reactOutlineAnnotations.useRef)(
-      (): Dynamic => Promise.resolve(),
+    ownWriteCountsRef: { current: Map<string, number> } = (0, reactOutlineAnnotations.useRef)(new Map()),
+    deferredEchoPathsRef: { current: Set<string> } = (0, reactOutlineAnnotations.useRef)(new Set()),
+    retryPathsRef: { current: Set<string> } = (0, reactOutlineAnnotations.useRef)(new Set()),
+    reloadFromDiskRef: { current: (path?: string, syncOptions?: UseDcModelSyncOptions) => Promise<void> } = (0, reactOutlineAnnotations.useRef)(
+      () => Promise.resolve(),
     ),
-    enabledRef: Dynamic = (0, reactOutlineAnnotations.useRef)(isEnabled);
+    enabledRef: { current: boolean } = (0, reactOutlineAnnotations.useRef)(isEnabled);
   enabledRef.current = isEnabled;
-  let readFile: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (path: string): Dynamic =>
-        projectFilesystem.readFileWithVersion
-          ? projectFilesystem.readFileWithVersion(path)
+  // 读取结果带的是宿主的 occurrence token 版本。
+  let readFile: (path: string) => Promise<VersionedFileContent> = (0, reactOutlineAnnotations.useCallback)(
+      (path: string): Promise<VersionedFileContent> =>
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+        (projectFilesystem as { readFileWithVersion?: unknown }).readFileWithVersion
+// 按调用约定，这里已是宿主返回的版本/内容类型。
+          ? projectFilesystem.readFileWithVersion(path) as Promise<VersionedFileContent>
           : projectFilesystem.readFile(path).then(
-              (content?: Dynamic): Dynamic => ({
+              (content: string): VersionedFileContent => ({
                 content: content,
                 version: undefined,
               }),
             ),
       [],
     ),
-    getEntry: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name: string): Dynamic => entriesRef.current.get(name) ?? null,
+    getEntry: (name: string) => EditorModelEntry | null = (0, reactOutlineAnnotations.useCallback)(
+      (name: string): EditorModelEntry | null => entriesRef.current.get(name) ?? null,
       [],
     ),
-    ensureModel: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name: string): Promise<Dynamic> => loadDcModelEntry({
+    ensureModel: (name?: string) => Promise<EditorModelEntry | null> = (0, reactOutlineAnnotations.useCallback)(
+      (name?: string): Promise<EditorModelEntry | null> => loadDcModelEntry({
           get entriesRef() { return entriesRef; },
           get nonDcFileRef() { return nonDcFileRef; },
           get rootName() { return rootName; },
@@ -111,9 +136,9 @@ function useDcModel(
         }, name),
       [filePath, resolveFilePath, projectPath, rootName],
     ),
-    pushLive: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name: string): Dynamic => {
-        let entry: Dynamic = entriesRef.current.get(name);
+    pushLive: (name: string) => void = (0, reactOutlineAnnotations.useCallback)(
+      (name: string) => {
+        let entry = entriesRef.current.get(name);
         if (!(!entry || optionsRef.current.holdPush?.(name))) {
           if (nonDcFileRef.current) {
             emitEditorEvent("nondc-push-body", {
@@ -136,24 +161,24 @@ function useDcModel(
       },
       [],
     ),
-    saveToDisk: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name: string): Dynamic => {
+    saveToDisk: (name: string) => void = (0, reactOutlineAnnotations.useCallback)(
+      (name: string) => {
         if (nonDcFileRef.current) return;
-        let entry: Dynamic = entriesRef.current.get(name);
+        let entry = entriesRef.current.get(name);
         if (!entry?.dirty) {
           editCountsRef.current.delete(name);
           return;
         }
         try {
-          let sourceDocument: Dynamic = parseDcHtmlDocument(entry.src);
+          let sourceDocument: ParsedDcDocument | null = parseDcHtmlDocument(entry.src);
           if (!sourceDocument) return;
-          let composedHtml: Dynamic = replaceDcTemplate(
+          let composedHtml: string = replaceDcTemplate(
             entry.src,
             sourceDocument,
             serializeStableModel(entry),
           );
           if (entry.pendingScript !== undefined) {
-            let scriptDocument: Dynamic = parseDcHtmlDocument(composedHtml);
+            let scriptDocument: ParsedDcDocument | null = parseDcHtmlDocument(composedHtml);
             scriptDocument &&
               (composedHtml = setDcScript(
                 composedHtml,
@@ -161,22 +186,22 @@ function useDcModel(
                 entry.pendingScript,
               ));
           }
-          let editCountAtStart: Dynamic = editCountsRef.current.get(name),
-            canClearEdits: Dynamic = true;
+          let editCountAtStart: number | undefined = editCountsRef.current.get(name),
+            canClearEdits = true;
           if (entry.pendingProps !== undefined) {
-            let mergedHtml: Dynamic = getPendingPropKeys(
+            let mergedHtml: string | null = getPendingPropKeys(
               composedHtml,
               entry.pendingProps,
             );
             mergedHtml === null ? (canClearEdits = false) : (composedHtml = mergedHtml);
           }
-          let ownWriteCounts: Dynamic = ownWriteCountsRef.current;
+          let ownWriteCounts = ownWriteCountsRef.current;
           ownWriteCounts.set(entry.path, (ownWriteCounts.get(entry.path) ?? 0) + 1);
           expectLocalFileEcho(entry.path);
           mirroredSourceRef.current.set(name, composedHtml);
           projectFilesystem
             .writeFile(projectPath + "/" + entry.path, composedHtml)
-            .then((): Dynamic => {
+            .then(() => {
               landedWritesRef.current.set(
                 name,
                 (landedWritesRef.current.get(name) ?? 0) + 1,
@@ -185,10 +210,10 @@ function useDcModel(
                 editCountsRef.current.get(name) === editCountAtStart &&
                 editCountsRef.current.delete(name);
             })
-            .catch((): Dynamic => {})
-            .finally((): Dynamic => {
-              setTimeout((): Dynamic => {
-                let remainingWrites: Dynamic = ownWriteCounts.get(entry.path) ?? 0;
+            .catch(() => {})
+            .finally(() => {
+              setTimeout(() => {
+                let remainingWrites: number = ownWriteCounts.get(entry.path) ?? 0;
                 remainingWrites <= 1
                   ? ownWriteCounts.delete(entry.path)
                   : ownWriteCounts.set(entry.path, remainingWrites - 1);
@@ -199,56 +224,58 @@ function useDcModel(
       },
       [projectPath],
     ),
-    editTimersRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map()),
-    editCountsRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map()),
-    mirroredSourceRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map()),
-    landedWritesRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map()),
-    recentContentsRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map()),
-    writeResolversRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map());
-  (0, reactOutlineAnnotations.useEffect)((): Dynamic => {
-    let timers: Dynamic = editTimersRef.current,
-      resolvers: Dynamic = writeResolversRef.current;
-    return (): Dynamic => {
-      for (let timerId of timers.values() as Dynamic) clearTimeout(timerId);
+    editTimersRef: { current: Map<string | undefined, ReturnType<typeof setTimeout>> } = (0, reactOutlineAnnotations.useRef)(new Map()),
+    editCountsRef: { current: Map<string | undefined, number> } = (0, reactOutlineAnnotations.useRef)(new Map()),
+    mirroredSourceRef: { current: Map<string | undefined, string> } = (0, reactOutlineAnnotations.useRef)(new Map()),
+    landedWritesRef: { current: Map<string | undefined, number> } = (0, reactOutlineAnnotations.useRef)(new Map()),
+    recentContentsRef: { current: Map<string | undefined, Set<string>> } = (0, reactOutlineAnnotations.useRef)(new Map()),
+    writeResolversRef: { current: Map<string | undefined, () => void> } = (0, reactOutlineAnnotations.useRef)(new Map());
+  (0, reactOutlineAnnotations.useEffect)(() => {
+    let timers = editTimersRef.current,
+      resolvers = writeResolversRef.current;
+    return () => {
+      for (let timerId of timers.values()) clearTimeout(timerId);
       timers.clear();
-      for (let resolveWrite of resolvers.values() as Dynamic) resolveWrite();
+      for (let resolveWrite of resolvers.values()) resolveWrite();
       resolvers.clear();
     };
   }, []);
-  let lastImmediateSaveRef: Dynamic = (0, reactOutlineAnnotations.useRef)(
+  let lastImmediateSaveRef: { current: Map<string | undefined, number> } = (0, reactOutlineAnnotations.useRef)(
       new Map(),
     ),
-    markDirty: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name?: string, markOptions?: Dynamic): Dynamic => {
-        let entry: Dynamic = entriesRef.current.get(name);
+    markDirty: (name?: string, markOptions?: { now?: boolean }) => void = (0, reactOutlineAnnotations.useCallback)(
+      (name?: string, markOptions?: { now?: boolean }) => {
+        let entry = entriesRef.current.get(name);
         if (!entry) return;
         entry.dirty = true;
         entry.previewBaseline = undefined;
         captureHistoryRebaseNow();
         editCountsRef.current.set(name, (editCountsRef.current.get(name) ?? 0) + 1);
         optionsRef.current.onLocalEdit?.(name);
-        let timers: Dynamic = editTimersRef.current,
-          resolvers: Dynamic = writeResolversRef.current,
-          existingTimer: Dynamic = timers.get(name);
+        let timers = editTimersRef.current,
+          resolvers = writeResolversRef.current,
+          existingTimer = timers.get(name);
         existingTimer && clearTimeout(existingTimer);
         resolvers.get(name)?.();
-        let resolveWrite: Dynamic;
+        // Promise 执行器同步调用，赋值一定先于下面的使用。
+        let resolveWrite!: () => void;
         trackEmbeddedWrite(
-          new Promise((resolve?: Dynamic): Dynamic => (resolveWrite = resolve)),
+          new Promise<void>((resolve: () => void) => (resolveWrite = resolve)),
         );
         resolvers.set(name, resolveWrite);
-        let now: Dynamic = Date.now(),
-          saveNow: Dynamic =
+        let now = Date.now(),
+          saveNow =
             markOptions?.now === true &&
             now - (lastImmediateSaveRef.current.get(name) ?? 0) > 800;
         saveNow && lastImmediateSaveRef.current.set(name, now);
         timers.set(
           name,
           setTimeout(
-            (): Dynamic => {
+            () => {
               timers.delete(name);
               resolvers.delete(name);
-              saveToDisk(name);
+              // 已经查到 entry 才会安排这次写盘。
+              saveToDisk(name!);
               resolveWrite();
             },
             saveNow ? 0 : 800,
@@ -257,12 +284,12 @@ function useDcModel(
       },
       [saveToDisk],
     ),
-    writeQueueRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map()),
-    queuedWritesRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map()),
-    refreshFromDisk: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      async (name: string): Promise<Dynamic> => {
-        let entries: Dynamic = entriesRef.current,
-          entry: Dynamic = entries.get(name);
+    writeQueueRef: { current: Map<string | undefined, Promise<unknown>> } = (0, reactOutlineAnnotations.useRef)(new Map()),
+    queuedWritesRef: { current: Map<string | undefined, QueuedWrite> } = (0, reactOutlineAnnotations.useRef)(new Map()),
+    refreshFromDisk: (name: string) => Promise<void> = (0, reactOutlineAnnotations.useCallback)(
+      async (name: string): Promise<void> => {
+        let entries = entriesRef.current,
+          entry = entries.get(name);
         if (entry) {
           entry.custodyGen = (entry.custodyGen ?? 0) + 1;
           if (nonDcFileRef.current) {
@@ -270,15 +297,17 @@ function useDcModel(
             return;
           }
           try {
-            let readVersioned: Dynamic = projectFilesystem
+            // 读取结果带的是宿主的 occurrence token 版本。
+            let readVersioned: (path: string) => Promise<VersionedFileContent> = projectFilesystem
                 .readFileWithVersion
-                ? (path: string): Dynamic =>
-                    projectFilesystem.readFileWithVersion(path)
-                : async (path: string): Promise<Dynamic> => ({
+                ? (path: string) =>
+// 按调用约定，这里已是宿主返回的版本/内容类型。
+                    projectFilesystem.readFileWithVersion(path) as Promise<VersionedFileContent>
+                : async (path: string): Promise<VersionedFileContent> => ({
                     content: await projectFilesystem.readFile(path),
                     version: undefined,
                   }),
-              { content: diskSource, version: diskVersion }: Dynamic = await readVersioned(
+              { content: diskSource, version: diskVersion }: VersionedFileContent = await readVersioned(
                 `${projectPath}/${entry.path}`,
               );
             if (
@@ -287,7 +316,7 @@ function useDcModel(
               diskVersion < entry.adoptedVersion
             )
               return;
-            let diskDocument: Dynamic = parseDcHtmlDocument(diskSource);
+            let diskDocument: ParsedDcDocument | null = parseDcHtmlDocument(diskSource);
             if (!diskDocument) {
               warnUnreadableDcDocument(
                 projectPath + "/" + entry.path,
@@ -300,7 +329,7 @@ function useDcModel(
             entry.carriedEditCount = 0;
             entry.src = diskSource;
             mirroredSourceRef.current.delete(name);
-            let rebaseHandled: Dynamic = consumeRecentFileEdit(
+            let rebaseHandled = consumeRecentFileEdit(
               entry.path,
             );
             isHistoryRebaseEnabled() && !rebaseHandled
@@ -325,15 +354,15 @@ function useDcModel(
                 viewportKey: DcModelKey,
               }));
             if (entry.pendingProps !== undefined) {
-              let droppedPropKeys: Dynamic = Object.keys(entry.pendingProps);
+              let droppedPropKeys = Object.keys(entry.pendingProps);
               entry.pendingProps = undefined;
               entry.pendingPropsBase = undefined;
               optionsRef.current.onPendingPropsDropped?.(name, droppedPropKeys);
             }
-            let hadPreviewBaseline: Dynamic = entry.previewBaseline !== undefined;
+            let hadPreviewBaseline = entry.previewBaseline !== undefined;
             entry.previewBaseline = undefined;
             if (diskDocument.template !== entry.model.serialize()) {
-              let previousModel: Dynamic = hadPreviewBaseline ? null : entry.model;
+              let previousModel: DcEditorModelInstance | null = hadPreviewBaseline ? null : entry.model;
               entry.model = entry.model.rebuild(diskDocument.template);
               entry.liveStampsStale = false;
               entry.stampGen = (entry.stampGen ?? -1) + 1;
@@ -355,30 +384,30 @@ function useDcModel(
       },
       [projectPath, pushLive],
     ),
-    writeNow: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name: string): Dynamic => {
+    writeNow: (name: string) => Promise<string> = (0, reactOutlineAnnotations.useCallback)(
+      (name: string): Promise<string> => {
         if (nonDcFileRef.current) {
-          let cleanEntry: Dynamic = entriesRef.current.get(name);
+          let cleanEntry = entriesRef.current.get(name);
           cleanEntry && (cleanEntry.dirty = false);
           return Promise.resolve("noop");
         }
-        let entries: Dynamic = entriesRef.current,
-          entry: Dynamic = entries.get(name);
+        let entries = entriesRef.current,
+          entry = entries.get(name);
         if (entry && getPreDragBaseline(entry) === undefined)
-          for (let markerAttr of ModelModelStateDataDcDraggingDataDcDragParentDataDcDragFollowerValues as Dynamic)
+          for (let markerAttr of ModelModelStateDataDcDraggingDataDcDragParentDataDcDragFollowerValues)
             entry.model.takeMarkerAttr(markerAttr);
-        let payload: Dynamic = entry
+        let payload: string | undefined = entry
             ? serializeStableModel(entry)
             : undefined,
-          pendingScript: Dynamic = entry?.pendingScript,
-          pendingScriptBase: Dynamic = entry?.pendingScriptBase,
-          pendingProps: Dynamic = entry?.pendingProps,
-          pendingPropsBase: Dynamic = entry?.pendingPropsBase,
-          baseline: Dynamic = entry
+          pendingScript: string | undefined = entry?.pendingScript,
+          pendingScriptBase: string | undefined = entry?.pendingScriptBase,
+          pendingProps: Record<string, string> | undefined = entry?.pendingProps,
+          pendingPropsBase: string | undefined = entry?.pendingPropsBase,
+          baseline: { occToken: bigint; content?: string } | undefined = entry
             ? optionsRef.current.getBaseline?.(entry.path)
             : undefined,
-          custodyGen: Dynamic = entry?.custodyGen ?? 0,
-          queuedWrite: Dynamic = queuedWritesRef.current.get(name);
+          custodyGen: number = entry?.custodyGen ?? 0,
+          queuedWrite: QueuedWrite | undefined = queuedWritesRef.current.get(name);
         if (
           queuedWrite &&
           queuedWrite.models === entries &&
@@ -387,13 +416,13 @@ function useDcModel(
           queuedWrite.pendingProps === pendingProps
         )
           return queuedWrite.run;
-        let token: Dynamic = {},
-          runWrite: Dynamic = async (): Promise<Dynamic> => {
-            let currentQueued: Dynamic = queuedWritesRef.current.get(name);
+        let token = {},
+          runWrite: () => Promise<string> = async (): Promise<string> => {
+            let currentQueued = queuedWritesRef.current.get(name);
             currentQueued &&
               currentQueued.token === token &&
               queuedWritesRef.current.delete(name);
-            let hasQueuedSuccessor: Dynamic = (): Dynamic =>
+            let hasQueuedSuccessor = (): boolean =>
               queuedWritesRef.current.has(name);
             if (
               !entry ||
@@ -404,14 +433,14 @@ function useDcModel(
             try {
               await optionsRef.current.writes?.awaitWriteClearance();
             } catch {}
-            let mirrorInfo: Dynamic = {},
-              mirroredSource: Dynamic = mirroredSourceRef.current.get(name);
+            let mirrorInfo: { mirrored?: string; diskIsMirror?: boolean } = {},
+              mirroredSource = mirroredSourceRef.current.get(name);
             if (
               mirroredSource !== undefined &&
               projectFilesystem.readFileWithVersion
             )
               try {
-                let content: Dynamic = (
+                let content = (
                   await projectFilesystem.readFileWithVersion(
                     `${projectPath}/${entry.path}`,
                   )
@@ -426,28 +455,31 @@ function useDcModel(
                 };
               }
             if ((entry.custodyGen ?? 0) !== custodyGen) return "noop";
-            let pathWriteCounts: Dynamic = ownWriteCountsRef.current;
+            let pathWriteCounts = ownWriteCountsRef.current;
             pathWriteCounts.set(entry.path, (pathWriteCounts.get(entry.path) ?? 0) + 1);
             expectLocalFileEcho(entry.path);
-            let echoPending: Dynamic = true,
-              releaseEcho: Dynamic = (): Dynamic => {
+            let echoPending = true,
+              releaseEcho = () => {
                 echoPending &&
                   ((echoPending = false),
                   consumeLocalFileEcho(entry.path));
               },
-              conflictHandled: Dynamic = false,
-              outcome: Dynamic = "failed",
-              isVersionConflict: Dynamic = (error?: Dynamic): Dynamic =>
-                error?.code === 10;
+              conflictHandled = false,
+              outcome = "failed",
+              // 版本冲突错误由写回端附带 code。
+              isVersionConflict = (error?: unknown): boolean =>
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+                (error as { code?: number })?.code === 10;
             writesInFlightRef.current += 1;
             try {
-              let fileIo: Dynamic = {
+              // 写回端口把宿主的 occurrence token 版本原样返回。
+              let fileIo: ModelFileClient = {
                   write: projectFilesystem.writeFileVersioned
                     ? (
                         path?: string,
-                        content?: Dynamic,
-                        writeOptions?: Dynamic,
-                      ): Dynamic =>
+                        content?: string,
+                        writeOptions?: { baseline?: { occToken: bigint; content?: string } },
+                      ) =>
                         projectFilesystem.writeFileVersioned(
                           path,
                           content,
@@ -458,18 +490,21 @@ function useDcModel(
                               ? "fail"
                               : "merge",
                           },
-                        )
-                    : (path?: string, content?: Dynamic): Dynamic =>
-                        projectFilesystem.writeFile(path, content),
-                  read: (path: string): Dynamic =>
+// 按调用约定，这里已是宿主返回的版本/内容类型。
+                        ) as Promise<{ version?: bigint }>
+                    : (path?: string, content?: string) =>
+// 按调用约定，这里已是宿主返回的版本/内容类型。
+                        projectFilesystem.writeFile(path, content) as Promise<undefined>,
+                  read: (path: string) =>
                     projectFilesystem.readFile(path),
                   readWithVersion: projectFilesystem
                     .readFileWithVersion
-                    ? (path: string): Dynamic =>
-                        projectFilesystem.readFileWithVersion(path)
+                    ? (path: string) =>
+// 按调用约定，这里已是宿主返回的版本/内容类型。
+                        projectFilesystem.readFileWithVersion(path) as Promise<VersionedFileContent>
                     : undefined,
                 },
-                makeWriteContext: Dynamic = (): Dynamic => ({
+                makeWriteContext: () => ModelWriteCallOptions = () => ({
                   hasQueuedSuccessor: hasQueuedSuccessor(),
                   baselineAtCall: baseline,
                   pendingScriptAtCall: pendingScript,
@@ -478,7 +513,7 @@ function useDcModel(
                   pendingPropsBaseAtCall: pendingPropsBase,
                   ...mirrorInfo,
                 }),
-                publishResult: Dynamic = await publishModelChanges(
+                publishResult: ModelPublishResult = await publishModelChanges(
                   entry,
                   projectPath,
                   fileIo,
@@ -506,7 +541,7 @@ function useDcModel(
                 case "failed": {
                   outcome = "failed";
                   releaseEcho();
-                  let isConflict: Dynamic = isVersionConflict(publishResult.error);
+                  let isConflict: boolean = isVersionConflict(publishResult.error);
                   if (
                     isConflict &&
                     optionsRef.current.writes?.onWriteConflict &&
@@ -533,7 +568,7 @@ function useDcModel(
                           name,
                           publishResult.error,
                         );
-                      } catch (callbackError: Dynamic) {
+                      } catch (callbackError) {
                         console.error(
                           "[dc-model] revert callback threw:",
                           callbackError,
@@ -544,14 +579,15 @@ function useDcModel(
                         "[dc-model] version conflict \u2014 routing the edit to Claude:",
                         entry.path,
                       );
+                      // 上面的条件已确认冲突回调存在。
                       try {
-                        optionsRef.current.writes.onWriteConflict(
+                        optionsRef.current.writes.onWriteConflict!(
                           name,
                           entry.path,
                           entry.originalTemplate,
                           payload,
                         );
-                      } catch (callbackError: Dynamic) {
+                      } catch (callbackError) {
                         console.error(
                           "[dc-model] onWriteConflict threw:",
                           callbackError,
@@ -572,7 +608,7 @@ function useDcModel(
                         name,
                         publishResult.error,
                       );
-                    } catch (callbackError: Dynamic) {
+                    } catch (callbackError) {
                       console.error(
                         "[dc-model] revert callback threw:",
                         callbackError,
@@ -594,12 +630,14 @@ function useDcModel(
                       !hasQueuedSuccessor() &&
                       entry.model.serialize() === payload)
                   )
+                    // 当前分支是 saved-adopted。
                     try {
                       optionsRef.current.writes?.onSavedAdopted(
                         name,
-                        publishResult.saved,
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+                        publishResult.saved!,
                       );
-                    } catch (callbackError: Dynamic) {
+                    } catch (callbackError) {
                       console.error(
                         "[dc-model] onSavedAdopted threw after landed write:",
                         callbackError,
@@ -623,12 +661,12 @@ function useDcModel(
                 optionsRef.current.onPendingPropsSettled !== undefined &&
                 entriesRef.current === entries
               ) {
-                let currentPendingProps: Dynamic = entries.get(name)?.pendingProps,
-                  settledProps: Dynamic = {};
+                let currentPendingProps: Record<string, string> | undefined = entries.get(name)?.pendingProps,
+                  settledProps: Record<string, string> = {};
                 for (let [propKey, propValue] of Object.entries(
                   publishResult.settledProps,
-                ) as Dynamic) {
-                  let currentValue: Dynamic =
+                )) {
+                  let currentValue: string | undefined =
                     currentPendingProps !== undefined && Object.hasOwn(currentPendingProps, propKey)
                       ? currentPendingProps[propKey]
                       : undefined;
@@ -638,7 +676,7 @@ function useDcModel(
                 if (Object.keys(settledProps).length > 0)
                   try {
                     optionsRef.current.onPendingPropsSettled(name, settledProps);
-                  } catch (callbackError: Dynamic) {
+                  } catch (callbackError) {
                     console.error(
                       "[dc-model] onPendingPropsSettled threw after settle:",
                       callbackError,
@@ -647,7 +685,7 @@ function useDcModel(
               }
               outcome === "saved" &&
                 markLocalFileChange(projectPath, entry.path);
-            } catch (saveError: Dynamic) {
+            } catch (saveError) {
               outcome === "failed"
                 ? ((entry.dirty = true),
                   editCountsRef.current.set(
@@ -662,8 +700,8 @@ function useDcModel(
                   );
             } finally {
               writesInFlightRef.current -= 1;
-              setTimeout((): Dynamic => {
-                let remainingWrites: Dynamic = pathWriteCounts.get(entry.path) ?? 0;
+              setTimeout(() => {
+                let remainingWrites: number = pathWriteCounts.get(entry.path) ?? 0;
                 remainingWrites <= 1
                   ? (pathWriteCounts.delete(entry.path),
                     deferredEchoPathsRef.current.delete(entry.path) &&
@@ -673,7 +711,7 @@ function useDcModel(
             }
             return outcome;
           },
-          writeTask: Dynamic = serializeAsyncFileTask(
+          writeTask: Promise<string> = serializeAsyncFileTask(
             writeQueueRef.current,
             name,
             runWrite,
@@ -692,35 +730,38 @@ function useDcModel(
       },
       [projectPath, refreshFromDisk],
     ),
-    flushAll: Dynamic = (0,
+    flushAll: () => Promise<void> = (0,
     reactOutlineAnnotations
-      .useCallback)(async (): Promise<Dynamic> => {
-      let pendingFlushes: Dynamic = [];
-      for (let [name, entry] of entriesRef.current as Dynamic)
-        entry.dirty && pendingFlushes.push(writeNow(name));
+      .useCallback)(async (): Promise<void> => {
+      let pendingFlushes: Promise<string>[] = [];
+      // entries 的键来自调用方传入的名称。
+      for (let [name, entry] of entriesRef.current)
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+        entry.dirty && pendingFlushes.push(writeNow(name!));
       await Promise.allSettled(pendingFlushes);
     }, [writeNow]),
-    flushAllRef: Dynamic = (0, reactOutlineAnnotations.useRef)(flushAll);
+    flushAllRef: { current: () => Promise<void> } = (0, reactOutlineAnnotations.useRef)(flushAll);
   flushAllRef.current = flushAll;
-  let anyDirty: Dynamic = (0,
-    reactOutlineAnnotations.useCallback)((): Dynamic => {
-      for (let entry of entriesRef.current.values() as Dynamic)
+  let anyDirty: () => boolean = (0,
+    reactOutlineAnnotations.useCallback)(() => {
+      for (let entry of entriesRef.current.values())
         if (entry.dirty) return true;
       return false;
     }, []),
-    writesInFlightRef: Dynamic = (0, reactOutlineAnnotations.useRef)(0),
-    anyWriteInFlight: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (): Dynamic => writesInFlightRef.current > 0,
+    writesInFlightRef: { current: number } = (0, reactOutlineAnnotations.useRef)(0),
+    anyWriteInFlight: () => boolean = (0, reactOutlineAnnotations.useCallback)(
+      () => writesInFlightRef.current > 0,
       [],
     ),
-    commitInFlight: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name: string): Dynamic => writeQueueRef.current.has(name),
+    commitInFlight: (name: string) => boolean = (0, reactOutlineAnnotations.useCallback)(
+      (name: string): boolean => writeQueueRef.current.has(name),
       [],
     ),
-    pushUndoSnapshot: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name?: string, snapshot?: Dynamic): Dynamic => {
-        let entry: Dynamic = entriesRef.current.get(name) ?? null;
-        return !entry || !recordModelUndo(entry, snapshot)
+    pushUndoSnapshot: (name?: string, snapshot?: string) => boolean = (0, reactOutlineAnnotations.useCallback)(
+      (name?: string, snapshot?: string) => {
+        let entry = entriesRef.current.get(name) ?? null;
+        // 调用方总是传入快照。
+        return !entry || !recordModelUndo(entry, snapshot!)
           ? false
           : (optionsRef.current.onBeforeMutate?.(
               name,
@@ -732,21 +773,22 @@ function useDcModel(
       },
       [],
     ),
-    mutate: Dynamic = (0, reactOutlineAnnotations.useCallback)(
+    mutate: (name?: string, mutator?: (model: DcEditorModelInstance, entry: EditorModelEntry) => unknown, options?: UseDcModelMutateOptions) => Promise<false | "applied" | "applied-dirty" | "applied-failed" | "refused"> = (0, reactOutlineAnnotations.useCallback)(
       async (
         name?: string,
-        mutator?: Dynamic,
-        mutateOptions?: Dynamic,
-      ): Promise<Dynamic> => {
-        let isStructural: Dynamic = mutateOptions?.structural ?? true,
-          shouldPushUndo: Dynamic = isStructural || (mutateOptions?.pushUndo ?? false),
-          shouldRestamp: Dynamic = mutateOptions?.restamp ?? true,
-          shouldPushLive: Dynamic = mutateOptions?.pushLive ?? true,
-          isSessionHeld: Dynamic = sessionHeldRef.current,
-          entry: Dynamic = await ensureModel(name);
+        mutator?: (model: DcEditorModelInstance, entry: EditorModelEntry) => unknown,
+        mutateOptions?: UseDcModelMutateOptions,
+      ): Promise<false | "applied" | "applied-dirty" | "applied-failed" | "refused"> => {
+        let isStructural: boolean = mutateOptions?.structural ?? true,
+          shouldPushUndo: boolean = isStructural || (mutateOptions?.pushUndo ?? false),
+          shouldRestamp: boolean = mutateOptions?.restamp ?? true,
+          shouldPushLive: boolean = mutateOptions?.pushLive ?? true,
+          isSessionHeld: boolean = sessionHeldRef.current,
+          entry: EditorModelEntry | null = await ensureModel(name);
         if (!entry) return false;
-        let undoSnapshot: Dynamic = shouldPushUndo ? entry.model.serialize() : "";
-        return mutator(entry.model, entry)
+        let undoSnapshot: string = shouldPushUndo ? entry.model.serialize() : "";
+        // ensureModel 已返回条目，名称存在。
+        return mutator!(entry.model, entry)
           ? ((entry.previewBaseline = undefined),
             (entry.stampGen = (entry.stampGen ?? -1) + 1),
             shouldPushUndo &&
@@ -763,26 +805,28 @@ function useDcModel(
                 isStructural,
               )),
             shouldRestamp && entry.model.restamp(),
-            shouldPushLive && pushLive(name),
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+            shouldPushLive && pushLive(name!),
             shouldRestamp && shouldPushLive
               ? (entry.liveStampsStale = false)
               : isStructural && (entry.liveStampsStale = true),
             (entry.dirty = true),
             isSessionHeld
               ? (markDirty(name), "applied-dirty")
-              : (await writeNow(name)) === "failed"
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+              : (await writeNow(name!)) === "failed"
                 ? "applied-failed"
                 : "applied")
           : "refused";
       },
       [ensureModel, pushLive, writeNow, markDirty],
     ),
-    syncEntry: Dynamic = (0, reactOutlineAnnotations.useCallback)(
+    syncEntry: (name: string, entry: EditorModelEntry, syncOptions?: UseDcModelSyncOptions) => Promise<void> = (0, reactOutlineAnnotations.useCallback)(
       async (
         name: string,
-        entry?: Dynamic,
-        syncOptions?: Dynamic,
-      ): Promise<Dynamic> => {
+        entry: EditorModelEntry,
+        syncOptions?: UseDcModelSyncOptions,
+      ): Promise<void> => {
         if (isRecentlyEditedFile(entry.path)) {
           await refreshFromDisk(name);
           consumeRecentFileEdit(entry.path);
@@ -794,7 +838,7 @@ function useDcModel(
             )
           )
             return;
-          let pendingTimer: Dynamic = editTimersRef.current.get(name);
+          let pendingTimer = editTimersRef.current.get(name);
           pendingTimer && clearTimeout(pendingTimer);
           editTimersRef.current.delete(name);
           writeResolversRef.current.get(name)?.();
@@ -822,11 +866,11 @@ function useDcModel(
           deferredEchoPathsRef.current.add(entry.path);
           return;
         }
-        let scheduleRetry: Dynamic = (): Dynamic => {
+        let scheduleRetry = () => {
           !syncOptions?.noRetry &&
             !retryPathsRef.current.has(entry.path) &&
             (retryPathsRef.current.add(entry.path),
-            setTimeout((): Dynamic => {
+            setTimeout(() => {
               retryPathsRef.current.delete(entry.path);
               reloadFromDiskRef.current(entry.path, {
                 noRetry: true,
@@ -834,8 +878,8 @@ function useDcModel(
             }, 2e3));
         };
         try {
-          let writesBefore: Dynamic = landedWritesRef.current.get(name) ?? 0,
-            { content: diskSource, version: diskVersion }: Dynamic = await readFile(
+          let writesBefore: number = landedWritesRef.current.get(name) ?? 0,
+            { content: diskSource, version: diskVersion }: VersionedFileContent = await readFile(
               `${projectPath}/${entry.path}`,
             );
           if (
@@ -859,7 +903,7 @@ function useDcModel(
             entry.pendingScript !== undefined ||
             entry.pendingProps !== undefined
           ) {
-            let isOwnWrite: Dynamic =
+            let isOwnWrite =
               recentContentsRef.current.get(name)?.has(diskSource) === true;
             isOwnWrite &&
               (landedWritesRef.current.get(name) ?? 0) === writesBefore &&
@@ -900,7 +944,7 @@ function useDcModel(
                 (entry.baseVersion = diskVersion));
             return;
           }
-          let diskDocument: Dynamic = parseDcHtmlDocument(diskSource);
+          let diskDocument: ParsedDcDocument | null = parseDcHtmlDocument(diskSource);
           if (!diskDocument) {
             warnUnreadableDcDocument(
               projectPath + "/" + entry.path,
@@ -910,13 +954,13 @@ function useDcModel(
             return;
           }
           recentContentsRef.current.get(name)?.delete(diskSource);
-          let templateChanged: Dynamic = !sameDcTemplate(
+          let templateChanged = !sameDcTemplate(
             diskSource,
             entry.src,
           );
           entry.src = diskSource;
           if (templateChanged) {
-            let rebaseHandled: Dynamic = consumeRecentFileEdit(
+            let rebaseHandled = consumeRecentFileEdit(
               entry.path,
             );
             isHistoryRebaseEnabled() && !rebaseHandled
@@ -930,10 +974,10 @@ function useDcModel(
                 )
               : resetUndoHistory(entry);
           }
-          let hadPreviewBaseline: Dynamic = entry.previewBaseline !== undefined;
+          let hadPreviewBaseline = entry.previewBaseline !== undefined;
           entry.previewBaseline = undefined;
           if (diskDocument.template !== entry.model.serialize()) {
-            let previousModel: Dynamic = hadPreviewBaseline ? null : entry.model;
+            let previousModel: DcEditorModelInstance | null = hadPreviewBaseline ? null : entry.model;
             entry.model = entry.model.rebuild(diskDocument.template);
             entry.stampGen = (entry.stampGen ?? -1) + 1;
             entry.liveStampsStale = true;
@@ -952,45 +996,52 @@ function useDcModel(
       },
       [projectPath, readFile, refreshFromDisk],
     ),
-    syncByPath: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      async (path?: Dynamic, syncOptions?: Dynamic): Promise<Dynamic> => {
-        let normalizedPath: Dynamic = normalizeProjectFilePath(path);
-        for (let [name, entry] of entriesRef.current as Dynamic)
+    syncByPath: (path?: string, syncOptions?: UseDcModelSyncOptions) => Promise<void> = (0, reactOutlineAnnotations.useCallback)(
+      async (path?: string, syncOptions?: UseDcModelSyncOptions): Promise<void> => {
+        // 调用方总会传入路径。
+        let normalizedPath = normalizeProjectFilePath(path!);
+        // entries 的键来自调用方传入的名称。
+        for (let [name, entry] of entriesRef.current)
           entry.path === normalizedPath &&
-            (await syncEntry(name, entry, syncOptions));
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+            (await syncEntry(name!, entry, syncOptions));
       },
       [syncEntry],
     );
-  reloadFromDiskRef.current = (path?: string, syncOptions?: Dynamic): Dynamic =>
+  reloadFromDiskRef.current = (path?: string, syncOptions?: UseDcModelSyncOptions): Promise<void> =>
     !enabledRef.current || nonDcFileRef.current
       ? Promise.resolve()
       : syncByPath(path, syncOptions);
-  let noteOwnWrite: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name?: string, content?: Dynamic): Dynamic => {
-        let contents: Dynamic = recentContentsRef.current.get(name) ?? new Set();
-        contents.add(content);
-        contents.size > 4 && contents.delete(contents.values().next().value);
+  let noteOwnWrite: (name?: string, content?: string) => () => void = (0, reactOutlineAnnotations.useCallback)(
+      (name?: string, content?: string) => {
+        let contents: Set<string> = recentContentsRef.current.get(name) ?? new Set();
+        // 调用方总会传入内容。
+        contents.add(content!);
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+        contents.size > 4 && contents.delete(contents.values().next().value!);
         recentContentsRef.current.set(name, contents);
-        return (): Dynamic => {
-          contents.delete(content);
+        // 调用方总会传入内容。
+        return () => {
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+          contents.delete(content!);
         };
       },
       [],
     ),
-    adoptExternal: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      async (name: string): Promise<Dynamic> => {
+    adoptExternal: (name: string) => Promise<void> = (0, reactOutlineAnnotations.useCallback)(
+      async (name: string): Promise<void> => {
         !isEnabled || nonDcFileRef.current || (await syncByPath(name));
       },
       [syncByPath, isEnabled],
     ),
-    entryCheck: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      async (name: string): Promise<Dynamic> => {
+    entryCheck: (name: string) => Promise<EntryCheckResult> = (0, reactOutlineAnnotations.useCallback)(
+      async (name: string): Promise<EntryCheckResult> => {
         if (nonDcFileRef.current)
           return {
             outcome: "non-dc",
           };
-        let entry: Dynamic = entriesRef.current.get(name),
-          loadedEntry: Dynamic = await ensureModel(name);
+        let entry = entriesRef.current.get(name),
+          loadedEntry = await ensureModel(name);
         if (!loadedEntry)
           return {
             outcome: "read-failed",
@@ -999,7 +1050,7 @@ function useDcModel(
           return {
             outcome: "cold",
           };
-        let entryHadEdits: Dynamic =
+        let entryHadEdits: boolean =
           entry.dirty ||
           entry.pendingScript !== undefined ||
           entry.pendingProps !== undefined;
@@ -1008,7 +1059,7 @@ function useDcModel(
             outcome: "self-write",
           };
         try {
-          let { content: diskSource, version: diskVersion }: Dynamic = await readFile(
+          let { content: diskSource, version: diskVersion }: VersionedFileContent = await readFile(
             `${projectPath}/${loadedEntry.path}`,
           );
           if (
@@ -1022,7 +1073,7 @@ function useDcModel(
             return {
               outcome: "read-failed",
             };
-          let loadedHasEdits: Dynamic =
+          let loadedHasEdits: boolean =
             loadedEntry.dirty ||
             loadedEntry.pendingScript !== undefined ||
             loadedEntry.pendingProps !== undefined;
@@ -1041,7 +1092,7 @@ function useDcModel(
               return {
                 outcome: "fresh",
               };
-            let matchedDocument: Dynamic = parseDcHtmlDocument(diskSource);
+            let matchedDocument: ParsedDcDocument | null = parseDcHtmlDocument(diskSource);
             return matchedDocument
               ? rebuildModelTemplate(
                   loadedEntry.model,
@@ -1074,14 +1125,14 @@ function useDcModel(
             return {
               outcome: "fresh",
             };
-          let diskDocument: Dynamic = parseDcHtmlDocument(diskSource);
+          let diskDocument: ParsedDcDocument | null = parseDcHtmlDocument(diskSource);
           if (!diskDocument)
             return {
               outcome: "unparseable",
             };
           if (!loadedHasEdits) {
             await refreshFromDisk(name);
-            let isCaughtUp: Dynamic =
+            let isCaughtUp =
               loadedEntry.src === diskSource ||
               (diskVersion !== undefined &&
                 loadedEntry.adoptedVersion !== undefined &&
@@ -1131,16 +1182,16 @@ function useDcModel(
       [ensureModel, projectPath, readFile, refreshFromDisk],
     );
   (0, reactOutlineAnnotations.useEffect)(
-    (): Dynamic => (
+    () => (
       (isMountedRef.current = true),
-      (): Dynamic => {
+      () => {
         isMountedRef.current = false;
-        let rootKey: Dynamic = artboardComponentName(filePath),
-          rootEntry: Dynamic = nonDcFileRef.current
+        let rootKey: string = artboardComponentName(filePath),
+          rootEntry: EditorModelEntry | undefined = nonDcFileRef.current
             ? undefined
             : entriesRef.current.get(rootKey);
         flushAllRef.current();
-        let historyKeeper: Dynamic = optionsRef.current.historyKeeper;
+        let historyKeeper: ModelHistoryKeeper | undefined = optionsRef.current.historyKeeper;
         historyKeeper &&
           !(
             rootEntry &&
@@ -1152,7 +1203,7 @@ function useDcModel(
             )
           ) &&
           historyKeeper.decline(filePath);
-        for (let [key, keptEntry] of entriesRef.current as Dynamic)
+        for (let [key, keptEntry] of entriesRef.current)
           undoFloorsRef.current.set(
             key,
             (keptEntry.undoFloor ?? 0) +
@@ -1168,39 +1219,42 @@ function useDcModel(
     ),
     [projectPath, filePath],
   );
-  let adoptingCountRef: Dynamic = (0, reactOutlineAnnotations.useRef)(0),
-    isAdopting: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (): Dynamic => adoptingCountRef.current > 0,
+  let adoptingCountRef: { current: number } = (0, reactOutlineAnnotations.useRef)(0),
+    isAdopting: () => boolean = (0, reactOutlineAnnotations.useCallback)(
+      () => adoptingCountRef.current > 0,
       [],
     );
   npm_useEventListener_bc(
     "files-changed",
-    (event?: Dynamic): Dynamic => {
+    (event: CustomEvent<FilesChangedDetail>) => {
       if (!isEnabled || nonDcFile || event.detail.projectPath !== projectPath) return;
-      let paths: Dynamic = event.detail.paths,
-        normalizedPaths: Dynamic = paths.map(normalizeProjectFilePath);
+      let paths: string[] = event.detail.paths,
+        normalizedPaths: string[] = paths.map(normalizeProjectFilePath);
       adoptingCountRef.current++;
-      (async (): Promise<Dynamic> => {
+      (async (): Promise<void> => {
         try {
-          for (let [name, entry] of entriesRef.current as Dynamic)
+          // entries 的键来自调用方传入的名称。
+          for (let [name, entry] of entriesRef.current)
             (!normalizedPaths.includes(entry.path) && !paths.includes("*")) ||
-              (await syncEntry(name, entry));
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+              (await syncEntry(name!, entry));
         } finally {
           adoptingCountRef.current--;
         }
       })();
     },
   );
-  let eachEntry: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (visit?: Dynamic): Dynamic => {
-        for (let [name, entry] of entriesRef.current as Dynamic)
-          visit(name, entry);
+  let eachEntry: (visit?: (name: string, entry: EditorModelEntry) => void) => void = (0, reactOutlineAnnotations.useCallback)(
+      (visit?: (name: string, entry: EditorModelEntry) => void) => {
+        for (let [name, entry] of entriesRef.current)
+          // entries 的键与访问函数都由调用方提供。
+          visit!(name!, entry);
       },
       [],
     ),
-    dropModel: Dynamic = releaseEntry;
+    dropModel: (name: string) => void = releaseEntry;
   return (0, reactOutlineAnnotations.useMemo)(
-    (): Dynamic => ({
+    (): DcModelRuntime => ({
       rootName: isEnabled ? rootName : "",
       sessionHeld: sessionHeld,
       nonDcFile: nonDcFile,

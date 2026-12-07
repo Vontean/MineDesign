@@ -2,86 +2,19 @@
  * The function is serialized by buildCaptureTemplate and executes in the preview document.
  * Browser globals and the explicit options/helpers parameters are its only dependencies.
  */
-import type { Dynamic } from "../runtime-types";
-export interface PageCaptureOptions {
-  layout: { zoom: number; dpr: number };
-  viewport: boolean | number;
-  selection: boolean | number;
-  frame: { w: number; h: number; full?: boolean } | null;
-  pages: { h: number; max: number; m?: number; from?: number; n?: number; tops?: number[] } | null;
-  selectionRoot: string;
-  crop: boolean | number;
-  matte: string;
-  scale: number;
-  maxDimension: number;
-  selectionBackground: string;
-  selectionVisibleOnly: boolean | number;
-  settleFrozen: boolean | number;
-  freeze: boolean | number;
-  textLayer: boolean | number;
-  overlay: string;
-  format: string;
-  quality: number;
-  byteCap: number;
-}
-export interface PageCaptureHelpers {
-  resolveSelectionRoot: (...argumentsList: Dynamic[]) => Dynamic;
-  maxCaptureSide: number;
-  maxCapturePixels: number;
-  collectFontFaceRules: (...argumentsList: Dynamic[]) => Dynamic;
-  warnUnembeddedFonts: (...argumentsList: Dynamic[]) => Dynamic;
-  collectBackgroundUrls: (...argumentsList: Dynamic[]) => Dynamic;
-  replaceBackgroundUrls: (...argumentsList: Dynamic[]) => Dynamic;
-  makeCloneStyled: (...argumentsList: Dynamic[]) => Dynamic;
-  prepareWebGlCapture: (...argumentsList: Dynamic[]) => Dynamic;
-  settleFrozenAnimations: (...argumentsList: Dynamic[]) => Dynamic;
-  freezeAnimations: (...argumentsList: Dynamic[]) => Dynamic;
-  measureTextOriginOffset: (...argumentsList: Dynamic[]) => Dynamic;
-  collectLinks: (...argumentsList: Dynamic[]) => Dynamic;
-  collectTextLayer: (...argumentsList: Dynamic[]) => Dynamic;
-  countHiddenContent: (...argumentsList: Dynamic[]) => Dynamic;
-  sanitizeXmlCharacters: (...argumentsList: Dynamic[]) => Dynamic;
-  computePaginationCuts: (...argumentsList: Dynamic[]) => Dynamic;
-}
-export interface PageCaptureHelperSources {
-  resolveSelectionRoot: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  maxCaptureSide: number;
-  maxCapturePixels: number;
-  collectFontFaceRules: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  warnUnembeddedFonts: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  collectBackgroundUrls: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  replaceBackgroundUrls: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  makeCloneStyled: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  prepareWebGlCapture: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  settleFrozenAnimations: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  freezeAnimations: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  measureTextOriginOffset: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  collectLinks: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  collectTextLayer: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  countHiddenContent: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  sanitizeXmlCharacters: string | ((...argumentsList: Dynamic[]) => Dynamic);
-  computePaginationCuts: string | ((...argumentsList: Dynamic[]) => Dynamic);
-}
-export interface PageCaptureResult {
-  e?: string;
-  l?: Dynamic;
-  u?: string;
-  pg?: string[];
-  pt?: number[];
-  pc?: number[];
-  po?: number;
-  pm?: number;
-  hc?: Dynamic;
-  w?: string[];
-  cw?: number;
-  ch?: number;
-  lw?: number;
-  lh?: number;
-  t?: Dynamic;
-  tt?: boolean;
-  tb?: Dynamic;
-  lg?: string | null;
-}
+import type {
+  PageCaptureHelperSources,
+  PageCaptureHelpers,
+  PageCaptureOptions,
+  PageCaptureResult,
+} from "../contracts/page-capture";
+import type { CaptureLayoutReport } from "../editor/capture/capture-layout";
+import type { CapturedFontFace } from "../editor/capture/capture-fonts";
+import type { DomSnapshot, DomSnapshotLink } from "../editor/capture/dom-snapshot";
+import type { FigureSegment, ReadableText, ReadableTextSegment } from "../editor/capture/capture-text";
+import type { CssImageUrl, EmbeddedCssImageUrl } from "../contracts/export";
+export type { PageCaptureHelperSources, PageCaptureHelpers, PageCaptureOptions, PageCaptureResult } from "../contracts/page-capture";
+
 export async function capturePage(
   captureOptions: PageCaptureOptions,
   helpers: PageCaptureHelpers,
@@ -91,29 +24,29 @@ export async function capturePage(
   } catch (error) {}
   // rAF-gated FOUC guards (deck-stage) can outlive fonts.ready in a hidden
   // iframe where rAF is throttled; the opacity:0 would bake into the clone.
-  document.querySelectorAll("[data-fonts-pending]").forEach(function (element?: Dynamic): Dynamic {
+  document.querySelectorAll("[data-fonts-pending]").forEach(function (element: Element): void {
     element.removeAttribute("data-fonts-pending");
   });
-  var warnings: Dynamic = [];
+  var warnings: string[] = [];
   // The copy is laid out at the live page's zoom and drawn back down, so its text measures, rounds and breaks as the live text did.
   // The editor measured the zoom in its own document: it is this page's too only while both report the same device pixel ratio.
-  var layout: Dynamic = captureOptions.layout,
-    layoutZoom: Dynamic =
+  var layout: PageCaptureOptions["layout"] = captureOptions.layout,
+    layoutZoom: number =
       Math.abs(Number(window.devicePixelRatio) - layout.dpr) < 1e-6 ? layout.zoom : 0,
-    cloneZoom: Dynamic = layoutZoom || 1;
-  var viewportOnly: Dynamic = captureOptions.viewport;
-  var selectionMode: Dynamic = captureOptions.selection;
-  var root: Dynamic = document.documentElement;
+    cloneZoom: number = layoutZoom || 1;
+  var viewportOnly: boolean | number = captureOptions.viewport;
+  var selectionMode: boolean | number = captureOptions.selection;
+  var root: HTMLElement = document.documentElement;
   // Selection capture root + layout-box measurement — embedded from
   // resolveSelectionRoot (a real exported function, so tests exercise it
   // directly; see its doc comment for the promotion and sizing rules).
-  var selectionBounds: Dynamic = null;
+  var selectionBounds: { e?: "no-selection" | "zero-size"; root?: Element; w?: number; h?: number } | null = null;
   // Whole-artboard capture: the declared frame — padded with the page
   // background colour when the content is shorter, its full length past it.
-  var frame: Dynamic = captureOptions.frame;
+  var frame: PageCaptureOptions["frame"] = captureOptions.frame;
   // Paginated frame capture ({h,max}): page-height windows over ONE clone,
   // a raster each at a scale set by the page — the reply carries pg/pt.
-  var pages: Dynamic = frame ? captureOptions.pages : null;
+  var pages: PageCaptureOptions["pages"] = frame ? captureOptions.pages : null;
   if (selectionMode) {
     selectionBounds = helpers.resolveSelectionRoot(
       document,
@@ -125,13 +58,14 @@ export async function capturePage(
       return {
         e: selectionBounds.e,
       };
-    root = selectionBounds.root;
+    // resolveSelectionRoot 把选区根归一为文档元素或 HTMLElement
+    root = selectionBounds!.root as HTMLElement;
   }
-  var fullWidth: Dynamic = root.scrollWidth,
-    fullHeight: Dynamic = root.scrollHeight;
-  var width: Dynamic = viewportOnly ? root.clientWidth : fullWidth,
-    height: Dynamic = viewportOnly ? root.clientHeight : fullHeight;
-  var crop: Dynamic = captureOptions.crop;
+  var fullWidth: number = root.scrollWidth,
+    fullHeight: number = root.scrollHeight;
+  var width: number = viewportOnly ? root.clientWidth : fullWidth,
+    height: number = viewportOnly ? root.clientHeight : fullHeight;
+  var crop: boolean | number = captureOptions.crop;
   // Spliced matte (see buildCaptureScript): optional opaque color ('' =
   // off) for thumbnail captures of canvas-mode documents. The injected
   // canvas backdrop stays at its light default in the main viewer now
@@ -145,7 +79,7 @@ export async function capturePage(
   // the matte painted flat behind the painted bounds. NOTE: never write
   // the spliced token's literal name in comments — splicing must hit the
   // declaration, not prose.
-  var matte: Dynamic = captureOptions.matte;
+  var matte: string = captureOptions.matte;
   if (matte && !root.hasAttribute("data-dc-canvas")) matte = "";
   // Zero-area viewport (iframe not laid out / backgrounded tab): the crop
   // scan's getImageData would throw IndexSizeError and toDataURL returns
@@ -153,22 +87,23 @@ export async function capturePage(
   // a telemetry action instead of a browser error. Scoped to crop so
   // non-thumbnail captures are unaffected.
   if (crop && (!width || !height)) throw new Error("capture: zero-area viewport");
-  var scrollX: Dynamic = viewportOnly ? window.scrollX || 0 : 0,
-    scrollY: Dynamic = viewportOnly ? window.scrollY || 0 : 0;
-  var scale: Dynamic =
+  var scrollX: number = viewportOnly ? window.scrollX || 0 : 0,
+    scrollY: number = viewportOnly ? window.scrollY || 0 : 0;
+  var scale: number =
     captureOptions.scale || Math.min(1, captureOptions.maxDimension / Math.max(width, height, 1));
-  var isTransparent: Dynamic = function (color?: Dynamic): Dynamic {
+  var isTransparent = function (color?: string): boolean {
     return !color || color === "transparent" || color === "rgba(0, 0, 0, 0)";
   };
-  var selectionBackground: Dynamic = "";
+  var selectionBackground: string = "";
   if (selectionMode) {
-    width = selectionBounds.w;
-    height = selectionBounds.h;
+    // selectionMode 为真时上面的代码已把 selectionBounds 赋值为成功结果
+    width = selectionBounds!.w!;
+    height = selectionBounds!.h!;
     fullWidth = width;
     fullHeight = height;
     scrollX = 0;
     scrollY = 0;
-    var pageHeight: Dynamic = pages ? pages.h : height;
+    var pageHeight: number = pages ? pages.h : height;
     // Requested scale, or fit-to-budget (the preview path's maxDim), or the
     // 2x default; the side cap bounds resolution and the area term bounds
     // total canvas pixels (Firefox hard-fails past ~125MP — 120e6 keeps
@@ -187,11 +122,11 @@ export async function capturePage(
     // backdrop off) and fills for PNG too.
     if (!frame) {
       for (
-        var backgroundAncestor: Dynamic = root.parentElement;
+        var backgroundAncestor: HTMLElement | null = root.parentElement;
         backgroundAncestor;
         backgroundAncestor = backgroundAncestor.parentElement
       ) {
-        var backgroundColor: Dynamic = getComputedStyle(backgroundAncestor).backgroundColor;
+        var backgroundColor: string = getComputedStyle(backgroundAncestor).backgroundColor;
         if (!isTransparent(backgroundColor)) {
           selectionBackground = backgroundColor;
           break;
@@ -214,33 +149,34 @@ export async function capturePage(
   // per-export map; the annotate path's version-keyed holder — see
   // buildCaptureCachePrimeScript); other capture callers get a
   // per-invocation map so edits aren't served stale.
-  var dataUrlCache: Dynamic = (window as Dynamic).__omCaptureCache || {};
+  var dataUrlCache: Record<string, string> = window.__omCaptureCache || {};
   // Inline an image URL as a data URL. A non-inlined image is NOT a soft
   // degradation: the clone rasterizes via SVG-as-image, which is forbidden
   // from loading external resources, so any URL left un-inlined renders
   // BLANK in every crop — silently. So: retry once on failure, and when
   // both attempts fail, surface a warning naming the asset (callers show
   // warnings) while falling back to the URL.
-  function fetchDataURL(url?: Dynamic): Dynamic {
+  function fetchDataURL(url: string): Promise<string> {
     return fetch(url)
-      .then(function (response?: Dynamic): Dynamic {
+      .then(function (response: Response): Promise<Blob> {
         if (!response.ok) throw new Error("http " + response.status);
         return response.blob();
       })
-      .then(function (blob?: Dynamic): Dynamic {
-        return new Promise(function (resolve?: Dynamic, reject?: Dynamic): Dynamic {
-          var reader: Dynamic = new FileReader();
-          reader.onload = function (): Dynamic {
-            resolve(reader.result);
+      .then(function (blob: Blob): Promise<string> {
+        return new Promise(function (resolve: (value: string) => void, reject: (reason?: unknown) => void): void {
+          var reader: FileReader = new FileReader();
+          reader.onload = function (): void {
+            // readAsDataURL 的 onload 里 result 一定是字符串
+            resolve(reader.result as string);
           };
-          reader.onerror = function (): Dynamic {
+          reader.onerror = function (): void {
             reject(new Error("read"));
           };
           reader.readAsDataURL(blob);
         });
       });
   }
-  var warnedUrls: Dynamic = {};
+  var warnedUrls: Record<string, number> = {};
   // In-flight fetches coalesce in a capture-LOCAL pending map: image-slot
   // renders the same src in two stacked <img>s (the photo and its mask
   // ghost), and a settled-only lookup let both concurrent inline jobs
@@ -252,21 +188,22 @@ export async function capturePage(
   // strings (the value contract primers and harvesters rely on:
   // png-export pre-seeds strings, the annotate holder persists them);
   // failures stay un-cached so later captures retry.
-  var pendingFetches: Dynamic = {};
-  function toDataURL(url?: Dynamic, kind?: Dynamic): Dynamic {
+  var pendingFetches: Record<string, Promise<string> | undefined> = {};
+  function toDataURL(url: string, kind?: string): Promise<string> {
     if (dataUrlCache[url]) return Promise.resolve(dataUrlCache[url]);
-    if (pendingFetches[url]) return pendingFetches[url];
-    var request: Dynamic = fetchDataURL(url)
-      .catch(function (): Dynamic {
+    // 上一条 if 已确认这个 URL 有在途请求
+    if (pendingFetches[url]) return pendingFetches[url]!;
+    var request: Promise<string> = fetchDataURL(url)
+      .catch(function (): Promise<string> {
         return fetchDataURL(url);
       })
       .then(
-        function (dataUrl?: Dynamic): Dynamic {
+        function (dataUrl: string): string {
           dataUrlCache[url] = dataUrl;
           delete pendingFetches[url];
           return dataUrl;
         },
-        function (): Dynamic {
+        function (): string {
           delete pendingFetches[url];
           // One warning per URL (a photo used in N seats is ONE missing photo),
           // and fonts get their own message: a failed font falls back to another
@@ -286,48 +223,48 @@ export async function capturePage(
     pendingFetches[url] = request;
     return request;
   }
-  async function inlineFonts(): Promise<Dynamic> {
+  async function inlineFonts(): Promise<string> {
     // Rule collection + used-but-uninlined warning are real exported
     // functions (embedded like makeCloneStyled) so tests exercise them.
-    var rules: Dynamic = await helpers.collectFontFaceRules(document, window, warnings);
+    var rules: CapturedFontFace[] = await helpers.collectFontFaceRules(document, window, warnings);
     helpers.warnUnembeddedFonts(document, rules, warnings);
     if (!rules.length) return "";
-    var rulesWithResources: Dynamic = await Promise.all(
-      rules.map(async function (rule?: Dynamic): Promise<Dynamic> {
-        var urlPattern: Dynamic = /url\((['"]?)([^'")]+)\1\)/g,
-          match: Dynamic,
-          output: Dynamic = rule.css,
-          seenUrls: Dynamic = {};
+    var rulesWithResources: string[] = await Promise.all(
+      rules.map(async function (rule: CapturedFontFace): Promise<string> {
+        var urlPattern: RegExp = /url\((['"]?)([^'")]+)\1\)/g,
+          match: RegExpExecArray | null,
+          output: string = rule.css,
+          seenUrls: Record<string, number> = {};
         while ((match = urlPattern.exec(rule.css))) {
-          var url: Dynamic = match[2];
+          var url: string = match[2];
           if (url.indexOf("data:") === 0 || seenUrls[url]) continue;
           seenUrls[url] = 1;
-          var absoluteUrl: Dynamic;
+          var absoluteUrl: string;
           try {
             absoluteUrl = new URL(url, rule.base).href;
           } catch (error) {
             continue;
           }
-          var dataUrl: Dynamic = await toDataURL(absoluteUrl, "font");
+          var dataUrl: string = await toDataURL(absoluteUrl, "font");
           output = output.split(match[0]).join('url("' + dataUrl + '")');
         }
         return output;
       }),
     );
     // A ']]>' inside a rule (quoted family / local() name) would end the CDATA early.
-    var css: Dynamic = rulesWithResources.join("\n");
+    var css: string = rulesWithResources.join("\n");
     while (css.indexOf("]]>") >= 0) css = css.split("]]>").join("");
     return "<style><![CDATA[" + css + "]]></style>";
   }
-  async function inlineImages(node?: Dynamic): Promise<Dynamic> {
-    var jobs: Dynamic = [];
-    var images: Dynamic = node.querySelectorAll("img");
-    for (var imageIndex: Dynamic = 0; imageIndex < images.length; imageIndex++)
-      (function (element?: Dynamic): Dynamic {
-        var sourceUrl: Dynamic = element.getAttribute("src");
+  async function inlineImages(node: Element): Promise<void> {
+    var jobs: (() => Promise<void>)[] = [];
+    var images: NodeListOf<HTMLImageElement> = node.querySelectorAll("img");
+    for (var imageIndex: number = 0; imageIndex < images.length; imageIndex++)
+      (function (element: HTMLImageElement): void {
+        var sourceUrl: string | null = element.getAttribute("src");
         if (sourceUrl && sourceUrl.indexOf("data:") !== 0)
-          jobs.push(function (): Dynamic {
-            return toDataURL(element.src).then(function (dataUrl?: Dynamic): Dynamic {
+          jobs.push(function (): Promise<void> {
+            return toDataURL(element.src).then(function (dataUrl: string): void {
               element.setAttribute("src", dataUrl);
             });
           });
@@ -336,37 +273,39 @@ export async function capturePage(
     // makeCloneStyled): background-image is multi-layer CSS, so matching
     // one url() and overwriting the whole property would drop every other
     // layer — gradient scrims included.
-    var collectBackgroundUrls: Dynamic = helpers.collectBackgroundUrls;
-    var replaceBackgroundUrls: Dynamic = helpers.replaceBackgroundUrls;
-    var elements: Dynamic = node.querySelectorAll("*");
-    for (var elementIndex: Dynamic = 0; elementIndex < elements.length; elementIndex++)
-      (function (element?: Dynamic): Dynamic {
-        var background: Dynamic = element.style && element.style.backgroundImage;
-        var references: Dynamic = collectBackgroundUrls(background);
+    var collectBackgroundUrls: PageCaptureHelpers["collectBackgroundUrls"] = helpers.collectBackgroundUrls;
+    var replaceBackgroundUrls: PageCaptureHelpers["replaceBackgroundUrls"] = helpers.replaceBackgroundUrls;
+    var elements: NodeListOf<Element> = node.querySelectorAll("*");
+    for (var elementIndex: number = 0; elementIndex < elements.length; elementIndex++)
+      (function (element: Element): void {
+        // 原实现按元素的内联样式读取 background-image（HTMLElement 与 SVGElement 都有 style）
+        var background: string = (element as HTMLElement).style && (element as HTMLElement).style.backgroundImage;
+        var references: CssImageUrl[] = collectBackgroundUrls(background);
         if (references.length)
-          jobs.push(function (): Dynamic {
+          jobs.push(function (): Promise<void> {
             return Promise.all(
-              references.map(function (reference?: Dynamic): Dynamic {
-                return toDataURL(reference.url).then(function (dataUrl?: Dynamic): Dynamic {
+              references.map(function (reference: CssImageUrl): Promise<Pick<EmbeddedCssImageUrl, "full" | "d">> {
+                return toDataURL(reference.url).then(function (dataUrl: string): Pick<EmbeddedCssImageUrl, "full" | "d"> {
                   return {
                     full: reference.full,
                     d: dataUrl,
                   };
                 });
               }),
-            ).then(function (pairs?: Dynamic): Dynamic {
-              element.style.backgroundImage = replaceBackgroundUrls(background, pairs);
+            ).then(function (pairs: Pick<EmbeddedCssImageUrl, "full" | "d">[]): void {
+              // 背景图来自元素的内联样式，只有 HTML 元素会进入这里。
+              (element as HTMLElement).style.backgroundImage = replaceBackgroundUrls(background, pairs);
             });
           });
       })(elements[elementIndex]);
-    var jobIndex: Dynamic = 0,
-      concurrency: Dynamic = Math.min(6, jobs.length) || 1;
+    var jobIndex: number = 0,
+      concurrency: number = Math.min(6, jobs.length) || 1;
     await Promise.all(
       Array.from(
         {
           length: concurrency,
         },
-        async function (): Promise<Dynamic> {
+        async function (): Promise<void> {
           while (jobIndex < jobs.length) await jobs[jobIndex++]();
         },
       ),
@@ -378,16 +317,17 @@ export async function capturePage(
   // after the matte gate above has finalized, with this run's warn collector.
   // CSS zoom above the capture root is not in the copy, so the copy cannot give its text the zoom it was measured at: assume
   // nothing. The root's own zoom is in the copy, and multiplies.
-  function above(node?: Dynamic): Dynamic {
+  function above(node: Element): Element | null {
     return (
       node.assignedSlot ||
       node.parentElement ||
-      (node.getRootNode && node.getRootNode().host) ||
+      // 原实现直接读取根节点的 host；该字段只在 ShadowRoot 上存在
+      (node.getRootNode && (node.getRootNode() as ShadowRoot).host) ||
       null
     );
   }
   for (
-    var zoomAncestor: Dynamic = above(root);
+    var zoomAncestor: Element | null = above(root);
     zoomAncestor && layoutZoom;
     zoomAncestor = above(zoomAncestor)
   )
@@ -395,9 +335,9 @@ export async function capturePage(
       layoutZoom = 0;
       cloneZoom = 1;
     }
-  var ownZoom: Dynamic = parseFloat(getComputedStyle(root).zoom) || 1;
-  var placeholderCss: Dynamic = [];
-  var cloneStyled: Dynamic = helpers.makeCloneStyled(
+  var ownZoom: number = parseFloat(getComputedStyle(root).zoom) || 1;
+  var placeholderCss: string[] = [];
+  var cloneStyled: ReturnType<PageCaptureHelpers["makeCloneStyled"]> = helpers.makeCloneStyled(
     document,
     getComputedStyle,
     matte,
@@ -410,23 +350,23 @@ export async function capturePage(
   // so repeat captures (video-export frame loop) skip the stylesheet scan +
   // string assembly entirely. Only persists when a caller has primed the slot
   // (set to null); otherwise recomputed so edits aren't served stale.
-  var fontCss: Dynamic = (window as Dynamic).__omCaptureFontCss;
+  var fontCss: string | null = window.__omCaptureFontCss;
   if (fontCss == null) {
     fontCss = await inlineFonts();
-    if ((window as Dynamic).__omCaptureFontCss === null)
-      (window as Dynamic).__omCaptureFontCss = fontCss;
+    if (window.__omCaptureFontCss === null)
+      window.__omCaptureFontCss = fontCss;
   }
-  var restoreWebGl: Dynamic = await helpers.prepareWebGlCapture(document, window);
+  var restoreWebGl: () => void = await helpers.prepareWebGlCapture(document, window);
   // Frozen-animation settle (opt-in, agent screenshots only — see
   // buildCaptureScript's settleFrozen). Embedded from settleFrozenAnimations
   // (a real exported function, like makeCloneStyled above) so unit tests
   // exercise exactly the code the script runs. Seeks frozen animations to
   // their end state for the duration of the clone walk; the returned restore
   // puts the computed state back.
-  var restoreSettled: Dynamic = helpers.settleFrozenAnimations(
+  var restoreSettled: () => void = helpers.settleFrozenAnimations(
     captureOptions.settleFrozen ? document : null,
   );
-  var restoreFrozen: Dynamic = helpers.freezeAnimations(captureOptions.freeze ? document : null);
+  var restoreFrozen: () => void = helpers.freezeAnimations(captureOptions.freeze ? document : null);
   if ((captureOptions.settleFrozen || captureOptions.freeze) && !selectionMode) {
     // Settling/freezing can change layout (height/width/flex growth) —
     // re-measure so the foreignObject and canvas are sized to the seeked
@@ -449,22 +389,22 @@ export async function capturePage(
   // body:not([data-dc-editor-overlay-hidden]) and would bake into the
   // inlined computed styles — hide it for the synchronous clone walk and
   // restore the previous state after.
-  var hadHiddenOverlay: Dynamic =
+  var hadHiddenOverlay: boolean | number =
     selectionMode && document.body.hasAttribute("data-dc-editor-overlay-hidden");
   if (selectionMode) document.body.setAttribute("data-dc-editor-overlay-hidden", "");
   // A frame capture is the design, not the editor: drop the editor's backdrop
   // for the clone walk and read the page colour from what remains (html, body, white).
-  var clone: Dynamic,
-    textLayer: Dynamic = null,
-    links: Dynamic = null,
-    avoidCutBands: Dynamic = pages ? [] : null,
-    needsPaginationPlan: Dynamic = !(pages && pages.tops && pages.tops.length);
+  var clone: Element,
+    textLayer: ReadableText | null = null,
+    links: DomSnapshot | DomSnapshotLink[] | null = null,
+    avoidCutBands: [number, number][] | null = pages ? [] : null,
+    needsPaginationPlan: boolean = !(pages && pages.tops && pages.tops.length);
   try {
     if (frame) {
       document.body.setAttribute("data-dc-capturing", "");
       if (!captureOptions.selectionBackground) {
-        var htmlBackground: Dynamic = getComputedStyle(document.documentElement).backgroundColor,
-          bodyBackground: Dynamic = getComputedStyle(document.body).backgroundColor;
+        var htmlBackground: string = getComputedStyle(document.documentElement).backgroundColor,
+          bodyBackground: string = getComputedStyle(document.body).backgroundColor;
         selectionBackground = !isTransparent(htmlBackground)
           ? htmlBackground
           : !isTransparent(bodyBackground)
@@ -475,10 +415,11 @@ export async function capturePage(
     // Links, then the PDF text layer, measured in the same synchronous block as the clone, so their geometry
     // IS the clone's layout; an holds the link-anchor numbers both share.
     try {
-      clone = cloneStyled(root);
+      // makeCloneStyled 对元素根返回元素克隆；后续按 nodeType 判断
+      clone = cloneStyled(root) as Element;
       if (captureOptions.textLayer && selectionMode && needsPaginationPlan) {
-        var textOriginOffset: Dynamic = 0,
-          anchorIds: Dynamic = new Map();
+        var textOriginOffset: number = 0,
+          anchorIds: Map<Element, number> = new Map();
         try {
           textOriginOffset = helpers.measureTextOriginOffset(document, getComputedStyle, root);
         } catch (error) {}
@@ -486,8 +427,8 @@ export async function capturePage(
           links = helpers.collectLinks(getComputedStyle, root, width, height, {
             dy: textOriginOffset,
             skipAttrs: ["data-omelette-chrome", "data-noncommentable", "data-dc-editor-overlay"],
-            anchorId: function (anchor?: Dynamic): Dynamic {
-              var anchorId: Dynamic = anchorIds.get(anchor);
+            anchorId: function (anchor: Element): number {
+              var anchorId: number | undefined = anchorIds.get(anchor);
               if (anchorId === undefined) {
                 anchorId = anchorIds.size;
                 anchorIds.set(anchor, anchorId);
@@ -495,8 +436,9 @@ export async function capturePage(
               return anchorId;
             },
           });
-          if (links.truncated) warnings.push("some links were left out");
-          links = links.links;
+          // collectLinks 先返回 { links, truncated }，下一行取出数组
+          if ((links as DomSnapshot).truncated) warnings.push("some links were left out");
+          links = (links as DomSnapshot).links;
         } catch (error) {
           links = null;
           anchorIds.clear();
@@ -526,14 +468,15 @@ export async function capturePage(
     // Media boxes are no-cut bands for the paginator too, and the content's
     // painted end (deepest band, childless box or background-image box) bounds
     // the pages so trailing padding never earns a blank one.
-    var contentEnd: Dynamic = 0;
+    var contentEnd: number = 0;
     if (pages && needsPaginationPlan) {
-      var rootRect: Dynamic = root.getBoundingClientRect(),
-        rootScale: Dynamic =
+      // pages 分支下 avoidCutBands 一定已初始化为数组
+      var rootRect: DOMRect = root.getBoundingClientRect(),
+        rootScale: number =
           root.offsetWidth > 0 && rootRect.width > 0 ? rootRect.width / root.offsetWidth : 1,
-        descendants: Dynamic = root.querySelectorAll("*");
-      for (var mediaIndex: Dynamic = 0; mediaIndex < descendants.length; mediaIndex++) {
-        var mediaElement: Dynamic = descendants[mediaIndex];
+        descendants: NodeListOf<Element> = root.querySelectorAll("*");
+      for (var mediaIndex: number = 0; mediaIndex < descendants.length; mediaIndex++) {
+        var mediaElement: Element = descendants[mediaIndex];
         if (
           mediaElement.closest(
             "[data-dc-editor-overlay],[data-omelette-chrome],[data-noncommentable]",
@@ -545,11 +488,11 @@ export async function capturePage(
             }))
         )
           continue;
-        var mediaRect: Dynamic = mediaElement.getBoundingClientRect();
+        var mediaRect: DOMRect = mediaElement.getBoundingClientRect();
         if (!(mediaRect.width > 0 && mediaRect.height > 0)) continue;
-        var mediaBottom: Dynamic = (mediaRect.bottom - rootRect.top) / rootScale;
+        var mediaBottom: number = (mediaRect.bottom - rootRect.top) / rootScale;
         if (/^(IMG|SVG|CANVAS|VIDEO|IFRAME)$/i.test(mediaElement.tagName)) {
-          avoidCutBands.push([(mediaRect.top - rootRect.top) / rootScale, mediaBottom]);
+          avoidCutBands!.push([(mediaRect.top - rootRect.top) / rootScale, mediaBottom]);
           if (mediaBottom > contentEnd) contentEnd = mediaBottom;
         } else if (
           mediaBottom > contentEnd &&
@@ -558,13 +501,13 @@ export async function capturePage(
         )
           contentEnd = mediaBottom;
       }
-      for (var avoidBandIndex: Dynamic = 0; avoidBandIndex < avoidCutBands.length; avoidBandIndex++)
-        if (avoidCutBands[avoidBandIndex][1] > contentEnd)
-          contentEnd = avoidCutBands[avoidBandIndex][1];
+      for (var avoidBandIndex: number = 0; avoidBandIndex < avoidCutBands!.length; avoidBandIndex++)
+        if (avoidCutBands![avoidBandIndex][1] > contentEnd)
+          contentEnd = avoidCutBands![avoidBandIndex][1];
     }
     // A whole-artboard capture (its first chunk, which lays out the whole artboard) also counts what the design keeps out of any
     // capture of it, for the export's telemetry; nothing here is drawn.
-    var hiddenContent: Dynamic = null;
+    var hiddenContent: CaptureLayoutReport | null = null;
     if (frame && needsPaginationPlan) {
       try {
         hiddenContent = helpers.countHiddenContent(
@@ -621,7 +564,7 @@ export async function capturePage(
     clone.nodeType === 1 &&
     clone.namespaceURI !== "http://www.w3.org/2000/svg"
   ) {
-    var overlayElement: Dynamic = document.createElement("div");
+    var overlayElement: HTMLDivElement = document.createElement("div");
     overlayElement.style.cssText =
       "position:absolute;left:0;top:0;width:" +
       width +
@@ -637,15 +580,15 @@ export async function capturePage(
       (clone.getAttribute("style") || "") + "zoom:" + cloneZoom * ownZoom + ";",
     );
   await inlineImages(clone);
-  var xml: Dynamic = new XMLSerializer().serializeToString(clone);
-  var placeholderStyle: Dynamic = placeholderCss.length
+  var xml: string = new XMLSerializer().serializeToString(clone);
+  var placeholderStyle: string = placeholderCss.length
     ? "<style><![CDATA[" + placeholderCss.join("\n") + "]]></style>"
     : "";
   // One serialization (URL-encoded once), any window: top offsets the
   // layout, sh crops it.
-  var svgBody: Dynamic = helpers.sanitizeXmlCharacters(fontCss + placeholderStyle + xml),
-    encodedSvgBody: Dynamic = null;
-  function svgHead(top?: Dynamic, sliceHeight?: Dynamic): Dynamic {
+  var svgBody: string = helpers.sanitizeXmlCharacters(fontCss + placeholderStyle + xml),
+    encodedSvgBody: string | null = null;
+  function svgHead(top: number, sliceHeight: number): string {
     return (
       '<svg xmlns="http://www.w3.org/2000/svg" width="' +
       width * cloneZoom +
@@ -662,11 +605,11 @@ export async function capturePage(
       '">'
     );
   }
-  var svgTail: Dynamic = "</foreignObject></svg>";
-  function svgAt(top?: Dynamic, sliceHeight?: Dynamic): Dynamic {
+  var svgTail: string = "</foreignObject></svg>";
+  function svgAt(top: number, sliceHeight: number): string {
     return svgHead(top, sliceHeight) + svgBody + svgTail;
   }
-  function svgUrlAt(top?: Dynamic, sliceHeight?: Dynamic): Dynamic {
+  function svgUrlAt(top: number, sliceHeight: number): string {
     if (encodedSvgBody === null) encodedSvgBody = encodeURIComponent(svgBody);
     return (
       "data:image/svg+xml;charset=utf-8," +
@@ -680,14 +623,15 @@ export async function capturePage(
   // (line/col + reason). The bare 'svg load failed' gave the agent nothing
   // to act on; the parse diagnostic points at the DOM construct that broke
   // serialization so it can route around it.
-  function xmlErr(svg?: Dynamic): Dynamic {
+  function xmlErr(svg: string): string {
     try {
-      var parseError: Dynamic = new DOMParser()
+      var parseError: Element | null = new DOMParser()
         .parseFromString(svg, "image/svg+xml")
         .querySelector("parsererror");
       return parseError
         ? ": " +
-            parseError.textContent
+            // parsererror 元素的 textContent 一定有值
+            parseError.textContent!
               .replace(/\s+/g, " ")
               .replace(
                 /^ ?This page contains the following errors:|Below is a rendering of the page.*$/g,
@@ -700,16 +644,17 @@ export async function capturePage(
       return "";
     }
   }
-  function loadSvg(svg?: Dynamic, url?: Dynamic): Dynamic {
-    var image: Dynamic = new Image();
-    return new Promise(function (resolve?: Dynamic, reject?: Dynamic): Dynamic {
-      image.onload = function (): Dynamic {
+  function loadSvg(svg: string | (() => string), url?: string): Promise<HTMLImageElement> {
+    var image: HTMLImageElement = new Image();
+    return new Promise(function (resolve: (value: HTMLImageElement) => void, reject: (reason?: unknown) => void): void {
+      image.onload = function (): void {
         resolve(image);
       };
-      image.onerror = function (): Dynamic {
+      image.onerror = function (): void {
         reject(new Error("svg load failed" + xmlErr(typeof svg === "function" ? svg() : svg)));
       };
-      image.src = url || "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      // 无 url 时调用方传的是 SVG 字符串，原实现直接把它拼进 data URL
+      image.src = url || "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg as string);
     });
   }
   if (pages) {
@@ -717,13 +662,14 @@ export async function capturePage(
     // the page background: a continuation page opens below the margin, a cut
     // page keeps it clear at the foot, the last page pads. One chunk
     // [from, from+n) per call; later chunks reuse the first call's tops.
-    var pageMargin: Dynamic = pageHeight - 2 * (pages.m || 0) > 40 ? pages.m || 0 : 0,
-      computePageTops: Dynamic = helpers.computePaginationCuts;
+    // 原实现依赖 var 提升；非选区调用时该值保持 undefined 并参与计算
+    var pageMargin: number = pageHeight! - 2 * (pages.m || 0) > 40 ? pages.m || 0 : 0,
+      computePageTops: PageCaptureHelpers["computePaginationCuts"] = helpers.computePaginationCuts;
     // Flow runs past the frame when its painted end does (without a measured
     // text layer, when the extent does); pages then span the painted end.
-    var overflows: Dynamic = false,
-      contentHeight: Dynamic = Math.min(height, Math.max(pageHeight, contentEnd));
-    if (pages.max > 1) overflows = (textLayer || contentEnd ? contentEnd : height) > pageHeight + 4;
+    var overflows: boolean = false,
+      contentHeight: number = Math.min(height, Math.max(pageHeight!, contentEnd));
+    if (pages.max > 1) overflows = (textLayer || contentEnd ? contentEnd : height) > pageHeight! + 4;
     else if (
       !/hidden|clip/.test(
         getComputedStyle(root).overflowY + getComputedStyle(document.documentElement).overflowY,
@@ -733,55 +679,57 @@ export async function capturePage(
       // decorative bleed, and not what the author's own root clip hides).
       if (textLayer) {
         for (
-          var overflowBandIndex: Dynamic = 0;
-          overflowBandIndex < avoidCutBands.length;
+          var overflowBandIndex: number = 0;
+          overflowBandIndex < avoidCutBands!.length;
           overflowBandIndex++
         )
-          if (avoidCutBands[overflowBandIndex][1] > pageHeight + 4) {
+          if (avoidCutBands![overflowBandIndex][1] > pageHeight! + 4) {
             overflows = true;
             break;
           }
-      } else overflows = height > pageHeight + 4;
+      } else overflows = height > pageHeight! + 4;
     }
-    var pageTops: Dynamic = !needsPaginationPlan
-      ? pages.tops
+    // needsPaginationPlan 为假时上一段已确认 pages.tops 存在
+    var pageTops: number[] = !needsPaginationPlan
+      ? pages.tops!
       : overflows
-        ? computePageTops(avoidCutBands, contentHeight, pageHeight, pages.max, pageMargin)
+        ? computePageTops(avoidCutBands!, contentHeight, pageHeight!, pages.max, pageMargin)
         : [0];
     if (pageTops.length < 2) pageMargin = 0;
-    var pageImages: Dynamic = [],
-      pageCanvasWidth: Dynamic = Math.round(width * scale),
-      pageCanvasHeight: Dynamic = Math.round(pageHeight * scale);
-    var pageStart: Dynamic = pages.from || 0,
-      pageEnd: Dynamic = Math.min(pageTops.length, pageStart + (pages.n || pageTops.length));
-    for (var pageIndex: Dynamic = pageStart; pageIndex < pageEnd; pageIndex++) {
+    var pageImages: string[] = [],
+      pageCanvasWidth: number = Math.round(width * scale),
+      pageCanvasHeight: number = Math.round(pageHeight! * scale);
+    var pageStart: number = pages.from || 0,
+      pageEnd: number = Math.min(pageTops.length, pageStart + (pages.n || pageTops.length));
+    for (var pageIndex: number = pageStart; pageIndex < pageEnd; pageIndex++) {
       // Whole device rows only: a fractional window bottom would blend in a
       // sliver of the next page's first row.
-      var pageTop: Dynamic = pageTops[pageIndex],
-        pageOffset: Dynamic = pageIndex > 0 ? pageMargin : 0,
-        pageContentHeight: Dynamic =
+      var pageTop: number = pageTops[pageIndex],
+        pageOffset: number = pageIndex > 0 ? pageMargin : 0,
+        pageContentHeight: number =
           Math.floor(
             Math.min(
-              pageHeight - pageOffset,
+              pageHeight! - pageOffset,
               (pageIndex + 1 < pageTops.length ? pageTops[pageIndex + 1] : height) - pageTop,
             ) * scale,
           ) / scale;
-      var pageImage: Dynamic = await loadSvg(
-        function (): Dynamic {
+      var pageImage: HTMLImageElement = await loadSvg(
+        function (): string {
           return svgAt(pageTop, pageContentHeight);
         },
         svgUrlAt(pageTop, pageContentHeight),
       );
-      var pageCanvas: Dynamic = document.createElement("canvas");
+      var pageCanvas: HTMLCanvasElement = document.createElement("canvas");
       pageCanvas.width = pageCanvasWidth;
       pageCanvas.height = pageCanvasHeight;
-      var pageContext: Dynamic = pageCanvas.getContext("2d");
-      pageContext.fillStyle = "#fff";
-      pageContext.fillRect(0, 0, pageCanvasWidth, pageCanvasHeight);
-      pageContext.fillStyle = selectionBackground;
-      pageContext.fillRect(0, 0, pageCanvasWidth, pageCanvasHeight);
-      pageContext.scale(scale / cloneZoom, scale / cloneZoom);
-      pageContext.drawImage(pageImage, 0, pageOffset * cloneZoom);
+      var pageContext: CanvasRenderingContext2D | null = pageCanvas.getContext("2d");
+      // 这里必然拿到 canvas 的 2d 上下文
+      pageContext!.fillStyle = "#fff";
+      pageContext!.fillRect(0, 0, pageCanvasWidth, pageCanvasHeight);
+      pageContext!.fillStyle = selectionBackground;
+      pageContext!.fillRect(0, 0, pageCanvasWidth, pageCanvasHeight);
+      pageContext!.scale(scale / cloneZoom, scale / cloneZoom);
+      pageContext!.drawImage(pageImage, 0, pageOffset * cloneZoom);
       pageImages.push(pageCanvas.toDataURL(captureOptions.format, captureOptions.quality));
       pageCanvas.width = 0;
       pageCanvas.height = 0;
@@ -789,24 +737,24 @@ export async function capturePage(
     // pm 1: content left off past the last exported page (a Fixed page the
     // content runs past, or the Flow cap); pm 2: Flow overflow seen but out
     // of reach (inside an inner scrolling/clipping box).
-    var lastPageTop: Dynamic = pageTops[pageTops.length - 1],
-      hasUncapturedContent: Dynamic =
-        contentHeight - lastPageTop > pageHeight - (pageTops.length > 1 ? pageMargin : 0) + 4,
-      overflowKind: Dynamic = 0;
+    var lastPageTop: number = pageTops[pageTops.length - 1],
+      hasUncapturedContent: boolean =
+        contentHeight - lastPageTop > pageHeight! - (pageTops.length > 1 ? pageMargin : 0) + 4,
+      overflowKind: number = 0;
     if (overflows && pageTops.length >= pages.max && hasUncapturedContent) overflowKind = 1;
     else if (overflows && pages.max > 1 && pageTops.length < 2) overflowKind = 2;
     // Runs leave in capture px over the WHOLE flow (bottom-pinned ones clamped
     // onto the last page); the host partitions them.
-    var bottomEdge: Dynamic = lastPageTop * scale + pageCanvasHeight;
+    var bottomEdge: number = lastPageTop * scale + pageCanvasHeight;
     if (textLayer) {
-      textLayer.runs.forEach(function (run?: Dynamic): Dynamic {
+      textLayer.runs.forEach(function (run: ReadableTextSegment): void {
         run.x = Math.min(run.x * scale, pageCanvasWidth);
         run.y *= scale;
         if (run.y > bottomEdge && run.y < bottomEdge + 1) run.y = bottomEdge;
         run.s *= scale;
         run.w *= scale;
       });
-      textLayer.blocks.forEach(function (block?: Dynamic): Dynamic {
+      textLayer.blocks.forEach(function (block: string | FigureSegment): void {
         if (typeof block === "object") {
           block.x *= scale;
           block.y *= scale;
@@ -816,23 +764,25 @@ export async function capturePage(
       });
     }
     if (links)
-      links.forEach(function (link?: Dynamic): Dynamic {
+      // 前面已把 collectLinks 的对象换成 links 数组
+      (links as DomSnapshotLink[]).forEach(function (link: DomSnapshotLink): void {
         link.x *= scale;
         link.y *= scale;
         link.w *= scale;
         link.h *= scale;
       });
     return {
-      l: links,
+      // 正常路径下 links 已是数组
+      l: links as DomSnapshotLink[] | null,
       pg: pageImages,
-      pt: pageTops.map(function (pageTop?: Dynamic): Dynamic {
+      pt: pageTops.map(function (pageTop: number): number {
         return pageTop * scale;
       }),
       pc: pageTops,
       po: pageMargin * scale,
       pm: overflowKind,
       hc: hiddenContent,
-      w: warnings.filter(function (warning?: Dynamic, index?: Dynamic): Dynamic {
+      w: warnings.filter(function (warning: string, index: number): boolean {
         return warnings.indexOf(warning) === index;
       }),
       cw: pageCanvasWidth,
@@ -845,18 +795,18 @@ export async function capturePage(
       lg: textLayer ? (document.documentElement && document.documentElement.lang) || "" : null,
     };
   }
-  var svg: Dynamic = svgAt(0, height);
-  var image: Dynamic = await loadSvg(svg);
-  var canvas: Dynamic = document.createElement("canvas");
+  var svg: string = svgAt(0, height);
+  var image: HTMLImageElement = await loadSvg(svg);
+  var canvas: HTMLCanvasElement = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
-  var context: Dynamic = canvas.getContext("2d");
+  var context: CanvasRenderingContext2D | null = canvas.getContext("2d");
   // Viewport-canvas background: html's bg, or body's when html is the
   // initial transparent (the browser's root-bg propagation rule), falling
   // back to white. The foreignObject only paints where the cloned <html>
   // box reaches, so a page smaller than the capture viewport would
   // otherwise leave empty space in the output.
-  var background: Dynamic = getComputedStyle(root).backgroundColor;
+  var background: string = getComputedStyle(root).backgroundColor;
   if (isTransparent(background))
     background = document.body ? getComputedStyle(document.body).backgroundColor : "";
   background = isTransparent(background) ? "#fff" : background;
@@ -874,24 +824,25 @@ export async function capturePage(
     !(selectionMode && captureOptions.format === "image/png" && !captureOptions.selectionBackground && !frame)
   ) {
     if (selectionMode) {
-      context.fillStyle = "#fff";
-      context.fillRect(0, 0, canvas.width, canvas.height);
+      // 这里必然拿到 canvas 的 2d 上下文
+      context!.fillStyle = "#fff";
+      context!.fillRect(0, 0, canvas.width, canvas.height);
     }
-    context.fillStyle = background;
-    context.fillRect(0, 0, canvas.width, canvas.height);
+    context!.fillStyle = background;
+    context!.fillRect(0, 0, canvas.width, canvas.height);
   }
-  context.scale(scale / cloneZoom, scale / cloneZoom);
-  context.drawImage(image, 0, 0);
+  context!.scale(scale / cloneZoom, scale / cloneZoom);
+  context!.drawImage(image, 0, 0);
   if (crop) {
-    var scanWidth: Dynamic = canvas.width,
-      scanHeight: Dynamic = canvas.height,
-      pixels: Dynamic = context.getImageData(0, 0, scanWidth, scanHeight).data;
-    var left: Dynamic = scanWidth,
-      top: Dynamic = scanHeight,
-      right: Dynamic = -1,
-      bottom: Dynamic = -1;
-    for (var row: Dynamic = 0; row < scanHeight; row++)
-      for (var column: Dynamic = 0; column < scanWidth; column++)
+    var scanWidth: number = canvas.width,
+      scanHeight: number = canvas.height,
+      pixels: Uint8ClampedArray = context!.getImageData(0, 0, scanWidth, scanHeight).data;
+    var left: number = scanWidth,
+      top: number = scanHeight,
+      right: number = -1,
+      bottom: number = -1;
+    for (var row: number = 0; row < scanHeight; row++)
+      for (var column: number = 0; column < scanWidth; column++)
         if (pixels[(row * scanWidth + column) * 4 + 3]) {
           if (column < left) left = column;
           if (column > right) right = column;
@@ -899,20 +850,21 @@ export async function capturePage(
           if (row > bottom) bottom = row;
         }
     if (right >= 0) {
-      var cropWidth: Dynamic = right - left + 1,
-        cropHeight: Dynamic = bottom - top + 1,
-        croppedCanvas: Dynamic = document.createElement("canvas");
+      var cropWidth: number = right - left + 1,
+        cropHeight: number = bottom - top + 1,
+        croppedCanvas: HTMLCanvasElement = document.createElement("canvas");
       croppedCanvas.width = cropWidth;
       croppedCanvas.height = cropHeight;
-      var croppedContext: Dynamic = croppedCanvas.getContext("2d");
+      var croppedContext: CanvasRenderingContext2D | null = croppedCanvas.getContext("2d");
       // #fff under bg: bg can be semi-transparent (xp() only catches fully-
       // transparent), and the JPEG fallback below would otherwise composite
       // those pixels onto black.
-      croppedContext.fillStyle = "#fff";
-      croppedContext.fillRect(0, 0, cropWidth, cropHeight);
-      croppedContext.fillStyle = background;
-      croppedContext.fillRect(0, 0, cropWidth, cropHeight);
-      croppedContext.drawImage(
+      // 这里必然拿到 canvas 的 2d 上下文
+      croppedContext!.fillStyle = "#fff";
+      croppedContext!.fillRect(0, 0, cropWidth, cropHeight);
+      croppedContext!.fillStyle = background;
+      croppedContext!.fillRect(0, 0, cropWidth, cropHeight);
+      croppedContext!.drawImage(
         canvas,
         left,
         top,
@@ -925,17 +877,17 @@ export async function capturePage(
       );
       canvas = croppedCanvas;
     } else {
-      context.setTransform(1, 0, 0, 1, 0, 0);
-      context.fillStyle = "#fff";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.fillStyle = background;
-      context.fillRect(0, 0, canvas.width, canvas.height);
+      context!.setTransform(1, 0, 0, 1, 0, 0);
+      context!.fillStyle = "#fff";
+      context!.fillRect(0, 0, canvas.width, canvas.height);
+      context!.fillStyle = background;
+      context!.fillRect(0, 0, canvas.width, canvas.height);
     }
   }
-  var format: Dynamic = captureOptions.format,
-    quality: Dynamic = captureOptions.quality,
-    byteCap: Dynamic = captureOptions.byteCap,
-    dataUrl: Dynamic = canvas.toDataURL(format, quality);
+  var format: string = captureOptions.format,
+    quality: number = captureOptions.quality,
+    byteCap: number = captureOptions.byteCap,
+    dataUrl: string = canvas.toDataURL(format, quality);
   // WebKit's canvas can't encode WebP — toDataURL silently returns PNG and
   // ignores quality. Re-encode as JPEG so the quality knob and the maxL
   // loop below actually bite; the bg fillRect above has already composited
@@ -952,11 +904,12 @@ export async function capturePage(
     dataUrl = canvas.toDataURL(format, quality);
   }
   if (byteCap && dataUrl.length > byteCap) {
-    var smallerCanvas: Dynamic = document.createElement("canvas");
+    var smallerCanvas: HTMLCanvasElement = document.createElement("canvas");
     smallerCanvas.width = canvas.width >> 1 || 1;
     smallerCanvas.height = canvas.height >> 1 || 1;
+    // 新 canvas 必然能拿到 2d 上下文
     smallerCanvas
-      .getContext("2d")
+      .getContext("2d")!
       .drawImage(canvas, 0, 0, smallerCanvas.width, smallerCanvas.height);
     canvas = smallerCanvas;
     dataUrl = canvas.toDataURL(format, quality);
@@ -964,13 +917,13 @@ export async function capturePage(
   // Text runs leave in CAPTURE px (× scale), the unit cw/ch are in; an
   // edge-pinned run is clamped onto the ROUNDED canvas so it survives.
   if (textLayer) {
-    textLayer.runs.forEach(function (run?: Dynamic): Dynamic {
+    textLayer.runs.forEach(function (run: ReadableTextSegment): void {
       run.x = Math.min(run.x * scale, canvas.width);
       run.y = Math.min(run.y * scale, canvas.height);
       run.s *= scale;
       run.w *= scale;
     });
-    textLayer.blocks.forEach(function (block?: Dynamic): Dynamic {
+    textLayer.blocks.forEach(function (block: string | FigureSegment): void {
       if (typeof block === "object") {
         block.x *= scale;
         block.y *= scale;
@@ -980,17 +933,19 @@ export async function capturePage(
     });
   }
   if (links)
-    links.forEach(function (link?: Dynamic): Dynamic {
+    // 前面已把 collectLinks 的对象换成 links 数组
+    (links as DomSnapshotLink[]).forEach(function (link: DomSnapshotLink): void {
       link.x *= scale;
       link.y *= scale;
       link.w *= scale;
       link.h *= scale;
     });
   return {
-    l: links,
+    // 正常路径下 links 已是数组
+    l: links as DomSnapshotLink[] | null,
     u: dataUrl,
     hc: hiddenContent,
-    w: warnings.filter(function (warning?: Dynamic, index?: Dynamic): Dynamic {
+    w: warnings.filter(function (warning: string, index: number): boolean {
       return warnings.indexOf(warning) === index;
     }),
     cw: canvas.width,

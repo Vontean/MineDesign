@@ -1,9 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { cn } from "@minedesign/cds/theme/class-names";
 import { load_react, load_react_jsx_runtime, npm_useMediaQuery_Wpt } from "../../dependencies";
@@ -11,25 +9,76 @@ import { ChromeScrollbarLabel, FloatingScrollbar } from "./scrollbar";
 import { reactCodeInspectorCodePanel } from "../code/inspector-code-panel";
 import { toModuleNamespace } from "../../module-helpers";
 
-var jsxChromeInspectorSheet: Dynamic;
-var ChromeInspectorSheetMediaQuery: Dynamic;
-var ChromeInspectorSheetConstant: Dynamic;
-var panelInsetPx: Dynamic;
-var reactChromeInspectorSheet: Dynamic;
+/** 面板高度可用的上下限。 */
+interface SheetHeightLimits {
+  snapPx: number;
+  floorPx: number;
+  ceilingPx: number;
+}
+
+/** 键盘弹出/收起时的高度与键盘前的存档值。 */
+interface KeyboardHeightState {
+  heldPx: number | null;
+  storedPreKeyboardPx: number | "auto" | null;
+}
+
+/** 拖动面板时的起点与最近一次高度。 */
+interface SheetDragState {
+  startY: number;
+  startH: number;
+  lastH?: number;
+}
+
+/** 面板外壳的样式分组。 */
+interface InspectorShellStyle {
+  container: string;
+  style: React.CSSProperties;
+  contentClass: string;
+  showHandle: boolean | undefined;
+}
+
+/** useInspectorSheetHeight 暴露给外壳的状态。 */
+interface InspectorSheetState {
+  heightPx: number | undefined;
+  dragging: boolean;
+  keyboardInset: number;
+  handleProps: {
+    onPointerDown(event: React.PointerEvent<HTMLElement>): void;
+    style: React.CSSProperties;
+  };
+  contentProps: {
+    ref: (element: Element | null) => void;
+  };
+}
+
+interface InspectorPanelShellProps {
+  posture: "sheet" | "wide";
+  filled?: boolean;
+  headerRow?: React.ReactNode;
+  headerAt?: "top" | "bottom";
+  children?: React.ReactNode;
+  "data-testid"?: string;
+}
+
+var jsxChromeInspectorSheet: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+const ChromeInspectorSheetMediaQuery = "(max-width: 599px)";
+const ChromeInspectorSheetConstant = 257;
+const panelInsetPx = 12;
+var reactChromeInspectorSheet: typeof import("react") & { default: typeof import("react") };
 function clampInspectorSheetTop(
-  topPx?: Dynamic,
-  sheetHeightPx?: Dynamic,
-  viewportHeightPx?: Dynamic,
-): Dynamic {
+  topPx: number,
+  sheetHeightPx: number,
+  viewportHeightPx: number,
+): number {
   return Math.max(0, Math.min(topPx, viewportHeightPx - sheetHeightPx - 12));
 }
 function inspectorKeyboardHeightState(
-  previousKeyboardInset?: Dynamic,
-  keyboardInset?: Dynamic,
-  currentHeightPx?: Dynamic,
-  storedPreKeyboardPx?: Dynamic,
-  heightLimits?: Dynamic,
-): Dynamic {
+  previousKeyboardInset: number,
+  keyboardInset: number,
+  currentHeightPx: number | null,
+  storedPreKeyboardPx: number | "auto" | null,
+  heightLimits: SheetHeightLimits,
+): KeyboardHeightState {
   return previousKeyboardInset <= 0 && keyboardInset > 0
     ? currentHeightPx == null
       ? {
@@ -61,11 +110,11 @@ function inspectorKeyboardHeightState(
           };
 }
 function inspectorSheetHeightLimits(
-  viewportHeight?: Dynamic,
-  keyboardInset: Dynamic = 0,
-  bottomPadding: Dynamic = 0,
-): Dynamic {
-  let snapHeight: Dynamic = Math.round(viewportHeight * 0.47);
+  viewportHeight: number,
+  keyboardInset: number = 0,
+  bottomPadding: number = 0,
+): SheetHeightLimits {
+  let snapHeight = Math.round(viewportHeight * 0.47);
   return {
     snapPx: snapHeight,
     floorPx: Math.max(90, Math.min(90 + bottomPadding, snapHeight)),
@@ -76,43 +125,45 @@ function inspectorSheetHeightLimits(
   };
 }
 function clampInspectorSheetHeight(
-  heightPx?: Dynamic,
-  limits?: Dynamic,
-): Dynamic {
+  heightPx: number,
+  limits: SheetHeightLimits,
+): number {
   return Math.min(limits.ceilingPx, Math.max(limits.floorPx, heightPx));
 }
 function inspectorSheetTop(
-  viewportHeight?: Dynamic,
-  visualHeight?: Dynamic,
-  offsetTop?: Dynamic,
-  scale?: Dynamic,
-): Dynamic {
+  viewportHeight: number,
+  visualHeight: number,
+  offsetTop: number,
+  scale: number,
+): number {
   return Math.max(0, Math.round(viewportHeight - (visualHeight * scale + offsetTop)));
 }
-function useInspectorSheetHeight(isSheetActive?: Dynamic): Dynamic {
-  let [heightPx, setHeightPx]: Dynamic = (0,
-    reactCodeInspectorCodePanel.useState)(undefined),
-    [isDragging, setIsDragging]: Dynamic = (0,
+function useInspectorSheetHeight(isSheetActive?: boolean): InspectorSheetState {
+  let [heightPx, setHeightPx]: [number | undefined, (next: number | undefined | ((current: number | undefined) => number | undefined)) => void] = (0,
+    reactCodeInspectorCodePanel.useState)<number | undefined>(undefined),
+    [isDragging, setIsDragging]: [boolean, (next: boolean) => void] = (0,
     reactCodeInspectorCodePanel.useState)(false),
-    [keyboardInset, setKeyboardInset]: Dynamic = (0,
+    [keyboardInset, setKeyboardInset]: [number, (next: number) => void] = (0,
     reactCodeInspectorCodePanel.useState)(0),
-    sheetRef: Dynamic = (0, reactCodeInspectorCodePanel.useRef)(null),
-    lastParentHeightRef: Dynamic = (0, reactCodeInspectorCodePanel.useRef)(0),
-    previousKeyboardInsetRef: Dynamic = (0, reactCodeInspectorCodePanel.useRef)(0),
-    storedPreKeyboardRef: Dynamic = (0, reactCodeInspectorCodePanel.useRef)(null),
-    keyboardInsetRef: Dynamic = (0, reactCodeInspectorCodePanel.useRef)(0),
-    getParentHeight: Dynamic = (0,
-    reactCodeInspectorCodePanel.useCallback)((): Dynamic => {
-      let measuredHeight: Dynamic =
-        sheetRef.current?.closest("[data-posture]")?.offsetParent
+    sheetRef: { current: HTMLElement | null } = (0, reactCodeInspectorCodePanel.useRef)(null),
+    lastParentHeightRef: { current: number } = (0, reactCodeInspectorCodePanel.useRef)(0),
+    previousKeyboardInsetRef: { current: number } = (0, reactCodeInspectorCodePanel.useRef)(0),
+    storedPreKeyboardRef: { current: number | "auto" | null } = (0, reactCodeInspectorCodePanel.useRef)(null),
+    keyboardInsetRef: { current: number } = (0, reactCodeInspectorCodePanel.useRef)(0),
+    getParentHeight = (0,
+    reactCodeInspectorCodePanel.useCallback)((): number => {
+      let measuredHeight =
+        // closest 命中的是带 data-posture 的面板容器（HTMLElement）；保持原实现直接读 offsetParent。
+        (sheetRef.current?.closest("[data-posture]") as HTMLElement | null)
+          ?.offsetParent
           ?.clientHeight ?? 0;
       measuredHeight > 0 && (lastParentHeightRef.current = measuredHeight);
-      return lastParentHeightRef.current || (window as Dynamic).innerHeight;
+      return lastParentHeightRef.current || window.innerHeight;
     }, []),
-    getHeightLimits: Dynamic = (0,
-    reactCodeInspectorCodePanel.useCallback)((): Dynamic => {
-      let postureElement: Dynamic = sheetRef.current?.closest("[data-posture]"),
-        bottomPadding: Dynamic = Math.round(
+    getHeightLimits = (0,
+    reactCodeInspectorCodePanel.useCallback)((): SheetHeightLimits => {
+      let postureElement = sheetRef.current?.closest("[data-posture]"),
+        bottomPadding = Math.round(
           parseFloat(
             postureElement?.ownerDocument.defaultView?.getComputedStyle(postureElement)
               .paddingBottom ?? "",
@@ -120,31 +171,31 @@ function useInspectorSheetHeight(isSheetActive?: Dynamic): Dynamic {
         );
       return inspectorSheetHeightLimits(getParentHeight(), keyboardInsetRef.current, bottomPadding);
     }, [getParentHeight]);
-  (0, reactCodeInspectorCodePanel.useEffect)((): Dynamic => {
+  (0, reactCodeInspectorCodePanel.useEffect)(() => {
     isSheetActive ||
       (setHeightPx(undefined), (storedPreKeyboardRef.current = null), (previousKeyboardInsetRef.current = 0));
   }, [isSheetActive]);
-  (0, reactCodeInspectorCodePanel.useEffect)((): Dynamic => {
+  (0, reactCodeInspectorCodePanel.useEffect)(() => {
     if (!isSheetActive) return;
-    let handleResize: Dynamic = (): Dynamic => {
-      let limits: Dynamic = getHeightLimits();
+    let handleResize = (): void => {
+      let limits = getHeightLimits();
       setHeightPx(
-        (currentHeight?: Dynamic): Dynamic =>
+        (currentHeight: number | undefined): number | undefined =>
           currentHeight == null
             ? currentHeight
             : clampInspectorSheetHeight(currentHeight, limits),
       );
     };
-    (window as Dynamic).addEventListener("resize", handleResize);
-    return (): Dynamic =>
-      (window as Dynamic).removeEventListener("resize", handleResize);
+    window.addEventListener("resize", handleResize);
+    return (): void =>
+      window.removeEventListener("resize", handleResize);
   }, [isSheetActive, getHeightLimits]);
-  (0, reactCodeInspectorCodePanel.useEffect)((): Dynamic => {
+  (0, reactCodeInspectorCodePanel.useEffect)(() => {
     if (!isSheetActive) return;
-    let current: Dynamic = previousKeyboardInsetRef.current;
+    let current = previousKeyboardInsetRef.current;
     previousKeyboardInsetRef.current = keyboardInset;
     if (current === keyboardInset) return;
-    let nextState: Dynamic = inspectorKeyboardHeightState(
+    let nextState = inspectorKeyboardHeightState(
       current,
       keyboardInset,
       heightPx ?? null,
@@ -154,13 +205,13 @@ function useInspectorSheetHeight(isSheetActive?: Dynamic): Dynamic {
     storedPreKeyboardRef.current = nextState.storedPreKeyboardPx;
     setHeightPx(nextState.heldPx ?? undefined);
   }, [isSheetActive, keyboardInset, getHeightLimits]);
-  (0, reactCodeInspectorCodePanel.useEffect)((): Dynamic => {
+  (0, reactCodeInspectorCodePanel.useEffect)(() => {
     if (!isSheetActive) return;
-    let visualViewport: Dynamic = (window as Dynamic).visualViewport;
+    let visualViewport = window.visualViewport;
     if (!visualViewport) return;
-    let handleViewportChange: Dynamic = (): Dynamic => {
-      let inset: Dynamic = inspectorSheetTop(
-        (window as Dynamic).innerHeight,
+    let handleViewportChange = (): void => {
+      let inset = inspectorSheetTop(
+        window.innerHeight,
         visualViewport.height,
         visualViewport.offsetTop,
         visualViewport.scale,
@@ -171,47 +222,47 @@ function useInspectorSheetHeight(isSheetActive?: Dynamic): Dynamic {
     handleViewportChange();
     visualViewport.addEventListener("resize", handleViewportChange);
     visualViewport.addEventListener("scroll", handleViewportChange);
-    return (): Dynamic => {
+    return (): void => {
       visualViewport.removeEventListener("resize", handleViewportChange);
       visualViewport.removeEventListener("scroll", handleViewportChange);
       setKeyboardInset(0);
     };
   }, [isSheetActive]);
-  let dragStateRef: Dynamic = (0, reactCodeInspectorCodePanel.useRef)(
+  let dragStateRef: { current: SheetDragState | null } = (0, reactCodeInspectorCodePanel.useRef)(
       null,
     ),
-    handlePointerDown: Dynamic = (0, reactCodeInspectorCodePanel.useCallback)(
-      (event?: Dynamic): Dynamic => {
+    handlePointerDown = (0, reactCodeInspectorCodePanel.useCallback)(
+      (event: React.PointerEvent<HTMLElement>): void => {
         if (!isSheetActive) return;
-        let initialLimits: Dynamic = getHeightLimits(),
-          startHeight: Dynamic = heightPx ?? initialLimits.snapPx;
+        let initialLimits = getHeightLimits(),
+          startHeight: number = heightPx ?? initialLimits.snapPx;
         dragStateRef.current = {
           startY: event.clientY,
           startH: startHeight,
         };
         setIsDragging(true);
-        let currentTarget: Dynamic = event.currentTarget;
+        let currentTarget = event.currentTarget;
         currentTarget.setPointerCapture(event.pointerId);
-        let handlePointerMove: Dynamic = (moveEvent?: Dynamic): Dynamic => {
-            let current: Dynamic = dragStateRef.current;
+        let handlePointerMove = (moveEvent: PointerEvent): void => {
+            let current = dragStateRef.current;
             if (!current) return;
-            let nextHeight: Dynamic = clampInspectorSheetHeight(
+            let nextHeight = clampInspectorSheetHeight(
               current.startH + (current.startY - moveEvent.clientY),
               getHeightLimits(),
             );
             current.lastH = nextHeight;
             setHeightPx(nextHeight);
           },
-          handlePointerEnd: Dynamic = (endEvent?: Dynamic): Dynamic => {
-            let current: Dynamic = dragStateRef.current;
+          handlePointerEnd = (endEvent: PointerEvent): void => {
+            let current = dragStateRef.current;
             dragStateRef.current = null;
             setIsDragging(false);
             currentTarget.removeEventListener("pointermove", handlePointerMove);
             currentTarget.removeEventListener("pointerup", handlePointerEnd);
             currentTarget.removeEventListener("pointercancel", handlePointerEnd);
             if (!current) return;
-            let limits: Dynamic = getHeightLimits(),
-              finalHeight: Dynamic = clampInspectorSheetHeight(
+            let limits = getHeightLimits(),
+              finalHeight = clampInspectorSheetHeight(
                 current.lastH ?? current.startH,
                 limits,
               );
@@ -224,19 +275,20 @@ function useInspectorSheetHeight(isSheetActive?: Dynamic): Dynamic {
       },
       [isSheetActive, getHeightLimits, heightPx],
     ),
-    setSheetRef: Dynamic = (0, reactCodeInspectorCodePanel.useCallback)(
-      (element: Element): Dynamic => {
-        sheetRef.current = element;
+    setSheetRef = (0, reactCodeInspectorCodePanel.useCallback)(
+      (element: Element | null): void => {
+        // ref 指向面板容器元素；保持原实现直接赋值。
+        sheetRef.current = element as HTMLElement | null;
       },
       [],
     );
   return (0, reactCodeInspectorCodePanel.useMemo)(
-    (): Dynamic => ({
+    (): InspectorSheetState => ({
       heightPx: isSheetActive ? heightPx : undefined,
       dragging: isDragging,
-      keyboardInset: ((): Dynamic => {
+      keyboardInset: ((): number => {
         if (!isSheetActive) return 0;
-        let parentHeight: Dynamic = getParentHeight();
+        let parentHeight = getParentHeight();
         return clampInspectorSheetTop(
           keyboardInset,
           heightPx ?? inspectorSheetHeightLimits(parentHeight, keyboardInset).ceilingPx,
@@ -256,16 +308,16 @@ function useInspectorSheetHeight(isSheetActive?: Dynamic): Dynamic {
     [isSheetActive, isDragging, heightPx, keyboardInset, handlePointerDown, setSheetRef],
   );
 }
-function useInspectorPosture(): Dynamic {
+function useInspectorPosture(): "sheet" | "wide" {
   return npm_useMediaQuery_Wpt(ChromeInspectorSheetMediaQuery)
     ? "sheet"
     : "wide";
 }
 function inspectorShellStyle(
-  posture?: Dynamic,
-  isFilled?: Dynamic,
-  heightPx?: Dynamic,
-): Dynamic {
+  posture: "sheet" | "wide",
+  isFilled?: boolean,
+  heightPx?: number,
+): InspectorShellStyle {
   return posture === "wide"
     ? {
         container: cn(
@@ -311,15 +363,15 @@ function InspectorPanelShell({
   headerAt = "bottom",
   children: children,
   "data-testid": dataTestid,
-}: Dynamic): Dynamic {
+}: InspectorPanelShellProps) {
   useUiLocale();
-  let sheetState: Dynamic = useInspectorSheetHeight(posture === "sheet" && filled),
-    shellStyle: Dynamic = inspectorShellStyle(posture, filled, sheetState.heightPx),
-    transitionClass: Dynamic =
+  let sheetState = useInspectorSheetHeight(posture === "sheet" && filled),
+    shellStyle = inspectorShellStyle(posture, filled, sheetState.heightPx),
+    transitionClass =
       posture === "sheet" && !sheetState.dragging
         ? "transition-[height,transform] duration-200 ease-out motion-reduce:transition-none"
         : undefined,
-    content: Dynamic = filled ? (
+    content = filled ? (
       <div
         data-testid={"dc-anchored-content"}
         ref={posture === "sheet" ? sheetState.contentProps.ref : undefined}
@@ -393,15 +445,13 @@ export {
   useInspectorPosture,
   useInspectorSheetHeight,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react_jsx_runtime、load_react 取得 React 运行时命名空间，须在启动注入 React 后执行；并调用 initializeCdsIndex）
 export function installEditorChromeInspectorSheet(): () => void {
   return () => {
     jsxChromeInspectorSheet = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
-    ChromeInspectorSheetMediaQuery = "(max-width: 599px)";
-    ChromeInspectorSheetConstant = 257;
-    panelInsetPx = 12;
     reactChromeInspectorSheet = toModuleNamespace(
       load_react(),
       1,

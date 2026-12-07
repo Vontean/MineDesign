@@ -215,6 +215,7 @@ export const zh = {
   "canvas.chrome.edit2": "编辑",
   "canvas.chrome.stopPlaying2": "停止播放",
   "canvas.designCanvas.copy": "复制{countSuffix}",
+  "canvas.designCanvas.duplicateObjects": "为 {count} 个对象创建副本",
   "canvas.designCanvas.playOnCanvas": "在画布上播放",
   "canvas.designCanvas.playFullScreen": "全屏播放",
   "canvas.designCanvas.openFullWindow": "全窗口打开",

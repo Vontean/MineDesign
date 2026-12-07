@@ -1,9 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Button } from "@minedesign/cds/button/button";
 import { Icon } from "@minedesign/cds/components/icon";
 import { Surface } from "@minedesign/cds/components/surface";
@@ -17,25 +15,47 @@ import { useDisabledToolbarItem, useToolbarPress } from "../toolbar/primitives";
 import { PopoverValue } from "../../platform/frame-host-bridge";
 
 import { set_SessionStripPointerStateCurrentState } from "./pointer-state";
-var SessionStripButton: Dynamic;
+/** 会话工具条按钮的公共属性；调用处仍可传任意额外属性。 */
+export interface SessionStripButtonProps {
+  className?: string;
+  type?: "button" | "submit" | "reset";
+  onMouseDown?(event: React.MouseEvent<HTMLElement>): void;
+  onClick?(event: React.MouseEvent<HTMLElement>): void;
+  chevron?: boolean;
+  icon?: React.ReactNode;
+  children?: React.ReactNode;
+  title?: string;
+  disabled?: boolean;
+  pressed?: boolean;
+  variant?: string;
+  "aria-pressed"?: boolean | "true" | "false";
+  "aria-label"?: string;
+  "aria-expanded"?: boolean | "true" | "false";
+  "aria-describedby"?: string;
+  ref?: React.Ref<HTMLElement>;
+  [key: string]: unknown;
+}
+var SessionStripButton: React.ForwardRefExoticComponent<
+  Omit<SessionStripButtonProps, "ref"> & React.RefAttributes<HTMLButtonElement>
+>;
 function updateSessionStripScrollAttrs(
-  strip?: Dynamic,
-  row?: Dynamic,
-): Dynamic {
+  strip: HTMLElement,
+  row: HTMLElement,
+): void {
   strip.toggleAttribute("data-mc-more-start", row.scrollLeft > 1);
   strip.toggleAttribute(
     "data-mc-more-end",
     row.scrollLeft < row.scrollWidth - row.clientWidth - 1,
   );
 }
-function refreshSessionStripPointers(): Dynamic {
+function refreshSessionStripPointers(): void {
   SessionStripPointerStateCurrentState !== null &&
     clearTimeout(SessionStripPointerStateCurrentState);
   set_SessionStripPointerStateCurrentState(null);
-  let now: Dynamic = SessionStripPointerStateNow(),
-    index: Dynamic = 0;
-  for (let stripElement of SessionStripPointerStateSubscribers as Dynamic) {
-    let deadline: Dynamic =
+  let now: number | null = SessionStripPointerStateNow(),
+    index = 0;
+  for (let stripElement of SessionStripPointerStateSubscribers) {
+    let deadline: number =
       now === null
         ? 0
         : sessionStripPointerDeadline(stripElement, now);
@@ -54,6 +74,22 @@ function refreshSessionStripPointers(): Dynamic {
       ) + 1,
     )));
 }
+/** 会话工具条的属性；额外属性透传给 Surface。 */
+export interface SessionStripProps {
+  className?: string;
+  onPointerDown?(event: React.PointerEvent<HTMLElement>): void;
+  onMouseDown?(event: React.MouseEvent<HTMLElement>): void;
+  onMouseDownCapture?(event: React.MouseEvent<HTMLElement>): void;
+  onClickCapture?(event: React.MouseEvent<HTMLElement>): void;
+  onScroll?(event: React.UIEvent<HTMLElement>): void;
+  children?: React.ReactNode;
+  surface?: string;
+  placed?: "above" | "below";
+  coversSelection?: boolean;
+  wrap?: boolean;
+  [key: string]: unknown;
+}
+
 function SessionStrip({
   className: className,
   onPointerDown: onPointerDown,
@@ -67,22 +103,22 @@ function SessionStrip({
   coversSelection: coversSelection,
   wrap = false,
   ...props
-}: Dynamic): Dynamic {
+}: SessionStripProps) {
   useUiLocale();
   (0, reactSessionStripPointerState.useEffect)(
-    (): Dynamic => observeSessionStripPointers(document),
+    (): void => observeSessionStripPointers(document),
     [],
   );
-  let stripRef: Dynamic = (0, reactSessionStripPointerState.useRef)(
+  let stripRef: { current: HTMLDivElement | null } = (0, reactSessionStripPointerState.useRef)(
       null,
     ),
-    rowRef: Dynamic = (0, reactSessionStripPointerState.useRef)(null),
-    isTouchToolbar: Dynamic = useTouchToolbar();
-  (0, reactSessionStripPointerState.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = stripRef.current;
+    rowRef: { current: HTMLDivElement | null } = (0, reactSessionStripPointerState.useRef)(null),
+    isTouchToolbar: boolean = useTouchToolbar();
+  (0, reactSessionStripPointerState.useLayoutEffect)(() => {
+    let current: HTMLDivElement | null = stripRef.current;
     if (current !== null) {
       SessionStripPointerStateSubscribers.add(current);
-      return (): Dynamic => {
+      return () => {
         SessionStripPointerStateSubscribers.delete(current);
         SessionStripPointerStateSubscribers.size === 0 &&
           SessionStripPointerStateCurrentState !== null &&
@@ -91,7 +127,7 @@ function SessionStrip({
       };
     }
   }, []);
-  (0, reactSessionStripPointerState.useLayoutEffect)((): Dynamic => {
+  (0, reactSessionStripPointerState.useLayoutEffect)(() => {
     stripRef.current !== null &&
       recordSessionStripOcclusion(
         stripRef.current,
@@ -102,24 +138,24 @@ function SessionStrip({
       rowRef.current !== null &&
       updateSessionStripScrollAttrs(stripRef.current, rowRef.current);
   });
-  (0, reactSessionStripPointerState.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = stripRef.current,
-      rowElement: Dynamic = rowRef.current;
+  (0, reactSessionStripPointerState.useLayoutEffect)(() => {
+    let current: HTMLDivElement | null = stripRef.current,
+      rowElement: HTMLDivElement | null = rowRef.current;
     if (
       current === null ||
       rowElement === null ||
       typeof ResizeObserver === "undefined"
     )
       return;
-    let observer: Dynamic = new ResizeObserver(
-      (): Dynamic => updateSessionStripScrollAttrs(current, rowElement),
+    let observer = new ResizeObserver(
+      () => updateSessionStripScrollAttrs(current, rowElement),
     );
     observer.observe(rowElement);
-    return (): Dynamic => observer.disconnect();
+    return () => observer.disconnect();
   }, []);
-  (0, reactSessionStripPointerState.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = stripRef.current,
-      rowElement: Dynamic = rowRef.current;
+  (0, reactSessionStripPointerState.useLayoutEffect)(() => {
+    let current: HTMLDivElement | null = stripRef.current,
+      rowElement: HTMLDivElement | null = rowRef.current;
     if (
       surface !== "popover" ||
       current === null ||
@@ -127,10 +163,10 @@ function SessionStrip({
       typeof ResizeObserver === "undefined"
     )
       return;
-    let updateWrapped: Dynamic = (): Dynamic => {
-        let element: Dynamic = rowElement.querySelector('[data-cds="Button"]'),
-          rowStyle: Dynamic = getComputedStyle(rowElement),
-          singleLineHeight: Dynamic =
+    let updateWrapped = (): void => {
+        let element: HTMLElement | null = rowElement.querySelector<HTMLElement>('[data-cds="Button"]'),
+          rowStyle: CSSStyleDeclaration = getComputedStyle(rowElement),
+          singleLineHeight: number =
             (element?.offsetHeight ?? 0) +
             (parseFloat(rowStyle.paddingTop) || 0) +
             (parseFloat(rowStyle.paddingBottom) || 0);
@@ -139,10 +175,10 @@ function SessionStrip({
           element !== null && rowElement.clientHeight > singleLineHeight + 1,
         );
       },
-      observer: Dynamic = new ResizeObserver(updateWrapped);
+      observer = new ResizeObserver(updateWrapped);
     observer.observe(rowElement);
     updateWrapped();
-    return (): Dynamic => observer.disconnect();
+    return () => observer.disconnect();
   }, [surface]);
   return (
     <CdsRoot
@@ -153,24 +189,27 @@ function SessionStrip({
           role={"toolbar"}
           data-mc-strip={""}
           data-mc-surface={surface}
-          onPointerDown={(event?: Dynamic): Dynamic => {
+          onPointerDown={(event: React.PointerEvent<HTMLElement>): void => {
             event.stopPropagation();
             onPointerDown?.(event);
           }}
-          onMouseDownCapture={(event?: Dynamic): Dynamic => {
-            event.currentTarget.contains(event.target) &&
+          onMouseDownCapture={(event: React.MouseEvent<HTMLElement>): void => {
+            // React 的 target 是 DOM 节点；非节点时 contains 与原来一样按原值处理。
+            event.currentTarget.contains(event.target as Node) &&
               suppressSessionStripClick(event) &&
               (event.preventDefault(), event.stopPropagation());
             onMouseDownCapture?.(event);
           }}
-          onClickCapture={(event?: Dynamic): Dynamic => {
-            event.currentTarget.contains(event.target) &&
+          onClickCapture={(event: React.MouseEvent<HTMLElement>): void => {
+            // React 的 target 是 DOM 节点；非节点时 contains 与原来一样按原值处理。
+            event.currentTarget.contains(event.target as Node) &&
               suppressSessionStripClick(event) &&
               (event.preventDefault(), event.stopPropagation());
             onClickCapture?.(event);
           }}
-          onMouseDown={(event?: Dynamic): Dynamic => {
-            event.target.closest(editableElementSelector) ||
+          onMouseDown={(event: React.MouseEvent<HTMLElement>): void => {
+            // 原实现直接把事件目标当元素读取；非元素时与原来一样抛错。
+            (event.target as Element).closest(editableElementSelector) ||
               event.preventDefault();
             onMouseDown?.(event);
           }}
@@ -191,7 +230,7 @@ function SessionStrip({
         <div
           ref={rowRef}
           data-mc-row={""}
-          onScroll={(event?: Dynamic): Dynamic => {
+          onScroll={(event: React.UIEvent<HTMLElement>): void => {
             stripRef.current !== null &&
               updateSessionStripScrollAttrs(
                 stripRef.current,
@@ -244,14 +283,23 @@ function SessionStrip({
     </CdsRoot>
   );
 }
+/** 工具条分组属性；额外属性透传给 span。 */
+export interface SessionStripGroupProps {
+  wrap?: boolean;
+  fields?: boolean;
+  className?: string;
+  children?: React.ReactNode;
+  [key: string]: unknown;
+}
+
 function SessionStripGroup({
   wrap = false,
   fields = false,
   className: className,
   ...props
-}: Dynamic): Dynamic {
+}: SessionStripGroupProps) {
   useUiLocale();
-  let isWrapContext: Dynamic = (0, reactSessionStripPointerState.useContext)(
+  let isWrapContext: boolean = (0, reactSessionStripPointerState.useContext)(
     SessionStripContext,
   );
   return (
@@ -267,7 +315,7 @@ function SessionStripGroup({
     />
   );
 }
-function SessionStripDivider(): Dynamic {
+function SessionStripDivider() {
   useUiLocale();
   return (
     <span
@@ -285,6 +333,7 @@ export {
   SessionStripGroup,
   updateSessionStripScrollAttrs,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 useDisabledToolbarItem、useToolbarPress、joinClassNames；并读取 reactSessionStripPointerState、ChromeFocusContext 等）
 export function installEditorSessionStripSessionStrip(): () => void {
   return () => {
     SessionStripButton = (0, reactSessionStripPointerState.forwardRef)(
@@ -303,45 +352,46 @@ export function installEditorSessionStripSessionStrip(): () => void {
           "aria-expanded": ariaExpanded,
           "aria-describedby": ariaDescribedby,
           ...props
-        }: Dynamic,
-        forwardedRef?: Dynamic,
-      ): Dynamic {
-        let isPressed: Dynamic =
+        }: SessionStripButtonProps,
+        forwardedRef?: React.Ref<HTMLButtonElement>,
+      ) {
+        let isPressed: boolean | undefined =
             ariaPressed === undefined
               ? undefined
               : ariaPressed === true || ariaPressed === "true",
-          handleMouseDown: Dynamic = (event?: Dynamic): Dynamic => {
+          handleMouseDown = (event: React.MouseEvent<HTMLElement>): void => {
             event.preventDefault();
             onMouseDown?.(event);
           },
-          isDisabled: Dynamic = disabledProp === true,
-          tooltipSide: Dynamic =
+          isDisabled: boolean = disabledProp === true,
+          tooltipSide: "top" | "bottom" =
             (0, reactSessionStripPointerState.useContext)(
               ChromeFocusContext,
             ) ?? "top",
-          accessibleName: Dynamic =
+          accessibleName: string | undefined =
             ariaLabel ?? (typeof children == "string" ? children : undefined),
-          disabledItem: Dynamic = useDisabledToolbarItem({
+          // 保持原实现：aria 字符串值原样传给工具条状态判断，非布尔的真值行为不变。
+          disabledItem = useDisabledToolbarItem({
             disabled: isDisabled && title !== undefined,
             name: accessibleName ?? title ?? "",
             reason: title,
-            pressed: ariaPressed,
-            expanded: ariaExpanded,
-            hasPopup: props["aria-haspopup"],
+            pressed: ariaPressed as boolean,
+            expanded: ariaExpanded as boolean,
+            hasPopup: props["aria-haspopup"] as React.AriaAttributes["aria-haspopup"],
           }),
-          wrapperRef: Dynamic = (0, reactSessionStripPointerState.useRef)(
+          wrapperRef: { current: HTMLElement | null } = (0, reactSessionStripPointerState.useRef)(
             null,
           );
         useToolbarPress(wrapperRef, isDisabled && title !== undefined);
-        let hintId: Dynamic = (0,
+        let hintId: string = (0,
           reactSessionStripPointerState.useId)(),
-          hasDisabledHint: Dynamic =
+          hasDisabledHint: boolean =
             !isDisabled && !!title && accessibleName?.startsWith(title) !== true,
-          describedBy: Dynamic =
+          describedBy: string | undefined =
             [ariaDescribedby, hasDisabledHint ? hintId : undefined]
               .filter(Boolean)
               .join(" ") || undefined,
-          buttonProps: Dynamic = {
+          buttonProps: React.ComponentProps<typeof Button> = {
             ref: forwardedRef,
             variant: "ghost",
             type: type ?? "button",
@@ -351,11 +401,12 @@ export function installEditorSessionStripSessionStrip(): () => void {
             "aria-describedby": describedBy,
             onMouseDown: handleMouseDown,
             className: joinClassNames("shrink-0", className),
-            ...props,
+            // 调用方透传的额外属性原样交给 Button；与原来一样由 Button 决定是否使用。
+            ...(props as React.ComponentProps<typeof Button>),
             "data-mc-item": "",
             ...disabledItem.inner,
           },
-          button: Dynamic =
+          button =
             icon !== undefined && children == null ? (
               <Button
                 {...buttonProps}

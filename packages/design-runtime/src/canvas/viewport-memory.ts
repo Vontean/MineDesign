@@ -1,29 +1,43 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { getDocumentStashKey } from "../platform/document-stash";
 import { getEmbedContext } from "../platform/file-content";
+import type { CanvasView } from "../contracts/geometry";
 
-var isFiniteNumber: Dynamic;
-var viewportScaleLimits: Dynamic;
-var createViewportMemoryValue: Dynamic;
-var recallCanvasView: Dynamic;
-var rememberCanvasView: Dynamic;
-function getArtifactMemoryScope(): Dynamic {
-  let pathname: Dynamic =
+export interface ViewportScaleLimits {
+  minScale: number;
+  maxScale: number;
+}
+interface ViewportMemory {
+  recall(expectedPage: string | undefined): CanvasView | undefined;
+  remember(page: string, view: CanvasView): void;
+}
+const isFiniteNumber: (candidate?: unknown) => boolean = (candidate?: unknown): boolean =>
+  typeof candidate == "number" && Number.isFinite(candidate);
+const viewportScaleLimits: ViewportScaleLimits = {
+  minScale: 0.05,
+  maxScale: 8,
+};
+// createViewportMemory 只返回闭包，调用时不读取其他模块；存储键在 recall/remember 被调用时才计算。
+const createViewportMemoryValue: ViewportMemory = createViewportMemory(
+  (): string => "design-view/" + getViewportMemoryScope(),
+  viewportScaleLimits,
+);
+const recallCanvasView: (expectedPage: string | undefined) => CanvasView | undefined = createViewportMemoryValue.recall;
+const rememberCanvasView: (page: string, view: CanvasView) => void = createViewportMemoryValue.remember;
+function getArtifactMemoryScope(): string {
+  let pathname: string =
     typeof location === "undefined" ? "/" : location.pathname;
   return getDocumentStashKey(pathname).slice(
     getDocumentStashKey("").length,
   );
 }
-function createViewportMemory(getStorageKey?: Dynamic, scaleLimits?: Dynamic): Dynamic {
+function createViewportMemory(getStorageKey: () => string, scaleLimits: ViewportScaleLimits): ViewportMemory {
   return {
-    recall(expectedPage: Dynamic): Dynamic {
+    recall(expectedPage: string | undefined): CanvasView | undefined {
       try {
-        let storedText: Dynamic = sessionStorage.getItem(getStorageKey());
+        let storedText: string | null = sessionStorage.getItem(getStorageKey());
         if (storedText === null) return;
-        let storedView: Dynamic = JSON.parse(storedText);
+        let storedView: unknown = JSON.parse(storedText);
         if (
           typeof storedView != "object" ||
           storedView === null ||
@@ -35,12 +49,13 @@ function createViewportMemory(getStorageKey?: Dynamic, scaleLimits?: Dynamic): D
           )
         )
           return;
+        // 断言依据：上面已确认四个字段存在，x、y、scale 由 isFiniteNumber 校验为数字。
         let {
           page: storedPage,
           x: storedX,
           y: storedY,
           scale: storedScale,
-        }: Dynamic = storedView;
+        }: { page: string; x: number; y: number; scale: number } = storedView as { page: string; x: number; y: number; scale: number };
         return storedPage !== expectedPage ||
           !isFiniteNumber(storedX) ||
           !isFiniteNumber(storedY) ||
@@ -57,7 +72,7 @@ function createViewportMemory(getStorageKey?: Dynamic, scaleLimits?: Dynamic): D
         return;
       }
     },
-    remember(page: Dynamic, view: Dynamic): Dynamic {
+    remember(page: string, view: CanvasView): void {
       try {
         sessionStorage.setItem(
           getStorageKey(),
@@ -72,8 +87,8 @@ function createViewportMemory(getStorageKey?: Dynamic, scaleLimits?: Dynamic): D
     },
   };
 }
-function getViewportMemoryScope(): Dynamic {
-  let embedContext: Dynamic = getEmbedContext();
+function getViewportMemoryScope(): string {
+  let embedContext = getEmbedContext();
   return embedContext !== null
     ? "embed/" + embedContext.memoryScope
     : getArtifactMemoryScope();
@@ -88,19 +103,3 @@ export {
   rememberCanvasView,
   viewportScaleLimits,
 };
-export function installCanvasViewportMemory(): () => void {
-  return () => {
-    isFiniteNumber = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "number" && Number.isFinite(candidate);
-    viewportScaleLimits = {
-      minScale: 0.05,
-      maxScale: 8,
-    };
-    createViewportMemoryValue = createViewportMemory(
-      (): Dynamic => "design-view/" + getViewportMemoryScope(),
-      viewportScaleLimits,
-    );
-    recallCanvasView = createViewportMemoryValue.recall;
-    rememberCanvasView = createViewportMemoryValue.remember;
-  };
-}

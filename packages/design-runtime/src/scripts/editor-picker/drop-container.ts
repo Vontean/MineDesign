@@ -12,7 +12,7 @@ interface DropGesture {
   brk?: boolean;
   startRect: Pick<DOMRectReadOnly, "width" | "height">;
   peerParent?: Element | null;
-  peerTid?: number;
+  peerTid?: number | null;
   name?: string | null;
 }
 

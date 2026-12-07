@@ -1,7 +1,5 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { installPlatformDesignIndex, normalizeDesignIndex, updateDesignIndexFromDocument } from "./design-index";
-
-beforeAll(() => installPlatformDesignIndex()());
+import { describe, expect, it } from "vitest";
+import { normalizeDesignIndex, updateDesignIndexFromDocument } from "./design-index";
 
 describe("updateDesignIndexFromDocument：设计说明", () => {
   const manifest = (spec: unknown) => ({

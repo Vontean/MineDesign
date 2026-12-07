@@ -1,12 +1,11 @@
 /** Restored injected script; compiled as an isolated IIFE before insertion into a preview. */
-import type { Dynamic } from "../runtime-types";
-(function (this: Dynamic, ..._extraArguments: Dynamic[]): Dynamic {
-  var nativeFetch: Dynamic = (window as Dynamic).fetch.bind(window);
-  var projectRoot: Dynamic =
-    typeof (window as Dynamic).__dcProjectRoot === "string"
-      ? (window as Dynamic).__dcProjectRoot
+(function (this: void, ..._extraArguments: unknown[]): void {
+  var nativeFetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> = window.fetch.bind(window);
+  var projectRoot: string | null =
+    typeof window.__dcProjectRoot === "string"
+      ? window.__dcProjectRoot
       : null;
-  var imageMimeTypes: Dynamic = {
+  var imageMimeTypes: Record<string, string> = {
     png: "image/png",
     jpg: "image/jpeg",
     jpeg: "image/jpeg",
@@ -16,7 +15,7 @@ import type { Dynamic } from "../runtime-types";
     bmp: "image/bmp",
     svg: "image/svg+xml",
   };
-  var textMimeTypes: Dynamic = {
+  var textMimeTypes: Record<string, string> = {
     html: "text/html",
     css: "text/css",
     js: "text/javascript",
@@ -25,29 +24,30 @@ import type { Dynamic } from "../runtime-types";
   };
   /* The requested URL as a project key: relative to the root file's folder ('../x' too, and the
    * runtime's encoded '..%2FName.dc.html'), or absolute under <base> (/appifact/...) - resolveRef in preview.ts. */
-  var toProjectFileKey: Dynamic = function (
-    this: Dynamic,
-    requestUrl?: Dynamic,
-    ..._normalizeArgs: Dynamic[]
-  ): Dynamic {
-    if (requestUrl && typeof requestUrl === "object" && typeof requestUrl.url === "string")
-      requestUrl = requestUrl.url;
+  var toProjectFileKey = function (
+    this: unknown,
+    requestUrl?: string | Request | URL | { url?: string },
+    ..._normalizeArgs: unknown[]
+  ): string | null {
+    // 原实现把对象参数的 url 字段当 URL 字符串读取
+    if (requestUrl && typeof requestUrl === "object" && typeof (requestUrl as { url?: unknown }).url === "string")
+      requestUrl = (requestUrl as { url: string }).url;
     requestUrl = String(requestUrl).split("#")[0]!.split("?")[0];
     // dc-runtime boot() re-fetches location.href to re-adopt its own raw
     // bytes (camelCase attr repair). In a srcdoc document that URL is
     // about:srcdoc, which fetch() can't load - serve the root source from
     // the map instead, keeping the fidelity pass working.
     if (requestUrl === "about:srcdoc" || requestUrl === String(location.href)) {
-      return (window as Dynamic).__dcRootPath || requestUrl;
+      return window.__dcRootPath || requestUrl;
     }
-    var directory: Dynamic = String(
-      (window as Dynamic).__dcRootPath || "",
+    var directory: string = String(
+      window.__dcRootPath || "",
     ).replace(/[^/]*$/, "");
     /* an absolute URL counts only on this document's own base origin, under /appifact/ or under the stamped project folder */
     if (/^[a-z][a-z0-9+.-]*:/i.test(requestUrl) || requestUrl.slice(0, 2) === "//") {
       try {
-        var absoluteUrl: Dynamic = new URL(requestUrl, (document as Dynamic).baseURI),
-          baseUrl: Dynamic = new URL((document as Dynamic).baseURI);
+        var absoluteUrl: URL = new URL(requestUrl, document.baseURI),
+          baseUrl: URL = new URL(document.baseURI);
         if (
           absoluteUrl.origin !== baseUrl.origin ||
           (absoluteUrl.pathname.indexOf("/appifact/") !== 0 &&
@@ -56,7 +56,7 @@ import type { Dynamic } from "../runtime-types";
         )
           return null;
         requestUrl = absoluteUrl.pathname;
-      } catch (value_e: Dynamic) {
+      } catch (value_e: unknown) {
         return null;
       }
     }
@@ -69,10 +69,10 @@ import type { Dynamic } from "../runtime-types";
     } else if (requestUrl.charAt(0) === "/") directory = "";
     try {
       requestUrl = decodeURIComponent(requestUrl);
-    } catch (value_e: Dynamic) {}
-    var normalizedSegments: Dynamic = [];
-    var segments: Dynamic = (directory + requestUrl).split("/");
-    for (var index: Dynamic = 0; index < segments.length; index += 1) {
+    } catch (value_e: unknown) {}
+    var normalizedSegments: string[] = [];
+    var segments: string[] = (directory + requestUrl).split("/");
+    for (var index: number = 0; index < segments.length; index += 1) {
       if (segments[index] === "" || segments[index] === ".") continue;
       if (segments[index] === "..") normalizedSegments.pop();
       else normalizedSegments.push(segments[index]);
@@ -80,31 +80,31 @@ import type { Dynamic } from "../runtime-types";
     return normalizedSegments.join("/");
   };
   /* the stored file a URL names, read live from the map: {key, mime, text, bytes (images)} or null */
-  var __dcLookup: Dynamic = function (
-    this: Dynamic,
-    requestUrl?: Dynamic,
-    ..._lookupArgs: Dynamic[]
-  ): Dynamic {
-    var fileKey: Dynamic = toProjectFileKey(requestUrl);
-    var files: Dynamic = (window as Dynamic).__dcFiles || {};
+  var __dcLookup = function (
+    this: unknown,
+    requestUrl?: string | Request | URL | { url?: string },
+    ..._lookupArgs: unknown[]
+  ): { key: string; mime: string; text: string; bytes: Uint8Array<ArrayBuffer> | null } | null {
+    var fileKey: string | null = toProjectFileKey(requestUrl);
+    var files: Record<string, string> = window.__dcFiles || {};
     if (
       fileKey === null ||
-      !(Object as Dynamic).prototype.hasOwnProperty.call(files, fileKey)
+      !Object.prototype.hasOwnProperty.call(files, fileKey)
     )
       return null;
-    var extension: Dynamic = fileKey
+    var extension: string = fileKey
       .slice(fileKey.lastIndexOf(".") + 1)
       .toLowerCase();
-    var imageMimeType: Dynamic = imageMimeTypes[extension];
-    var fileText: Dynamic = String(files[fileKey]);
-    var fileBytes: Dynamic = null;
+    var imageMimeType: string = imageMimeTypes[extension];
+    var fileText: string = String(files[fileKey]);
+    var fileBytes: Uint8Array<ArrayBuffer> | null = null;
     if (imageMimeType) {
       try {
-        var decodedImage: Dynamic = atob(fileText);
+        var decodedImage: string = atob(fileText);
         fileBytes = new Uint8Array(decodedImage.length);
-        for (var index: Dynamic = 0; index < decodedImage.length; index += 1)
+        for (var index: number = 0; index < decodedImage.length; index += 1)
           fileBytes[index] = decodedImage.charCodeAt(index);
-      } catch (value_e: Dynamic) {
+      } catch (value_e: unknown) {
         imageMimeType = "";
         fileBytes = null;
       }
@@ -116,14 +116,14 @@ import type { Dynamic } from "../runtime-types";
       bytes: fileBytes,
     };
   };
-  (window as Dynamic).__dcLookup = __dcLookup;
-  (window as Dynamic).fetch = function (
-    this: Dynamic,
-    request?: Dynamic,
-    requestOptions?: Dynamic,
-    ..._fetchArgs: Dynamic[]
-  ): Dynamic {
-    var localFile: Dynamic = __dcLookup(request);
+  window.__dcLookup = __dcLookup;
+  window.fetch = function (
+    this: unknown,
+    request?: RequestInfo | URL,
+    requestOptions?: RequestInit,
+    ..._fetchArgs: unknown[]
+  ): Promise<Response> {
+    var localFile = __dcLookup(request);
     if (localFile)
       return Promise.resolve(
         new Response(localFile.bytes || localFile.text, {
@@ -133,30 +133,31 @@ import type { Dynamic } from "../runtime-types";
           },
         }),
       );
-    if (projectRoot === null) return nativeFetch(request, requestOptions);
+    // 原实现直接把 request 交给 fetch；undefined 时由 fetch 自身报错
+    if (projectRoot === null) return nativeFetch(request!, requestOptions);
     /* a document with the published base reports to the editor a file under the project folder that was answered 403, 404 or 410 (ADDRESS_REFUSED) */
-    return nativeFetch(request, requestOptions).then(function (
-      this: Dynamic,
-      response?: Dynamic,
-      ..._responseArgs: Dynamic[]
-    ): Dynamic {
+    return nativeFetch(request!, requestOptions).then(function (
+      this: unknown,
+      response: Response,
+      ..._responseArgs: unknown[]
+    ): Response {
       if (
         response &&
         (response.status === 403 ||
           response.status === 404 ||
           response.status === 410) &&
-        String(response.url).indexOf((window as Dynamic).origin + projectRoot) ===
+        String(response.url).indexOf(window.origin + projectRoot) ===
           0
       ) {
         try {
-          (window as Dynamic).parent.postMessage(
+          window.parent.postMessage(
             {
               __dc_address_refused: 1,
               u: response.url,
             },
             "*",
           );
-        } catch (value_e: Dynamic) {}
+        } catch (value_e: unknown) {}
       }
       return response;
     });

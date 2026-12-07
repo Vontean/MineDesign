@@ -54,48 +54,86 @@ import { reportExportOutcome } from "../../platform/health-and-analytics";
 import { sanitizeExportFileName } from "../../editor/capture/file-names";
 import { saveThroughHost } from "../../platform/host-downloads";
 import { selectExportCaptureArtboard } from "../../export/capture";
-import { type Dynamic } from "../../runtime-types";
 import type { ExportArtboard } from "../../contracts/export";
-import type { CanvasArtboard } from "../manifest-history";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { withClosedPreview } from "../preview-navigation";
 import type { Artboard } from "../../contracts/canvas";
+import type { FullscreenView } from "./playback";
+import type { ExportPickChoice, ExportPickKind, ExportScaleOption, PickableArtboard } from "../../export/picker-selection";
+import type { ExportFile, ExportProduceRequest } from "../../export/host-registry";
+import type { ExportLibraries } from "../../export/asset-resolver";
+import type { ImageCaptureScale, OwnedBytes, StoredZipEntry } from "../../contracts/export";
+import type { CanvasSelection } from "../../editor/selection/canvas-selection";
+import type { ExportCapturedImage } from "../../export/capture";
+import type { FlowExportOptions } from "../../editor/capture/paper-and-scale";
+
+type Ref<T> = { current: T };
+/** 可直接导出的画板：清单字段加页面尺寸。 */
+type PrintableArtboard = Artboard & ExportArtboard & { title?: string };
+type ExportManifest = { artboards: PrintableArtboard[] };
+interface ExportToastOptions {
+  description?: unknown;
+  action?: import("react").ReactNode;
+  pinned?: boolean;
+}
+type ShowToast = (title?: string, kind?: string, options?: ExportToastOptions) => string;
+type HideToast = (id: string) => void;
+interface ExportFrameEntry {
+  isReady(): boolean;
+  isBlocked(): boolean;
+  previewFrameRef: Ref<HTMLIFrameElement | null>;
+  flushPending(): Promise<unknown>;
+}
+interface ExportDeliveryValue {
+  notes: string[];
+  refused: boolean;
+}
+type DescribeScope = (count: number, scope: "whole" | "one") => { partial?: boolean; singleOfMany?: boolean; otherPages?: boolean };
+type RenderFitAction = (items: string[], options: boolean, context: () => void, keepToastUntilFit: boolean) => import("react").ReactNode;
+export type WithPlayPreviewClosed = <Result>(artboards: { file: string }[], task: () => Result | Promise<Result>) => Promise<Result>;
+/** 可打印画板校验结果：失败带原因，成功带画板清单。 */
+type PrintableValidation =
+  | { ok: false; reason: string; stopped: boolean }
+  | { ok: true; printable: PrintableArtboard[] };
+interface ClosedPreviewState extends FullscreenView {
+  playing: boolean;
+}
 
 /** 导出或捕获画板前使用：临时关闭全屏播放，等预览布局稳定后执行任务，结束后在条件允许时恢复播放并还原焦点。 */
 interface ClosedPreviewExportContext {
   readonly view: {
-    readonly container: Dynamic;
-    readonly setPlayingFile: Dynamic;
-    readonly playingFile: Dynamic;
-    readonly navigateAfterEdits: Dynamic;
-    readonly restoreCamera: Dynamic;
-    readonly fullscreenFile: Dynamic;
-    readonly setFullscreenView: Dynamic;
-    readonly fullscreenView: Dynamic;
-    readonly landingFile: Dynamic;
+    readonly container: Ref<HTMLElement | null>;
+    readonly setPlayingFile: (file: string | null) => void;
+    readonly playingFile: Ref<string | null>;
+    readonly navigateAfterEdits: (action: () => void) => void;
+    readonly restoreCamera: Ref<() => void>;
+    readonly fullscreenFile: Ref<string | null>;
+    readonly setFullscreenView: (view: FullscreenView) => void;
+    readonly fullscreenView: Ref<FullscreenView | null>;
+    readonly landingFile: Ref<string | null>;
   };
   readonly artboards: {
-    readonly entries: Dynamic;
-    readonly pageContents: Dynamic;
+    readonly entries: Ref<ReadonlyMap<string, ExportFrameEntry>>;
+    readonly pageContents: Ref<{ artboards: Artboard[] }>;
   };
   readonly picker: {
-    readonly isOpen: Dynamic;
+    readonly isOpen: () => boolean;
     readonly fullExportEnabled: boolean;
   };
 }
 
-export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, exportArtboards?: Dynamic, closeOptions?: Dynamic): Dynamic {
-        let focusedElement: Dynamic = null,
-          hasUserInteracted: Dynamic = false,
-          markUserInteracted: Dynamic = (): Dynamic => {
+export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, exportArtboards: { file: string }[], closeOptions: () => unknown): Promise<unknown> {
+        let focusedElement: Element | null = null,
+          hasUserInteracted = false,
+          markUserInteracted = () => {
             hasUserInteracted = true;
           },
-          setInteractionListening: Dynamic = (shouldListen?: Dynamic): Dynamic => {
+          setInteractionListening = (shouldListen: boolean): void => {
             for (let eventType of [
               "pointerdown",
               "wheel",
               "keydown",
-            ] as Dynamic)
+            ])
               shouldListen
                 ? deps.view.container.current?.addEventListener(eventType, markUserInteracted, {
                     capture: true,
@@ -107,26 +145,26 @@ export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, expor
                     true,
                   );
           },
-          canReopen: Dynamic = (previewState?: Dynamic): Dynamic =>
+          canReopen = (previewState: { file: string }): boolean =>
             !hasUserInteracted &&
             deps.view.fullscreenFile.current === null &&
             deps.view.playingFile.current === null &&
             !deps.picker.isOpen() &&
             deps.artboards.pageContents.current.artboards.some(
-              (artboard: Artboard): Dynamic => artboard.file === previewState.file,
+              (artboard: { file: string }) => artboard.file === previewState.file,
             ),
-          restoreFocus: Dynamic = (attemptsLeft?: Dynamic): Dynamic => {
+          restoreFocus = (attemptsLeft: number): void => {
             if (
               focusedElement === null ||
               focusedElement.isConnected ||
-              ((document as Dynamic).activeElement !==
-                (document as Dynamic).body &&
-                (document as Dynamic).activeElement !== null)
+              ((document).activeElement !==
+                (document).body &&
+                (document).activeElement !== null)
             )
               return;
-            let queryElement: Dynamic = (selector?: Dynamic): Dynamic =>
-                (document as Dynamic).querySelector(selector),
-              exportButton: Dynamic =
+            let queryElement = (selector: string): HTMLElement | null =>
+                (document).querySelector<HTMLElement>(selector),
+              exportButton =
                 queryElement('button[data-testid="mega-export"]') ??
                 queryElement('[data-testid="mega-export"] button') ??
                 queryElement('[data-testid="mega-collapse"]');
@@ -135,16 +173,16 @@ export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, expor
                   preventScroll: true,
                 })
               : attemptsLeft > 0 &&
-                requestAnimationFrame((): Dynamic => restoreFocus(attemptsLeft - 1));
+                requestAnimationFrame(() => restoreFocus(attemptsLeft - 1));
           };
         return withClosedPreview(
           {
-            current: (): Dynamic => {
-              let currentPreview: Dynamic = deps.view.fullscreenView.current;
+            current: () => {
+              let currentPreview = deps.view.fullscreenView.current;
               return !deps.picker.fullExportEnabled || currentPreview === null
                 ? null
                 : exportArtboards.some(
-                      (artboard: Artboard): Dynamic =>
+                      (artboard: { file: string }) =>
                         artboard.file !== currentPreview.file,
                     )
                   ? {
@@ -153,73 +191,73 @@ export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, expor
                     }
                   : null;
             },
-            leave: (): Dynamic => {
+            leave: () => {
               focusedElement =
-                (document as Dynamic).hasFocus() &&
-                (document as Dynamic).activeElement !==
-                  (document as Dynamic).body
-                  ? (document as Dynamic).activeElement
+                (document).hasFocus() &&
+                (document).activeElement !==
+                  (document).body
+                  ? (document).activeElement
                   : null;
               deps.view.restoreCamera.current();
               setInteractionListening(true);
             },
-            laidOut: async (): Promise<Dynamic> => {
+            laidOut: async (): Promise<void> => {
               await new Promise(
-                (resolveSettled?: Dynamic): Dynamic =>
-                  setTimeout((): Dynamic => {
-                    let fallbackTimer: Dynamic = setTimeout(resolveSettled, 250);
+                (resolveSettled: (value?: unknown) => void) =>
+                  setTimeout(() => {
+                    let fallbackTimer = setTimeout(resolveSettled, 250);
                     requestAnimationFrame(
-                      (): Dynamic =>
+                      () =>
                         requestAnimationFrame(
-                          (): Dynamic => (clearTimeout(fallbackTimer), resolveSettled()),
+                          () => (clearTimeout(fallbackTimer), resolveSettled()),
                         ),
                     );
                   }, 0),
               );
               await Promise.all(
-                exportArtboards.map((artboard: Artboard): Dynamic => {
-                  let webview: Dynamic = deps.artboards.entries.current.get(artboard.file)
+                exportArtboards.map((artboard: { file: string }) => {
+                  let webview = deps.artboards.entries.current.get(artboard.file)
                     ?.previewFrameRef.current;
                   return webview
                     ? createPreviewHandle(webview)
                         ?.awaitSettled(1500)
-                        .catch((): Dynamic => {})
+                        .catch(() => {})
                     : undefined;
                 }),
               );
             },
             mayReopen: canReopen,
-            reopen: ({ playing: playing, ...props }: Dynamic): Dynamic =>
+            reopen: ({ playing: playing, ...props }: ClosedPreviewState) =>
               new Promise(
-                (resolveReopened?: Dynamic): Dynamic =>
-                  deps.view.navigateAfterEdits((): Dynamic => {
+                (resolveReopened: (value?: unknown) => void) =>
+                  deps.view.navigateAfterEdits(() => {
                     resolveReopened();
                     setInteractionListening(false);
                     if (!canReopen(props)) return;
                     deps.view.landingFile.current = props.file;
                     deps.view.setFullscreenView(props);
                     playing && deps.view.setPlayingFile(props.file);
-                    requestAnimationFrame((): Dynamic => restoreFocus(2));
-                    let openDialog: Dynamic =
+                    requestAnimationFrame(() => restoreFocus(2));
+                    let openDialog =
                       focusedElement !== null
-                        ? (document as Dynamic).activeElement?.closest(
+                        ? (document).activeElement?.closest(
                             '[role="dialog"], [role="alertdialog"]',
                           )
                         : null;
                     if (openDialog) {
-                      let observer: Dynamic = new MutationObserver(
-                          (): Dynamic => {
+                      let observer = new MutationObserver(
+                          () => {
                             openDialog.isConnected ||
                               (stopWatching(),
-                              setTimeout((): Dynamic => restoreFocus(2), 0));
+                              setTimeout(() => restoreFocus(2), 0));
                           },
                         ),
-                        stopWatching: Dynamic = (): Dynamic => (
+                        stopWatching = () => (
                           observer.disconnect(),
                           clearTimeout(watchTimeout)
                         ),
-                        watchTimeout: Dynamic = setTimeout(stopWatching, 12e4);
-                      observer.observe((document as Dynamic).body, {
+                        watchTimeout = setTimeout(stopWatching, 12e4);
+                      observer.observe((document).body, {
                         childList: true,
                         subtree: true,
                       });
@@ -228,32 +266,32 @@ export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, expor
               ),
           },
           closeOptions,
-        ).finally((): Dynamic => setInteractionListening(false));
+        ).finally(() => setInteractionListening(false));
       }
 
 /** 从画板菜单导出单个画板为图片时运行：截取画板、检查字体替换与裁切及空白尾部，再保存文件并上报结果。 */
 interface ArtboardPngExportContext {
   readonly capture: {
-    readonly artboardEntries: Dynamic;
-    readonly waitForFrame: Dynamic;
-    readonly describeScope: Dynamic;
-    readonly canFitArtboard: Dynamic;
-    readonly renderFitAction: Dynamic;
-    readonly manifest: Dynamic;
-    readonly rules: Dynamic;
+    readonly artboardEntries: Ref<ReadonlyMap<string, ExportFrameEntry>>;
+    readonly waitForFrame: (file: string) => Promise<HTMLIFrameElement | null>;
+    readonly describeScope: DescribeScope;
+    readonly canFitArtboard: (file: string) => boolean;
+    readonly renderFitAction: RenderFitAction;
+    readonly manifest: ExportManifest;
+    readonly rules: FlowExportOptions;
   };
   readonly execution: {
     readonly setExportBusy: (busy: boolean) => void;
-    readonly downloadsWithheld: boolean;
+    readonly downloadsWithheld: boolean | undefined;
     readonly exportBusy: boolean;
   };
   readonly feedback: {
-    readonly hideToast: Dynamic;
-    readonly showToast: Dynamic;
+    readonly hideToast: HideToast;
+    readonly showToast: ShowToast;
   };
 }
 
-export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?: Dynamic, scale?: Dynamic): Promise<Dynamic> {
+export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file: string, scale?: number): Promise<void> {
         if (!deps.execution.exportBusy) {
           if (deps.execution.downloadsWithheld) {
             deps.feedback.showToast(downloadsWithheldMessage);
@@ -261,8 +299,8 @@ export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?:
           }
           deps.execution.setExportBusy(true);
           try {
-            let frameElement: Dynamic = await deps.capture.waitForFrame(file),
-              previewHandle: Dynamic = frameElement
+            let frameElement = await deps.capture.waitForFrame(file),
+              previewHandle = frameElement
                 ? createPreviewHandle(frameElement)
                 : null;
             if (
@@ -280,14 +318,14 @@ export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?:
               );
               return;
             }
-            let artboard: Dynamic = deps.capture.manifest.artboards.find(
-                (item?: Dynamic): Dynamic => item.file === file,
+            let artboard = deps.capture.manifest.artboards.find(
+                (item: PrintableArtboard) => item.file === file,
               ),
-              baseName: Dynamic = exportFileName(
+              baseName = exportFileName(
                 file,
                 artboard?.title,
               ),
-              capture: Dynamic = await exportArtboardImage(
+              capture = await exportArtboardImage(
                 previewHandle,
                 file,
                 "png",
@@ -308,10 +346,11 @@ export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?:
                   scope: deps.capture.describeScope(1, "one"),
                 },
               ),
-              [fontWarning]: Dynamic = fontSubstitutionWarnings(
-                capture.fontWarningCount,
+              // 运行时保证：失败结果没有该字段，读取得到 undefined；成功结果按可选项给出计数。
+              [fontWarning] = fontSubstitutionWarnings(
+                (capture as { fontWarningCount?: number }).fontWarningCount,
               ),
-              toastDetails: Dynamic =
+              toastDetails =
                 fontWarning !== undefined
                   ? {
                       description: fontWarning,
@@ -328,8 +367,8 @@ export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?:
               capture.clipped &&
               capture.saveOutcome !== "declined"
             ) {
-              let canFixClipping: Dynamic = deps.capture.canFitArtboard(file),
-                clippedToastId: Dynamic = deps.feedback.showToast(
+              let canFixClipping = deps.capture.canFitArtboard(file),
+                clippedToastId = deps.feedback.showToast(
                   clippedArtboardsMessage([baseName], canFixClipping),
                   "info",
                   canFixClipping
@@ -338,7 +377,7 @@ export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?:
                         action: deps.capture.renderFitAction(
                           [file],
                           false,
-                          (): Dynamic => deps.feedback.hideToast(clippedToastId),
+                          () => deps.feedback.hideToast(clippedToastId),
                           capture.saveOutcome === "unsupported",
                         ),
                         pinned: true,
@@ -346,23 +385,23 @@ export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?:
                     : toastDetails,
                 );
             } else if (capture.saveOutcome !== "declined") {
-              let shownTailWarning: Dynamic = false;
+              let shownTailWarning = false;
               if (
                 artboard &&
                 getArtboardCaptureMode(artboard, deps.capture.rules) ===
                   "full" &&
                 isFillPagedExport(artboard)
               ) {
-                let emptyTail: Dynamic = await measureEmptyExportTail(previewHandle, {
+                let emptyTail = await measureEmptyExportTail(previewHandle, {
                   w: artboard.w,
                   h: artboard.h,
-                }).catch((): Dynamic => null);
+                }).catch(() => null);
                 if (
                   emptyTail !== null &&
                   emptyTail >= minEmptyExportTail
                 ) {
-                  let canFixTail: Dynamic = deps.capture.canFitArtboard(file),
-                    tailToastId: Dynamic = deps.feedback.showToast(
+                  let canFixTail = deps.capture.canFitArtboard(file),
+                    tailToastId = deps.feedback.showToast(
                       emptyExportTailMessage(
                         [baseName],
                         emptyTail,
@@ -374,7 +413,7 @@ export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?:
                             action: deps.capture.renderFitAction(
                               [file],
                               false,
-                              (): Dynamic => deps.feedback.hideToast(tailToastId),
+                              () => deps.feedback.hideToast(tailToastId),
                               capture.saveOutcome === "unsupported",
                             ),
                             pinned: true,
@@ -386,7 +425,7 @@ export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?:
               }
               !shownTailWarning && fontWarning !== undefined && deps.feedback.showToast(fontWarning, "info");
             }
-          } catch (error: Dynamic) {
+          } catch (error) {
             console.error("[download-artboard]", error);
             deps.feedback.showToast(
               uiMessage("canvas.designCanvas.couldnTExportThisArtboard") +
@@ -403,24 +442,24 @@ export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?:
 /** 从画板菜单导出 HTML 压缩包时运行：收集画板文件、依赖与上传素材，生成 README 并打包 zip，通过宿主或浏览器下载。 */
 interface ArtboardSourceExportContext {
   readonly document: {
-    readonly assets: Dynamic;
-    readonly doc: Dynamic;
-    readonly manifest: Dynamic;
+    readonly assets: ExportLibraries;
+    readonly doc: { content(): { files: Record<string, string> } };
+    readonly manifest: Ref<ExportManifest>;
   };
   readonly capture: {
-    readonly artboardEntries: Dynamic;
+    readonly artboardEntries: Ref<ReadonlyMap<string, ExportFrameEntry>>;
   };
   readonly execution: {
     readonly setExportBusy: (busy: boolean) => void;
-    readonly downloadsWithheld: boolean;
+    readonly downloadsWithheld: boolean | undefined;
     readonly exportBusy: boolean;
   };
   readonly feedback: {
-    readonly showToast: Dynamic;
+    readonly showToast: ShowToast;
   };
 }
 
-export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext, file: string): Promise<Dynamic> {
+export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext, file: string): Promise<unknown> {
         if (!deps.execution.exportBusy) {
           if (deps.execution.downloadsWithheld) {
             deps.feedback.showToast(downloadsWithheldMessage);
@@ -436,11 +475,11 @@ export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext,
               return;
             }
             await deps.capture.artboardEntries.current.get(file)?.flushPending();
-            let files: Dynamic = deps.document.doc.content().files,
-              readFileContent: Dynamic = async (
+            let files = deps.document.doc.content().files,
+              readFileContent = async (
                 path: string,
-              ): Promise<Dynamic> => {
-                let content: Dynamic =
+              ): Promise<string | undefined> => {
+                let content =
                   (await getKvClient().get(
                     projectFileKey(path),
                   )) ?? files[path];
@@ -454,25 +493,26 @@ export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext,
                   );
                 return typeof content == "string" ? content : undefined;
               },
-              imagePathPattern: Dynamic = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i,
-              entries: Dynamic = new Map(),
-              items: Dynamic = [file];
+              imagePathPattern = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i,
+              entries = new Map(),
+              items = [file];
             for (; items.length > 0; ) {
-              let queuedPath: Dynamic = items.shift();
+              // 运行时保证：循环条件保证 items 非空，shift 一定返回字符串。
+              let queuedPath: string = items.shift() as string;
               if (entries.has(queuedPath)) continue;
-              let queuedContent: Dynamic = await readFileContent(queuedPath);
+              let queuedContent = await readFileContent(queuedPath);
               if (
                 queuedContent !== undefined &&
                 (entries.set(queuedPath, queuedContent), !imagePathPattern.test(queuedPath))
               )
-                for (let candidatePath of Object.keys(files) as Dynamic) {
+                for (let candidatePath of Object.keys(files)) {
                   if (
                     candidatePath === queuedPath ||
                     entries.has(candidatePath) ||
                     candidatePath === canvasMetadataFile
                   )
                     continue;
-                  let candidateName: Dynamic = (
+                  let candidateName = (
                     candidatePath.split("/").pop() ?? candidatePath
                   ).replace(/\.dc\.html$/, "");
                   (candidatePath.endsWith(".dc.html")
@@ -483,17 +523,17 @@ export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext,
                       )) && items.push(candidatePath);
                 }
             }
-            let base64ToBytes: Dynamic = (base64?: Dynamic): Dynamic => {
-                let binary: Dynamic = atob(base64),
-                  bytes: Dynamic = new Uint8Array(binary.length);
-                for (let index: Dynamic = 0; index < binary.length; index++)
+            let base64ToBytes = (base64: string): OwnedBytes => {
+                let binary = atob(base64),
+                  bytes = new Uint8Array(binary.length);
+                for (let index = 0; index < binary.length; index++)
                   bytes[index] = binary.charCodeAt(index);
                 return bytes;
               },
-              uploadedAssets: Dynamic = await collectExportUploadedAssets(
+              uploadedAssets = await collectExportUploadedAssets(
                 new Map(
                   [...entries].filter(
-                    ([sourcePath]: Dynamic): Dynamic =>
+                    ([sourcePath]) =>
                       isProjectSourcePath(sourcePath),
                   ),
                 ),
@@ -504,12 +544,13 @@ export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext,
                   emulatorBlobUrls: isEmulator(),
                 },
               );
-            for (let [sourcePath, sourceContent] of uploadedAssets.sources as Dynamic)
+            for (let [sourcePath, sourceContent] of uploadedAssets.sources)
               entries.set(sourcePath, sourceContent);
-            let zipEntries: Dynamic = [...uploadedAssets.entries];
-            for (let [entryPath, entryContent] of entries as Dynamic)
+            // 运行时保证：上传素材的 Uint8Array 以 ArrayBuffer 背衬，符合 StoredZipEntry。
+            let zipEntries: StoredZipEntry[] = [...uploadedAssets.entries] as StoredZipEntry[];
+            for (let [entryPath, entryContent] of entries)
               if (imagePathPattern.test(entryPath)) {
-                let imageBytes: Dynamic;
+                let imageBytes;
                 try {
                   imageBytes = base64ToBytes(entryContent.replace(/^data:[^,]*,/, ""));
                 } catch {
@@ -541,10 +582,10 @@ export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext,
               name: "vendor/react-dom.js",
               data: deps.document.assets.reactDomUmd,
             });
-            let baseName: Dynamic = exportFileName(
+            let baseName = exportFileName(
               file,
               deps.document.manifest.current.artboards.find(
-                (artboard: Artboard): Dynamic => artboard.file === file,
+                (artboard: Artboard) => artboard.file === file,
               )?.title,
             );
             zipEntries.push({
@@ -553,18 +594,18 @@ export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext,
                 baseName,
                 file,
                 [...entries.keys()].filter(
-                  (otherFile?: Dynamic): Dynamic => otherFile !== file,
+                  (otherFile?) => otherFile !== file,
                 ),
                 uploadedAssets,
               ),
             });
-            let zipBlob: Dynamic = createStoredZip(zipEntries),
-              zipName: Dynamic = baseName + "-html.zip",
-              saveResult: Dynamic = await saveThroughHost(
+            let zipBlob = createStoredZip(zipEntries),
+              zipName = baseName + "-html.zip",
+              saveResult = await saveThroughHost(
                 zipBlob,
                 zipName,
               ),
-              missingSuffix: Dynamic = missingExportAssetSuffix(
+              missingSuffix = missingExportAssetSuffix(
                 uploadedAssets.missing,
               );
             saveResult.outcome === "saved" &&
@@ -584,22 +625,22 @@ export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext,
               deps.feedback.showToast(downloadsWithheldMessage);
             if (saveResult.outcome === "unsupported") {
               try {
-                let downloadLink: Dynamic = (document as Dynamic).createElement(
+                let downloadLink = (document).createElement(
                   "a",
                 );
                 downloadLink.href = URL.createObjectURL(zipBlob);
                 downloadLink.download = zipName;
                 downloadLink.rel = "noopener";
                 downloadLink.style.display = "none";
-                (document as Dynamic).body.appendChild(downloadLink);
+                (document).body.appendChild(downloadLink);
                 downloadLink.click();
                 downloadLink.remove();
                 setTimeout(
-                  (): Dynamic => URL.revokeObjectURL(downloadLink.href),
+                  () => URL.revokeObjectURL(downloadLink.href),
                   6e4,
                 );
               } catch {}
-              (window as Dynamic).dispatchEvent(
+              (window).dispatchEvent(
                 new CustomEvent(exportDeliveryEventName, {
                   detail: {
                     url: "",
@@ -618,7 +659,7 @@ export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext,
               classifyExportSaveOutcome("zip", saveResult.outcome),
               designAnalyticsEvents.exported.zip,
             );
-          } catch (error: Dynamic) {
+          } catch (error) {
             healthReporter.report(
               ...classifyExportFailure("zip"),
             );
@@ -633,66 +674,66 @@ export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext,
       }
 
 /** PDF 格式导出的生成函数：拒绝并发导出，收集各画板页面生成 PDF，汇总警告并上报导出事件。 */
-type PrintableArtboard = CanvasArtboard & ExportArtboard;
-type ExportDeliveryState = { current: { notes: string[]; refused: boolean } };
+type ExportDeliveryState = { current: ExportDeliveryValue };
 
 interface PdfExportContext {
   readonly selection: {
     readonly focusedFile: { current: string | null };
-    readonly current: Dynamic;
+    readonly current: Ref<CanvasSelection>;
     readonly fullscreenFile: { current: string | null };
     readonly printableArtboards: PrintableArtboard[];
   };
   readonly picker: {
-    readonly chooseArtboards: Dynamic;
-    readonly endPicking: Dynamic;
+    readonly chooseArtboards: (kind: ExportPickKind, selection: { picked: Set<string>; scale: number }, abortSignal: AbortSignal, maxDurationMs?: number) => Promise<ExportPickChoice>;
+    readonly endPicking: () => void;
     readonly canPickArtboards: boolean;
     readonly fullExportEnabled: boolean;
-    readonly validatePrintableArtboards: Dynamic;
+    readonly validatePrintableArtboards: (input?: ReadonlySet<string>, options?: number) => PrintableValidation;
   };
   readonly execution: {
     readonly exporting: { current: boolean };
     readonly setExportBusy: (busy: boolean) => void;
     readonly isExportBusy: () => boolean;
-    readonly withPlayPreviewClosed: Dynamic;
+    readonly withPlayPreviewClosed: WithPlayPreviewClosed;
   };
   readonly capture: {
-    readonly waitForFrame: Dynamic;
-    readonly describeScope: Dynamic;
+    readonly waitForFrame: (file: string) => Promise<HTMLIFrameElement | null>;
+    readonly describeScope: DescribeScope;
     readonly canFitArtboard: (file: string) => boolean;
-    readonly rules: Dynamic;
-    readonly textEncoding: Dynamic;
+    readonly rules: FlowExportOptions & { settle?: boolean };
+    readonly textEncoding: "unicode" | "winansi";
     readonly taggedPdf: boolean;
   };
   readonly delivery: {
     readonly state: ExportDeliveryState;
   };
   readonly feedback: {
-    readonly showToast: Dynamic;
+    readonly showToast: ShowToast;
   };
 }
 
-export async function producePdfExport(deps: PdfExportContext, request?: Dynamic): Promise<Dynamic> {
+export async function producePdfExport(deps: PdfExportContext, request: ExportProduceRequest): Promise<ExportFile> {
         deps.delivery.state.current = {
           notes: [],
           refused: false,
         };
-        let refuseExport: Dynamic = (
-            message?: Dynamic,
-            toastKind?: Dynamic,
-            reason: Dynamic = "refused",
-          ): Dynamic => {
+        let refuseExport = (
+            message: string,
+            toastKind?: string,
+            reason: Parameters<typeof reportExportEvent>[0] = "refused",
+          ): never => {
             throw (
               (deps.delivery.state.current.refused = true),
-              reportExportEvent(reason),
+              // 运行时保证：null 时查表得到 undefined，上报器忽略；保持原实现。
+              reportExportEvent(reason as Parameters<typeof reportExportEvent>[0]),
               deps.feedback.showToast(message, toastKind),
               new Error(message)
             );
           },
-          text: Dynamic =
+          text =
             uiMessage("canvas.designCanvas.anotherExportIsStillRunning");
         if (deps.execution.isExportBusy()) return refuseExport(text);
-        let pickedExport: Dynamic = null;
+        let pickedExport = null;
         if (
           request.interactive &&
           deps.picker.fullExportEnabled &&
@@ -716,35 +757,35 @@ export async function producePdfExport(deps: PdfExportContext, request?: Dynamic
           deps.picker.endPicking();
           return refuseExport(text);
         }
-        let printableSelection: Dynamic = pickedExport
+        let printableSelection = pickedExport
           ? deps.picker.validatePrintableArtboards(new Set(pickedExport.files), 1)
           : deps.picker.validatePrintableArtboards();
         if (!printableSelection.ok) {
           deps.picker.endPicking();
           return refuseExport(printableSelection.reason);
         }
-        let controller: Dynamic = new AbortController(),
-          deadlineTimer: Dynamic = setTimeout(
-            (): Dynamic => controller.abort(),
+        let controller = new AbortController(),
+          deadlineTimer = setTimeout(
+            () => controller.abort(),
             55e3,
           );
         pickedExport?.signal.addEventListener(
           "abort",
-          (): Dynamic => controller.abort(),
+          () => controller.abort(),
         );
-        let { signal: abortSignal }: Dynamic = controller,
-          scopeInfo: Dynamic = deps.capture.describeScope(printableSelection.printable.length, "whole"),
-          documentName: Dynamic = !scopeInfo.partial
-            ? (document as Dynamic).title || "design"
+        let { signal: abortSignal } = controller,
+          scopeInfo = deps.capture.describeScope(printableSelection.printable.length, "whole"),
+          documentName = !scopeInfo.partial
+            ? (document).title || "design"
             : (sanitizeExportFileName(
-                (document as Dynamic).title,
+                (document).title,
                 100,
               ) || "design") + "-selection";
         deps.execution.setExportBusy(true);
         try {
-          let { blob: pdfBlob, ...pdfReport }: Dynamic = await deps.execution.withPlayPreviewClosed(
+          let { blob: pdfBlob, ...pdfReport } = await deps.execution.withPlayPreviewClosed(
             printableSelection.printable,
-            (): Dynamic =>
+            () =>
               collectPdfExportPages(
                 printableSelection.printable,
                 deps.capture.waitForFrame,
@@ -775,7 +816,7 @@ export async function producePdfExport(deps: PdfExportContext, request?: Dynamic
             filename: pdfReport.filename,
             data: pdfBlob,
           };
-        } catch (error: Dynamic) {
+        } catch (error) {
           if (pickedExport?.signal.aborted) throw new ExportCancelled();
           console.error("[design/export]", error);
           if (abortSignal.aborted && error === abortSignal.reason)
@@ -804,69 +845,70 @@ export async function producePdfExport(deps: PdfExportContext, request?: Dynamic
 /** 整份设计导出 PNG 时运行：在截止时间内逐个截取画板图像，必要时降低缩放，汇总裁切与字体警告，可取消。 */
 interface PngBatchCaptureContext {
   readonly capture: {
-    readonly artboardEntries: Dynamic;
-    readonly waitForFrame: Dynamic;
-    readonly describeScope: Dynamic;
-    readonly rules: Dynamic;
+    readonly artboardEntries: Ref<ReadonlyMap<string, ExportFrameEntry>>;
+    readonly waitForFrame: (file: string) => Promise<HTMLIFrameElement | null>;
+    readonly describeScope: DescribeScope;
+    readonly rules: FlowExportOptions & { settle?: boolean };
   };
   readonly execution: {
     readonly setExportBusy: (busy: boolean) => void;
   };
   readonly picker: {
-    readonly endPicking: Dynamic;
+    readonly endPicking: () => void;
   };
   readonly delivery: {
     readonly state: ExportDeliveryState;
   };
   readonly feedback: {
-    readonly showToast: Dynamic;
+    readonly showToast: ShowToast;
   };
 }
 
-export async function captureArtboardPngsForExport(deps: PngBatchCaptureContext, artboards?: Dynamic,
-        request?: Dynamic,
-        startedAt?: Dynamic): Promise<Dynamic> {
-        let scopeInfo: Dynamic = deps.capture.describeScope(artboards.length, "whole"),
-          refuseExport: Dynamic = (
-            message?: Dynamic,
-            toastKind?: Dynamic,
-            reason: Dynamic = "refused",
-          ): Dynamic => {
+export async function captureArtboardPngsForExport(deps: PngBatchCaptureContext, artboards: PrintableArtboard[],
+        request: ExportPickChoice,
+        startedAt: number): Promise<ExportFile> {
+        let scopeInfo = deps.capture.describeScope(artboards.length, "whole"),
+          refuseExport = (
+            message: string,
+            toastKind?: string,
+            reason: Parameters<typeof reportExportEvent>[0] = "refused",
+          ): never => {
             throw (
               (deps.delivery.state.current.refused = true),
-              reportExportEvent(reason),
+              // 运行时保证：null 时查表得到 undefined，上报器忽略；保持原实现。
+              reportExportEvent(reason as Parameters<typeof reportExportEvent>[0]),
               deps.feedback.showToast(message, toastKind),
               new Error(message)
             );
           };
         if (request.signal.aborted)
           throw (deps.picker.endPicking(), new ExportCancelled());
-        let controller: Dynamic = new AbortController(),
-          deadlineTimer: Dynamic = setTimeout(
-            (): Dynamic => controller.abort(),
+        let controller = new AbortController(),
+          deadlineTimer = setTimeout(
+            () => controller.abort(),
             interactiveExportDeadline(startedAt) - Date.now(),
           );
         request.signal.addEventListener(
           "abort",
-          (): Dynamic => controller.abort(),
+          () => controller.abort(),
         );
-        let { signal: abortSignal }: Dynamic = controller,
-          failedArtboardLabel: Dynamic = null,
-          reducedSizeLabels: Dynamic = [],
-          index: Dynamic = 0;
+        let { signal: abortSignal } = controller,
+          failedArtboardLabel: string | null = null,
+          reducedSizeLabels: string[] = [],
+          index = 0;
         deps.execution.setExportBusy(true);
         try {
-          let captureSummary: Dynamic = await captureExportArtboards(
+          let captureSummary = await captureExportArtboards(
             artboards,
-            async (artboard: Artboard): Promise<Dynamic> => {
-              let artboardLabel: Dynamic =
+            async (artboard: Artboard): Promise<ExportCapturedImage> => {
+              let artboardLabel =
                   '"' +
                   (artboard.title ??
                     exportBaseFileName(artboard.file)) +
                   '"',
-                frameElement: Dynamic = await deps.capture.waitForFrame(artboard.file);
+                frameElement = await deps.capture.waitForFrame(artboard.file);
               abortSignal.throwIfAborted();
-              let previewHandle: Dynamic = frameElement
+              let previewHandle = frameElement
                 ? createPreviewHandle(frameElement)
                 : null;
               if (deps.capture.artboardEntries.current.get(artboard.file)?.isBlocked())
@@ -884,7 +926,7 @@ export async function captureArtboardPngsForExport(deps: PngBatchCaptureContext,
                   artboardLabel +
                     " isn\u2019t on screen to capture \u2014 scroll to it, then try again.",
                 );
-              let captured: Dynamic;
+              let captured;
               try {
                 captured = await captureArtboardImage(
                   previewHandle,
@@ -897,7 +939,7 @@ export async function captureArtboardPngsForExport(deps: PngBatchCaptureContext,
                       index < captureSettleLimit,
                   }),
                 );
-              } catch (captureError: Dynamic) {
+              } catch (captureError) {
                 throw ((failedArtboardLabel = artboardLabel), captureError);
               }
               if (request.signal.aborted) throw new ExportCancelled();
@@ -960,12 +1002,12 @@ export async function captureArtboardPngsForExport(deps: PngBatchCaptureContext,
           return {
             filename:
               (sanitizeExportFileName(
-                (document as Dynamic).title,
+                (document).title,
                 100,
               ) || "design") + "-png.zip",
             data: captureSummary.blob,
           };
-        } catch (error: Dynamic) {
+        } catch (error) {
           if (request.signal.aborted) throw new ExportCancelled();
           if (
             deps.delivery.state.current.refused ||
@@ -1012,14 +1054,14 @@ export async function captureArtboardPngsForExport(deps: PngBatchCaptureContext,
 interface PngExportContext {
   readonly selection: {
     readonly focusedFile: { current: string | null };
-    readonly current: Dynamic;
+    readonly current: Ref<CanvasSelection>;
     readonly fullscreenFile: { current: string | null };
     readonly printableArtboards: PrintableArtboard[];
     readonly pageContents: { current: { artboards: PrintableArtboard[] } };
   };
   readonly picker: {
-    readonly chooseArtboards: Dynamic;
-    readonly endPicking: Dynamic;
+    readonly chooseArtboards: (kind: ExportPickKind, selection: { picked: Set<string>; scale: number }, abortSignal: AbortSignal, maxDurationMs?: number) => Promise<ExportPickChoice>;
+    readonly endPicking: () => void;
     readonly canPickArtboards: boolean;
   };
   readonly execution: {
@@ -1028,34 +1070,34 @@ interface PngExportContext {
     readonly isExportBusy: () => boolean;
   };
   readonly capture: {
-    readonly getArtboardTitle: Dynamic;
-    readonly artboardEntries: Dynamic;
-    readonly waitForFrame: Dynamic;
-    readonly describeScope: Dynamic;
+    readonly getArtboardTitle: (file: string) => string;
+    readonly artboardEntries: Ref<ReadonlyMap<string, ExportFrameEntry>>;
+    readonly waitForFrame: (file: string) => Promise<HTMLIFrameElement | null>;
+    readonly describeScope: DescribeScope;
     readonly canFitArtboard: (file: string) => boolean;
-    readonly capturePngs: Dynamic;
-    readonly rules: Dynamic;
+    readonly capturePngs: (artboards: PrintableArtboard[], request: ExportPickChoice, startedAt: number) => Promise<ExportFile>;
+    readonly rules: FlowExportOptions & { settle?: boolean };
   };
   readonly delivery: {
     readonly state: ExportDeliveryState;
     readonly batch: { current: string | null };
   };
   readonly feedback: {
-    readonly showToast: Dynamic;
+    readonly showToast: ShowToast;
   };
 }
 
-export async function producePngExport(deps: PngExportContext, request?: Dynamic): Promise<Dynamic> {
-        let startedAt: Dynamic = Date.now();
+export async function producePngExport(deps: PngExportContext, request: ExportProduceRequest & { scale?: number }): Promise<ExportFile> {
+        let startedAt = Date.now();
         deps.delivery.state.current = {
           notes: [],
           refused: false,
         };
-        let refuseExport: Dynamic = (
-            message?: Dynamic,
-            toastKind?: Dynamic,
-            reason: Dynamic = "refused",
-          ): Dynamic => {
+        let refuseExport = (
+            message: string,
+            toastKind?: string,
+            reason: Parameters<typeof reportExportEvent>[0] | null = "refused",
+          ): never => {
             throw (
               (deps.delivery.state.current.refused = true),
               reason !== null && reportExportEvent(reason),
@@ -1063,23 +1105,23 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
               new Error(message)
             );
           },
-          text: Dynamic =
+          text =
             uiMessage("canvas.designCanvas.anotherExportIsStillRunning");
         if (deps.execution.isExportBusy()) return refuseExport(text);
-        let artboard: Dynamic,
-          isChosen: Dynamic,
-          pickedExport: Dynamic = null;
+        let artboard,
+          isChosen,
+          pickedExport = null;
         if (request.interactive && deps.picker.canPickArtboards) {
-          let pickedKind: Dynamic = request.bundle ? "pngs" : "png",
-            pickedFiles: Dynamic = initialExportPickedFiles(
+          let pickedKind: ExportPickKind = request.bundle ? "pngs" : "png",
+            pickedFiles = initialExportPickedFiles(
               pickedKind,
               deps.selection.printableArtboards,
               deps.selection.fullscreenFile.current,
               deps.selection.current.current.artboards,
               deps.selection.focusedFile.current,
             ),
-            pickedArtboards: Dynamic = deps.selection.printableArtboards.filter(
-              (item?: Dynamic): Dynamic => pickedFiles.has(item.file),
+            pickedArtboards = deps.selection.printableArtboards.filter(
+              (item: PrintableArtboard) => pickedFiles.has(item.file),
             );
           pickedExport = await deps.picker.chooseArtboards(
             pickedKind,
@@ -1092,13 +1134,13 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
             },
             request.signal,
           );
-          let pageArtboards: Dynamic = deps.selection.pageContents.current.artboards.filter(
-              (item?: Dynamic): Dynamic => !item.frameless,
+          let pageArtboards = deps.selection.pageContents.current.artboards.filter(
+              (item: PrintableArtboard) => !item.frameless,
             ),
-            chosenArtboards: Dynamic = pickedExport.files.flatMap(
-              (file: string): Dynamic =>
+            chosenArtboards = pickedExport.files.flatMap(
+              (file: string) =>
                 pageArtboards.find(
-                  (pageArtboard?: Dynamic): Dynamic => pageArtboard.file === file,
+                  (pageArtboard: PrintableArtboard) => pageArtboard.file === file,
                 ) ?? [],
             );
           if (chosenArtboards.length < pickedExport.files.length || deps.execution.exporting.current) {
@@ -1115,7 +1157,7 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
           artboard = chosenArtboards[0];
           isChosen = true;
         } else {
-          let selection: Dynamic = selectExportCaptureArtboard(
+          let selection = selectExportCaptureArtboard(
             deps.selection.printableArtboards,
             deps.selection.fullscreenFile.current,
             deps.selection.current.current.artboards,
@@ -1125,28 +1167,29 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
             return refuseExport(
               selection.covered
                 ? '"' +
-                    deps.capture.getArtboardTitle(deps.selection.fullscreenFile.current) +
+                    // 运行时保证：covered 分支说明全屏画板存在。
+                    deps.capture.getArtboardTitle(deps.selection.fullscreenFile.current as string) +
                     '" isn\u2019t an artboard. Close its full-window view, then export a PNG.'
                 : noExportableArtboardsMessage,
             );
           artboard = selection.artboard;
           isChosen = selection.chosen;
         }
-        let scopeInfo: Dynamic = deps.capture.describeScope(
+        let scopeInfo = deps.capture.describeScope(
             1,
             pickedExport !== null && request.bundle === true ? "whole" : "one",
           ),
-          artboardLabel: Dynamic =
+          artboardLabel =
             '"' +
             (artboard.title ??
               exportBaseFileName(artboard.file)) +
             '"',
-          deadline: Dynamic = Date.now() + 55e3;
+          deadline = Date.now() + 55e3;
         deps.execution.setExportBusy(true);
         try {
-          let frameElement: Dynamic = await deps.capture.waitForFrame(artboard.file);
+          let frameElement = await deps.capture.waitForFrame(artboard.file);
           if (pickedExport?.signal.aborted) throw new ExportCancelled();
-          let previewHandle: Dynamic = frameElement
+          let previewHandle = frameElement
             ? createPreviewHandle(frameElement)
             : null;
           if (deps.capture.artboardEntries.current.get(artboard.file)?.isBlocked())
@@ -1163,27 +1206,27 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
               artboardLabel +
                 " isn\u2019t on screen to capture \u2014 scroll to it, then try again.",
             );
-          let fittingScales: Dynamic = imageCaptureScaleOptions(
+          let fittingScales = imageCaptureScaleOptions(
               artboard.w,
               artboard.h,
             )
               .filter(
-                (scaleOption?: Dynamic): Dynamic =>
+                (scaleOption: ImageCaptureScale) =>
                   scaleOption.fits && scaleOption.scale <= 2,
               )
-              .map((scaleOption?: Dynamic): Dynamic => scaleOption.scale),
-            scaleAttempts: Dynamic = pickedExport
+              .map((scaleOption: ImageCaptureScale) => scaleOption.scale),
+            scaleAttempts = pickedExport
               ? pickedExport.scale === 2 && fittingScales.includes(2)
                 ? [2, 1]
                 : [1]
               : fittingScales.includes(2) && deps.delivery.batch.current !== artboard.file
                 ? [2, 1]
                 : [1],
-            captureOutcome: Dynamic = await drainArtboardExportCaptures(
-              async (scale?: Dynamic): Promise<Dynamic> => {
+            captureOutcome = await drainArtboardExportCaptures(
+              async (scale: number): Promise<ExportCapturedImage | null> => {
                 if (pickedExport?.signal.aborted)
                   throw new ExportCancelled();
-                let captured: Dynamic = await captureArtboardImage(
+                let captured = await captureArtboardImage(
                   previewHandle,
                   "png",
                   scale,
@@ -1235,7 +1278,7 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
                   : null,
             );
           }
-          let sizeNote: Dynamic =
+          let sizeNote =
               captureOutcome.steppedDown !== null
                 ? captureOutcome.steppedDown === "too_large"
                   ? ` at 1\xD7 to fit the ${String(maxExportFileBytes >> 20)} MB export limit`
@@ -1249,7 +1292,7 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
                         ? " at 1\xD7: at 2\xD7 it ran out of time before"
                         : ""
                       : " at 1\xD7: it is too large to capture at 2\xD7",
-            emptyTail: Dynamic =
+            emptyTail =
               !captureOutcome.clipped &&
               getArtboardCaptureMode(artboard, deps.capture.rules) ===
                 "full" &&
@@ -1258,7 +1301,7 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
                 ? await measureEmptyExportTail(previewHandle, {
                     w: artboard.w,
                     h: artboard.h,
-                  }).catch((): Dynamic => null)
+                  }).catch(() => null)
                 : null;
           if (pickedExport?.signal.aborted) throw new ExportCancelled();
           reportExportBuilt({
@@ -1322,7 +1365,7 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
               ".png",
             data: captureOutcome.bytes,
           };
-        } catch (error: Dynamic) {
+        } catch (error) {
           throw pickedExport?.signal.aborted
             ? new ExportCancelled()
             : (deps.delivery.state.current.refused ||

@@ -1,11 +1,19 @@
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { cn } from "@minedesign/cds/theme/class-names";
 
-function InspectorCodePreview(props?: Dynamic): Dynamic {
+/** 代码预览沿用 pre 的 DOM 属性，并允许测试标识。 */
+interface InspectorCodePreviewProps
+  extends React.ComponentPropsWithoutRef<"pre"> {
+  "data-testid"?: string;
+}
+/** 帮助文案容器沿用 div 的 DOM 属性。 */
+interface InspectorHelpTextProps
+  extends React.ComponentPropsWithoutRef<"div"> {
+  "data-testid"?: string;
+}
+function InspectorCodePreview(props: InspectorCodePreviewProps): React.JSX.Element {
   useUiLocale();
   return (
     <pre
@@ -17,7 +25,7 @@ function InspectorCodePreview(props?: Dynamic): Dynamic {
     />
   );
 }
-function InspectorHelpText(props?: Dynamic): Dynamic {
+function InspectorHelpText(props: InspectorHelpTextProps): React.JSX.Element {
   useUiLocale();
   return (
     <div

@@ -1,47 +1,66 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { PlatformMigrationStateAlias } from "./migration-state";
 
-var PlatformMigrationInputTest: Dynamic;
-var PlatformMigrationInputKeydownKeypressKeyupValues: Dynamic;
-var PlatformMigrationInputConstant: Dynamic;
-var PlatformMigrationInputStartsWith: Dynamic;
-var PlatformMigrationInputCurrentState: Dynamic;
-var CouldnTOpenTheCurrentVersionOfMessage: Dynamic;
-var CouldnTLoadThisCanvasReloadToMessage: Dynamic;
-var PlatformMigrationInputAlias: Dynamic;
-var PlatformMigrationInputSubscribers: Dynamic;
-var getCanvasLoadFailure: Dynamic;
+const PlatformMigrationInputTest = (key?: string) =>
+  key === "Escape" || key === "Tab" || /^F\d{1,2}$/.test(key ?? "");
+const PlatformMigrationInputKeydownKeypressKeyupValues = [
+  "keydown",
+  "keypress",
+  "keyup",
+  "beforeinput",
+  "paste",
+  "cut",
+  "copy",
+  "drop",
+  "dragover",
+  "pointerdown",
+  "mousedown",
+  "touchstart",
+];
+let PlatformMigrationInputConstant = 0;
+const PlatformMigrationInputStartsWith = (
+  event: Event & Partial<Pick<KeyboardEvent, "key">>,
+): void => {
+  PlatformMigrationInputConstant !== 0 &&
+    ((event.type.startsWith("key") &&
+      PlatformMigrationInputTest(event.key)) ||
+      (event.stopImmediatePropagation(),
+      event.cancelable && event.preventDefault()));
+};
+var PlatformMigrationInputCurrentState: HTMLElement | null;
+const CouldnTOpenTheCurrentVersionOfMessage = "Couldn\u2019t open the current version of this canvas. Reload to try again.";
+const CouldnTLoadThisCanvasReloadToMessage = "Couldn\u2019t load this canvas. Reload to try again.";
+var PlatformMigrationInputAlias: string | undefined;
+const PlatformMigrationInputSubscribers: Set<() => void> = new Set();
+const getCanvasLoadFailure = () => PlatformMigrationInputAlias;
 function installMigrationInputBlocker(
-  targetWindow: Dynamic = typeof window === "undefined" ? undefined : window,
-): Dynamic {
-  for (let eventName of PlatformMigrationInputKeydownKeypressKeyupValues as Dynamic)
+  targetWindow = typeof window === "undefined" ? undefined : window,
+) {
+  for (let eventName of PlatformMigrationInputKeydownKeypressKeyupValues)
     targetWindow?.addEventListener(eventName, PlatformMigrationInputStartsWith, {
       capture: true,
     });
 }
-function clearMigrationInputBlocker(): Dynamic {
+function clearMigrationInputBlocker(): void {
   PlatformMigrationInputConstant = 0;
   PlatformMigrationInputCurrentState?.removeAttribute("inert");
   PlatformMigrationInputCurrentState?.removeAttribute("aria-busy");
 }
-function isMovedToFiles(): Dynamic {
+function isMovedToFiles() {
   return PlatformMigrationStateAlias;
 }
-function setCanvasLoadFailure(failure?: Dynamic): Dynamic {
+function setCanvasLoadFailure(failure?: string): void {
   if (PlatformMigrationInputAlias !== failure) {
     PlatformMigrationInputAlias = failure;
-    for (let listener of [...PlatformMigrationInputSubscribers] as Dynamic)
+    for (let listener of [...PlatformMigrationInputSubscribers])
       try {
         listener();
       } catch {}
   }
 }
-function subscribeCanvasLoadFailure(listener?: Dynamic): Dynamic {
+function subscribeCanvasLoadFailure(listener: () => void): () => void {
   PlatformMigrationInputSubscribers.add(listener);
-  return (): Dynamic => {
+  return () => {
     PlatformMigrationInputSubscribers.delete(listener);
   };
 }
@@ -62,39 +81,10 @@ export {
   setCanvasLoadFailure,
   subscribeCanvasLoadFailure,
 };
+// 保留 install（spec 例外 ③ 副作用：启动时安装迁移期间的输入拦截）
 export function installPlatformMigrationInput(): () => void {
   return () => {
-    PlatformMigrationInputTest = (key?: Dynamic): Dynamic =>
-      key === "Escape" || key === "Tab" || /^F\d{1,2}$/.test(key ?? "");
-    PlatformMigrationInputKeydownKeypressKeyupValues = [
-      "keydown",
-      "keypress",
-      "keyup",
-      "beforeinput",
-      "paste",
-      "cut",
-      "copy",
-      "drop",
-      "dragover",
-      "pointerdown",
-      "mousedown",
-      "touchstart",
-    ];
-    PlatformMigrationInputConstant = 0;
-    PlatformMigrationInputStartsWith = (event?: Dynamic): Dynamic => {
-      PlatformMigrationInputConstant !== 0 &&
-        ((event.type.startsWith("key") &&
-          PlatformMigrationInputTest(event.key)) ||
-          (event.stopImmediatePropagation(),
-          event.cancelable && event.preventDefault()));
-    };
     installMigrationInputBlocker();
     PlatformMigrationInputCurrentState = null;
-    CouldnTOpenTheCurrentVersionOfMessage =
-      "Couldn\u2019t open the current version of this canvas. Reload to try again.";
-    CouldnTLoadThisCanvasReloadToMessage =
-      "Couldn\u2019t load this canvas. Reload to try again.";
-    PlatformMigrationInputSubscribers = new Set();
-    getCanvasLoadFailure = (): Dynamic => PlatformMigrationInputAlias;
   };
 }

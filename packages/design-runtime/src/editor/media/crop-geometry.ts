@@ -1,24 +1,30 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
+import type { AnnotationCrop } from "../../contracts/canvas";
+import type { Point, Rectangle, Size } from "../../contracts/geometry";
 
-const defaultImageCrop: Dynamic = {
+/** img 或 video 元素上裁剪需要的尺寸字段；非媒体元素取不到时按 0 处理。 */
+interface MediaSizeSource {
+  tagName?: string;
+  videoWidth?: number;
+  videoHeight?: number;
+  naturalWidth?: number;
+  naturalHeight?: number;
+}
+
+const defaultImageCrop: AnnotationCrop = {
   zoom: 1,
   x: 0.5,
   y: 0.5,
 };
-const maxCropZoom: Dynamic = 50;
-const clamp: Dynamic = (
-  unclamped?: Dynamic,
-  lower?: Dynamic,
-  upper?: Dynamic,
-): Dynamic => Math.min(upper, Math.max(lower, unclamped));
-const roundToDecimals: Dynamic = (unrounded?: Dynamic, digits?: Dynamic): Dynamic =>
+const maxCropZoom = 50;
+const clamp = (unclamped: number, lower: number, upper: number): number =>
+  Math.min(upper, Math.max(lower, unclamped));
+const roundToDecimals = (unrounded: number, digits: number): number =>
   Math.round(unrounded * 10 ** digits) / 10 ** digits;
-const overflowEpsilon: Dynamic = 1e-6;
-const sameImageCrop: Dynamic = (cropA?: Dynamic, cropB?: Dynamic): Dynamic => {
-  let [a, b]: Dynamic = [
+const overflowEpsilon = 1e-6;
+const sameImageCrop = (cropA?: AnnotationCrop, cropB?: AnnotationCrop): boolean => {
+  let [a, b] = [
     cropA ?? defaultImageCrop,
     cropB ?? defaultImageCrop,
   ];
@@ -28,24 +34,26 @@ const sameImageCrop: Dynamic = (cropA?: Dynamic, cropB?: Dynamic): Dynamic => {
     a.y === b.y
   );
 };
-const cropCoverScale: Dynamic = (frame?: Dynamic, natural?: Dynamic): Dynamic =>
+const cropCoverScale = (frame: Size, natural: Size): number =>
   Math.max(frame.w / natural.w, frame.h / natural.h);
-const imageCropZoomLimit: Dynamic = (crop?: Dynamic): Dynamic =>
+const imageCropZoomLimit = (crop: AnnotationCrop): number =>
   Math.max(maxCropZoom, crop.zoom);
-function normalizeImageCrop(rawCrop?: Dynamic): Dynamic {
+function normalizeImageCrop(rawCrop?: unknown): AnnotationCrop | undefined {
   if (rawCrop === null || typeof rawCrop != "object") return;
-  let source: Dynamic = rawCrop,
-    readNumber: Dynamic = (key?: Dynamic): Dynamic =>
+  // 上一行的 typeof 判断已保证 rawCrop 是非空对象，按字典读取未知字段。
+  let source = rawCrop as Record<string, unknown>,
+    readNumber = (key: string): number | null =>
       typeof source[key] == "number" && Number.isFinite(source[key])
-        ? source[key]
+        // typeof 判断已保证同一表达式是 number。
+        ? (source[key] as number)
         : null,
-    [zoom, x, y]: Dynamic = [
+    [zoom, x, y] = [
       readNumber("zoom"),
       readNumber("x"),
       readNumber("y"),
     ];
   if (zoom === null || x === null || y === null) return;
-  let normalized: Dynamic = {
+  let normalized: AnnotationCrop = {
     zoom: roundToDecimals(
       clamp(zoom, 1, maxCropZoom),
       4,
@@ -56,12 +64,12 @@ function normalizeImageCrop(rawCrop?: Dynamic): Dynamic {
   return sameImageCrop(normalized, defaultImageCrop) ? undefined : normalized;
 }
 function imageCropRect(
-  frame?: Dynamic,
-  natural?: Dynamic,
-  crop?: Dynamic,
-): Dynamic {
-  let scale: Dynamic = cropCoverScale(frame, natural) * crop.zoom,
-    [width, height]: Dynamic = [natural.w * scale, natural.h * scale];
+  frame: Size,
+  natural: Size,
+  crop: AnnotationCrop,
+): Rectangle {
+  let scale = cropCoverScale(frame, natural) * crop.zoom,
+    [width, height] = [natural.w * scale, natural.h * scale];
   return {
     x: (frame.w - width) * crop.x + 0,
     y: (frame.h - height) * crop.y + 0,
@@ -70,19 +78,19 @@ function imageCropRect(
   };
 }
 function cropFromImageRect(
-  frame?: Dynamic,
-  natural?: Dynamic,
-  rect?: Dynamic,
-  previousCrop?: Dynamic,
-  maxZoom: Dynamic = imageCropZoomLimit(previousCrop),
-): Dynamic {
-  let zoom: Dynamic = clamp(
+  frame: Size,
+  natural: Size,
+  rect: Rectangle,
+  previousCrop: AnnotationCrop,
+  maxZoom: number = imageCropZoomLimit(previousCrop),
+): AnnotationCrop {
+  let zoom = clamp(
       rect.w / (natural.w * cropCoverScale(frame, natural)),
       1,
       maxZoom,
     ),
-    scale: Dynamic = cropCoverScale(frame, natural) * zoom,
-    [overflowX, overflowY]: Dynamic = [
+    scale = cropCoverScale(frame, natural) * zoom,
+    [overflowX, overflowY] = [
       natural.w * scale - frame.w,
       natural.h * scale - frame.h,
     ];
@@ -99,13 +107,13 @@ function cropFromImageRect(
   };
 }
 function translateImageCrop(
-  frame?: Dynamic,
-  natural?: Dynamic,
-  crop?: Dynamic,
-  deltaX?: Dynamic,
-  deltaY?: Dynamic,
-): Dynamic {
-  let rect: Dynamic = imageCropRect(frame, natural, crop);
+  frame: Size,
+  natural: Size,
+  crop: AnnotationCrop,
+  deltaX: number,
+  deltaY: number,
+): AnnotationCrop {
+  let rect = imageCropRect(frame, natural, crop);
   return cropFromImageRect(
     frame,
     natural,
@@ -118,41 +126,41 @@ function translateImageCrop(
   );
 }
 function resizeImageCropCorner(
-  frame?: Dynamic,
-  natural?: Dynamic,
-  crop?: Dynamic,
-  corner?: Dynamic,
-  deltaX?: Dynamic,
-  deltaY?: Dynamic,
-): Dynamic {
-  let rect: Dynamic = imageCropRect(frame, natural, crop),
-    [signX, signY]: Dynamic = [
+  frame: Size,
+  natural: Size,
+  crop: AnnotationCrop,
+  corner: string,
+  deltaX: number,
+  deltaY: number,
+): AnnotationCrop {
+  let rect = imageCropRect(frame, natural, crop),
+    [signX, signY] = [
       corner === "ne" || corner === "se" ? 1 : -1,
       corner === "sw" || corner === "se" ? 1 : -1,
     ],
-    anchor: Dynamic = {
+    anchor: Point = {
       x: signX > 0 ? rect.x : rect.x + rect.w,
       y: signY > 0 ? rect.y : rect.y + rect.h,
     },
-    diagonal: Dynamic = Math.hypot(rect.w, rect.h),
-    projectedDelta: Dynamic =
+    diagonal = Math.hypot(rect.w, rect.h),
+    projectedDelta =
       ((signX * rect.w + deltaX) * signX * rect.w +
         (signY * rect.h + deltaY) * signY * rect.h) /
       diagonal,
-    baseWidth: Dynamic = natural.w * cropCoverScale(frame, natural),
-    availableWidth: Dynamic = signX > 0 ? frame.w - anchor.x : anchor.x,
-    availableHeight: Dynamic = signY > 0 ? frame.h - anchor.y : anchor.y,
-    minWidth: Dynamic = Math.max(
+    baseWidth = natural.w * cropCoverScale(frame, natural),
+    availableWidth = signX > 0 ? frame.w - anchor.x : anchor.x,
+    availableHeight = signY > 0 ? frame.h - anchor.y : anchor.y,
+    minWidth = Math.max(
       baseWidth,
       availableWidth,
       (availableHeight * rect.w) / rect.h,
     ),
-    newWidth: Dynamic = clamp(
+    newWidth = clamp(
       (rect.w * projectedDelta) / diagonal,
       minWidth,
       Math.max(minWidth, baseWidth * imageCropZoomLimit(crop)),
     ),
-    newHeight: Dynamic = (newWidth * rect.h) / rect.w;
+    newHeight = (newWidth * rect.h) / rect.w;
   return cropFromImageRect(
     frame,
     natural,
@@ -166,21 +174,21 @@ function resizeImageCropCorner(
   );
 }
 function resizeImageCropFrame(
-  frame?: Dynamic,
-  natural?: Dynamic,
-  crop?: Dynamic,
-  handle?: Dynamic,
-  deltaX?: Dynamic,
-  deltaY?: Dynamic,
-  minSize: Dynamic = 1,
-): Dynamic {
-  let rect: Dynamic = imageCropRect(frame, natural, crop),
-    zoom: Dynamic = Math.max(maxCropZoom, crop.zoom),
-    [minWidth, minHeight]: Dynamic = [
+  frame: Size,
+  natural: Size,
+  crop: AnnotationCrop,
+  handle: string,
+  deltaX: number,
+  deltaY: number,
+  minSize: number = 1,
+): { frame: Rectangle; crop: AnnotationCrop } {
+  let rect = imageCropRect(frame, natural, crop),
+    zoom = Math.max(maxCropZoom, crop.zoom),
+    [minWidth, minHeight] = [
       Math.min(frame.w, Math.max(minSize, rect.w / zoom)),
       Math.min(frame.h, Math.max(minSize, rect.h / zoom)),
     ],
-    [left, top, right, bottom]: Dynamic = [0, 0, frame.w, frame.h];
+    [left, top, right, bottom] = [0, 0, frame.w, frame.h];
   handle.includes("w") &&
     (left = clamp(deltaX, rect.x, right - minWidth));
   handle.includes("e") &&
@@ -197,7 +205,7 @@ function resizeImageCropFrame(
       top + minHeight,
       rect.y + rect.h,
     ));
-  let newFrame: Dynamic = {
+  let newFrame: Rectangle = {
     x: left + 0,
     y: top + 0,
     w: right - left,
@@ -209,12 +217,12 @@ function resizeImageCropFrame(
   };
 }
 function cropIntoFrame(
-  oldFrame?: Dynamic,
-  natural?: Dynamic,
-  crop?: Dynamic,
-  newFrame?: Dynamic,
-): Dynamic {
-  let rect: Dynamic = imageCropRect(oldFrame, natural, crop);
+  oldFrame: Size,
+  natural: Size,
+  crop: AnnotationCrop,
+  newFrame: Rectangle,
+): AnnotationCrop {
+  let rect = imageCropRect(oldFrame, natural, crop);
   return cropFromImageRect(
     newFrame,
     natural,
@@ -229,16 +237,16 @@ function cropIntoFrame(
   );
 }
 function rotatedCropFrame(
-  frame?: Dynamic,
-  angle?: Dynamic,
-  box?: Dynamic,
-): Dynamic {
-  let [offsetX, offsetY]: Dynamic = [
+  frame: Rectangle,
+  angle: number,
+  box: Rectangle,
+): Rectangle {
+  let [offsetX, offsetY] = [
       box.x + box.w / 2 - frame.w / 2,
       box.y + box.h / 2 - frame.h / 2,
     ],
-    [cosAngle, sinAngle]: Dynamic = [Math.cos(angle), Math.sin(angle)],
-    [centerX, centerY]: Dynamic = [
+    [cosAngle, sinAngle] = [Math.cos(angle), Math.sin(angle)],
+    [centerX, centerY] = [
       frame.x + frame.w / 2 + offsetX * cosAngle - offsetY * sinAngle,
       frame.y + frame.h / 2 + offsetX * sinAngle + offsetY * cosAngle,
     ];
@@ -250,21 +258,21 @@ function rotatedCropFrame(
   };
 }
 function zoomImageCrop(
-  frame?: Dynamic,
-  natural?: Dynamic,
-  crop?: Dynamic,
-  factor?: Dynamic,
-  origin?: Dynamic,
-): Dynamic {
-  let rect: Dynamic = imageCropRect(frame, natural, crop),
-    baseWidth: Dynamic = natural.w * cropCoverScale(frame, natural),
-    scale: Dynamic =
+  frame: Size,
+  natural: Size,
+  crop: AnnotationCrop,
+  factor: number,
+  origin?: Point,
+): AnnotationCrop {
+  let rect = imageCropRect(frame, natural, crop),
+    baseWidth = natural.w * cropCoverScale(frame, natural),
+    scale =
       clamp(
         rect.w * factor,
         baseWidth,
         baseWidth * imageCropZoomLimit(crop),
       ) / rect.w,
-    [originX, originY]: Dynamic = [
+    [originX, originY] = [
       origin?.x ?? frame.w / 2,
       origin?.y ?? frame.h / 2,
     ];
@@ -281,11 +289,11 @@ function zoomImageCrop(
   );
 }
 function normalizeCenteredImageCrop(
-  frame?: Dynamic,
-  natural?: Dynamic,
-  crop?: Dynamic,
-): Dynamic {
-  let rect: Dynamic = imageCropRect(frame, natural, crop);
+  frame: Size,
+  natural: Size,
+  crop: AnnotationCrop,
+): AnnotationCrop | undefined {
+  let rect = imageCropRect(frame, natural, crop);
   return normalizeImageCrop({
     zoom: crop.zoom,
     x: rect.w - frame.w < 0.5 ? 0.5 : crop.x,
@@ -293,11 +301,11 @@ function normalizeCenteredImageCrop(
   });
 }
 function imageCropVisibleRect(
-  frame?: Dynamic,
-  natural?: Dynamic,
-  crop?: Dynamic,
-): Dynamic {
-  let rect: Dynamic = imageCropRect(frame, natural, crop);
+  frame: Size,
+  natural: Size,
+  crop: AnnotationCrop,
+): Rectangle {
+  let rect = imageCropRect(frame, natural, crop);
   return {
     x: -rect.x / rect.w,
     y: -rect.y / rect.h,
@@ -305,8 +313,8 @@ function imageCropVisibleRect(
     h: frame.h / rect.h,
   };
 }
-function imageCropCss(crop?: Dynamic): Dynamic {
-  let toPercent: Dynamic = (fraction?: Dynamic): Dynamic =>
+function imageCropCss(crop: AnnotationCrop): React.CSSProperties {
+  let toPercent = (fraction: number): string =>
     String(roundToDecimals(fraction * 100, 4)) + "%";
   return {
     position: "absolute",
@@ -320,10 +328,10 @@ function imageCropCss(crop?: Dynamic): Dynamic {
     objectPosition: toPercent(crop.x) + " " + toPercent(crop.y),
   };
 }
-function mediaNaturalDimensions(media?: Dynamic): Dynamic {
-  let mediaElement: Dynamic = media,
-    tagName: Dynamic = mediaElement?.tagName?.toLowerCase(),
-    [width, height]: Dynamic =
+function mediaNaturalDimensions(media?: MediaSizeSource | null): Size | null {
+  let mediaElement = media,
+    tagName = mediaElement?.tagName?.toLowerCase(),
+    [width, height] =
       tagName === "video"
         ? [mediaElement?.videoWidth ?? 0, mediaElement?.videoHeight ?? 0]
         : tagName === "img"

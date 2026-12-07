@@ -34,7 +34,7 @@ interface DropCandidate {
 interface CrossBoardDropOptions {
   transfer: Pick<ReturnType<typeof createHostDragSession>, "matches" | "refresh" | "dropPreview">;
   textEditing(): boolean;
-  rootName(): string | null;
+  rootName(): string | null | undefined;
   excludedElements(key: unknown, root: string): Element[];
   identify(element: Element): number;
   resolve(x: number, y: number, candidate: DropCandidate, excluded: Element[]): DropTarget | null;

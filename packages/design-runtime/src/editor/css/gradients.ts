@@ -1,19 +1,55 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { hsvaToRgbHex, parseHsvaColor } from "../color/picker-primitives";
 import { classifyStyleValue, parseCssNumber } from "./values";
 import { PropertiesAssetPickerAZAZPattern } from "../properties/asset-picker";
 
-const CssGradientsXYBlurConfig: Dynamic = {
+/** 解析后的一条渐变停靠点。 */
+type CssGradientStop = {
+  color: string;
+  opaque?: boolean;
+  raw?: string;
+  pos?: number;
+  swatch?: string;
+};
+/** 序列化停靠点时可接受的输入（颜色可缺省）。 */
+type CssGradientStopInput = {
+  color?: string;
+  opaque?: boolean;
+  raw?: string;
+  pos?: number;
+};
+/** 解析后的渐变。 */
+interface CssGradient {
+  angle: number;
+  stops: string[];
+  radial?: boolean;
+  shape?: string;
+}
+/** 解析后的阴影。 */
+interface CssBoxShadow {
+  x: number;
+  y: number;
+  blur: number;
+  spread: number;
+  color: string;
+}
+/** 序列化阴影时可接受的输入（spread 可缺省）。 */
+interface CssBoxShadowInput {
+  x: number;
+  y: number;
+  blur: number;
+  spread?: number;
+  color: string;
+}
+
+const CssGradientsXYBlurConfig = {
   x: 0,
   y: 4,
   blur: 12,
   spread: 0,
   color: "rgba(0, 0, 0, 0.15)",
 };
-const CssGradientsItems: Dynamic = [
+const CssGradientsItems = [
   {
     prop: "background",
     value: null,
@@ -31,12 +67,12 @@ const CssGradientsItems: Dynamic = [
     value: "transparent",
   },
 ];
-function parseCssGradientStop(stopText?: Dynamic): Dynamic {
-  let trimmed: Dynamic = stopText.trim(),
-    positionMatch: Dynamic = /^(.*\S)\s+(-?\d*\.?\d+)%$/.exec(trimmed),
-    colorText: Dynamic = positionMatch ? positionMatch[1] : trimmed;
+function parseCssGradientStop(stopText: string): CssGradientStop {
+  let trimmed = stopText.trim(),
+    positionMatch = /^(.*\S)\s+(-?\d*\.?\d+)%$/.exec(trimmed),
+    colorText = positionMatch ? positionMatch[1] : trimmed;
   if (!PropertiesAssetPickerAZAZPattern.test(colorText)) {
-    let bareNumberMatch: Dynamic = /^(-?\d*\.?\d+)%$/.exec(trimmed);
+    let bareNumberMatch = /^(-?\d*\.?\d+)%$/.exec(trimmed);
     if (bareNumberMatch)
       return {
         color: trimmed,
@@ -44,10 +80,10 @@ function parseCssGradientStop(stopText?: Dynamic): Dynamic {
         raw: trimmed,
         pos: Math.min(100, Math.max(0, Number(bareNumberMatch[1]))),
       };
-    let tokens: Dynamic =
+    let tokens: string[] =
         trimmed.match(/(?:[^\s(]+(?:\((?:[^()]|\([^()]*\))*\))?)+|\S+/g) ?? [],
-      swatchToken: Dynamic = [tokens[0], tokens[tokens.length - 1]].find(
-        (token?: Dynamic): Dynamic =>
+      swatchToken = [tokens[0], tokens[tokens.length - 1]].find(
+        (token: string | undefined) =>
           token !== undefined &&
           PropertiesAssetPickerAZAZPattern.test(token) &&
           !/^-?[\d.]/.test(token),
@@ -67,7 +103,7 @@ function parseCssGradientStop(stopText?: Dynamic): Dynamic {
     return {
       color: colorText,
     };
-  let position: Dynamic = Number(positionMatch[2]);
+  let position = Number(positionMatch[2]);
   return position < 0 || position > 100
     ? {
         color: colorText,
@@ -81,18 +117,19 @@ function parseCssGradientStop(stopText?: Dynamic): Dynamic {
         pos: position,
       };
 }
-function serializeCssGradientStop(stop?: Dynamic): Dynamic {
+function serializeCssGradientStop(stop: CssGradientStopInput): string {
+  // 保持原实现：停靠点颜色由调用方保证，缺失时与原来一样返回 undefined。
   return stop.opaque
-    ? (stop.raw ?? stop.color)
+    ? (stop.raw ?? stop.color!)
     : stop.pos === undefined
-      ? stop.color
+      ? stop.color!
       : `${stop.color} ${Math.round(stop.pos * 100) / 100}%`;
 }
-function splitGradientArguments(text: string): Dynamic {
-  let args: Dynamic = [],
-    parenDepth: Dynamic = 0,
-    current: Dynamic = "";
-  for (let char of text as Dynamic) {
+function splitGradientArguments(text: string): string[] {
+  let args: string[] = [],
+    parenDepth = 0,
+    current = "";
+  for (let char of text) {
     char === "("
       ? parenDepth++
       : char === ")" && (parenDepth = Math.max(0, parenDepth - 1));
@@ -106,38 +143,38 @@ function splitGradientArguments(text: string): Dynamic {
   current.trim() && args.push(current.trim());
   return args;
 }
-function parseCssGradient(gradientText?: Dynamic): Dynamic {
-  let trimmed: Dynamic = (gradientText ?? "").trim(),
-    gradientMatch: Dynamic = /^(linear|radial)-gradient\(\s*([\s\S]+)\)$/i.exec(
+function parseCssGradient(gradientText?: string): CssGradient | null {
+  let trimmed = (gradientText ?? "").trim(),
+    gradientMatch = /^(linear|radial)-gradient\(\s*([\s\S]+)\)$/i.exec(
       trimmed,
     );
   if (!gradientMatch) return null;
-  let isRadial: Dynamic = gradientMatch[1].toLowerCase() === "radial",
-    args: Dynamic = splitGradientArguments(gradientMatch[2]);
+  let isRadial = gradientMatch[1].toLowerCase() === "radial",
+    args: string[] = splitGradientArguments(gradientMatch[2]);
   if (args.length === 0) return null;
-  let angle: Dynamic = 180,
-    shape: Dynamic,
-    angleMatch: Dynamic = /^(-?[\d.]+)(deg|grad|rad|turn)$/i.exec(args[0]);
+  let angle = 180,
+    shape: string | undefined,
+    angleMatch = /^(-?[\d.]+)(deg|grad|rad|turn)$/i.exec(args[0]);
   if (isRadial) {
-    let shapeTokens: Dynamic =
+    let shapeTokens: string[] =
         args[0]
           .trim()
           .match(/(?:[^\s(]+(?:\((?:[^()]|\([^()]*\))*\))?)+|\S+/g) ?? [],
-      shapeKeyword: Dynamic =
+      shapeKeyword =
         /^(circle|ellipse|closest-side|closest-corner|farthest-side|farthest-corner|at|center|top|bottom|left|right)$/i;
     shapeTokens.every(
-      (token?: Dynamic): Dynamic =>
+      (token: string) =>
         shapeKeyword.test(token) ||
         /^(-?[\d.]+[a-z%]*|(calc|min|max|clamp|var)\(.*\))$/i.test(token),
     ) &&
-      (shapeTokens.some((token?: Dynamic): Dynamic => shapeKeyword.test(token)) ||
+      (shapeTokens.some((token: string) => shapeKeyword.test(token)) ||
         !shapeTokens.some(
-          (token?: Dynamic): Dynamic => /^var\(/i.test(token),
+          (token: string) => /^var\(/i.test(token),
         )) &&
       (shape = args.shift());
   } else if (angleMatch) {
-    let angleValue: Dynamic = parseFloat(angleMatch[1]),
-      angleUnit: Dynamic = angleMatch[2].toLowerCase();
+    let angleValue = parseFloat(angleMatch[1]),
+      angleUnit = angleMatch[2].toLowerCase();
     angle =
       Math.round(
         (angleUnit === "deg"
@@ -157,7 +194,8 @@ function parseCssGradient(gradientText?: Dynamic): Dynamic {
     angle = parseFloat(args[0]);
     args.shift();
   } else if (/^to\s/i.test(args[0])) {
-    let direction: Dynamic = args.shift().toLowerCase();
+    // 上面的长度检查保证至少有一个参数。
+    let direction = args.shift()!.toLowerCase();
     angle = direction.includes("right")
       ? 90
       : direction.includes("left")
@@ -184,24 +222,24 @@ function parseCssGradient(gradientText?: Dynamic): Dynamic {
           stops: args,
         };
 }
-function serializeCssGradient(gradient?: Dynamic): Dynamic {
+function serializeCssGradient(gradient: CssGradient): string {
   return gradient.radial
     ? `radial-gradient(${gradient.shape !== undefined ? gradient.shape + ", " : ""}${gradient.stops.join(", ")})`
     : `linear-gradient(${gradient.angle}deg, ${gradient.stops.join(", ")})`;
 }
-function parseCssBoxShadow(shadowText?: Dynamic): Dynamic {
-  let trimmed: Dynamic = (shadowText ?? "").trim();
+function parseCssBoxShadow(shadowText?: string | null | undefined): CssBoxShadow | null {
+  let trimmed = (shadowText ?? "").trim();
   if (
     !trimmed ||
     trimmed === "none" ||
     classifyStyleValue(trimmed).kind !== "literal"
   )
     return null;
-  let firstShadow: Dynamic = splitGradientArguments(trimmed)[0] ?? trimmed,
-    tokens: Dynamic = [],
-    parenDepth: Dynamic = 0,
-    current: Dynamic = "";
-  for (let char of firstShadow as Dynamic) {
+  let firstShadow = splitGradientArguments(trimmed)[0] ?? trimmed,
+    tokens: string[] = [],
+    parenDepth = 0,
+    current = "";
+  for (let char of firstShadow) {
     char === "("
       ? parenDepth++
       : char === ")" && (parenDepth = Math.max(0, parenDepth - 1));
@@ -213,11 +251,11 @@ function parseCssBoxShadow(shadowText?: Dynamic): Dynamic {
     current += char;
   }
   current && tokens.push(current);
-  let numbers: Dynamic = [],
-    colorParts: Dynamic = [];
-  for (let token of tokens as Dynamic) {
+  let numbers: number[] = [],
+    colorParts: string[] = [];
+  for (let token of tokens) {
     if (token === "inset") continue;
-    let numberToken: Dynamic = parseCssNumber(token);
+    let numberToken = parseCssNumber(token);
     numberToken && numbers.length < 4
       ? numbers.push(numberToken.value)
       : colorParts.push(token);
@@ -232,22 +270,22 @@ function parseCssBoxShadow(shadowText?: Dynamic): Dynamic {
         color: colorParts.join(" ") || "rgba(0, 0, 0, 0.15)",
       };
 }
-function serializeCssBoxShadow(shadow?: Dynamic): Dynamic {
+function serializeCssBoxShadow(shadow: CssBoxShadowInput): string {
   return `${shadow.x}px ${shadow.y}px ${shadow.blur}px ${shadow.spread}px ${shadow.color}`;
 }
-function contrastingGradientSeed(color?: Dynamic): Dynamic {
-  let accentHex: Dynamic = "#c1672a",
-    hex: Dynamic = hsvaToRgbHex(
+function contrastingGradientSeed(color?: string) {
+  let accentHex = "#c1672a",
+    hex = hsvaToRgbHex(
       parseHsvaColor(color),
     ).toLowerCase(),
-    contrastHex: Dynamic = hex === accentHex ? "#ffffff" : accentHex,
-    channelValue: Dynamic = (hexText?: Dynamic, channelIndex?: Dynamic): Dynamic =>
+    contrastHex = hex === accentHex ? "#ffffff" : accentHex,
+    channelValue = (hexText: string, channelIndex: number): number =>
       parseInt(hexText.slice(1 + channelIndex * 2, 3 + channelIndex * 2), 16);
   return (
     "#" +
     [0, 1, 2]
       .map(
-        (channelIndex?: Dynamic): Dynamic =>
+        (channelIndex) =>
           Math.round(
             channelValue(hex, channelIndex) +
               (channelValue(contrastHex, channelIndex) - channelValue(hex, channelIndex)) * 0.6,

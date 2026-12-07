@@ -42,7 +42,7 @@ export function usePresentationDeviceChrome({
   const [temporary, setTemporary]: [
     { file: string; settings: DeviceChromeSettings } | null,
     (next: { file: string; settings: DeviceChromeSettings }) => void,
-  ] = React.useState(null);
+  ] = React.useState<{ file: string; settings: DeviceChromeSettings } | null>(null);
   const board = manifest.artboards.find((item) => item.file === file);
   const project = manifest.deviceChrome ?? defaultDeviceChrome;
   const override = board?.deviceChrome;
@@ -111,7 +111,7 @@ const presets = devicePresetSchema.options;
 export function DeviceChromePanel({ device }: { device: PresentationDevice }) {
   useUiLocale();
   const { enabled, settings, project, override, editable, changeSettings, inherit } = device;
-  const [scopeChoice, setScope]: [DeviceChromeScope | null, (value: DeviceChromeScope | null) => void] = React.useState(null);
+  const [scopeChoice, setScope]: [DeviceChromeScope | null, (value: DeviceChromeScope | null) => void] = React.useState<DeviceChromeScope | null>(null);
   const effectiveScope: DeviceChromeScope = override ? "board" : "project";
   const scope: DeviceChromeScope = scopeChoice ?? effectiveScope;
   const selected = !editable ? settings : scope === "project" ? project : override ?? project;

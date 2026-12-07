@@ -1,4 +1,6 @@
-import type { Dynamic } from "../runtime-types";
+import type { DcModelRuntime, EditorModelEntry } from "../contracts/editor-model";
+import type { ElementMove, ElementMoveHost, ElementMovePin, ElementMoveResult, LayoutModel } from "../contracts/layout-group";
+import type { DcEditorModelInstance } from "../editor/model/dc-editor-model";
 import { reactCanvasShape } from "./shape";
 import { frozenInheritedStyleEdits } from "../editor/css/edit-validation";
 import { canContainHtmlTag } from "../editor/html/authoring";
@@ -9,15 +11,21 @@ import { createPreviewHandle } from "../preview/evaluation";
 
 export interface ArtboardMoveOptions {
   iframeRef: { current: HTMLIFrameElement | null };
-  componentSessionRef: { current: Dynamic };
+  componentSessionRef: { current: DcModelRuntime };
   artboardComponentId: string;
   previewFile: string;
-  resolveComponentState(component: string): Dynamic;
+  resolveComponentState(component: string): EditorModelEntry | null | undefined;
+}
+
+/** 落点选项：目标模板序号与位置。 */
+interface DropOptions {
+  targetTid?: number | null;
+  position: string;
 }
 
 export function canDropHtml(
-  model: Dynamic,
-  dropOptions: Dynamic,
+  model: DcEditorModelInstance,
+  dropOptions: DropOptions,
   targetTag: string,
   html: string | null,
 ): boolean {
@@ -54,7 +62,7 @@ export function canDropHtml(
   if (html != null) {
     const targetTags = model
       .topLevelTags(html)
-      .map((tag?: Dynamic): Dynamic => tag.toLowerCase());
+      .map((tag: string): string => tag.toLowerCase());
     if (
       targetTags.length !== 1 ||
       targetTags[0] !== targetTag ||
@@ -88,7 +96,7 @@ interface PinnedStyle {
   tid: number;
   el: Element;
   pinned: Map<string, string>;
-  freeze: Dynamic;
+  freeze: ElementMovePin["freeze"];
 }
 
 interface LandedMove {
@@ -97,7 +105,7 @@ interface LandedMove {
   stayersOwn?: number[];
 }
 
-function normalizeMoveBlock(model: Dynamic, plan: MovePlan) {
+function normalizeMoveBlock(model: DcEditorModelInstance, plan: MovePlan): ElementMove {
   const block = plan.block ?? sameParentDropGroup(model, plan.tid, plan.group);
   return { ...plan, block: block && block[0] === plan.tid ? block : null };
 }
@@ -115,7 +123,7 @@ function activeTemplateIds(elements: Element[]) {
 }
 
 function applyExistingMove(
-  state: Dynamic,
+  state: { model: DcEditorModelInstance },
   plans: MovePlan[],
   fallbackIds: number[],
   originalSource: string,
@@ -124,7 +132,8 @@ function applyExistingMove(
   const ids = plan
     ? [plan.tid, ...(plan.followers ?? []).map((member) => member.tid), ...(plan.group ?? []).map((member) => member.tid)]
     : fallbackIds;
-  const readElements = (ids: number[]): Element[] => ids.map((id) => state.model.element(id)).filter((element) => element != null);
+  const readElements = (ids: number[]): Element[] =>
+    ids.map((id): Element | null => state.model.element(id)).filter((element): element is Element => element != null);
   const current = readElements([...new Set(ids)]);
   const noPins: { pin: PinnedStyle; el: Element }[] = [];
   if (!plan) {
@@ -142,14 +151,14 @@ function applyExistingMove(
   }
 
   const elements = readElements(movedIds(applied));
-  const pins = (applied.pins as PinnedStyle[]).flatMap((pin) => {
+  const pins = applied.pins.flatMap((pin: ElementMovePin): { pin: PinnedStyle; el: Element }[] => {
     const el = state.model.element(pin.tid);
     return el ? [{ pin, el }] : [];
   });
   return { status: "moved" as const, elements, pins };
 }
 
-function insertLandingMembers(model: Dynamic, members: LandingMember[], targets: (Element | null)[]) {
+function insertLandingMembers(model: DcEditorModelInstance, members: LandingMember[], targets: (Element | null)[]) {
   const placed = new Map<number, Element[]>();
   let precedingFlowElement: Element | null = null;
   for (const [index, member] of members.entries()) {
@@ -199,19 +208,19 @@ export function useArtboardElementMoves({
   previewFile,
   resolveComponentState,
 }: ArtboardMoveOptions) {
-  const applySelectionChanges: Dynamic = (0, reactCanvasShape.useCallback)(
-    async (selection: PinnedStyle, afterPaint: boolean) => {
-      let previewHandle: Dynamic = createPreviewHandle(
+  const applySelectionChanges: (selection: PinnedStyle, afterPaint: boolean) => Promise<void> = (0, reactCanvasShape.useCallback)(
+    async (selection: PinnedStyle, afterPaint: boolean): Promise<void> => {
+      let previewHandle = createPreviewHandle(
           iframeRef.current,
         ),
-        componentState: Dynamic = componentSessionRef.current.state(artboardComponentId);
+        componentState = componentSessionRef.current.state(artboardComponentId);
       if (
         !previewHandle ||
         !componentState ||
         componentState.model.element(selection.tid) !== selection.el
       )
         return;
-      let pickerResult: Dynamic = await inspectPickerSelection(
+      let pickerResult = await inspectPickerSelection(
         previewHandle,
         selection.tid,
         artboardComponentId,
@@ -228,29 +237,29 @@ export function useArtboardElementMoves({
         return;
       if (!pickerResult) {
         afterPaint ||
-          setTimeout((): Dynamic => {
+          setTimeout((): void => {
             applySelectionChanges(selection, true);
           }, 300);
         return;
       }
-      let styleEdits: Dynamic = frozenInheritedStyleEdits(
+      let styleEdits: string[] = frozenInheritedStyleEdits(
         selection.pinned,
         pickerResult.computed,
         selection.freeze,
-        (styleProperty?: Dynamic): Dynamic =>
+        (styleProperty: string): string =>
           componentState.model.inlineStyleValue(selection.tid, styleProperty),
       );
       styleEdits.length !== 0 &&
         (await componentSessionRef.current.mutate(
           artboardComponentId,
-          (model?: Dynamic, modelState?: Dynamic): Dynamic => {
+          (model: DcEditorModelInstance, modelState: EditorModelEntry): boolean => {
             if (
               modelState.path !== previewFile ||
               modelState.model.element(selection.tid) !== selection.el
             )
               return false;
-            let updated: Dynamic = false;
-            for (let propertyName of styleEdits as Dynamic)
+            let updated: boolean = false;
+            for (let propertyName of styleEdits)
               model.setStyleProperty(selection.tid, propertyName, null) &&
                 (updated = true);
             return updated;
@@ -263,17 +272,17 @@ export function useArtboardElementMoves({
     },
     [artboardComponentId, previewFile],
   ),
-  moveElements = (0, reactCanvasShape.useCallback)(
-    async (moves: MovePlan[]) => {
+  moveElements: (moves: MovePlan[]) => Promise<"refused" | "failed" | "in-place" | { newTids: number[] }> = (0, reactCanvasShape.useCallback)(
+    async (moves: MovePlan[]): Promise<"refused" | "failed" | "in-place" | { newTids: number[] }> => {
       if (moves.length !== 1) return "refused";
       let newTids: number[] = [];
       let pins: PinnedStyle[] = [];
       let inPlace = false;
-      let status: Dynamic;
+      let status: Awaited<ReturnType<DcModelRuntime["mutate"]>>;
       try {
         status = await componentSessionRef.current.mutate(
           artboardComponentId,
-          (_model: Dynamic, state: Dynamic) => {
+          (_model: DcEditorModelInstance, state: EditorModelEntry): boolean => {
             if (state.path !== previewFile) return false;
             const source = state.model.serialize();
             const move = normalizeMoveBlock(state.model, moves[0]);
@@ -302,15 +311,15 @@ export function useArtboardElementMoves({
     },
     [artboardComponentId, previewFile, applySelectionChanges],
   ),
-  landTravellers = (0, reactCanvasShape.useCallback)(
-    async (members: LandingMember[], moves: MovePlan[], fallbackIds: number[] = []) => {
+  landTravellers: (members: LandingMember[], moves: MovePlan[], fallbackIds?: number[]) => Promise<LandedMove | "failed"> = (0, reactCanvasShape.useCallback)(
+    async (members: LandingMember[], moves: MovePlan[], fallbackIds: number[] = []): Promise<LandedMove | "failed"> => {
       let result: LandedMove | null = null;
       let pins: PinnedStyle[] = [];
-      let status: Dynamic;
+      let status: Awaited<ReturnType<DcModelRuntime["mutate"]>>;
       try {
         status = await componentSessionRef.current.mutate(
           artboardComponentId,
-          (_model: Dynamic, state: Dynamic) => {
+          (_model: DcEditorModelInstance, state: EditorModelEntry): boolean => {
             if (state.path !== previewFile) return false;
             const source = state.model.serialize();
             try {
@@ -346,52 +355,52 @@ export function useArtboardElementMoves({
     },
     [artboardComponentId, previewFile, applySelectionChanges],
   ),
-  removeElements: Dynamic = (0, reactCanvasShape.useCallback)(
-    async (elementIds?: Dynamic, selectedElementIds?: Dynamic): Promise<Dynamic> => {
-      let componentState: Dynamic = resolveComponentState(artboardComponentId);
+  removeElements: (elementIds: number[], selectedElementIds: number[]) => Promise<"refused" | "failed" | { kept: number[] }> = (0, reactCanvasShape.useCallback)(
+    async (elementIds: number[], selectedElementIds: number[]): Promise<"refused" | "failed" | { kept: number[] }> => {
+      let componentState = resolveComponentState(artboardComponentId);
       if (!componentState) return "refused";
-      let selectedElements: Dynamic = elementIds.map(
-        (elementId?: Dynamic): Dynamic => componentState.model.element(elementId),
+      let selectedElements: (Element | null)[] = elementIds.map(
+        (elementId: number): Element | null => componentState.model.element(elementId),
       );
       if (
-        selectedElements.some((elementId?: Dynamic): Dynamic => elementId == null) ||
+        selectedElements.some((elementId: Element | null): boolean => elementId == null) ||
         elementIds.some(
-          (elementId?: Dynamic): Dynamic =>
+          (elementId: number): boolean =>
             componentState.model.isLoopDriven(elementId) ||
             componentState.model.isUneditable(elementId),
         )
       )
         return "refused";
-      let protectedElements: Dynamic = selectedElementIds
+      let protectedElements: Element[] = selectedElementIds
           .map(
-            (elementId?: Dynamic): Dynamic => componentState.model.element(elementId),
+            (elementId: number): Element | null => componentState.model.element(elementId),
           )
-          .filter((elementId?: Dynamic): Dynamic => elementId != null),
-        removedTemplateIds: Dynamic = [],
-        mutationStatus: Dynamic;
+          .filter((elementId: Element | null): elementId is Element => elementId != null),
+        removedTemplateIds: number[] = [],
+        mutationStatus: Awaited<ReturnType<DcModelRuntime["mutate"]>>;
       try {
         mutationStatus = await componentSessionRef.current.mutate(
           artboardComponentId,
-          (model?: Dynamic, nextState?: Dynamic): Dynamic => {
+          (model: DcEditorModelInstance, nextState: EditorModelEntry): boolean => {
             if (nextState.path !== previewFile || nextState !== componentState)
               return false;
-            for (let index: Dynamic = 0; index < elementIds.length; index++)
+            for (let index: number = 0; index < elementIds.length; index++)
               if (
                 nextState.model.element(elementIds[index]) !== selectedElements[index]
               )
                 return false;
-            for (let elementId of elementIds as Dynamic)
+            for (let elementId of elementIds)
               nextState.model.removeElement(elementId);
             nextState.model.restamp();
             removedTemplateIds = protectedElements
               .map(
-                (element: Element): Dynamic =>
+                (element: Element): number =>
                   parseInt(
                     element.getAttribute("data-dc-tpl") ?? "-1",
                     10,
                   ),
               )
-              .filter((templateId?: Dynamic): Dynamic => templateId >= 0);
+              .filter((templateId: number): boolean => templateId >= 0);
             nextState.model = nextState.model.rebuild(
               nextState.model.serialize(),
             );

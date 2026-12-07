@@ -2,63 +2,86 @@ import { sameTidList } from "../inspector/editor";
 import { applyElementUndo } from "../undo/elements";
 import { emitEditorEvent } from "../events/runtime";
 import { setPickerSelection } from "../picker/bridge";
-import { type Dynamic } from "../../runtime-types";
+import type { ElementUndoState, UndoElementModel } from "../undo/elements";
+import type { SessionSelection } from "../../contracts/canvas";
+import type { PreviewTarget, Ref } from "./selection-state";
+
+/** 撤销需要读写的元素模型与模板字段。 */
+interface HistoryModel extends UndoElementModel {
+  element(tid: number): Element | null | undefined;
+}
+
+interface HistoryTemplateState extends ElementUndoState {
+  model: HistoryModel;
+  readonly path: string;
+}
+
+/** 撤销时同步的组件属性状态。 */
+interface HistoryDcProps {
+  readonly values: Record<string, unknown>;
+  setProp(prop: string, value: string | undefined): void;
+}
 
 interface StepSessionUndoRedoDependencies {
-  readonly dcPropsRef: Dynamic;
-  readonly incrementSessionEpoch: Dynamic;
-  readonly markModelDirty: Dynamic;
-  readonly modelRef: Dynamic;
-  readonly onHistoryApply: Dynamic;
-  readonly onHistoryDrop: Dynamic;
-  readonly pushLiveModel: Dynamic;
-  readonly readOnlyRef: Dynamic;
-  readonly rootName: Dynamic;
-  readonly pendingPropSnapshotsRef: Dynamic;
-  readonly selectElements: Dynamic;
-  readonly setSelection: Dynamic;
-  readonly selectionRef: Dynamic;
-  readonly advanceSelectionSequence: Dynamic;
-  readonly undoEditGroupRef: Dynamic;
-  readonly lastEditedTemplateRef: Dynamic;
-  readonly getPreviewFrame: Dynamic;
+  readonly dcPropsRef: Ref<HistoryDcProps>;
+  readonly incrementSessionEpoch: () => void;
+  readonly markModelDirty: (templateName: string) => void;
+  readonly modelRef: Ref<{ state(templateName: string): import("../../contracts/editor-model").EditorModelEntry | null | undefined }>;
+  readonly onHistoryApply?: (direction: "undo" | "redo") => void;
+  readonly onHistoryDrop?: (direction: "undo" | "redo") => void;
+  readonly pushLiveModel: (templateName: string, state: import("../../contracts/editor-model").EditorModelEntry) => void;
+  readonly readOnlyRef: Ref<boolean>;
+  readonly rootName: string;
+  readonly pendingPropSnapshotsRef: Ref<Record<string, unknown>>;
+  readonly selectElements: (templateName: string, tids: number[], tag?: string, instances?: number, select?: boolean) => unknown;
+  readonly setSelection: (selection: SessionSelection | null) => void;
+  readonly selectionRef: Ref<SessionSelection | null>;
+  readonly advanceSelectionSequence: () => number;
+  readonly undoEditGroupRef: Ref<unknown>;
+  readonly lastEditedTemplateRef: Ref<string | null>;
+  readonly getPreviewFrame: () => PreviewTarget | null | undefined;
 }
 
 /** 在编辑会话中按撤销或重做时运行：回放元素模型的一步历史，同步组件属性值或脚本的暂存内容，推送实时模型、标脏并恢复该步对应的选中。 */
-export function stepSessionUndoRedo(deps: StepSessionUndoRedoDependencies, direction?: Dynamic): Dynamic {
+export function stepSessionUndoRedo(deps: StepSessionUndoRedoDependencies, direction?: "undo" | "redo"): void {
         if (deps.readOnlyRef.current) return;
-        let artboardName: Dynamic =
+        // 调用方只在撤销/重做动作中传入方向；缺失时原实现会在读取栈时抛错。
+        let artboardName: string =
             deps.lastEditedTemplateRef.current ?? deps.selectionRef.current?.name ?? deps.rootName,
-          modelState: Dynamic = deps.modelRef.current.state(artboardName);
+          modelState = deps.modelRef.current.state(artboardName);
         if (!modelState) return;
-        let model: Dynamic = modelState.model,
-          stackLengthBefore: Dynamic = modelState[direction].length,
-          redoLengthBefore: Dynamic = modelState.redo.length,
-          undoResult: Dynamic = applyElementUndo(modelState, direction, {
+        let model = modelState.model,
+          // 保持原实现：缺失时与原来一样抛错。
+          stackLengthBefore = modelState[direction!].length,
+          redoLengthBefore = modelState.redo.length,
+          undoResult = applyElementUndo(modelState, direction!, {
             overrides: deps.dcPropsRef.current.values,
           });
         if (!undoResult) {
           deps.undoEditGroupRef.current = null;
-          if (modelState[direction].length < stackLengthBefore) {
+          // 保持原实现：缺失时与原来一样抛错。
+          if (modelState[direction!].length < stackLengthBefore) {
             if (direction === "undo")
               for (
-                let redoLength: Dynamic = modelState.redo.length;
+                let redoLength = modelState.redo.length;
                 redoLength < redoLengthBefore;
                 redoLength++
               )
                 deps.onHistoryDrop?.("redo");
-            deps.onHistoryDrop?.(direction);
+            // 保持原实现：缺失时与原来一样抛错。
+            deps.onHistoryDrop?.(direction!);
           }
           deps.incrementSessionEpoch();
           return;
         }
-        deps.onHistoryApply?.(direction);
+        // 保持原实现：缺失时与原来一样抛错。
+        deps.onHistoryApply?.(direction!);
         deps.undoEditGroupRef.current = null;
         if (undoResult.kind === "prop") {
           if (undoResult.episode === "closed")
             delete deps.pendingPropSnapshotsRef.current[undoResult.prop];
           else if (undoResult.episode === "reopened") {
-            let dcProps: Dynamic = deps.dcPropsRef.current;
+            let dcProps = deps.dcPropsRef.current;
             deps.pendingPropSnapshotsRef.current[undoResult.prop] = Object.hasOwn(
               dcProps.values,
               undoResult.prop,
@@ -91,20 +114,20 @@ export function stepSessionUndoRedo(deps: StepSessionUndoRedoDependencies, direc
         }
         deps.pushLiveModel(artboardName, modelState);
         deps.markModelDirty(artboardName);
-        let currentSelection: Dynamic = deps.selectionRef.current;
+        let currentSelection = deps.selectionRef.current;
         if (currentSelection?.name === artboardName) {
-          let validTids: Dynamic = modelState.model.sameSkeleton(model)
+          let validTids: number[] = modelState.model.sameSkeleton(model)
             ? currentSelection.tids.filter(
-                (tid: number): Dynamic =>
+                (tid: number): boolean =>
                   modelState.model.element(tid) != null,
               )
             : [];
           if (validTids.length > 0) {
             deps.selectElements(artboardName, validTids, undefined, undefined, true);
-            let pickerTarget: Dynamic = deps.getPreviewFrame();
+            let pickerTarget = deps.getPreviewFrame();
             pickerTarget &&
-              setTimeout((): Dynamic => {
-                let latestSelection: Dynamic = deps.selectionRef.current;
+              setTimeout((): void => {
+                let latestSelection = deps.selectionRef.current;
                 latestSelection?.name === currentSelection.name &&
                   sameTidList(
                     latestSelection.tids,
@@ -119,7 +142,7 @@ export function stepSessionUndoRedo(deps: StepSessionUndoRedoDependencies, direc
           } else {
             deps.advanceSelectionSequence();
             deps.setSelection(null);
-            let pickerTarget: Dynamic = deps.getPreviewFrame();
+            let pickerTarget = deps.getPreviewFrame();
             pickerTarget && setPickerSelection(pickerTarget, null, null);
           }
         }

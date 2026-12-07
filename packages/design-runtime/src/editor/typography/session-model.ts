@@ -1,15 +1,61 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { parseStyleDeclarations } from "../css/declarations";
 import { InspectorComputedDataPattern, normalizeInspectorComputedData } from "../inspector/computed-data";
 import { summarizeFontSizeUsage } from "./census";
 import { displayFontFamily } from "./font-family";
 import { authoredTypographyMetrics, matchedDesignSystemTextStyle, TypographyMetricsFontSize, TypographyMetricsHandler, typographyStyleEdits } from "./metrics";
+import type { TypographyMetricsSnapshot, TypographyStyle, TypographySystemRow } from "./metrics";
 
-function typographySessionModel(selection?: Dynamic): Dynamic {
+/** 会话读取的设计系统行：设计系统文字样式的 name 在解析时必填。 */
+type SessionTypographySystemRow = Omit<TypographySystemRow, "style"> & {
+  style: TypographyStyle & { name: string };
+};
+
+/** 会话里可选的文字样式项（下拉值与预览样式）。 */
+export interface TypographySessionOption {
+  value: string;
+  text: string;
+  hint?: string;
+  labelStyle?: {
+    fontFamily?: string;
+    fontWeight?: number;
+    fontStyle?: string;
+    fontSize?: number;
+  };
+  title?: string;
+  group?: string;
+  subgroup?: string;
+}
+/** 文字普查输入：字号集合与两份统计（统计值由普查模块生成，故按 unknown 收窄）。 */
+export interface TypographyCensusInput {
+  sizes: string[];
+  sizeRoles?: unknown;
+  sizeFamilies?: unknown;
+}
+/** 会话模型的对外形状；options 的 labelStyle 富文本由样式下拉读取。 */
+export interface TypographySessionModel {
+  value: string | null;
+  chipText: string;
+  matchedName: string | null;
+  mixed: boolean;
+  options: TypographySessionOption[];
+  editsFor(fontSize?: string): [string, string | undefined][];
+}
+/** typographySessionModel 的入参：选区度量、字号统计与设计系统行。 */
+export interface TypographySessionSelection {
+  metrics: TypographyMetricsSnapshot;
+  sizeMixed: boolean;
+  ownFamily?: string;
+  family: string;
+  sizes: number[];
+  sizeNames: ReadonlyMap<number, string>;
+  sizeFamilies: ReadonlyMap<number, string>;
+  systemRows: SessionTypographySystemRow[];
+  hasSystem: boolean;
+  single: boolean;
+}
+function typographySessionModel(selection: TypographySessionSelection): TypographySessionModel {
   let {
       metrics: value,
       sizeMixed: sizeMixed,
@@ -21,26 +67,27 @@ function typographySessionModel(selection?: Dynamic): Dynamic {
       systemRows: systemRows,
       hasSystem: hasSystem,
       single: isSingle,
-    }: Dynamic = selection,
-    size: Dynamic = value.size,
-    matchedStyle: Dynamic = sizeMixed
+    } = selection,
+    size = value.size,
+    matchedStyle: TypographySystemRow | undefined = sizeMixed
       ? undefined
       : matchedDesignSystemTextStyle(systemRows, value),
-    availableSizes: Dynamic = hasSystem ? [] : sizes,
-    fontStyle: Dynamic =
+    availableSizes = hasSystem ? [] : sizes,
+    fontStyle: boolean =
       size !== undefined && !sizeMixed && availableSizes.includes(size),
-    sizeFamily: Dynamic = size !== undefined ? sizeFamilies.get(size) : undefined,
-    matchedName: Dynamic =
+    sizeFamily: string | undefined = size !== undefined ? sizeFamilies.get(size) : undefined,
+    matchedName: string | null =
       fontStyle &&
       (ownFamily === undefined ||
         (sizeFamily !== undefined &&
           displayFontFamily(ownFamily).toLowerCase() ===
             displayFontFamily(sizeFamily).toLowerCase()))
-        ? (sizeNames.get(size) ?? null)
+        // 运行时保证：fontStyle 为 true 时 size 必为已确定的数字。
+        ? (sizeNames.get(size as number) ?? null)
         : null,
-    matchedId: Dynamic = matchedStyle?.id ?? (fontStyle ? String(size) : null),
-    matchedStyleName: Dynamic = matchedStyle?.style.name ?? matchedName ?? null,
-    chipText: Dynamic =
+    matchedId: string | null = matchedStyle?.id ?? (fontStyle ? String(size) : null),
+    matchedStyleName: string | null = matchedStyle?.style.name ?? matchedName ?? null,
+    chipText: string =
       matchedStyle?.style.name ??
       matchedName ??
       [
@@ -49,9 +96,9 @@ function typographySessionModel(selection?: Dynamic): Dynamic {
       ]
         .filter(Boolean)
         .join(" \xB7 "),
-    items: Dynamic = [
-      ...availableSizes.map((sizeValue?: Dynamic): Dynamic => {
-        let sizeLabel: Dynamic =
+    items: TypographySessionOption[] = [
+      ...availableSizes.map((sizeValue: number): TypographySessionOption => {
+        let sizeLabel: string =
           sizeNames.get(sizeValue) ??
           (displayFontFamily(sizeFamilies.get(sizeValue) ?? family) ||
             String(sizeValue));
@@ -72,7 +119,7 @@ function typographySessionModel(selection?: Dynamic): Dynamic {
           group: group,
           subgroup: subgroup,
           subtitle: subtitle,
-        }: Dynamic): Dynamic => ({
+        }: SessionTypographySystemRow): TypographySessionOption => ({
           value: id,
           text: style.name,
           get hint() { return (String(TypographyMetricsFontSize(style))) + ("px"); },
@@ -104,13 +151,13 @@ function typographySessionModel(selection?: Dynamic): Dynamic {
     matchedName: matchedStyleName,
     mixed: sizeMixed,
     options: items,
-    editsFor: (fontSize?: Dynamic): Dynamic => {
-      let systemRow: Dynamic = systemRows.find(
-        (style?: Dynamic): Dynamic => style.id === fontSize,
+    editsFor: (fontSize?: string): [string, string | undefined][] => {
+      let systemRow: TypographySystemRow | undefined = systemRows.find(
+        (style: TypographySystemRow): boolean => style.id === fontSize,
       );
       if (systemRow !== undefined)
         return typographyStyleEdits(systemRow.style);
-      let styleEdits: Dynamic =
+      let styleEdits: [string, undefined][] =
         matchedStyle !== undefined && isSingle
           ? [
               "line-height",
@@ -118,51 +165,57 @@ function typographySessionModel(selection?: Dynamic): Dynamic {
               "font-weight",
               "font-style",
               ...(matchedStyle.style.family !== undefined ? ["font-family"] : []),
-            ].map((sizeValue?: Dynamic): Dynamic => [sizeValue, undefined])
+            ].map((sizeValue: string): [string, undefined] => [sizeValue, undefined])
           : [];
       return [["font-size", fontSize + "px"], ...styleEdits];
     },
   };
 }
-function typographyCensusOptions(census?: Dynamic): Dynamic {
-  let callback: Dynamic = (rawValue?: Dynamic): Dynamic => {
-      let numericValue: Dynamic = parseFloat(rawValue);
+function typographyCensusOptions(census: TypographyCensusInput): {
+  sizes: number[];
+  sizeNames: Map<number, string>;
+  sizeFamilies: Map<number, string>;
+} {
+  let callback = (rawValue: string): number | undefined => {
+      let numericValue = parseFloat(rawValue);
       return Number.isFinite(numericValue) ? numericValue : undefined;
     },
-    normalizeValue: Dynamic = (rawValue?: Dynamic): Dynamic =>
+    normalizeValue = (rawValue: string): number | undefined =>
       /px$/.test(rawValue)
         ? callback(rawValue)
         : /pt$/.test(rawValue)
           ? Math.round(((callback(rawValue) ?? 0) * 4) / 3)
           : undefined,
-    value: Dynamic = [
+    value: number[] = [
       ...new Set(
         [...census.sizes]
           .map(normalizeValue)
           .filter(
-            (size?: Dynamic): Dynamic => size !== undefined && size > 0,
+            (size: number | undefined): size is number => size !== undefined && size > 0,
           ),
       ),
     ].sort(
-      (size?: Dynamic, otherSize?: Dynamic): Dynamic => otherSize - size,
+      (size: number, otherSize: number): number => otherSize - size,
     ),
-    entries: Dynamic = new Map();
+    entries: Map<number, Map<string, number>> = new Map();
+  // 统计由文字普查生成：{ 尺寸: { 角色/字族: 出现次数 } }。
   for (let [sizeKey, sizeUsage] of Object.entries(
     census.sizeRoles ?? {},
-  ) as Dynamic) {
-    let normalizedSize: Dynamic = normalizeValue(sizeKey);
+  ) as [string, Record<string, number>][]) {
+    let normalizedSize = normalizeValue(sizeKey);
     if (normalizedSize === undefined) continue;
-    let familyCounts: Dynamic = entries.get(normalizedSize) ?? new Map();
-    for (let [familyName, usageCount] of Object.entries(sizeUsage) as Dynamic)
+    let familyCounts: Map<string, number> = entries.get(normalizedSize) ?? new Map();
+    for (let [familyName, usageCount] of Object.entries(sizeUsage))
       familyCounts.set(familyName, (familyCounts.get(familyName) ?? 0) + usageCount);
     entries.set(normalizedSize, familyCounts);
   }
-  let sizeNames: Dynamic = summarizeFontSizeUsage(value, entries),
-    sizeFamilies: Dynamic = new Map();
+  let sizeNames: Map<number, string> = summarizeFontSizeUsage(value, entries),
+    sizeFamilies: Map<number, string> = new Map();
+  // 统计由文字普查生成：{ 尺寸: 字族字体栈 }。
   for (let [familyKey, familyUsage] of Object.entries(
     census.sizeFamilies ?? {},
-  ) as Dynamic) {
-    let normalizedFamily: Dynamic = normalizeValue(familyKey);
+  ) as [string, string][]) {
+    let normalizedFamily = normalizeValue(familyKey);
     normalizedFamily !== undefined &&
       !sizeFamilies.has(normalizedFamily) &&
       InspectorComputedDataPattern.test(familyUsage) &&
@@ -174,49 +227,66 @@ function typographyCensusOptions(census?: Dynamic): Dynamic {
     sizeFamilies: sizeFamilies,
   };
 }
-function typographySelectionModel(selection?: Dynamic): Dynamic {
+/** 选中的一个文字元素：标签名、样式属性与计算样式。 */
+export interface TypographySelectionItem {
+  tag: string;
+  authoredStyle: string;
+  inlineStyle?: string;
+  computed: Record<string, string | undefined>;
+  inlineFamily?: string;
+  inlineSize?: string;
+}
+/** typographySelectionModel 的入参：选中项与普查/设计系统统计。 */
+export interface TypographySelectionInput {
+  items: TypographySelectionItem[];
+  census: TypographyCensusInput;
+  systemRows: SessionTypographySystemRow[];
+  hasSystem: boolean;
+}
+function typographySelectionModel(selection: TypographySelectionInput): TypographySessionModel | null {
   let {
     items: value,
     census: census,
     systemRows: systemRows,
     hasSystem: hasSystem,
-  }: Dynamic = selection;
+  } = selection;
   if (value.length === 0) return null;
   let {
     sizes: sizes,
     sizeNames: sizeNames,
     sizeFamilies: sizeFamilies,
-  }: Dynamic = typographyCensusOptions(census);
+  } = typographyCensusOptions(census);
   if (sizes.length === 0 && systemRows.length === 0) return null;
-  let metrics: Dynamic = value.map(
-      (element?: Dynamic): Dynamic =>
+  let metrics: TypographyMetricsSnapshot = value.map(
+      (element: TypographySelectionItem): TypographyMetricsSnapshot =>
         authoredTypographyMetrics(
           element.tag,
           element.inlineStyle ?? "",
           element.computed,
         ),
     )[0],
-    sizeMixed: Dynamic =
+    sizeMixed: boolean =
       value.length > 1 &&
       new Set(
-        value.map((element?: Dynamic): Dynamic => element.inlineSize ?? null),
+        value.map((element: TypographySelectionItem): string | null => element.inlineSize ?? null),
       ).size > 1,
-    entries: Dynamic = new Map(
+    entries: Map<string, string> = new Map(
       parseStyleDeclarations(value[0].authoredStyle).map(
-        (declaration?: Dynamic): Dynamic => [declaration.prop, declaration.value],
+        (declaration: { prop: string; value: string }): [string, string] => [declaration.prop, declaration.value],
       ),
     ),
-    computed: Dynamic = normalizeInspectorComputedData("text", {
+    computed = normalizeInspectorComputedData("text", {
       tag: value[0].tag,
       computed: value[0].computed,
     }),
-    family: Dynamic = entries.get("font-family") ?? computed.fontFamily ?? "";
+    family: string = entries.get("font-family") ?? computed.fontFamily ?? "";
   return typographySessionModel({
     metrics: metrics,
     sizeMixed: sizeMixed,
     ownFamily: value[0].inlineFamily ?? undefined,
     family: InspectorComputedDataPattern.test(family) ? family : "",
-    sizes: sizes,
+    // typographyCensusOptions 的 sizes 由普查字号经 normalizeValue 解析而成，元素都是数字。
+    sizes: sizes as number[],
     sizeNames: sizeNames,
     sizeFamilies: sizeFamilies,
     systemRows: systemRows,

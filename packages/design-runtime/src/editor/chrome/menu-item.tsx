@@ -1,17 +1,34 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Icon } from "@minedesign/cds/components/icon";
 import { menuItemVariants } from "@minedesign/cds/menu/item-styles";
 import { editableElementSelector } from "./focus";
 import { joinClassNames } from "./overlay-state";
 
-const ChromeMenuItemPreventDefault: Dynamic = (event?: Dynamic): Dynamic =>
+/** 编辑器菜单项的可选内容与交互属性。 */
+interface EditorMenuItemProps {
+  onClick?(event: React.MouseEvent<HTMLButtonElement>): void;
+  children?: React.ReactNode;
+  disabled?: boolean;
+  title?: string;
+  danger?: boolean;
+  checked?: boolean;
+  hint?: React.ReactNode;
+  icon?: React.ReactNode;
+  "data-testid"?: string;
+}
+
+/** Base UI 关闭详情里可用于判断来源的字段。 */
+interface FocusGuardDetails {
+  trigger?: Element | null;
+  event?: { target?: EventTarget | null };
+}
+
+const ChromeMenuItemPreventDefault = (event: React.SyntheticEvent): void =>
   event.preventDefault();
-const ChromeMenuItemTarget: Dynamic = (event?: Dynamic): Dynamic => {
+const ChromeMenuItemTarget = (event: React.MouseEvent<Element>): void => {
   (!(event.target instanceof Element) ||
     event.target.closest(editableElementSelector) === null) &&
     event.preventDefault();
@@ -26,7 +43,7 @@ function EditorMenuItem({
   hint: hint,
   icon: icon,
   "data-testid": dataTestid,
-}: Dynamic): Dynamic {
+}: EditorMenuItemProps) {
   useUiLocale();
   return (
     <button
@@ -81,18 +98,18 @@ function EditorMenuItem({
     </button>
   );
 }
-function getFocusableElements(container?: Dynamic): Dynamic {
+function getFocusableElements(container: ParentNode): HTMLElement[] {
   return Array.from(
-    container.querySelectorAll(
+    container.querySelectorAll<HTMLElement>(
       'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
     ),
   ).filter(
-    (element?: Dynamic): Dynamic =>
+    (element: HTMLElement): boolean =>
       element.tabIndex >= 0 && element.closest('[aria-hidden="true"]') === null,
   );
 }
-function isBaseUiFocusGuard(openChangeDetails?: Dynamic): Dynamic {
-  let eventTarget: Dynamic = openChangeDetails.trigger ?? openChangeDetails.event?.target;
+function isBaseUiFocusGuard(openChangeDetails: FocusGuardDetails): boolean {
+  let eventTarget = openChangeDetails.trigger ?? openChangeDetails.event?.target;
   return (
     eventTarget instanceof Element && eventTarget.hasAttribute("data-base-ui-focus-guard")
   );

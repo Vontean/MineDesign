@@ -1,25 +1,28 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type {
+  DesignSystemProjectConfig,
+  InstalledDesignSystem,
+  PublishedFileOverlayCache,
+  PublishedHtmlOverlayState,
+} from "../contracts/design-system";
 import { designSystemTokensPath, parseInstalledDesignSystems, readInstalledDesignSystemTokens } from "./installed-systems";
 import { DesignSystemPublishedFilesFromEntriesValue, DesignSystemPublishedFilesSubscribers } from "./published-files";
 import { ProjectValue } from "../platform/file-content";
 
-var DesignSystemFileOverlayKeyCarriedTextsConfig: Dynamic;
-var DesignSystemFileOverlayStoredOverlayOutConfig: Dynamic;
+var DesignSystemFileOverlayKeyCarriedTextsConfig: PublishedHtmlOverlayState | undefined;
+var DesignSystemFileOverlayStoredOverlayOutConfig: PublishedFileOverlayCache | undefined;
 function refreshDesignSystemFileOverlay(
-  projectConfig?: Dynamic,
-  storedFileTexts?: Dynamic,
-  carriedTokens?: Dynamic,
-): Dynamic {
-  let installedSystems: Dynamic = parseInstalledDesignSystems(projectConfig),
-    entries: Dynamic = new Map(
-      installedSystems.map((system?: Dynamic): Dynamic => {
-        let tokensPath: Dynamic = designSystemTokensPath(
+  projectConfig: DesignSystemProjectConfig | undefined,
+  storedFileTexts: Record<string, string>,
+  carriedTokens?: unknown,
+): unknown {
+  let installedSystems = parseInstalledDesignSystems(projectConfig),
+    entries: Map<string, string | undefined> = new Map(
+      installedSystems.map((system: InstalledDesignSystem): [string, string | undefined] => {
+        let tokensPath = designSystemTokensPath(
             system.namespace,
           ),
-          relativeTokensPath: Dynamic = tokensPath.slice(ProjectValue.length);
+          relativeTokensPath = tokensPath.slice(ProjectValue.length);
         return [
           tokensPath,
           storedFileTexts[relativeTokensPath] ??
@@ -27,22 +30,22 @@ function refreshDesignSystemFileOverlay(
         ];
       }),
     ),
-    installedKey: Dynamic = JSON.stringify(installedSystems),
-    cachedOverlay: Dynamic = DesignSystemFileOverlayKeyCarriedTextsConfig;
+    installedKey = JSON.stringify(installedSystems),
+    cachedOverlay = DesignSystemFileOverlayKeyCarriedTextsConfig;
   if (
     cachedOverlay !== undefined &&
     cachedOverlay.key === installedKey &&
     cachedOverlay.carried === carriedTokens &&
     [...entries].every(
-      ([path, text]: Dynamic): Dynamic =>
+      ([path, text]: [string, string | undefined]): boolean =>
         cachedOverlay.texts.get(path) === text,
     )
   )
     return cachedOverlay.doc;
-  let mergedTokens: Dynamic =
+  let mergedTokens: unknown =
     readInstalledDesignSystemTokens(
       projectConfig,
-      (path: string): Dynamic => entries.get(path),
+      (path: string): string | undefined => entries.get(path),
       carriedTokens,
     ) ?? carriedTokens;
   DesignSystemFileOverlayKeyCarriedTextsConfig = {
@@ -53,7 +56,9 @@ function refreshDesignSystemFileOverlay(
   };
   return mergedTokens;
 }
-function mergeDesignSystemFileOverlay(storedFiles?: Dynamic): Dynamic {
+function mergeDesignSystemFileOverlay(
+  storedFiles: Record<string, string>,
+): Record<string, string> {
   return Object.keys(DesignSystemPublishedFilesFromEntriesValue)
     .length === 0
     ? storedFiles
@@ -71,9 +76,9 @@ function mergeDesignSystemFileOverlay(storedFiles?: Dynamic): Dynamic {
         }),
       DesignSystemFileOverlayStoredOverlayOutConfig.out);
 }
-function subscribeDesignSystemFiles(listener?: Dynamic): Dynamic {
+function subscribeDesignSystemFiles(listener: () => void): () => void {
   DesignSystemPublishedFilesSubscribers.add(listener);
-  return (): Dynamic => {
+  return (): void => {
     DesignSystemPublishedFilesSubscribers.delete(listener);
   };
 }

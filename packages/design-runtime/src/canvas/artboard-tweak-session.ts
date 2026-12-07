@@ -1,5 +1,5 @@
 import { readMotion, type MotionEdit } from "@minedesign/contracts/motion";
-import type { Dynamic } from "../runtime-types";
+import type { DcModelRuntime } from "../contracts/editor-model";
 import { equalPropValues, getPropCurrentValue, overridePropDefault } from "../editor/components/prop-validation";
 import { useDcProps } from "../editor/components/use-dc-props";
 import { artboardComponentName } from "../editor/html/dc-document";
@@ -11,7 +11,7 @@ interface ArtboardTweakSessionOptions {
   readyGeneration: number;
   canEditPreview: boolean;
   hasLoadState: boolean;
-  readEditingSession(): Dynamic;
+  readEditingSession(): DcModelRuntime;
   onRow?(file: string, hasProps: boolean): void;
   onDirty?(file: string, saveDefaults: (() => Promise<void>) | null): void;
   onEdit?(file: string, previous: Record<string, unknown>, next: Record<string, unknown>, addHistory?: boolean): void;

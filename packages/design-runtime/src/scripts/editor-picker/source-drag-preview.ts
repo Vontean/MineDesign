@@ -3,7 +3,7 @@ type StylePatch = Record<string, unknown>;
 interface MoveFollower {
   tid: number;
   el?: Element | null;
-  lastPatch?: StylePatch;
+  lastPatch?: StylePatch | null;
 }
 
 interface PreviewGesture {
@@ -17,11 +17,11 @@ interface PreviewGesture {
   brkFollowers?: MoveFollower[] | null;
   parked?: boolean;
   flowBox?: Element | null;
-  lastPatch?: StylePatch;
+  lastPatch?: StylePatch | null;
   previewKey?: string;
   previewBox?: Element | null;
   previewActive?: boolean;
-  freezeStyle?: StylePatch;
+  freezeStyle?: StylePatch | null;
   alt?: boolean;
   mode?: string;
   altClone?: StyledElement | null;
@@ -117,7 +117,7 @@ export function createSourceDragPreview(options: DragPreviewOptions) {
     }
   }
 
-  function emitFlow(plan: { n: number; epoch: number; targetTid?: number | null; position: string }, clearPositioning: boolean) {
+  function emitFlow(plan: { n: number; epoch?: number; targetTid?: number | null; position: "root-end" | "into" | "before" | "after" }, clearPositioning: boolean) {
     const gesture = options.activeGesture()!;
     const key = `flow|${plan.n}|${plan.epoch}`;
     if (gesture.previewKey === key && gesture.previewBox === gesture.flowBox) return;

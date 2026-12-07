@@ -1,20 +1,30 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { StyleSchemaNodeTypesAZaZAZaZPattern, StyleSchemaNodeTypesSansSerifMonoValues, StyleSchemaNodeTypesSubscribers } from "./node-types";
 import { hslStyleColorPattern, isStyleObject, labStyleColorPattern, oklchStyleColorPattern, rgbStyleColorPattern, StyleSchemaValidationPattern, StyleSchemaValidationSubscribers, validateSimpleStyleString, validateStyleEnum } from "./validation";
-import { StyleSchemaValuesHandler } from "./values";
+import { StyleSchemaValuesHandler, type StyleSchemaRangeSpec } from "./values";
 
-var StyleSchemaColorAndFontTest: Dynamic;
-var StyleSchemaColorAndFontCall: Dynamic;
-var StyleSchemaValuesHandlerValue: Dynamic;
-var shadowBlurRange: Dynamic;
-var shadowSpreadRange: Dynamic;
-function validateStyleColor(colorInput?: Dynamic): Dynamic {
-  let value: Dynamic = validateSimpleStyleString(colorInput);
+/** 字体族的校验结果。 */
+export interface StyleSchemaFontFamilyValue {
+  family: string;
+  fallback: string;
+  webSafe?: string;
+}
+
+const StyleSchemaColorAndFontTest = (familyValue?: unknown): boolean =>
+  typeof familyValue == "string" &&
+  StyleSchemaNodeTypesAZaZAZaZPattern.test(familyValue) &&
+  !StyleSchemaNodeTypesSubscribers.has(familyValue.toLowerCase());
+const StyleSchemaColorAndFontCall = (
+  objectValue: unknown,
+  propertyName: string,
+): boolean => Object.prototype.hasOwnProperty.call(objectValue, propertyName);
+var StyleSchemaValuesHandlerValue: StyleSchemaRangeSpec;
+var shadowBlurRange: StyleSchemaRangeSpec;
+var shadowSpreadRange: StyleSchemaRangeSpec;
+function validateStyleColor(colorInput?: unknown): string | undefined {
+  let value = validateSimpleStyleString(colorInput);
   if (value === undefined) return;
-  let normalizedColor: Dynamic = value.toLowerCase();
+  let normalizedColor = value.toLowerCase();
   if (
     !(
       StyleSchemaValidationSubscribers.has(normalizedColor) ||
@@ -26,7 +36,7 @@ function validateStyleColor(colorInput?: Dynamic): Dynamic {
     )
   )
     return;
-  let cssApi: Dynamic = (globalThis as Dynamic).CSS;
+  let cssApi = (globalThis).CSS;
   if (
     !(
       cssApi !== undefined &&
@@ -36,29 +46,38 @@ function validateStyleColor(colorInput?: Dynamic): Dynamic {
   )
     return normalizedColor;
 }
-function validateFontFamily(fontInput?: Dynamic): Dynamic {
-  let value: Dynamic = validateStyleEnum(
+function validateFontFamily(
+  fontInput?: unknown,
+): StyleSchemaFontFamilyValue | string | undefined {
+  let value = validateStyleEnum(
     StyleSchemaNodeTypesSansSerifMonoValues,
     fontInput,
   );
   if (value !== undefined) return value;
   if (!isStyleObject(fontInput)) return;
-  let { family: fontFamily, webSafe: webSafeFamily }: Dynamic = fontInput,
-    fallbackFamily: Dynamic = validateStyleEnum(
+  let { family: fontFamily, webSafe: webSafeFamily }: {
+    family?: unknown;
+    webSafe?: unknown;
+  } = fontInput,
+    fallbackFamily = validateStyleEnum(
       StyleSchemaNodeTypesSansSerifMonoValues,
       fontInput.fallback,
     );
   if (!(!StyleSchemaColorAndFontTest(fontFamily) || fallbackFamily === undefined))
+    // 上方测试已确认 family 与 webSafe 是合法字符串。
     return webSafeFamily === undefined
       ? {
-          family: fontFamily,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+          family: fontFamily as string,
           fallback: fallbackFamily,
         }
       : StyleSchemaColorAndFontTest(webSafeFamily)
         ? {
-            family: fontFamily,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+            family: fontFamily as string,
             fallback: fallbackFamily,
-            webSafe: webSafeFamily,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+            webSafe: webSafeFamily as string,
           }
         : undefined;
 }
@@ -71,16 +90,9 @@ export {
   validateFontFamily,
   validateStyleColor,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 StyleSchemaValuesHandler）
 export function installEditorStyleSchemaColorAndFont(): () => void {
   return () => {
-    StyleSchemaColorAndFontTest = (familyValue?: Dynamic): Dynamic =>
-      typeof familyValue == "string" &&
-      StyleSchemaNodeTypesAZaZAZaZPattern.test(familyValue) &&
-      !StyleSchemaNodeTypesSubscribers.has(familyValue.toLowerCase());
-    StyleSchemaColorAndFontCall = (
-      objectValue?: Dynamic,
-      propertyName?: Dynamic,
-    ): Dynamic => Object.prototype.hasOwnProperty.call(objectValue, propertyName);
     StyleSchemaValuesHandlerValue = StyleSchemaValuesHandler(
       -64,
       64,

@@ -1,29 +1,31 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { TextInput } from "@minedesign/cds/components/text-input";
 import { reactKeyboardEditActions } from "../keyboard/edit-actions";
 
-const OutlineRenameLimit: Dynamic = 3e3;
+const OutlineRenameLimit: number = 3e3;
 function OutlineRenameInput({
   label: label,
   onDone: onDone,
-}: Dynamic): Dynamic {
+}: {
+  label: string;
+  onDone: (newName?: string | null, shouldRefocus?: boolean) => void;
+}): React.ReactElement {
   useUiLocale();
-  let [value, setValue]: Dynamic = (0,
+  let [value, setValue]: [string, Dispatch<SetStateAction<string>>] = (0,
     reactKeyboardEditActions.useState)(label),
-    hasFinishedRef: Dynamic = (0, reactKeyboardEditActions.useRef)(false),
-    callback: Dynamic = (
-      committedLabel?: Dynamic,
-      shouldRefocus: Dynamic = false,
-    ): Dynamic => {
+    hasFinishedRef: { current: boolean } = (0, reactKeyboardEditActions.useRef)(false),
+    callback = (
+      committedLabel?: string | null,
+      shouldRefocus: boolean = false,
+    ): void => {
       hasFinishedRef.current || ((hasFinishedRef.current = true), onDone(committedLabel, shouldRefocus));
     };
   (0, reactKeyboardEditActions.useEffect)(
-    (): Dynamic => (): Dynamic => callback(null),
+    (): (() => void) => (): void => callback(null),
     [],
   );
   return (
@@ -34,14 +36,14 @@ function OutlineRenameInput({
       aria-label={uiMessage("inspector.rename.artboardName")}
       autoFocus={true}
       value={value}
-      onChange={(event?: Dynamic): Dynamic => setValue(event.target.value)}
-      onClick={(event?: Dynamic): Dynamic => event.stopPropagation()}
-      onDoubleClick={(event?: Dynamic): Dynamic => event.stopPropagation()}
-      onPointerDown={(event?: Dynamic): Dynamic => event.stopPropagation()}
-      onContextMenu={(event?: Dynamic): Dynamic => event.stopPropagation()}
-      onFocus={(event?: Dynamic): Dynamic => event.currentTarget.select()}
-      onBlur={(): Dynamic => callback(value.trim() || null)}
-      onKeyDown={(event?: Dynamic): Dynamic => {
+      onChange={(event: React.ChangeEvent<HTMLInputElement>): void => setValue(event.target.value)}
+      onClick={(event: React.MouseEvent<HTMLInputElement>): void => event.stopPropagation()}
+      onDoubleClick={(event: React.MouseEvent<HTMLInputElement>): void => event.stopPropagation()}
+      onPointerDown={(event: React.PointerEvent<HTMLInputElement>): void => event.stopPropagation()}
+      onContextMenu={(event: React.MouseEvent<HTMLInputElement>): void => event.stopPropagation()}
+      onFocus={(event: React.FocusEvent<HTMLInputElement>): void => event.currentTarget.select()}
+      onBlur={(): void => callback(value.trim() || null)}
+      onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>): void => {
         event.key === "Enter"
           ? callback(value.trim() || null, true)
           : event.key === "Escape" && callback(null, true);
@@ -50,8 +52,8 @@ function OutlineRenameInput({
     />
   );
 }
-function consumeOutlineRefocus(refocusState?: Dynamic): Dynamic {
-  let value: Dynamic =
+function consumeOutlineRefocus(refocusState: { refocusAt: number }): boolean {
+  let value =
     refocusState.refocusAt !== 0 &&
     Date.now() - refocusState.refocusAt <= OutlineRenameLimit;
   refocusState.refocusAt = 0;

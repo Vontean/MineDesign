@@ -1,181 +1,1183 @@
 import { parseDeviceChrome } from "@minedesign/contracts/device-chrome";
-import { normalizeDesignNoteSpec, pruneDesignNoteBoards } from "./design-notes";
+import { type DesignNoteSpec, normalizeDesignNoteSpec, pruneDesignNoteBoards } from "./design-notes";
 import { getPreviewGenerationGate } from "../preview/generation-gate";
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { createDocumentStore } from "./document-store";
 import { requestHostCapability } from "./host-capabilities";
+import type { HostLoadedCapability } from "../contracts/host";
 import { isProjectMetadataFile } from "./project-paths";
+import type {
+  AnnotationCrop,
+  AnnotationCss,
+  Artboard,
+  ArtboardRadius,
+  ArrowHead,
+  CanvasAnnotation,
+  CanvasLaunch,
+  CanvasMetadata,
+  CanvasPage,
+  GuideAlignment,
+  LayoutGuide,
+} from "../contracts/canvas";
+import type { JsonValue } from "../contracts/storage";
+import type { Rectangle, Size } from "../contracts/geometry";
+
+/** 待校验的画板描述：来自 canvas.json 或画板 HTML 里嵌入的属性，file 已确认是字符串，其余字段逐个校验。 */
+type ArtboardSpecInput = { readonly file: string } & { readonly [K in Exclude<keyof Artboard, "file">]?: unknown };
+/** serializeCanvasMetadata 的输入：写出前逐项重新校验，所以只要求画板带 file，其余字段按原样交给各校验函数。 */
+interface CanvasMetadataInput {
+  artboards: readonly ArtboardSpecInput[];
+  annotations?: readonly unknown[];
+  pages?: unknown;
+  launch?: unknown;
+  cover?: unknown;
+  migrated?: unknown;
+  deviceChrome?: unknown;
+}
+/** 文件读写入口接受的内容：原始字符串 / Blob，或带显式媒体类型的对象。 */
+type FileContentValue = string | Blob;
+type FileEntryInput =
+  | FileContentValue
+  | { content: FileContentValue; contentType?: string }
+  | null;
+/** 规范化后的文件内容与推断出的媒体类型。 */
+interface NormalizedFileEntry {
+  content: FileContentValue;
+  contentType: string;
+}
+/** 作品文件表：路径到文件内容（运行时校验后再规范化）。 */
+type FileEntryMap = Readonly<Record<string, unknown>>;
+/** 标注文本的默认样式表项。 */
+interface AnnotationTextDefaults {
+  [key: string]: unknown;
+  size: number;
+  kind: "note" | "title1";
+  bold: boolean;
+  italic: boolean;
+  color: string;
+  fill: string;
+}
+/** 标注写回路径里的基础字段：读取时各类型都可能缺省。 */
+interface AnnotationRecordBase {
+  id: string;
+  x: number;
+  y: number;
+  kind?: string;
+  page?: string;
+  rotate?: number;
+  color?: string;
+  css?: Record<string, unknown>;
+  crop?: AnnotationCrop;
+  alt?: string;
+  video?: string;
+  headStart?: ArrowHead;
+  headEnd?: "open";
+  w?: number;
+  h?: number;
+  maxW?: number;
+  maxH?: number;
+  text?: string;
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  fill?: string;
+  spec?: DesignNoteSpec;
+}
+/** 形状、图片与钢笔标注的几何字段。 */
+interface AnnotationShapeRecord extends AnnotationRecordBase {
+  kind: "rect" | "oval" | "pen" | "image";
+  w: number;
+  h: number;
+  d?: string;
+  src?: string;
+  flipX?: boolean;
+  flipY?: boolean;
+  css?: Record<string, string | undefined>;
+}
+/** 线条与箭头标注的端点。 */
+interface AnnotationLineRecord extends AnnotationRecordBase {
+  kind: "line" | "arrow";
+  x2: number;
+  y2: number;
+  css?: Record<string, string | undefined>;
+}
+/** 文字标注；普通便签不写 kind，标题写 "title1"（见 #92）。 */
+interface AnnotationNoteRecord extends AnnotationRecordBase {
+  kind?: "note" | "title1" | "text";
+  w: number;
+  text: string;
+}
+export type AnnotationRecord =
+  | AnnotationShapeRecord
+  | AnnotationLineRecord
+  | AnnotationNoteRecord;
+/** 标注更新函数只需要能安全解构出被替换的字段；形状由调用方的 T 保留。 */
+interface AnnotationMutableRecord {
+  kind?: string;
+  color?: unknown;
+  crop?: unknown;
+  alt?: unknown;
+  video?: unknown;
+  headStart?: unknown;
+  headEnd?: unknown;
+  css?: unknown;
+}
+/** 任何带 kind 的标注式记录；宽松到可接受画布层与历史层各自的标注类型。 */
+interface AnnotationLike {
+  kind?: unknown;
+}
+/** 标注样式来源：解析后的标注或合成出来的样式状态。 */
+export interface AnnotationTextStyleSource {
+  kind?: string;
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  color?: string;
+  fill?: string;
+}
+/** 标注写回时只保留与默认样式不同的字段。 */
+interface AnnotationStyleOverrides {
+  kind?: "title1";
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  color?: string;
+  fill?: string;
+}
+/** 标注几何：形状带旋转，线条带端点。 */
+interface AnnotationGeometry {
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  x2?: number;
+  y2?: number;
+  rotate?: number;
+  [key: string]: number | undefined;
+}
+/** 计算可见包围盒只需要坐标、宽高与文本样式字段。 */
+interface AnnotationBoxSource {
+  kind?: string;
+  x?: unknown;
+  y?: unknown;
+  w?: number;
+  maxH?: number;
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  color?: string;
+  fill?: string;
+}
+/** 未补默认值的布局参考线；数值缺省由 resolveArtboardGuide 补齐。 */
+export type ArtboardGuideRecord =
+  | { kind: "grid"; size?: number; color?: string; hidden?: boolean }
+  | {
+      kind: "columns" | "rows";
+      count?: number | "auto";
+      align?: GuideAlignment;
+      size?: number;
+      gutter?: number;
+      margin?: number;
+      offset?: number;
+      color?: string;
+      hidden?: boolean;
+    };
+/** resolveArtboardGuide 补齐后的参考线。 */
+export interface ResolvedArtboardGuide {
+  kind: "grid" | "columns" | "rows";
+  size: number;
+  color: string;
+  count?: number | "auto";
+  align?: GuideAlignment;
+  gutter?: number;
+  margin?: number;
+  offset?: number;
+  auto?: boolean;
+}
+/** 画板可写出的外观字段。 */
+type ArtboardAppearance = Partial<
+  Pick<
+    Artboard,
+    | "expand"
+    | "print"
+    | "paper"
+    | "is_interactive"
+    | "frameless"
+    | "guides"
+    | "radius"
+    | "deviceChrome"
+  >
+>;
+/** 只依赖文件名/标题的画板视图。 */
+interface ArtboardDisplay {
+  file: string;
+  title?: string;
+}
+/** canvas.json 里未校验的字段；每个字段在读取处单独校验。 */
+interface RawCanvasMetadata {
+  artboards?: unknown;
+  annotations?: unknown;
+  pages?: unknown;
+  launch?: unknown;
+  cover?: unknown;
+  migrated?: unknown;
+  deviceChrome?: unknown;
+}
+/** 文档 seam：kv 适配器只依赖 content / updateContent。 */
+interface DesignDocumentContent {
+  files: Record<string, string>;
+}
+interface DesignDocumentSeam {
+  content(): DesignDocumentContent;
+  updateContent(
+    updater: (content: DesignDocumentContent) => DesignDocumentContent,
+    options?: unknown,
+  ): unknown;
+}
+/** 作品存储的 kv 客户端；测试替身可以不带 list。 */
+interface KvClient {
+  get(key: string): Promise<string | null | undefined>;
+  set(key: string, value: string, updateOptions?: unknown): Promise<unknown>;
+  list?(prefix: string): Promise<string[]>;
+  delete?(key: string): Promise<unknown>;
+}
+/** 初始化完成后 kv 客户端一定有 list/delete（生产适配器与测试替身都提供）。 */
+interface KvClientFull extends KvClient {
+  get(key: string): Promise<string>;
+  list(prefix: string): Promise<string[]>;
+  delete(key: string): Promise<boolean>;
+}
+/** 写入前版本钩子：与数据库适配器对接。 */
+interface WriteVersionState {
+  beforeWrite(
+    path: string,
+    content: string,
+    baseline: unknown,
+  ): "skip" | { content: string } | undefined;
+  afterWrite(path: string, content: string, versioned: boolean): unknown;
+  versionOf(path: string): unknown;
+}
+/** 项目文件系统：画板与素材的读写端口。 */
+interface ProjectWriteOptions {
+  encoding?: "base64" | "utf8";
+  baseline?: { occToken: bigint };
+  conflictPolicy?: "fail" | "merge";
+}
+interface ProjectFilesystem {
+  readdir(path: string): Promise<{ name: string; isFile: true }[]>;
+  readFile(path: string): Promise<string>;
+  readFileWithVersion(
+    path: string,
+  ): Promise<{ content: string; version: unknown; isBase64: boolean }>;
+  writeFile(
+    path: string | undefined,
+    content: string | undefined,
+    encoding?: "base64" | "utf8",
+  ): Promise<void>;
+  writeFileVersioned(
+    path: string | undefined,
+    content: string | undefined,
+    options: ProjectWriteOptions,
+  ): Promise<{ version?: unknown }>;
+}
+/** 房间成员。 */
+interface RoomPeer {
+  peer: string;
+  by: string | null;
+  isMe: boolean;
+  sameTab: boolean;
+  presence: Record<string, unknown>;
+  updatedAt: number;
+}
+/** 宿主的房间能力。 */
+interface RoomCapability {
+  presence?(presence: unknown): Promise<unknown>;
+  onPeers?(
+    onUpdate: (update: { peers?: unknown }) => void,
+    onReset: () => void,
+  ): unknown;
+}
+/** 运行时从 globalThis.designHost 读到的宿主（见 contracts/host.ts）。 */
+interface DesignHost {
+  use?(name: string): Promise<unknown>;
+  room?: RoomCapability;
+}
+/** 嵌入上下文与宿主注入的桥。 */
+interface EmbedContext {
+  storePrefix: string;
+  memoryScope: string;
+}
+interface EmbedBridge {
+  presence?: Record<string, unknown>;
+  storePrefix?: unknown;
+  memoryScope?: unknown;
+  setPresence?(presence: Record<string, unknown>): void;
+  setTitle?(title: string): void;
+  dispose?(): void;
+  settle?(): Promise<boolean>;
+}
+/** 嵌入宿主注入的文档控制器。 */
+interface EmbeddedDocument {
+  readOnly(): boolean;
+  loadState?(): string;
+  title(): string;
+  setTitle(title: string): void;
+  subscribeLoad?(callback: () => void): (() => void) | undefined;
+  dispose?(): void;
+  syncDetail?(): { pending: number; inflight: unknown } | undefined;
+  flushNow?(): void;
+  saveState(): { status: string };
+  subscribeSave(callback: () => void): () => void;
+}
+/** 文档存储端口：按路径读写记录与订阅。 */
+interface DocumentStoreRecord extends Record<string, unknown> {
+  path: string;
+}
+interface DocumentStorePort {
+  subscribe(
+    path: string,
+    onRecords: (
+      records: DocumentStoreRecord[],
+      snapshotOptions?: unknown,
+    ) => void,
+    onError?: unknown,
+  ): unknown;
+  set(path: string, record: unknown): unknown;
+  update(path: string, patch: unknown): unknown;
+  del(path: string): unknown;
+}
 import { PlatformSha256Encode, sha256 } from "./sha256";
 
-var PlatformFileContentLimit: Dynamic;
-var maxFilePathBytes: Dynamic;
-var PlatformFileContentResolvedValue: Dynamic;
-var PlatformFileContentFilesBytesConfig: Dynamic;
-var maxPublishBatchBytes: Dynamic;
-var PlatformFileContentCache: Dynamic;
-var PlatformFileContentSubscribers: Dynamic;
-var explicitContentTypes: Dynamic;
-var textContentTypes: Dynamic;
-var replacementCharacter: Dynamic;
-var PlatformFileContentUDBFFUDFFFPattern: Dynamic;
-var PlatformFileContentIncludes: Dynamic;
-var isHtmlPath: Dynamic;
-var frameRuntimeStartMarker: Dynamic;
-var frameRuntimeEndMarker: Dynamic;
-var getFileContent: Dynamic;
-var encodePathSegments: Dynamic;
-var canvasMetadataFile: Dynamic;
-var PlatformFileContentLabel: Dynamic;
-var PlatformFileContentGridSizeCountSizeConfig: Dynamic;
-var PlatformFileContentConstant: Dynamic;
-var PlatformFileContentPattern: Dynamic;
-var PlatformFileContentExpandPrintPaperValues: Dynamic;
-var defaultDesignPageLimit: Dynamic;
-var PlatformFileContentLimitAlias: Dynamic;
-var PlatformFileContentBackgroundBackgroundColorOpacityValues: Dynamic;
-var safeAnnotationCssSyntax: Dynamic;
-var PlatformFileContentAZPattern: Dynamic;
-var PlatformFileContentRgbaHslaPattern: Dynamic;
-var PlatformFileContentBorderStyleObjectFitOpacityConfig: Dynamic;
-var PlatformFileContentTrim: Dynamic;
-var annotationArrowHeads: Dynamic;
-var normalizeAnnotationCss: Dynamic;
-var isShapeAnnotation: Dynamic;
-var annotationRotation: Dynamic;
-var PlatformFileContentSMLConfig: Dynamic;
-var defaultNoteFontSize: Dynamic;
-var minAnnotationFontSize: Dynamic;
-var maxAnnotationFontSize: Dynamic;
-var PlatformFileContentGrayRedOrangeValues: Dynamic;
-var PlatformFileContentGrayRedOrangeValuesAlias: Dynamic;
-var PlatformFileContentNoteTitle1Config: Dynamic;
-var annotationTextStyle: Dynamic;
-var PlatformFileContentHas: Dynamic;
-var PlatformFileContentMax: Dynamic;
-var PlatformFileContentKind: Dynamic;
-var PlatformFileContentMaxW: Dynamic;
-var PlatformFileContentHandler: Dynamic;
-var annotationStyleOverrides: Dynamic;
-var validCoverArtboard: Dynamic;
-var artboardNameWithoutExtension: Dynamic;
-var defaultArtboardWidth: Dynamic;
-var defaultArtboardHeight: Dynamic;
-var newArtboardGap: Dynamic;
-var defaultTextAnnotationWidth: Dynamic;
-var minTextAnnotationWidth: Dynamic;
-var maxTextAnnotationWidth: Dynamic;
-var defaultTextAnnotationMaxWidth: Dynamic;
-var minAnnotationDimensionLimit: Dynamic;
-var maxAnnotationDimensionLimit: Dynamic;
-var maxFittedAnnotationFontSize: Dynamic;
-var PlatformFileContentMin: Dynamic;
-var PlatformFileContentLh: Dynamic;
-var defaultAnnotationMaxHeight: Dynamic;
-var PlatformFileContentMatch: Dynamic;
-var PlatformFileContentL: Dynamic;
-var PlatformFileContentTest: Dynamic;
-var maxAnnotationTextChars: Dynamic;
-var maxAnnotations: Dynamic;
-var minArtboardDimension: Dynamic;
-var minEmbeddedArtboardDimension: Dynamic;
-var minFramelessArtboardDimension: Dynamic;
-var maxCanvasItemDimension: Dynamic;
-var maxArtboardRadius: Dynamic;
-var maxCanvasCoordinate: Dynamic;
-var PlatformFileContentRectOvalLineConfig: Dynamic;
-var minShapeDimension: Dynamic;
-var minImageDimension: Dynamic;
-var parseAnnotationImageUrl: Dynamic;
-var parseAnnotationVideoUrl: Dynamic;
-var maxPenPathChars: Dynamic;
-var sanitizePenPath: Dynamic;
-var clampNumber: Dynamic;
-var maxCanvasLabelChars: Dynamic;
-var PlatformFileContentSlice: Dynamic;
-var normalizeAnnotationText: Dynamic;
-var parseCanvasItemId: Dynamic;
-var normalizeAnnotationFontSize: Dynamic;
-var normalizeAnnotationColorName: Dynamic;
-var normalizeAnnotationFillName: Dynamic;
-var normalizeAnnotationKind: Dynamic;
-var normalizeDesignLaunch: Dynamic;
-var PlatformFileContentScriptDataPropsPattern: Dynamic;
-var artboardDisplayName: Dynamic;
-var annotationKindCategory: Dynamic;
-var DesignValue: Dynamic;
-var MetaValue: Dynamic;
-var designMetadataPath: Dynamic;
-var SourceValue: Dynamic;
-var designSourceDocumentPath: Dynamic;
-var BoardsValue: Dynamic;
-var FilesValue: Dynamic;
-var NotesValue: Dynamic;
-var maxSyncedArtboardBytes: Dynamic;
-var maxSyncedFileBytes: Dynamic;
-var maxCollectionBytes: Dynamic;
-var maxInlineArtboardBytes: Dynamic;
-var PlatformFileContentWebpAvifPattern: Dynamic;
-var PlatformFileContentNodeModulesPattern: Dynamic;
-var PlatformFileContentJsonPattern: Dynamic;
-var maxProjectPathChars: Dynamic;
-var PlatformFileContentAZaZAZaZPattern: Dynamic;
-var reservedProjectSegmentPattern: Dynamic;
-var ProjectValue: Dynamic;
-var declarationPathPattern: Dynamic;
-var maxDeclarationFileBytes: Dynamic;
-var PlatformFileContentAZaZPattern: Dynamic;
-var PlatformFileContentTextEncoder: Dynamic;
-var PlatformFileContentXYWValues: Dynamic;
-var ClaudeDesignValue: Dynamic;
-var maxSourceUrlChars: Dynamic;
-var sourceProjectIdPattern: Dynamic;
-var DesignPValue: Dynamic;
-var zonedDateTimePattern: Dynamic;
-var PlatformFileContentFilesValue: Dynamic;
-var defaultDocumentFileBytes: Dynamic;
-var maxEmbeddedFilePathChars: Dynamic;
-var designContentEncoder: Dynamic;
-var documentKvEncoder: Dynamic;
-var FileValue: Dynamic;
-var PlatformFileContentOverPerFilePattern: Dynamic;
-var projectFileKey: Dynamic;
-var PlatformFileContentAlias: Dynamic;
-var AppifactValue: Dynamic;
-var PlatformFileContentBeforeWriteVersionOfState: Dynamic;
-var PlatformFileContentController: Dynamic;
-var assetUrlByFilePath: Dynamic;
-var imageFilePathPattern: Dynamic;
-var projectFilesystem: Dynamic;
-var roomCapabilityHost: Dynamic;
-var requestRoomCapabilityValue: Dynamic;
-var PlatformFileContentFreezeValue: Dynamic;
-var PlatformFileContentFreezeValueAlias: Dynamic;
-var roomPeerListeners: Dynamic;
-var roomPeerSubscriptionStarted: Dynamic;
-var PlatformFileContentCurrentState: Dynamic;
-var roomPeersStore: Dynamic;
-var embedStorePrefixPattern: Dynamic;
-var embedMemoryScopePattern: Dynamic;
-var cachedEmbedContext: Dynamic;
-var pendingEmbeddedWrites: Dynamic;
-var embeddedWritesTracked: Dynamic;
-var embeddedEditorFrozen: Dynamic;
-var embeddedFreezeRequested: Dynamic;
-var embeddedWriteFailed: Dynamic;
-var embeddedEditorSettler: Dynamic;
-var embeddedPresenceListener: Dynamic;
-var embeddedEditorSilencer: Dynamic;
-var PlatformFileContentDelayMs: Dynamic;
-var embeddedSettleTimeoutMs: Dynamic;
-var embeddedFlushBufferMs: Dynamic;
-function isNarrowedFileContext(listing?: Dynamic, publication?: Dynamic): Dynamic {
+const PlatformFileContentLimit = 256;
+const maxFilePathBytes = 512;
+const PlatformFileContentResolvedValue = 16 * 1024 * 1024;
+const PlatformFileContentFilesBytesConfig = {
+  files: 512,
+  bytes: 256 * 1024 * 1024,
+};
+const maxPublishBatchBytes = 15 * 1024 * 1024;
+const PlatformFileContentCache = new Map([
+  ["html", "text/html"],
+  ["htm", "text/html"],
+  ["css", "text/css"],
+  ["js", "text/javascript"],
+  ["mjs", "text/javascript"],
+  ["json", "application/json"],
+  ["webmanifest", "application/manifest+json"],
+  ["txt", "text/plain"],
+  ["md", "text/markdown"],
+  ["xml", "application/xml"],
+  ["svg", "image/svg+xml"],
+  ["png", "image/png"],
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["gif", "image/gif"],
+  ["webp", "image/webp"],
+  ["avif", "image/avif"],
+  ["ico", "image/x-icon"],
+  ["woff", "font/woff"],
+  ["woff2", "font/woff2"],
+  ["ttf", "font/ttf"],
+  ["otf", "font/otf"],
+  ["mp3", "audio/mpeg"],
+  ["wav", "audio/wav"],
+  ["mp4", "video/mp4"],
+  ["webm", "video/webm"],
+  ["pdf", "application/pdf"],
+  ["wasm", "application/wasm"],
+]);
+const PlatformFileContentSubscribers = new Set([
+  "text/html",
+  "text/css",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "text/javascript",
+  "application/javascript",
+  "application/json",
+  "application/manifest+json",
+  "application/xml",
+  "text/xml",
+  "application/wasm",
+  "image/svg+xml",
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "image/x-icon",
+  "image/vnd.microsoft.icon",
+  "font/woff",
+  "font/woff2",
+  "font/ttf",
+  "font/otf",
+  "application/font-woff",
+  "application/font-woff2",
+  "audio/mpeg",
+  "audio/ogg",
+  "audio/wav",
+  "audio/webm",
+  "video/mp4",
+  "video/webm",
+  "video/ogg",
+  "application/pdf",
+  "application/zip+dotlottie",
+]);
+const explicitContentTypes = new Set([
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/zip",
+  "application/x-figma",
+]);
+const textContentTypes = new Set([
+  "text/html",
+  "text/ldx",
+  "text/css",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "text/javascript",
+  "application/javascript",
+  "application/json",
+  "application/manifest+json",
+  "application/xml",
+  "text/xml",
+  "image/svg+xml",
+]);
+const replacementCharacter = "\uFFFD";
+const PlatformFileContentUDBFFUDFFFPattern = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const PlatformFileContentIncludes = (text: string): boolean =>
+  text.includes(replacementCharacter) ||
+  PlatformFileContentUDBFFUDFFFPattern.test(text);
+const isHtmlPath = (filePath: string | undefined): boolean => /\.html?$/i.test(filePath!);
+const frameRuntimeStartMarker = "<\!-- frame-runtime -->";
+const frameRuntimeEndMarker = "<\!-- /frame-runtime -->";
+const getFileContent = (
+  fileEntry: unknown,
+): FileContentValue =>
+  typeof fileEntry == "object" &&
+  !(typeof Blob !== "undefined" && fileEntry instanceof Blob)
+    ? // 上面的 instanceof 已排除 Blob，剩下的是 { content }。
+      (fileEntry as { content: FileContentValue }).content
+    : // 非对象内容就是文件内容本身。
+      (fileEntry as FileContentValue);
+const encodePathSegments = (filePath: string | undefined): string =>
+  // design-files-port 的可选路径在调用点已由上层保证。
+  filePath!.split("/").map(encodeURIComponent).join("/");
+const canvasMetadataFile = "canvas.json";
+const PlatformFileContentLabel = "rgba(255, 0, 0, 0.1)";
+const PlatformFileContentGridSizeCountSizeConfig = {
+  gridSize: {
+    min: 1,
+    max: 2e3,
+  },
+  count: {
+    min: 1,
+    max: 64,
+  },
+  size: {
+    min: 1,
+    max: 4e3,
+  },
+  gutter: {
+    min: 0,
+    max: 4e3,
+  },
+  margin: {
+    min: 0,
+    max: 4e3,
+  },
+  offset: {
+    min: 0,
+    max: 8e3,
+  },
+};
+const PlatformFileContentConstant = 1e3;
+const PlatformFileContentPattern = /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\([0-9.,%\s/]{1,40}\))$/i;
+const PlatformFileContentExpandPrintPaperValues: readonly (keyof Artboard)[] = [
+  "expand",
+  "print",
+  "paper",
+  "is_interactive",
+  "frameless",
+  "guides",
+  "radius",
+  "deviceChrome",
+];
+const defaultDesignPageLimit = 40;
+const PlatformFileContentLimitAlias = defaultDesignPageLimit;
+const PlatformFileContentBackgroundBackgroundColorOpacityValues = [
+  "background",
+  "background-color",
+  "opacity",
+  "border-radius",
+  "border-top-left-radius",
+  "border-top-right-radius",
+  "border-bottom-right-radius",
+  "border-bottom-left-radius",
+  "border-style",
+  "border-color",
+  "border-width",
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-left-width",
+  "box-shadow",
+  "filter",
+  "backdrop-filter",
+  "object-fit",
+  "object-position",
+  "stroke",
+  "stroke-width",
+];
+const safeAnnotationCssSyntax = /^[a-z0-9#%(),.\/ +-]{1,1200}$/i;
+const PlatformFileContentAZPattern = /([a-z-]+)\(/gi;
+const PlatformFileContentRgbaHslaPattern = /^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark|(repeating-)?(linear|radial|conic)-gradient|blur|brightness|contrast|drop-shadow|grayscale|hue-rotate|invert|opacity|saturate|sepia)$/i;
+const PlatformFileContentBorderStyleObjectFitOpacityConfig: Record<string, RegExp> = {
+  "border-style": /^(none|solid|dashed|dotted|double)$/,
+  "object-fit": /^(fill|contain|cover|none|scale-down)$/,
+  opacity: /^(\d{1,3}(\.\d{1,6})?|\.\d{1,6}|\d{1,3}(\.\d{1,3})?%)$/,
+  "stroke-width": /^\d{1,3}(\.\d{1,2})?(px)?$/,
+};
+const PlatformFileContentTrim = (property: string, candidate?: unknown): string | null => {
+  if (typeof candidate != "string") return null;
+  let value = candidate.trim();
+  if (!safeAnnotationCssSyntax.test(value)) return null;
+  let propertyPattern: RegExp =
+    PlatformFileContentBorderStyleObjectFitOpacityConfig[property];
+  if (propertyPattern !== undefined)
+    return propertyPattern.test(value)
+      ? property === "opacity" && !value.endsWith("%") && parseFloat(value) > 1
+        ? "1"
+        : value
+      : null;
+  if (
+    (value.match(/\(/g) ?? []).length !==
+    [...value.matchAll(PlatformFileContentAZPattern)].length
+  )
+    return null;
+  for (let colorMatch of value.matchAll(
+    PlatformFileContentAZPattern,
+  ))
+    if (!PlatformFileContentRgbaHslaPattern.test(colorMatch[1])) return null;
+  return property === "stroke" && /gradient|^none$/i.test(value)
+    ? null
+    : value;
+};
+const annotationArrowHeads = (source: {
+  kind?: string;
+  headStart?: unknown;
+  headEnd?: unknown;
+}): { start: ArrowHead; end: ArrowHead; [key: number]: ArrowHead | undefined } => ({
+  // 标注数据里 headStart/headEnd 只在箭头端点位置出现，运行时就是 ArrowHead。
+  start: (source.headStart ?? "none") as ArrowHead,
+  end: source.kind === "arrow" ? ((source.headEnd ?? "filled") as ArrowHead) : "none",
+});
+const normalizeAnnotationCss: (rawCss?: unknown) => AnnotationCss | undefined = (rawCss?: unknown): AnnotationCss | undefined => {
+  if (rawCss === null || typeof rawCss != "object" || Array.isArray(rawCss))
+    return;
+  // 上面的对象判断之后按原始字段逐个清洗。
+  let value = rawCss as Record<string, unknown>,
+    state: Record<string, string> = {};
+  for (let property of PlatformFileContentBackgroundBackgroundColorOpacityValues) {
+    let cssValue: string | null = PlatformFileContentTrim(property, value[property]);
+    cssValue !== null && (state[property] = cssValue);
+  }
+  return Object.keys(state).length > 0 ? state : undefined;
+};
+const isShapeAnnotation = (
+  source: AnnotationLike,
+): source is AnnotationShapeRecord | AnnotationLineRecord =>
+  source.kind === "rect" ||
+  source.kind === "oval" ||
+  source.kind === "line" ||
+  source.kind === "arrow" ||
+  source.kind === "pen" ||
+  source.kind === "image";
+const annotationRotation = (source: AnnotationLike & { rotate?: unknown }): number =>
+  source.kind === "line" || source.kind === "arrow"
+    ? 0
+    : // 数据模型里的 rotate 是数字或 undefined；注释对象的类型放宽成了 unknown。
+      ((source.rotate ?? 0) as number);
+const PlatformFileContentSMLConfig: Record<string, number> = {
+  s: 14,
+  m: 24,
+  l: 40,
+  xl: 72,
+  xxl: 120,
+};
+const defaultNoteFontSize = 14;
+const minAnnotationFontSize: number = 8;
+const maxAnnotationFontSize: number = 400;
+const PlatformFileContentGrayRedOrangeValues = [
+  "gray",
+  "red",
+  "orange",
+  "green",
+  "teal",
+  "blue",
+  "purple",
+  "pink",
+];
+const PlatformFileContentGrayRedOrangeValuesAlias = PlatformFileContentGrayRedOrangeValues;
+var PlatformFileContentNoteTitle1Config: Record<string, AnnotationTextDefaults>;
+const annotationTextStyle = (source: AnnotationTextStyleSource): AnnotationTextDefaults => {
+  let value: AnnotationTextDefaults =
+    PlatformFileContentNoteTitle1Config[source.kind ?? "note"];
+  return {
+    size: source.size ?? value.size,
+    kind: value.kind,
+    bold: source.bold ?? value.bold,
+    italic: source.italic ?? value.italic,
+    color: source.color ?? "default",
+    fill: value.kind === "note" ? (source.fill ?? "default") : "default",
+  };
+};
+const PlatformFileContentHas = (
+  beforeAnnotations: readonly AnnotationRecord[],
+  afterAnnotations: readonly AnnotationRecord[],
+  selectedIds: ReadonlySet<string>,
+): [AnnotationRecord, AnnotationRecord] | null => {
+  for (let value of afterAnnotations) {
+    let previousAnnotation: AnnotationRecord | undefined = selectedIds.has(value.id)
+      ? beforeAnnotations.find((annotation): boolean => annotation.id === value.id)
+      : undefined;
+    if (
+      previousAnnotation &&
+      !isShapeAnnotation(previousAnnotation) &&
+      !isShapeAnnotation(value) &&
+      previousAnnotation.kind === value.kind &&
+      (previousAnnotation.maxW !== value.maxW || previousAnnotation.maxH !== value.maxH)
+    )
+      return [previousAnnotation, value];
+  }
+  return null;
+};
+const PlatformFileContentMax = (
+  isTitle: boolean,
+  maxHeight: number | undefined,
+  width: number,
+  fontSize: number,
+): number =>
+  isTitle
+    ? maxHeight === undefined
+      ? 1 / 0
+      : Math.max(
+          maxHeight,
+          Math.ceil(
+            (PlatformFileContentLh(1, fontSize) *
+              Math.min(maxFittedAnnotationFontSize, fontSize)) /
+              fontSize,
+          ),
+        )
+    : Math.max(
+        maxHeight ?? defaultAnnotationMaxHeight(width, fontSize),
+        PlatformFileContentLh(1, fontSize),
+      );
+const PlatformFileContentKind = (source: AnnotationTextStyleSource & { w?: number; maxH?: number }): number =>
+  PlatformFileContentMax(
+    source.kind === "title1",
+    source.maxH,
+    source.w!,
+    annotationTextStyle(source).size,
+  );
+const PlatformFileContentMaxW = (annotation: AnnotationRecord): number =>
+  annotation.maxW ?? defaultTextAnnotationMaxWidth;
+const PlatformFileContentHandler = (
+  kind: string,
+  requestedMaxWidth?: unknown,
+  requestedMaxHeight?: unknown,
+): { maxW?: number; maxH?: number } => {
+  let callback: (candidate?: unknown) => number | undefined = (candidate?: unknown): number | undefined =>
+      typeof candidate == "number" && Number.isFinite(candidate)
+        ? Math.round(
+            clampNumber(
+              candidate,
+              minAnnotationDimensionLimit,
+              maxAnnotationDimensionLimit,
+            ),
+          )
+        : undefined,
+    [maxWidth, maxHeight]: [number | undefined, number | undefined] = [
+      kind === "title1" ? callback(requestedMaxWidth) : undefined,
+      callback(requestedMaxHeight),
+    ];
+  return {
+    ...(maxWidth !== undefined
+      ? {
+          maxW: maxWidth,
+        }
+      : {}),
+    ...(maxHeight !== undefined
+      ? {
+          maxH: maxHeight,
+        }
+      : {}),
+  };
+};
+const annotationStyleOverrides = (source: AnnotationTextDefaults): AnnotationStyleOverrides => {
+  let value: AnnotationTextDefaults = PlatformFileContentNoteTitle1Config[source.kind];
+  return {
+    ...(source.kind === "title1"
+      ? {
+          kind: "title1",
+        }
+      : {}),
+    ...(source.size !== value.size
+      ? {
+          size: source.size,
+        }
+      : {}),
+    ...(source.bold !== value.bold
+      ? {
+          bold: source.bold,
+        }
+      : {}),
+    ...(source.italic !== value.italic
+      ? {
+          italic: source.italic,
+        }
+      : {}),
+    ...(source.color !== "default"
+      ? {
+          color: source.color,
+        }
+      : {}),
+    ...(source.kind === "note" && source.fill !== "default"
+      ? {
+          fill: source.fill,
+        }
+      : {}),
+  };
+};
+const validCoverArtboard = (coverPath: unknown, artboards: readonly { file: string }[]): string | undefined =>
+  typeof coverPath == "string" &&
+  artboards.some((artboard): boolean => artboard.file === coverPath)
+    ? coverPath
+    : undefined;
+const artboardNameWithoutExtension = (filePath: string): string =>
+  (filePath.split("/").pop() ?? filePath).replace(/\.dc\.html$/, "");
+const defaultArtboardWidth = 800;
+const defaultArtboardHeight = 600;
+const newArtboardGap = 80;
+const defaultTextAnnotationWidth = 240;
+const minTextAnnotationWidth = 120;
+const maxTextAnnotationWidth = 2e3;
+const defaultTextAnnotationMaxWidth = 2e3;
+const minAnnotationDimensionLimit = 24;
+const maxAnnotationDimensionLimit = 8e3;
+const maxFittedAnnotationFontSize = 24;
+const PlatformFileContentMin = (fontSize: number): { lh: number; px: number; py: number; ls: string | undefined } => ({
+  lh: Math.min(1.45, Math.max(1.1, 1.45 - (fontSize - 14) * 0.006)),
+  px: Math.round(12 + (fontSize - 14) * 0.2),
+  py: Math.round(10 + (fontSize - 14) * 0.11),
+  ls: fontSize >= 64 ? "-0.02em" : fontSize >= 36 ? "-0.01em" : undefined,
+});
+const PlatformFileContentLh = (lineCount: number, fontSize: number): number => {
+  let value: { lh: number; py: number } = PlatformFileContentMin(fontSize);
+  return Math.round(lineCount * fontSize * value.lh) + 2 * value.py;
+};
+const defaultAnnotationMaxHeight = (width: number, fontSize: number): number =>
+  Math.max(Math.round((width * 4) / 3), PlatformFileContentLh(6, fontSize));
+const PlatformFileContentMatch = (
+  text: string,
+  fontSize: number,
+): number => {
+  let wideCharacterCount: number = (
+      text.match(
+        /[\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/g,
+      ) ?? []
+    ).length,
+    uppercaseCount: number = (text.match(/[A-Z]/g) ?? []).length;
+  return Math.ceil(
+    (wideCharacterCount +
+      uppercaseCount * 0.75 +
+      ([...text].length - wideCharacterCount - uppercaseCount) * 0.55) *
+      fontSize,
+  );
+};
+const PlatformFileContentL = (text: string, fontSize: number): number =>
+  fontSize < PlatformFileContentSMLConfig.l
+    ? defaultTextAnnotationWidth
+    : Math.min(
+        maxTextAnnotationWidth,
+        Math.max(
+          defaultTextAnnotationWidth,
+          text
+            .split(
+              `
+`,
+            )
+            .reduce(
+              (maxWidth: number, line: string): number =>
+                Math.max(
+                  maxWidth,
+                  PlatformFileContentMatch(line, fontSize),
+                ),
+              0,
+            ) + fontSize,
+        ),
+      );
+const PlatformFileContentTest = (kind?: string): boolean =>
+  typeof kind == "string" &&
+  /^((title|heading|header)\d*|h[1-6])$/i.test(kind);
+const maxAnnotationTextChars = 5e3;
+const maxAnnotations = 200;
+const minArtboardDimension = 40;
+const minEmbeddedArtboardDimension = 120;
+const minFramelessArtboardDimension = 8;
+const maxCanvasItemDimension = 8e3;
+const maxArtboardRadius = maxCanvasItemDimension / 2;
+const maxCanvasCoordinate: number = 1e6;
+const PlatformFileContentRectOvalLineConfig: Record<string, [number, number]> = {
+  rect: [120, 120],
+  oval: [96, 96],
+  line: [160, 0],
+  arrow: [160, 0],
+  pen: [2, 2],
+  image: [320, 240],
+};
+const minShapeDimension = 2;
+const minImageDimension = 16;
+const parseAnnotationImageUrl = (candidate?: unknown): string | null =>
+  typeof candidate == "string" &&
+  (/^\/?_blob\/[0-9a-f]{32}$/.test(candidate) ||
+    /^\.\/[^\/\\:%?#"'\u0000-\u001f]{1,200}\.(png|jpe?g|gif|webp|svg|avif)$/i.test(
+      candidate,
+    ) ||
+    /^blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36}$/.test(candidate))
+    ? candidate
+    : null;
+const parseAnnotationVideoUrl = (candidate?: unknown): string | null =>
+  typeof candidate == "string" &&
+  (/^\/?_blob\/[0-9a-f]{32}$/.test(candidate) ||
+    /^blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36}$/.test(candidate))
+    ? candidate
+    : null;
+const maxPenPathChars = 24e3;
+const sanitizePenPath = (items?: unknown): string | null => {
+  if (typeof items != "string" || items.length > maxPenPathChars)
+    return null;
+  let value: string = items.trim();
+  return /^M ?\d+(\.\d+)?[ ,]\d+(\.\d+)?( ?([ML] ?\d+(\.\d+)?[ ,]\d+(\.\d+)?|C ?\d+(\.\d+)?([ ,]\d+(\.\d+)?){5}))+$/.test(
+    value,
+  ) &&
+    (value.match(/\d+(\.\d+)?/g) ?? []).every(
+      (coordinate: string): boolean =>
+        Number(coordinate) <= maxCanvasItemDimension,
+    )
+    ? value
+    : null;
+};
+const clampNumber: (value: number, min: number, max: number) => number = (
+  valueToClamp: number,
+  min: number,
+  max: number,
+): number => Math.min(max, Math.max(min, valueToClamp));
+const maxCanvasLabelChars = 120;
+/** 截取标签文本；非字符串与清洗后为空都返回 undefined。 */
+interface PlatformFileContentSliceFn {
+  (candidate?: unknown): string;
+}
+// 画布落图路径把图片 alt 声明为 string；它传入的标签非空，但空输入仍返回 undefined（既有行为，记录为缺陷）。
+const PlatformFileContentSlice = ((candidate?: unknown) => {
+  if (typeof candidate != "string") return;
+  let value: string = candidate
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .trim()
+    .slice(0, maxCanvasLabelChars);
+  return value.length > 0 ? value : undefined;
+}) as PlatformFileContentSliceFn;
+const normalizeAnnotationText = (candidate?: unknown): string =>
+  typeof candidate != "string"
+    ? ""
+    : candidate
+        .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
+        .slice(0, maxAnnotationTextChars);
+const parseCanvasItemId: (candidate?: unknown) => string | null = (candidate?: unknown): string | null =>
+  typeof candidate == "string" && /^[A-Za-z0-9_-]{1,40}$/.test(candidate)
+    ? candidate
+    : null;
+const normalizeAnnotationFontSize: (requestedSize: unknown, fallbackSize: number) => number = (
+  requestedSize: unknown,
+  fallbackSize: number,
+): number =>
+  typeof requestedSize == "string" &&
+  Object.hasOwn(PlatformFileContentSMLConfig, requestedSize)
+    ? PlatformFileContentSMLConfig[requestedSize]
+    : typeof requestedSize != "number" || !Number.isFinite(requestedSize)
+      ? fallbackSize
+      : Math.round(
+          clampNumber(
+            requestedSize,
+            minAnnotationFontSize,
+            maxAnnotationFontSize,
+          ),
+        );
+const normalizeAnnotationColorName: (color?: unknown) => string = (color?: unknown): string =>
+  typeof color == "string" &&
+  PlatformFileContentGrayRedOrangeValues.includes(color)
+    ? color
+    : "default";
+const normalizeAnnotationFillName = (candidate?: unknown): string =>
+  typeof candidate == "string" &&
+  PlatformFileContentGrayRedOrangeValuesAlias.includes(candidate)
+    ? candidate
+    : "default";
+const normalizeAnnotationKind = (kind?: unknown): "rect" | "oval" | "line" | "arrow" | "pen" | "image" | null =>
+  kind === "rect" ||
+  kind === "oval" ||
+  kind === "line" ||
+  kind === "arrow" ||
+  kind === "pen" ||
+  kind === "image"
+    ? kind
+    : null;
+const normalizeDesignLaunch = (
+  rawLaunch: unknown,
+  artboards: readonly { file: string }[],
+  items?: readonly { id: string }[],
+): CanvasLaunch | undefined => {
+  if (rawLaunch === null || typeof rawLaunch != "object") return;
+  let view = (rawLaunch as { view?: unknown }).view;
+  if (view === "canvas") {
+    let page = (rawLaunch as { page?: unknown }).page;
+    return typeof page == "string" &&
+      items !== undefined &&
+      items.length > 1 &&
+      items.some((entry): boolean => entry.id === page)
+      ? {
+          view: "canvas",
+          page: page,
+        }
+      : {
+          view: "canvas",
+        };
+  }
+  if (view === "focused") {
+    let file = (rawLaunch as { file?: unknown }).file;
+    if (
+      typeof file == "string" &&
+      artboards.some((artboard): boolean => artboard.file === file)
+    )
+      return {
+        view: "focused",
+        file: file,
+      };
+  }
+};
+const PlatformFileContentScriptDataPropsPattern = /<script\b(?:\s+(?!data-props\b)[^\s"'=<>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>]+))?)*\s+data-props\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+const artboardDisplayName = (artboard: ArtboardDisplay): string =>
+  artboard.title ?? artboard.file.replace(/\.dc\.html$/, "");
+const annotationKindCategory = (source: AnnotationRecord): "note" | "image" | "shape" =>
+  source.kind === undefined || source.kind === "title1"
+    ? "note"
+    : source.kind === "image"
+      ? "image"
+      : "shape";
+const DesignValue = "design";
+const MetaValue = "meta";
+const designMetadataPath = DesignValue + "/" + MetaValue;
+const SourceValue = "source";
+const designSourceDocumentPath = DesignValue + "/" + SourceValue;
+const BoardsValue = "boards";
+const FilesValue = "files";
+const NotesValue = "notes";
+const maxSyncedArtboardBytes = 240 * 1024;
+const maxSyncedFileBytes = 180 * 1024;
+const maxCollectionBytes = 2 * 1024 * 1024;
+const maxInlineArtboardBytes = maxSyncedArtboardBytes - 2048;
+/** 媒体路径判断；宿主传进来的路径可能是 undefined。 */
+interface PathPattern {
+  test(value?: string): boolean;
+}
+const PlatformFileContentWebpAvifPattern: PathPattern = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
+const PlatformFileContentNodeModulesPattern = /(^|\/)(node_modules\/.*|(package(-lock)?|npm-shrinkwrap|composer|bower|cypress|jasmine|cdk|railway|claudia|cloudbuild|renovate|biome|app|nodemon|turbo|vercel|now|firebase|nx|project|workspace|angular|lerna|rush)\.json|wrangler\.jsonc?|(ts|js)config(\.[^/]*)?\.json|deno\.jsonc?|[^/]*\.(config|conf|workspace|mix)(\.[^/]*)?\.([cm]?[jt]sx?|json)|(gulp|grunt|jake|danger|plop|broc)file(\.[^/]*)?\.[cm]?[jt]sx?|(gatsby-(config|node|ssr|browser)|ember-cli-build|(brunch|truffle|bs|workbox|sw-precache|medusa|migrate-mongo)-config|truffle|knexfile|testem|cucumber|wallaby|serverless|ormconfig|electron-builder|nightwatch|newrelic|lighthouserc|codegen|setup(Tests|Proxy))(\.[^/]*)?\.([cm]?[jt]sx?|json)|((test|tests|spec|cypress|__tests__|__mocks__)\/.*|([^/]*[._-])?(test|spec)+|(test|spec)[._-][^/]*|[^/]*\.(cy|stories))\.[cm]?[jt]sx?)$/i;
+const PlatformFileContentJsonPattern = /\.(css|m?js|jsx|tsx|json)$/i;
+const maxProjectPathChars = 300;
+const PlatformFileContentAZaZAZaZPattern = /^[A-Za-z0-9_](?:[A-Za-z0-9 ._-]*[A-Za-z0-9_-])?$/;
+const reservedProjectSegmentPattern = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
+const ProjectValue = "project/";
+const declarationPathPattern = /\.d\.ts$/i;
+const maxDeclarationFileBytes = 2 * 1024 * 1024;
+const PlatformFileContentAZaZPattern = /[A-Za-z0-9_.-]/;
+var PlatformFileContentTextEncoder: TextEncoder;
+const PlatformFileContentXYWValues: readonly (keyof Artboard)[] = [
+  "x",
+  "y",
+  "w",
+  "h",
+  "title",
+  "expand",
+  "print",
+  "paper",
+  "page",
+  "is_interactive",
+  "frameless",
+  "guides",
+  "radius",
+  "deviceChrome",
+];
+const ClaudeDesignValue = "claude-design";
+const maxSourceUrlChars = 2048;
+const sourceProjectIdPattern = /^[A-Za-z0-9_-]{1,64}$/;
+const DesignPValue = "/design/p/";
+const zonedDateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+var PlatformFileContentFilesValue: number;
+const defaultDocumentFileBytes = 2 * 1024 * 1024;
+const maxEmbeddedFilePathChars = 300;
+var designContentEncoder: TextEncoder;
+var documentKvEncoder: TextEncoder;
+const FileValue = "file/";
+const PlatformFileContentOverPerFilePattern = /over the (\d+(?:\.\d+)?) MiB per-file cap — (.*)$/;
+const projectFileKey = (path: string): string => `file/${path}`;
+var PlatformFileContentAlias: KvClient | null;
+const AppifactValue = "appifact/";
+var PlatformFileContentBeforeWriteVersionOfState: WriteVersionState | null;
+const PlatformFileContentController: new (filePath: string) => Error = class extends Error {
+  constructor(filePath: string) {
+    super(`file not found: ${filePath}`);
+  }
+};
+const assetUrlByFilePath: Map<string, string> = new Map();
+const imageFilePathPattern = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
+const projectFilesystem: ProjectFilesystem = {
+  async readdir(directoryPath: string): Promise<{ name: string; isFile: true }[]> {
+    let value: string = stripAppifactPathPrefix(directoryPath),
+      directoryKeyPrefix: string = projectFileKey(
+        value ? `${value}/` : "",
+      );
+    return (await getKvClient().list(directoryKeyPrefix)).map(
+      (key: string): { name: string; isFile: true } => ({
+        name: key.slice(directoryKeyPrefix.length),
+        isFile: true,
+      }),
+    );
+  },
+  async readFile(filePath: string): Promise<string> {
+    let value: string = await getKvClient().get(
+      projectFileKey(stripAppifactPathPrefix(filePath)),
+    );
+    if (value == null) throw new PlatformFileContentController(filePath);
+    return value;
+  },
+  async readFileWithVersion(filePath: string): Promise<{ content: string; version: unknown; isBase64: boolean }> {
+    let value: string = await getKvClient().get(
+      projectFileKey(stripAppifactPathPrefix(filePath)),
+    );
+    if (value == null) throw new PlatformFileContentController(filePath);
+    return {
+      content: value,
+      version: PlatformFileContentBeforeWriteVersionOfState?.versionOf(
+        stripAppifactPathPrefix(filePath),
+      ),
+      isBase64: false,
+    };
+  },
+  async writeFile(
+    filePath: string,
+    content: string,
+    encoding?: "base64" | "utf8",
+  ): Promise<void> {
+    let value: string = stripAppifactPathPrefix(filePath);
+    if (encoding === "base64") {
+      await getKvClient().set(projectFileKey(value), content);
+      let contentType: string = imageFileMimeType(value);
+      registerAssetUrl(value, `data:${contentType};base64,${content}`);
+      return;
+    }
+    let writeDecision: "write" | "skip" | { content: string } | undefined =
+      PlatformFileContentBeforeWriteVersionOfState === null
+        ? "write"
+        : PlatformFileContentBeforeWriteVersionOfState.beforeWrite(
+            value,
+            content,
+            undefined,
+          );
+    if (writeDecision === "skip") return;
+    let contentToWrite: string =
+      typeof writeDecision == "object" ? writeDecision.content : content;
+    await getKvClient().set(projectFileKey(value), contentToWrite);
+    await PlatformFileContentBeforeWriteVersionOfState?.afterWrite(
+      value,
+      contentToWrite,
+      false,
+    );
+  },
+  async writeFileVersioned(
+    filePath: string,
+    content: string,
+    writeOptions: ProjectWriteOptions,
+  ): Promise<{ version?: unknown }> {
+    if (
+      PlatformFileContentBeforeWriteVersionOfState === null ||
+      writeOptions.encoding === "base64"
+    ) {
+      await projectFilesystem.writeFile(filePath, content, writeOptions.encoding);
+      return {
+        version: undefined,
+      };
+    }
+    let value: string = stripAppifactPathPrefix(filePath),
+      writeDecision: "skip" | { content: string } | undefined =
+        PlatformFileContentBeforeWriteVersionOfState.beforeWrite(
+          value,
+          content,
+          writeOptions.baseline,
+        );
+    if (writeDecision === "skip")
+      return {
+        version:
+          PlatformFileContentBeforeWriteVersionOfState.versionOf(value),
+      };
+    let contentToWrite: string =
+      typeof writeDecision == "object" ? writeDecision.content : content;
+    await getKvClient().set(projectFileKey(value), contentToWrite);
+    return {
+      version:
+        await PlatformFileContentBeforeWriteVersionOfState.afterWrite(
+          value,
+          contentToWrite,
+          true,
+        ),
+    };
+  },
+};
+var roomCapabilityHost: DesignHost | undefined;
+var requestRoomCapabilityValue: Promise<RoomCapability | null> | undefined;
+var PlatformFileContentFreezeValue: readonly RoomPeer[];
+var PlatformFileContentFreezeValueAlias: readonly RoomPeer[];
+const roomPeerListeners = new Set<() => void>();
+let roomPeerSubscriptionStarted = false;
+var PlatformFileContentCurrentState: (() => void) | null;
+const roomPeersStore = {
+  getSnapshot: (): readonly RoomPeer[] => PlatformFileContentFreezeValueAlias,
+  subscribe(listener: () => void): () => boolean {
+    roomPeerListeners.add(listener);
+    subscribeRoomPeers();
+    return (): boolean => roomPeerListeners.delete(listener);
+  },
+};
+const embedStorePrefixPattern = /^(?:[A-Za-z0-9_-]{1,80}\/){1,4}$/;
+const embedMemoryScopePattern = /^[A-Za-z0-9_-]{1,80}$/;
+var cachedEmbedContext: EmbedContext | null | undefined;
+const pendingEmbeddedWrites = new Set<unknown>();
+let embeddedWritesTracked = false;
+let embeddedEditorFrozen = false;
+let embeddedFreezeRequested = false;
+let embeddedWriteFailed = false;
+var embeddedEditorSettler: (() => void | Promise<void>) | null;
+var embeddedPresenceListener: (() => void) | null;
+var embeddedEditorSilencer: (() => void) | null;
+const PlatformFileContentDelayMs = 60;
+const embeddedSettleTimeoutMs = 6e4;
+const embeddedFlushBufferMs = 500;
+function isNarrowedFileContext(listing: { narrowed?: boolean }, publication: { narrowed?: boolean }): boolean {
   return listing.narrowed ?? publication.narrowed === true;
 }
-function validateFileName(filePath?: Dynamic): Dynamic {
+function validateFileName(filePath: string): string | undefined {
   if (
     filePath === "" ||
     PlatformSha256Encode(filePath).length >
@@ -186,11 +1188,11 @@ function validateFileName(filePath?: Dynamic): Dynamic {
     return "its name has a character that cannot be saved (% ; : \\ or a control character). Rename it";
   if (filePath.endsWith(".cmekshadow"))
     return "its name ends in .cmekshadow, which is reserved. Rename it";
-  let pathSegments: Dynamic = filePath.split("/");
+  let pathSegments: string[] = filePath.split("/");
   if (
     filePath.startsWith("/") ||
     pathSegments.some(
-      (segment?: Dynamic): Dynamic =>
+      (segment: string): boolean =>
         segment === "" || segment === "." || segment === "..",
     )
   )
@@ -198,9 +1200,9 @@ function validateFileName(filePath?: Dynamic): Dynamic {
   if (pathSegments[0].startsWith("_"))
     return "its top-level name starts with an underscore, which is reserved. Rename it";
 }
-function isTextFileContent(filePath?: Dynamic, fileEntry?: Dynamic): Dynamic {
+function isTextFileContent(filePath: string, fileEntry: FileEntryInput): boolean {
   if (fileEntry === null) return false;
-  let normalizedEntry: Dynamic = normalizeFileEntry(filePath, fileEntry);
+  let normalizedEntry: NormalizedFileEntry | string | null = normalizeFileEntry(filePath, fileEntry);
   return (
     normalizedEntry !== null &&
     typeof normalizedEntry != "string" &&
@@ -209,15 +1211,15 @@ function isTextFileContent(filePath?: Dynamic, fileEntry?: Dynamic): Dynamic {
     PlatformFileContentIncludes(normalizedEntry.content)
   );
 }
-function describeInvalidFile(filePath?: Dynamic, fileEntry?: Dynamic): Dynamic {
-  let invalidNameReason: Dynamic = validateFileName(filePath);
+function describeInvalidFile(filePath: string, fileEntry: FileEntryInput): { why: string; cause: string } | undefined {
+  let invalidNameReason: string | undefined = validateFileName(filePath);
   if (invalidNameReason !== undefined)
     return {
       why: invalidNameReason,
       cause: "name",
     };
   if (fileEntry === null) return;
-  let normalizedEntry: Dynamic = normalizeFileEntry(filePath, fileEntry);
+  let normalizedEntry: NormalizedFileEntry | string | null = normalizeFileEntry(filePath, fileEntry);
   return typeof normalizedEntry == "string"
     ? normalizedEntry.includes("files of this kind")
       ? {
@@ -240,18 +1242,18 @@ function describeInvalidFile(filePath?: Dynamic, fileEntry?: Dynamic): Dynamic {
         }
       : undefined;
 }
-function getMimeTypeForPath(filePath?: Dynamic): Dynamic {
-  let slashIndex: Dynamic = filePath.lastIndexOf("/"),
-    extensionIndex: Dynamic = filePath.lastIndexOf(".");
+function getMimeTypeForPath(filePath: string | undefined): string | undefined {
+  let slashIndex: number = filePath!.lastIndexOf("/"),
+    extensionIndex: number = filePath!.lastIndexOf(".");
   if (!(extensionIndex <= slashIndex + 1))
     return PlatformFileContentCache.get(
-      filePath.slice(extensionIndex + 1).toLowerCase(),
+      filePath!.slice(extensionIndex + 1).toLowerCase(),
     );
 }
-function stripFrameRuntime(html?: Dynamic): Dynamic {
-  let runtimeStart: Dynamic = html.indexOf(frameRuntimeStartMarker);
+function stripFrameRuntime(html: string): string {
+  let runtimeStart: number = html.indexOf(frameRuntimeStartMarker);
   if (runtimeStart < 0) return html;
-  let runtimeEnd: Dynamic = html.indexOf(
+  let runtimeEnd: number = html.indexOf(
     frameRuntimeEndMarker,
     runtimeStart + frameRuntimeStartMarker.length,
   );
@@ -260,18 +1262,21 @@ function stripFrameRuntime(html?: Dynamic): Dynamic {
     : html.slice(0, runtimeStart) +
         html.slice(runtimeEnd + frameRuntimeEndMarker.length);
 }
-function normalizeFileEntry(filePath?: Dynamic, fileEntry?: Dynamic): Dynamic {
+function normalizeFileEntry(filePath: string, fileEntry: unknown): NormalizedFileEntry | string | null {
   if (fileEntry === null) return null;
-  let content: Dynamic = fileEntry,
-    explicitContentType: Dynamic;
+  let content: unknown = fileEntry,
+    explicitContentType: string | undefined;
   typeof fileEntry == "object" &&
     !(typeof Blob !== "undefined" && fileEntry instanceof Blob) &&
-    ((content = fileEntry.content), (explicitContentType = fileEntry.contentType));
-  let isBlob: Dynamic = typeof Blob !== "undefined" && content instanceof Blob;
+    // 上面的 instanceof 已排除 Blob，剩下的是 { content, contentType? }。
+    ((content = (fileEntry as { content: FileContentValue }).content),
+    (explicitContentType = (fileEntry as { contentType?: string }).contentType));
+  let isBlob: boolean = typeof Blob !== "undefined" && content instanceof Blob;
   if (typeof content != "string" && !isBlob)
     return filePath + ": content must be a string or a Blob";
-  let blobContentType: Dynamic = isBlob ? content.type.split(";")[0].trim() : "",
-    resolvedContentType: Dynamic =
+  // isBlob 已确认 content 是 Blob。
+  let blobContentType: string = isBlob ? (content as Blob).type.split(";")[0].trim() : "",
+    resolvedContentType: string | undefined =
       explicitContentType ??
       (PlatformFileContentSubscribers.has(blobContentType) ? blobContentType : undefined) ??
       getMimeTypeForPath(filePath) ??
@@ -291,32 +1296,33 @@ function normalizeFileEntry(filePath?: Dynamic, fileEntry?: Dynamic): Dynamic {
           resolvedContentType +
           ") cannot be saved here. Use another format"
         : {
-            content: content,
+            // 上一步已排除字符串与非 Blob 对象。
+            content: content as FileContentValue,
             contentType: resolvedContentType,
           };
 }
-function getEncodedFileBytes(fileEntry?: Dynamic): Dynamic {
+function getEncodedFileBytes(fileEntry: unknown): number {
   if (fileEntry === null) return 0;
-  let value: Dynamic = getFileContent(fileEntry);
+  let value: FileContentValue = getFileContent(fileEntry);
   return typeof value == "string"
     ? PlatformSha256Encode(value).length
     : Math.ceil(value.size / 3) * 4;
 }
-function getRawFileBytes(fileEntry?: Dynamic): Dynamic {
+function getRawFileBytes(fileEntry: unknown): number {
   if (fileEntry === null) return 0;
-  let value: Dynamic = getFileContent(fileEntry);
+  let value: FileContentValue = getFileContent(fileEntry);
   return typeof value == "string"
     ? PlatformSha256Encode(value).length
     : value.size;
 }
-function describeOversizedFile(fileEntry?: Dynamic): Dynamic {
+function describeOversizedFile(fileEntry: unknown): string | undefined {
   if (
     fileEntry === null ||
     getEncodedFileBytes(fileEntry) <= PlatformFileContentResolvedValue
   )
     return;
-  let isText: Dynamic = typeof getFileContent(fileEntry) == "string",
-    maxMegabytes: Dynamic =
+  let isText: boolean = typeof getFileContent(fileEntry) == "string",
+    maxMegabytes: number =
       (isText
         ? PlatformFileContentResolvedValue
         : (PlatformFileContentResolvedValue / 4) * 3) /
@@ -328,15 +1334,15 @@ function describeOversizedFile(fileEntry?: Dynamic): Dynamic {
     (isText ? " (an image or a font pasted into it is the usual cause)" : "")
   );
 }
-async function fileContentToBytes(content?: Dynamic): Promise<Dynamic> {
+async function fileContentToBytes(content: FileContentValue): Promise<Uint8Array<ArrayBuffer>> {
   return typeof content == "string"
     ? PlatformSha256Encode(content)
     : new Uint8Array(await content.arrayBuffer());
 }
-async function hashFileMap(files?: Dynamic): Promise<Dynamic> {
-  let state: Dynamic = {};
-  for (let [filePath, fileEntry] of Object.entries(files) as Dynamic) {
-    let normalizedEntry: Dynamic = normalizeFileEntry(filePath, fileEntry);
+async function hashFileMap(files: FileEntryMap): Promise<Record<string, string>> {
+  let state: Record<string, string> = {};
+  for (let [filePath, fileEntry] of Object.entries(files)) {
+    let normalizedEntry: NormalizedFileEntry | string | null = normalizeFileEntry(filePath, fileEntry);
     normalizedEntry === null ||
       typeof normalizedEntry == "string" ||
       (state[filePath] = await sha256(
@@ -345,15 +1351,15 @@ async function hashFileMap(files?: Dynamic): Promise<Dynamic> {
   }
   return state;
 }
-function validatePublishFileMap(files?: Dynamic): Dynamic {
-  let filePaths: Dynamic = Object.keys(files);
+function validatePublishFileMap(files: FileEntryMap): { ok: false; code: string } | undefined {
+  let filePaths: string[] = Object.keys(files);
   if (filePaths.length === 0 || filePaths.length > PlatformFileContentLimit)
     return {
       ok: false,
       code: "invalid_content",
     };
-  let index: Dynamic = 0;
-  for (let filePath of filePaths as Dynamic) {
+  let index: number = 0;
+  for (let filePath of filePaths) {
     if (validateFileName(filePath) !== undefined)
       return {
         ok: false,
@@ -374,24 +1380,24 @@ function validatePublishFileMap(files?: Dynamic): Dynamic {
     : undefined;
 }
 function splitPublishBatches(
-  files?: Dynamic,
-  isMetadataFile: Dynamic = isProjectMetadataFile,
-  maxBatchBytes: Dynamic = maxPublishBatchBytes,
-  maxBatchFiles: Dynamic = PlatformFileContentLimit,
-): Dynamic {
-  let fileEntries: Dynamic = Object.entries(files),
-    contentEntries: Dynamic = fileEntries.filter(
-      ([filePath]: Dynamic): Dynamic => !isMetadataFile(filePath),
+  files: FileEntryMap,
+  isMetadataFile: (path: string) => boolean = isProjectMetadataFile,
+  maxBatchBytes: number = maxPublishBatchBytes,
+  maxBatchFiles: number = PlatformFileContentLimit,
+): Record<string, unknown>[] {
+  let fileEntries: [string, unknown][] = Object.entries(files),
+    contentEntries: [string, unknown][] = fileEntries.filter(
+      ([filePath]) => !isMetadataFile(filePath),
     ),
-    metadataEntries: Dynamic = fileEntries.filter(
-      ([filePath]: Dynamic): Dynamic => isMetadataFile(filePath),
+    metadataEntries: [string, unknown][] = fileEntries.filter(
+      ([filePath]) => isMetadataFile(filePath),
     ),
-    batches: Dynamic = [],
-    batch: Dynamic = {},
-    batchBytes: Dynamic = 0,
-    batchFileCount: Dynamic = 0,
-    appendFile: Dynamic = (filePath?: Dynamic, fileEntry?: Dynamic): Dynamic => {
-      let encodedBytes: Dynamic = getEncodedFileBytes(fileEntry);
+    batches: Record<string, unknown>[] = [],
+    batch: Record<string, unknown> = {},
+    batchBytes: number = 0,
+    batchFileCount: number = 0,
+    appendFile = (filePath: string, fileEntry: unknown): void => {
+      let encodedBytes: number = getEncodedFileBytes(fileEntry);
       batchFileCount > 0 &&
         (batchBytes + encodedBytes > maxBatchBytes || batchFileCount + 1 > maxBatchFiles) &&
         (batches.push(batch), (batch = {}), (batchBytes = 0), (batchFileCount = 0));
@@ -399,18 +1405,20 @@ function splitPublishBatches(
       batchBytes += encodedBytes;
       batchFileCount += 1;
     };
-  for (let [filePath, fileEntry] of contentEntries as Dynamic) appendFile(filePath, fileEntry);
-  for (let [filePath, fileEntry] of metadataEntries as Dynamic) appendFile(filePath, fileEntry);
+  for (let [filePath, fileEntry] of contentEntries) appendFile(filePath, fileEntry);
+  for (let [filePath, fileEntry] of metadataEntries) appendFile(filePath, fileEntry);
   batchFileCount > 0 && batches.push(batch);
   return batches;
 }
-function hasInjectedRuntime(fileEntry?: Dynamic): Dynamic {
+function hasInjectedRuntime(fileEntry: unknown): boolean {
   if (fileEntry === null) return false;
-  let content: Dynamic =
+  let content: FileContentValue =
     typeof fileEntry == "object" &&
     !(typeof Blob !== "undefined" && fileEntry instanceof Blob)
-      ? fileEntry.content
-      : fileEntry;
+      ? // 上面的 instanceof 已排除 Blob，剩下的是 { content }。
+        (fileEntry as { content: FileContentValue }).content
+      : // 非对象内容就是文件内容本身。
+        (fileEntry as FileContentValue);
   return (
     typeof content == "string" &&
     (content.includes("/_cas/") ||
@@ -418,30 +1426,32 @@ function hasInjectedRuntime(fileEntry?: Dynamic): Dynamic {
       content.includes("__frame_comments__"))
   );
 }
-function artboardAppearanceProperties(artboard?: Dynamic): Dynamic {
-  let appearance: Dynamic = {};
+function artboardAppearanceProperties(artboard?: object): ArtboardAppearance {
+  let appearance: Record<string, unknown> = {};
   if (artboard)
-    for (let property of PlatformFileContentExpandPrintPaperValues as Dynamic)
-      artboard[property] !== undefined && (appearance[property] = artboard[property]);
-  return appearance;
+    for (let property of PlatformFileContentExpandPrintPaperValues)
+      // 调用方传入画板或画板属性对象，取值按 Artboard 字段读取。
+      (artboard as Partial<Artboard>)[property] !== undefined && (appearance[property] = (artboard as Partial<Artboard>)[property]);
+  // 白名单只含 Artboard 的外观键。
+  return appearance as ArtboardAppearance;
 }
-function resolveArtboardGuide(source?: Dynamic, dimensions?: Dynamic): Dynamic {
-  let color: Dynamic = source.color ?? PlatformFileContentLabel;
+function resolveArtboardGuide(source: ArtboardGuideRecord, dimensions: { w: number; h: number }): ResolvedArtboardGuide {
+  let color: string = source.color ?? PlatformFileContentLabel;
   if (source.kind === "grid")
     return {
       kind: "grid",
       size: source.size ?? 8,
       color: color,
     };
-  let isColumnGuide: Dynamic = source.kind === "columns",
-    alignment: Dynamic = source.align ?? (isColumnGuide ? "stretch" : "start"),
-    guideSize: Dynamic = source.size ?? (isColumnGuide ? 64 : 8),
-    gutter: Dynamic = source.gutter ?? (isColumnGuide ? 24 : 8),
-    offset: Dynamic = source.offset ?? 0,
-    requestedCount: Dynamic = source.count ?? (isColumnGuide ? 12 : "auto"),
-    availableLength: Dynamic =
+  let isColumnGuide: boolean = source.kind === "columns",
+    alignment: GuideAlignment = source.align ?? (isColumnGuide ? "stretch" : "start"),
+    guideSize: number = source.size ?? (isColumnGuide ? 64 : 8),
+    gutter: number = source.gutter ?? (isColumnGuide ? 24 : 8),
+    offset: number = source.offset ?? 0,
+    requestedCount: number | "auto" = source.count ?? (isColumnGuide ? 12 : "auto"),
+    availableLength: number =
       (isColumnGuide ? dimensions.w : dimensions.h) - (alignment === "center" ? 0 : offset),
-    guideCount: Dynamic =
+    guideCount: number =
       requestedCount !== "auto"
         ? requestedCount
         : alignment === "stretch"
@@ -465,8 +1475,8 @@ function resolveArtboardGuide(source?: Dynamic, dimensions?: Dynamic): Dynamic {
     auto: requestedCount === "auto",
   };
 }
-function normalizeArtboardRadius(radius?: Dynamic): Dynamic {
-  let normalizeRadiusValue: Dynamic = (radiusValue?: Dynamic): Dynamic =>
+function normalizeArtboardRadius(radius?: unknown): ArtboardRadius | undefined {
+  let normalizeRadiusValue = (radiusValue?: unknown): number | null =>
     typeof radiusValue == "number" && Number.isFinite(radiusValue)
       ? clampNumber(
           Math.round(radiusValue * 100) / 100,
@@ -475,54 +1485,56 @@ function normalizeArtboardRadius(radius?: Dynamic): Dynamic {
         )
       : null;
   if (Array.isArray(radius) && radius.length !== 4) return;
-  let radii: Dynamic = Array.isArray(radius)
+  let radii: (number | null)[] = Array.isArray(radius)
     ? Array.from(radius, normalizeRadiusValue)
     : Array(4).fill(normalizeRadiusValue(radius));
-  if (radii.some((radiusValue?: Dynamic): Dynamic => radiusValue === null)) return;
-  let [topLeft, topRight, bottomRight, bottomLeft]: Dynamic = radii;
+  if (radii.some((radiusValue): boolean => radiusValue === null)) return;
+  // 上一行已排除 null。
+  let [topLeft, topRight, bottomRight, bottomLeft]: [number, number, number, number] = radii as [number, number, number, number];
   return topLeft === topRight && topRight === bottomRight && bottomRight === bottomLeft
     ? topLeft > 0
       ? topLeft
       : undefined
     : [topLeft, topRight, bottomRight, bottomLeft];
 }
-function artboardRadiusCorners(radius?: Dynamic): Dynamic {
+function artboardRadiusCorners(radius?: ArtboardRadius): number[] {
   return typeof radius == "number"
     ? [radius, radius, radius, radius]
     : radius
       ? [...radius]
       : [0, 0, 0, 0];
 }
-function artboardRadiusCss(radius?: Dynamic): Dynamic {
-  let normalizedRadius: Dynamic = normalizeArtboardRadius(radius);
+function artboardRadiusCss(radius?: unknown): string | undefined {
+  let normalizedRadius: ArtboardRadius | undefined = normalizeArtboardRadius(radius);
   return normalizedRadius === undefined
     ? undefined
     : (typeof normalizedRadius == "number" ? [normalizedRadius] : normalizedRadius)
-        .map((corner?: Dynamic): Dynamic => String(corner) + "px")
+        .map((corner: number): string => String(corner) + "px")
         .join(" ");
 }
-function updateArtboardRadius(
-  manifest?: Dynamic,
-  artboardPath?: Dynamic,
-  radius?: Dynamic,
-): Dynamic {
+function updateArtboardRadius<M extends { artboards: readonly { file: string; radius?: unknown }[] }>(
+  manifest: M,
+  artboardPath: string,
+  radius?: unknown,
+): M {
   return {
     ...manifest,
-    artboards: manifest.artboards.map((artboard?: Dynamic): Dynamic => {
+    artboards: manifest.artboards.map((artboard): { file: string; radius?: unknown } => {
       if (artboard.file !== artboardPath) return artboard;
-      let { radius: value, ...artboardWithoutRadius }: Dynamic = artboard;
+      let { radius: value, ...artboardWithoutRadius } = artboard;
       return radius !== undefined
         ? {
             ...artboardWithoutRadius,
-            radius: radius,
+            radius: radius as ArtboardRadius,
           }
         : artboardWithoutRadius;
     }),
-  };
+    // 只替换目标画板的 radius，清单其余字段原样保留。
+  } as M;
 }
-function parseArtboardGuides(rawGuides?: Dynamic): Dynamic {
+function parseArtboardGuides(rawGuides?: unknown): ArtboardGuideRecord[] | undefined {
   if (!Array.isArray(rawGuides)) return;
-  let normalizeGuideNumber: Dynamic = (candidate?: Dynamic, range?: Dynamic): Dynamic =>
+  let normalizeGuideNumber = (candidate: unknown, range: { min: number; max: number }): number | undefined =>
       typeof candidate == "number" && Number.isFinite(candidate)
         ? clampNumber(
             Math.round(candidate * 100) / 100,
@@ -530,17 +1542,28 @@ function parseArtboardGuides(rawGuides?: Dynamic): Dynamic {
             range.max,
           )
         : undefined,
-    guides: Dynamic = [];
-  for (let candidate of rawGuides as Dynamic) {
+    guides: ArtboardGuideRecord[] = [];
+  for (let candidate of rawGuides as unknown[]) {
     if (guides.length >= 6) break;
     if (typeof candidate != "object" || candidate === null) continue;
-    let guide: Dynamic = candidate,
-      color: Dynamic =
+    // 上面的对象判断之后按原始字段逐个校验。
+    let guide = candidate as {
+        color?: unknown;
+        hidden?: unknown;
+        kind?: unknown;
+        size?: unknown;
+        align?: unknown;
+        count?: unknown;
+        gutter?: unknown;
+        margin?: unknown;
+        offset?: unknown;
+      },
+      color: string | undefined =
         typeof guide.color == "string" &&
         PlatformFileContentPattern.test(guide.color.trim())
           ? guide.color.trim()
           : undefined,
-      appearance: Dynamic = {
+      appearance: { color?: string; hidden?: boolean } = {
         ...(color !== undefined
           ? {
               color: color,
@@ -553,7 +1576,7 @@ function parseArtboardGuides(rawGuides?: Dynamic): Dynamic {
           : {}),
       };
     if (guide.kind === "grid") {
-      let gridSize: Dynamic = normalizeGuideNumber(
+      let gridSize: number | undefined = normalizeGuideNumber(
         guide.size,
         PlatformFileContentGridSizeCountSizeConfig.gridSize,
       );
@@ -567,14 +1590,14 @@ function parseArtboardGuides(rawGuides?: Dynamic): Dynamic {
         ...appearance,
       });
     } else if (guide.kind === "columns" || guide.kind === "rows") {
-      let alignment: Dynamic =
+      let alignment: GuideAlignment | undefined =
           guide.align === "stretch" ||
           guide.align === "start" ||
           guide.align === "center" ||
           guide.align === "end"
             ? guide.align
             : undefined,
-        count: Dynamic =
+        count: number | "auto" | undefined =
           guide.count === "auto"
             ? "auto"
             : typeof guide.count == "number" && Number.isFinite(guide.count)
@@ -584,19 +1607,19 @@ function parseArtboardGuides(rawGuides?: Dynamic): Dynamic {
                   PlatformFileContentGridSizeCountSizeConfig.count.max,
                 )
               : undefined,
-        size: Dynamic = normalizeGuideNumber(
+        size: number | undefined = normalizeGuideNumber(
           guide.size,
           PlatformFileContentGridSizeCountSizeConfig.size,
         ),
-        gutter: Dynamic = normalizeGuideNumber(
+        gutter: number | undefined = normalizeGuideNumber(
           guide.gutter,
           PlatformFileContentGridSizeCountSizeConfig.gutter,
         ),
-        margin: Dynamic = normalizeGuideNumber(
+        margin: number | undefined = normalizeGuideNumber(
           guide.margin,
           PlatformFileContentGridSizeCountSizeConfig.margin,
         ),
-        offset: Dynamic = normalizeGuideNumber(
+        offset: number | undefined = normalizeGuideNumber(
           guide.offset,
           PlatformFileContentGridSizeCountSizeConfig.offset,
         );
@@ -638,26 +1661,28 @@ function parseArtboardGuides(rawGuides?: Dynamic): Dynamic {
   }
   return guides.length > 0 ? guides : undefined;
 }
-function maxDesignPages(): Dynamic {
+function maxDesignPages(): number {
   return PlatformFileContentLimitAlias;
 }
-function parseAnnotationCrop(rawCrop?: Dynamic): Dynamic {
+function parseAnnotationCrop(rawCrop?: unknown): AnnotationCrop | undefined {
   if (rawCrop === null || typeof rawCrop != "object") return;
-  let crop: Dynamic = rawCrop,
-    normalizeCropProperty: Dynamic = (
-      property?: Dynamic,
-      min?: Dynamic,
-      max?: Dynamic,
-      precision?: Dynamic,
-    ): Dynamic =>
+  // 上面的对象判断之后按原始字段逐个校验。
+  let crop = rawCrop as { [key: string]: unknown },
+    normalizeCropProperty = (
+      property: string,
+      min: number,
+      max: number,
+      precision: number,
+    ): number | null =>
       typeof crop[property] == "number" && Number.isFinite(crop[property])
-        ? Math.round(
-            Math.min(max, Math.max(min, crop[property])) *
+        ? // 上一行的 typeof 已确认是数字。
+          Math.round(
+            Math.min(max, Math.max(min, crop[property] as number)) *
               10 ** precision,
           ) /
           10 ** precision
         : null,
-    [zoom, x, y]: Dynamic = [
+    [zoom, x, y]: [number | null, number | null, number | null] = [
       normalizeCropProperty("zoom", 1, 50, 4),
       normalizeCropProperty("x", 0, 1, 5),
       normalizeCropProperty("y", 0, 1, 5),
@@ -673,38 +1698,39 @@ function parseAnnotationCrop(rawCrop?: Dynamic): Dynamic {
         y: y,
       };
 }
-function updateAnnotationCrop(annotation?: Dynamic, crop?: Dynamic): Dynamic {
-  let { crop: value, ...annotationWithoutCrop }: Dynamic = annotation;
-  return crop === undefined
+function updateAnnotationCrop<T extends AnnotationMutableRecord>(annotation: T, crop?: unknown): T {
+  let { crop: value, ...annotationWithoutCrop }: AnnotationMutableRecord = annotation;
+  // 只替换 crop，其余字段来自传入的标注形状。
+  return (crop === undefined
     ? annotationWithoutCrop
     : {
         ...annotationWithoutCrop,
         crop: crop,
-      };
+      }) as T;
 }
-function updateAnnotationAlt(annotation?: Dynamic, alt?: Dynamic): Dynamic {
-  let { alt: value, ...annotationWithoutAlt }: Dynamic = annotation;
-  return alt === undefined
+function updateAnnotationAlt<T extends AnnotationMutableRecord>(annotation: T, alt?: unknown): T {
+  let { alt: value, ...annotationWithoutAlt }: AnnotationMutableRecord = annotation;
+  // 只替换 alt，其余字段来自传入的标注形状。
+  return (alt === undefined
     ? annotationWithoutAlt
     : {
         ...annotationWithoutAlt,
         alt: alt,
-      };
+      }) as T;
 }
-function updateAnnotationVideo(annotation?: Dynamic, video?: Dynamic): Dynamic {
-  let { video: value, ...annotationWithoutVideo }: Dynamic = annotation;
-  return video === undefined
+function updateAnnotationVideo<T extends AnnotationMutableRecord>(annotation: T, video?: unknown): T {
+  let { video: value, ...annotationWithoutVideo }: AnnotationMutableRecord = annotation;
+  // 只替换 video，其余字段来自传入的标注形状。
+  return (video === undefined
     ? annotationWithoutVideo
     : {
         ...annotationWithoutVideo,
         video: video,
-      };
+      }) as T;
 }
-function updateAnnotationArrowHeads(
-  annotation?: Dynamic,
-  arrowHeads?: Dynamic,
-): Dynamic {
-  let { headStart: value, headEnd: _previousEndHead, ...annotationWithoutHeads }: Dynamic = annotation;
+function updateAnnotationArrowHeads<T extends AnnotationMutableRecord>(annotation: T, arrowHeads: { start?: unknown; end?: unknown }): T {
+  let { headStart: value, headEnd: _previousEndHead, ...annotationWithoutHeads }: AnnotationMutableRecord = annotation;
+  // 只改箭头端点，其余字段来自传入的标注形状。
   return {
     ...annotationWithoutHeads,
     kind: arrowHeads.end === "none" ? "line" : "arrow",
@@ -718,18 +1744,28 @@ function updateAnnotationArrowHeads(
           headEnd: "open",
         }
       : {}),
-  };
+  } as AnnotationMutableRecord as T;
 }
-function updateAnnotationCss(annotation?: Dynamic, css?: Dynamic): Dynamic {
-  let { css: value, ...annotationWithoutCss }: Dynamic = annotation;
-  return css === undefined
+function updateAnnotationCss<T extends AnnotationMutableRecord>(annotation: T, css?: unknown): T {
+  let { css: value, ...annotationWithoutCss }: AnnotationMutableRecord = annotation;
+  // 只替换 css，其余字段来自传入的标注形状。
+  return (css === undefined
     ? annotationWithoutCss
     : {
         ...annotationWithoutCss,
         css: css,
-      };
+      }) as T;
 }
-function annotationBounds(source?: Dynamic): Dynamic {
+/** 文本样式更新输入：只允许便签/标题两类。 */
+interface AnnotationTextStyleInput {
+  kind?: "note" | "title1";
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  color?: string;
+  fill?: string;
+}
+function annotationBounds(source: AnnotationShapeRecord | AnnotationLineRecord): Rectangle {
   switch (source.kind) {
     case "rect":
     case "oval":
@@ -751,25 +1787,26 @@ function annotationBounds(source?: Dynamic): Dynamic {
       };
   }
 }
-function annotationVisibleBounds(annotation?: Dynamic): Dynamic {
+function annotationVisibleBounds(annotation: AnnotationLike & AnnotationBoxSource): Rectangle {
   if (isShapeAnnotation(annotation)) return annotationBounds(annotation);
-  let size: Dynamic = annotationTextStyle(annotation).size;
+  let size: number = annotationTextStyle(annotation).size;
   return {
-    x: annotation.x,
-    y: annotation.y,
-    w: annotation.w,
+    // 便签的坐标/宽度在运行时由解析层写入数字。
+    x: annotation.x as number,
+    y: annotation.y as number,
+    w: annotation.w!,
     h: Math.min(Math.round(size * 1.45) + 20, PlatformFileContentKind(annotation)),
   };
 }
-function updateShapeColor(annotation?: Dynamic, color?: Dynamic): Dynamic {
-  let { color: value, ...annotationWithoutColor }: Dynamic = annotation,
+function updateShapeColor<T extends AnnotationMutableRecord>(annotation: T, color?: unknown): T {
+  let { color: value, ...annotationWithoutColor } = annotation,
     {
       background: _previousBackground,
       "background-color": _previousBackgroundColor,
       stroke: _previousStroke,
       ...nonColorCss
-    }: Dynamic = annotationWithoutColor.css ?? {},
-    annotationWithoutColorStyles: Dynamic = updateAnnotationCss(
+    }: Record<string, unknown> = (annotationWithoutColor.css ?? {}) as Record<string, unknown>,
+    annotationWithoutColorStyles = updateAnnotationCss(
       annotationWithoutColor,
       annotationWithoutColor.css === undefined
         ? undefined
@@ -777,42 +1814,45 @@ function updateShapeColor(annotation?: Dynamic, color?: Dynamic): Dynamic {
           ? nonColorCss
           : undefined,
     );
-  return color === "default"
+  // 只替换颜色，其余字段来自传入的标注形状。
+  return (color === "default"
     ? annotationWithoutColorStyles
     : {
         ...annotationWithoutColorStyles,
         color: color,
-      };
+      }) as T;
 }
-function updateAnnotationColor(annotation?: Dynamic, color?: Dynamic): Dynamic {
-  let { color: value, ...annotationWithoutColor }: Dynamic = annotation;
-  return color === "default"
+function updateAnnotationColor<T extends AnnotationMutableRecord>(annotation: T, color?: unknown): T {
+  let { color: value, ...annotationWithoutColor } = annotation;
+  // 只替换颜色，其余字段来自传入的标注形状。
+  return (color === "default"
     ? annotationWithoutColor
     : {
         ...annotationWithoutColor,
         color: color,
-      };
+      }) as T;
 }
-function moveAnnotation(
-  source?: Dynamic,
-  x?: Dynamic,
-  y?: Dynamic,
-): Dynamic {
+function moveAnnotation<T extends { id?: string; kind?: string; x?: number; y?: number; x2?: number; y2?: number }>(
+  source: T,
+  x: number,
+  y: number,
+): T {
   return source.kind === "line" || source.kind === "arrow"
-    ? {
+    ? // 线条/箭头标注在运行时一定有端点坐标。
+      {
         ...source,
         x: x,
         y: y,
-        x2: source.x2 + x - source.x,
-        y2: source.y2 + y - source.y,
-      }
+        x2: source.x2! + x - source.x!,
+        y2: source.y2! + y - source.y!,
+      } as T
     : {
         ...source,
         x: x,
         y: y,
-      };
+      } as T;
 }
-function annotationGeometry(source?: Dynamic): Dynamic {
+function annotationGeometry(source: AnnotationShapeRecord | AnnotationLineRecord): Record<string, number> {
   switch (source.kind) {
     case "rect":
     case "oval":
@@ -835,43 +1875,43 @@ function annotationGeometry(source?: Dynamic): Dynamic {
       };
   }
 }
-function normalizeRotationDegrees(degrees?: Dynamic): Dynamic {
+function normalizeRotationDegrees(degrees?: unknown): number {
   if (typeof degrees != "number" || !Number.isFinite(degrees)) return 0;
-  let normalized: Dynamic = ((Math.round(degrees) % 360) + 360) % 360;
+  let normalized: number = ((Math.round(degrees) % 360) + 360) % 360;
   return normalized > 180 ? normalized - 360 : normalized;
 }
 function rotatedAnnotationBounds(
-  annotation?: Dynamic,
-  rect?: Dynamic,
-): Dynamic {
-  let degrees: Dynamic = annotationRotation(annotation);
-  if (!degrees) return rect;
-  let value: Dynamic = (degrees * Math.PI) / 180,
-    [absCos, absSin]: Dynamic = [
+  annotation: AnnotationLike & { rotate?: unknown },
+  rect: unknown,
+): Rectangle {
+  let degrees: number = annotationRotation(annotation);
+  if (!degrees) return rect as Rectangle;
+  let value: number = (degrees * Math.PI) / 180,
+    [absCos, absSin]: [number, number] = [
       Math.abs(Math.cos(value)),
       Math.abs(Math.sin(value)),
     ],
-    [rotatedWidth, rotatedHeight]: Dynamic = [
-      rect.w * absCos + rect.h * absSin,
-      rect.w * absSin + rect.h * absCos,
+    [rotatedWidth, rotatedHeight]: [number, number] = [
+      (rect as Rectangle).w * absCos + (rect as Rectangle).h * absSin,
+      (rect as Rectangle).w * absSin + (rect as Rectangle).h * absCos,
     ];
   return {
-    x: rect.x + (rect.w - rotatedWidth) / 2,
-    y: rect.y + (rect.h - rotatedHeight) / 2,
+    x: (rect as Rectangle).x + ((rect as Rectangle).w - rotatedWidth) / 2,
+    y: (rect as Rectangle).y + ((rect as Rectangle).h - rotatedHeight) / 2,
     w: rotatedWidth,
     h: rotatedHeight,
   };
 }
-function updateAnnotationTextStyle(
-  annotation?: Dynamic,
-  source?: Dynamic,
-): Dynamic {
-  let value: Dynamic = annotationTextStyle(annotation),
-    defaultStyle: Dynamic =
+function updateAnnotationTextStyle<T extends AnnotationMutableRecord & Partial<AnnotationRecordBase>>(
+  annotation: T,
+  source: AnnotationTextStyleInput,
+): T {
+  let value: AnnotationTextDefaults = annotationTextStyle(annotation),
+    defaultStyle: AnnotationTextDefaults =
       source.kind !== undefined && source.kind !== value.kind
         ? PlatformFileContentNoteTitle1Config[source.kind]
         : value,
-    state: Dynamic = {
+    state: AnnotationTextDefaults = {
       size: normalizeAnnotationFontSize(
         Number.isFinite(source.size) ? source.size : defaultStyle.size,
         defaultStyle.size,
@@ -891,7 +1931,8 @@ function updateAnnotationTextStyle(
       page: page,
       rotate: rotation,
       spec: designNoteSpec,
-    }: Dynamic = annotation;
+    } = annotation;
+  // 按传入的标注形状返回（标题的 kind: "title1" 见 #92）。
   return {
     id: id,
     x: x,
@@ -917,31 +1958,31 @@ function updateAnnotationTextStyle(
           rotate: rotation,
         }
       : {}),
-  };
+  } as T;
 }
-function designPageId(item?: Dynamic, pages?: Dynamic): Dynamic {
-  let defaultPage: Dynamic = pages?.[0]?.id ?? "";
-  return item.page === undefined
+function designPageId(item: unknown, pages?: readonly { id: string }[]): string {
+  let defaultPage: string = pages?.[0]?.id ?? "";
+  return (item as { page?: string }).page === undefined
     ? defaultPage
-    : pages?.some((page?: Dynamic): Dynamic => page.id === item.page)
-      ? item.page
+    : pages?.some((page: { id: string }): boolean => page.id === (item as { page?: string }).page)
+      ? (item as { page?: string }).page!
       : defaultPage;
 }
 function findArtboardByName(
-  artboards?: Dynamic,
-  requestedPath?: Dynamic,
-  filterAmbiguousMatch?: Dynamic,
-): Dynamic {
-  let value: Dynamic = artboards.find(
-    (artboard?: Dynamic): Dynamic => artboard.file === requestedPath,
+  artboards: readonly Artboard[],
+  requestedPath: string,
+  filterAmbiguousMatch?: (artboard: Artboard) => boolean,
+): Artboard | "ambiguous" | null {
+  let value: Artboard | undefined = artboards.find(
+    (artboard: Artboard): boolean => artboard.file === requestedPath,
   );
   if (value) return value;
-  let requestedName: Dynamic = artboardNameWithoutExtension(requestedPath),
-    matchingArtboards: Dynamic = artboards.filter(
-      (artboard?: Dynamic): Dynamic =>
+  let requestedName: string = artboardNameWithoutExtension(requestedPath),
+    matchingArtboards: Artboard[] = artboards.filter(
+      (artboard: Artboard): boolean =>
         artboardNameWithoutExtension(artboard.file) === requestedName,
     ),
-    narrowedMatches: Dynamic =
+    narrowedMatches: Artboard[] =
       matchingArtboards.length > 1 && filterAmbiguousMatch ? matchingArtboards.filter(filterAmbiguousMatch) : matchingArtboards;
   return narrowedMatches.length === 1
     ? narrowedMatches[0]
@@ -949,32 +1990,32 @@ function findArtboardByName(
       ? "ambiguous"
       : null;
 }
-function createPageId(pages?: Dynamic, randomize: Dynamic = false): Dynamic {
-  let values: Dynamic = new Set(
-    pages.map((page?: Dynamic): Dynamic => page.id),
+function createPageId(pages: readonly CanvasPage[], randomize: boolean = false): string {
+  let values: Set<string> = new Set(
+    pages.map((page: CanvasPage): string => page.id),
   );
   if (randomize)
     for (;;) {
-      let value: Dynamic = "page-" + Math.random().toString(36).slice(2, 8);
+      let value: string = "page-" + Math.random().toString(36).slice(2, 8);
       if (!values.has(value)) return value;
     }
-  let count: Dynamic = 1;
+  let count: number = 1;
   for (; values.has("page-" + String(count)); ) count += 1;
   return "page-" + String(count);
 }
 function annotationTextFit(
-  textSize?: Dynamic,
-  fontSize?: Dynamic,
-  maxWidth?: Dynamic,
-  maxHeight?: Dynamic,
-): Dynamic {
+  textSize: Size,
+  fontSize: number,
+  maxWidth: number,
+  maxHeight: number,
+): { k: number; wrap: boolean } {
   if (textSize.w <= 0 || textSize.h <= 0)
     return {
       k: 1,
       wrap: false,
     };
-  let fitScale: Dynamic = Math.min(1, maxWidth / textSize.w, maxHeight / textSize.h),
-    minimumScale: Dynamic =
+  let fitScale: number = Math.min(1, maxWidth / textSize.w, maxHeight / textSize.h),
+    minimumScale: number =
       Math.min(maxFittedAnnotationFontSize, fontSize) / fontSize;
   return fitScale >= minimumScale
     ? {
@@ -987,20 +2028,20 @@ function annotationTextFit(
       };
 }
 function annotationLineEndpoints(
-  shapeKind?: Dynamic,
-  bounds?: Dynamic,
-  direction?: Dynamic,
-): Dynamic {
-  let hasExplicitSize: Dynamic = bounds.w > 0 || bounds.h > 0,
-    [width, height]: Dynamic = hasExplicitSize
+  shapeKind: "rect" | "oval" | "line" | "arrow" | "pen" | "image",
+  bounds: Rectangle,
+  direction: { x: number; y: number },
+): { x: number; y: number; x2: number; y2: number } {
+  let hasExplicitSize: boolean = bounds.w > 0 || bounds.h > 0,
+    [width, height]: [number, number] = hasExplicitSize
       ? [bounds.w, bounds.h]
       : PlatformFileContentRectOvalLineConfig[shapeKind],
-    [xDirection, yDirection]: Dynamic = hasExplicitSize ? [direction.x, direction.y] : [1, 1],
-    [startX, endX]: Dynamic =
+    [xDirection, yDirection]: [number, number] = hasExplicitSize ? [direction.x, direction.y] : [1, 1],
+    [startX, endX]: [number, number] =
       xDirection === 1
         ? [bounds.x, bounds.x + width]
         : [bounds.x + width, bounds.x],
-    [startY, endY]: Dynamic =
+    [startY, endY]: [number, number] =
       yDirection === 1
         ? [bounds.y, bounds.y + height]
         : [bounds.y + height, bounds.y];
@@ -1011,37 +2052,37 @@ function annotationLineEndpoints(
     y2: endY,
   };
 }
-function isArtboardFile(path?: Dynamic): Dynamic {
-  return path.endsWith(".dc.html");
+function isArtboardFile(path: string | undefined): boolean {
+  return path!.endsWith(".dc.html");
 }
-function isDesignSystemFile(path?: Dynamic): Dynamic {
-  return path.startsWith("ds/");
+function isDesignSystemFile(path: string | undefined): boolean {
+  return path!.startsWith("ds/");
 }
 function parseShapeAnnotation(
-  rawAnnotation?: Dynamic,
-  annotationId?: Dynamic,
-  kind?: Dynamic,
-): Dynamic {
-  let finiteOrFallback: Dynamic = (candidate?: Dynamic, fallback?: Dynamic): Dynamic =>
+  rawAnnotation: Record<string, unknown>,
+  annotationId: string,
+  kind: "rect" | "oval" | "line" | "arrow" | "pen" | "image",
+): AnnotationShapeRecord | AnnotationLineRecord | null {
+  let finiteOrFallback = (candidate: unknown, fallback: number): number =>
       typeof candidate == "number" && Number.isFinite(candidate)
         ? candidate
         : fallback,
-    x: Dynamic = clampNumber(
+    x: number = clampNumber(
       finiteOrFallback(rawAnnotation.x, 0),
       -maxCanvasCoordinate,
       maxCanvasCoordinate,
     ),
-    y: Dynamic = clampNumber(
+    y: number = clampNumber(
       finiteOrFallback(rawAnnotation.y, 0),
       -maxCanvasCoordinate,
       maxCanvasCoordinate,
     ),
-    color: Dynamic = normalizeAnnotationColorName(rawAnnotation.color),
-    css: Dynamic = normalizeAnnotationCss(rawAnnotation.css),
-    rotation: Dynamic = normalizeRotationDegrees(rawAnnotation.rotate),
-    supportsFlip: Dynamic =
+    color: string = normalizeAnnotationColorName(rawAnnotation.color),
+    css: AnnotationCss | undefined = normalizeAnnotationCss(rawAnnotation.css),
+    rotation: number = normalizeRotationDegrees(rawAnnotation.rotate),
+    supportsFlip: boolean =
       kind === "rect" || kind === "oval" || kind === "image",
-    transforms: Dynamic = {
+    transforms: { rotate?: number; flipX?: true; flipY?: true } = {
       ...(rotation !== 0 && kind !== "line" && kind !== "arrow"
         ? {
             rotate: rotation,
@@ -1058,7 +2099,7 @@ function parseShapeAnnotation(
           }
         : {}),
     },
-    appearance: Dynamic = {
+    appearance: { color?: string; css?: AnnotationCss; page?: string } & { rotate?: number; flipX?: true; flipY?: true } = {
       ...(color !== "default"
         ? {
             color: color,
@@ -1071,15 +2112,15 @@ function parseShapeAnnotation(
         : {}),
       ...(parseCanvasItemId(rawAnnotation.page) !== null
         ? {
-            page: parseCanvasItemId(rawAnnotation.page),
+            page: parseCanvasItemId(rawAnnotation.page)!,
           }
         : {}),
       ...transforms,
     },
-    [defaultWidth, defaultHeight]: Dynamic =
+    [defaultWidth, defaultHeight]: [number, number] =
       PlatformFileContentRectOvalLineConfig[kind];
   if (kind === "pen") {
-    let svgPath: Dynamic = sanitizePenPath(rawAnnotation.d);
+    let svgPath: string | null = sanitizePenPath(rawAnnotation.d);
     return svgPath === null
       ? null
       : {
@@ -1102,16 +2143,16 @@ function parseShapeAnnotation(
         };
   }
   if (kind === "image") {
-    let sourceUrl: Dynamic = parseAnnotationImageUrl(rawAnnotation.src);
+    let sourceUrl: string | null = parseAnnotationImageUrl(rawAnnotation.src);
     if (sourceUrl === null) return null;
-    let alt: Dynamic = PlatformFileContentSlice(rawAnnotation.alt),
-      page: Dynamic = parseCanvasItemId(rawAnnotation.page),
-      objectFit: Dynamic = css?.["object-fit"],
-      crop: Dynamic =
+    let alt: string | undefined = PlatformFileContentSlice(rawAnnotation.alt),
+      page: string | null = parseCanvasItemId(rawAnnotation.page),
+      objectFit: string | undefined = css?.["object-fit"],
+      crop: AnnotationCrop | undefined =
         objectFit === undefined || objectFit === "cover"
           ? parseAnnotationCrop(rawAnnotation.crop)
           : undefined,
-      videoUrl: Dynamic = parseAnnotationVideoUrl(rawAnnotation.video);
+      videoUrl: string | null = parseAnnotationVideoUrl(rawAnnotation.video);
     return {
       id: annotationId,
       kind: kind,
@@ -1157,11 +2198,11 @@ function parseShapeAnnotation(
     };
   }
   if (kind === "line" || kind === "arrow") {
-    let parseArrowHead: Dynamic = (candidate?: Dynamic): Dynamic =>
+    let parseArrowHead = (candidate?: unknown): ArrowHead | null =>
         candidate === "none" || candidate === "open" || candidate === "filled"
           ? candidate
           : null,
-      lineAnnotation: Dynamic = {
+      lineAnnotation: AnnotationLineRecord = {
         id: annotationId,
         kind: kind,
         x: x,
@@ -1202,37 +2243,38 @@ function parseShapeAnnotation(
     ...appearance,
   };
 }
-function parseAnnotation(rawAnnotation?: Dynamic): Dynamic {
+function parseAnnotation(rawAnnotation: unknown): CanvasAnnotation | null {
   if (rawAnnotation === null || typeof rawAnnotation != "object") return null;
-  let annotation: Dynamic = rawAnnotation,
-    id: Dynamic = parseCanvasItemId(annotation.id);
+  // typeof 已确认是对象；字段逐个读取并校验。
+  let annotation: Record<string, unknown> = rawAnnotation as Record<string, unknown>,
+    id: string | null = parseCanvasItemId(annotation.id);
   if (id === null) return null;
-  let kind: Dynamic =
+  let kind: "rect" | "oval" | "line" | "arrow" | "pen" | "image" | null =
     typeof annotation.text == "string" && annotation.text !== ""
       ? null
       : normalizeAnnotationKind(annotation.kind);
-  if (kind !== null) return parseShapeAnnotation(annotation, id, kind);
-  let finiteOrFallback: Dynamic = (candidate?: Dynamic, fallback?: Dynamic): Dynamic =>
+  if (kind !== null) return parseShapeAnnotation(annotation, id, kind) as CanvasAnnotation | null;
+  let finiteOrFallback = (candidate: unknown, fallback: number): number =>
       typeof candidate == "number" && Number.isFinite(candidate) ? candidate : fallback,
-    isLargeLegacyText: Dynamic =
+    isLargeLegacyText: boolean =
       annotation.kind === "text" &&
       normalizeAnnotationFontSize(
         annotation.size,
         defaultNoteFontSize,
       ) >= PlatformFileContentSMLConfig.l,
-    textDefaults: Dynamic =
+    textDefaults: AnnotationTextDefaults =
       PlatformFileContentNoteTitle1Config[
-        PlatformFileContentTest(annotation.kind) || isLargeLegacyText ? "title1" : "note"
+        PlatformFileContentTest(annotation.kind as string | undefined) || isLargeLegacyText ? "title1" : "note"
       ],
-    text: Dynamic = normalizeAnnotationText(annotation.text),
+    text: string = normalizeAnnotationText(annotation.text),
     // 设计说明只属于便签；标题不带关联画板
-    spec: Dynamic =
+    spec: DesignNoteSpec | undefined =
       textDefaults.kind === "note" ? normalizeDesignNoteSpec(annotation.spec) : undefined,
-    fontSize: Dynamic = normalizeAnnotationFontSize(
+    fontSize: number = normalizeAnnotationFontSize(
       annotation.size,
       textDefaults.size,
     ),
-    rotation: Dynamic = normalizeRotationDegrees(annotation.rotate);
+    rotation: number = normalizeRotationDegrees(annotation.rotate);
   return {
     id: id,
     x: clampNumber(
@@ -1289,17 +2331,19 @@ function parseAnnotation(rawAnnotation?: Dynamic): Dynamic {
         }
       : {}),
     ...(spec !== undefined ? { spec } : {}),
-  };
+    // 解析时已逐字段校验；标题的历史 kind 是 "title1"（#92），先落回基础记录再交给标注模型。
+  } as AnnotationRecordBase as CanvasAnnotation;
 }
-function parseDesignPages(rawPages?: Dynamic): Dynamic {
+function parseDesignPages(rawPages: unknown): CanvasPage[] {
   if (!Array.isArray(rawPages)) return [];
-  let pages: Dynamic = [],
-    seenPageIds: Dynamic = new Set();
-  for (let candidate of rawPages as Dynamic) {
+  let pages: CanvasPage[] = [],
+    seenPageIds: Set<string> = new Set();
+  for (let candidate of rawPages as unknown[]) {
     if (pages.length >= maxDesignPages()) break;
     if (candidate === null || typeof candidate != "object") continue;
-    let sourcePage: Dynamic = candidate,
-      pageId: Dynamic = parseCanvasItemId(sourcePage.id);
+    // 上面的对象判断之后按原始字段逐个校验。
+    let sourcePage = candidate as { id?: unknown; name?: unknown },
+      pageId: string | null = parseCanvasItemId(sourcePage.id);
     pageId === null ||
       seenPageIds.has(pageId) ||
       (seenPageIds.add(pageId),
@@ -1312,18 +2356,18 @@ function parseDesignPages(rawPages?: Dynamic): Dynamic {
   }
   return pages;
 }
-function parseArtboardSpec(spec?: Dynamic): Dynamic {
-  let finiteOrFallback: Dynamic = (candidate?: Dynamic, fallback?: Dynamic): Dynamic =>
+function parseArtboardSpec(spec: ArtboardSpecInput): Artboard {
+  let finiteOrFallback = (candidate: unknown, fallback: number): number =>
       typeof candidate == "number" && Number.isFinite(candidate) ? candidate : fallback,
-    title: Dynamic = PlatformFileContentSlice(spec.title),
-    expand: Dynamic = spec.expand,
-    print: Dynamic = spec.print,
-    paper: Dynamic = spec.paper,
-    pageId: Dynamic = parseCanvasItemId(spec.page),
-    isInteractive: Dynamic = spec.is_interactive === true,
-    isFrameless: Dynamic = spec.frameless === true,
-    guides: Dynamic = parseArtboardGuides(spec.guides),
-    radius: Dynamic = normalizeArtboardRadius(spec.radius);
+    title: string | undefined = PlatformFileContentSlice(spec.title),
+    expand: unknown = spec.expand,
+    print: unknown = spec.print,
+    paper: unknown = spec.paper,
+    pageId: string | null = parseCanvasItemId(spec.page),
+    isInteractive: boolean = spec.is_interactive === true,
+    isFrameless: boolean = spec.frameless === true,
+    guides: ArtboardGuideRecord[] | undefined = parseArtboardGuides(spec.guides),
+    radius: ArtboardRadius | undefined = normalizeArtboardRadius(spec.radius);
   const deviceChrome = parseDeviceChrome(spec.deviceChrome);
   return {
     file: spec.file,
@@ -1389,7 +2433,8 @@ function parseArtboardSpec(spec?: Dynamic): Dynamic {
       : {}),
     ...(guides !== undefined
       ? {
-          guides: guides,
+          // 缺失的数值字段由 resolveArtboardGuide 补齐后再渲染。
+          guides: guides as LayoutGuide[],
         }
       : {}),
     ...(radius !== undefined
@@ -1399,11 +2444,11 @@ function parseArtboardSpec(spec?: Dynamic): Dynamic {
       : {}),
   };
 }
-function artboardSpecFromProps(props?: Dynamic): Dynamic {
-  let spec: Dynamic = parseArtboardSpec({
+function artboardSpecFromProps(props?: unknown): ArtboardAppearance & { w: number; h: number; title?: string } {
+  let spec: Artboard = parseArtboardSpec({
     ...(typeof props == "object" && props !== null ? props : {}),
     file: "",
-  });
+  } as ArtboardSpecInput);
   return {
     w: spec.w,
     h: spec.h,
@@ -1415,22 +2460,23 @@ function artboardSpecFromProps(props?: Dynamic): Dynamic {
     ...artboardAppearanceProperties(spec),
   };
 }
-function readEmbeddedArtboardProps(html?: Dynamic): Dynamic {
+function readEmbeddedArtboardProps(html?: unknown): { w: number; h: number } | null {
   try {
-    let propsMatch: Dynamic =
+    let propsMatch: RegExpExecArray | null =
       typeof html == "string"
         ? PlatformFileContentScriptDataPropsPattern.exec(html)
         : null;
     if (!propsMatch) return null;
-    let propsJson: Dynamic = (propsMatch[1] ?? propsMatch[2] ?? "")
+    let propsJson: string = (propsMatch[1] ?? propsMatch[2] ?? "")
         .replace(/&quot;/g, '"')
         .replace(/&#39;/g, "'")
         .replace(/&amp;/g, "&"),
-      preview: Dynamic = JSON.parse(propsJson)?.$preview,
-      isPositiveDimension: Dynamic = (candidate?: Dynamic): Dynamic =>
+      // JSON.parse 的结果按 $preview 读取，宽高逐个校验。
+      preview = (JSON.parse(propsJson) as { $preview?: { width?: unknown; height?: unknown } } | null)?.$preview,
+      isPositiveDimension = (candidate?: unknown): candidate is number =>
         typeof candidate == "number" && Number.isFinite(candidate) && candidate > 0,
-      width: Dynamic = preview?.width,
-      height: Dynamic = preview?.height;
+      width = preview?.width,
+      height = preview?.height;
     return isPositiveDimension(width) && isPositiveDimension(height)
       ? {
           w: width,
@@ -1441,17 +2487,17 @@ function readEmbeddedArtboardProps(html?: Dynamic): Dynamic {
     return null;
   }
 }
-function nextArtboardPosition(items?: Dynamic): Dynamic {
+function nextArtboardPosition(items: readonly Artboard[]): { x: number; y: number } {
   if (items.length === 0)
     return {
       x: 0,
       y: 0,
     };
-  let rightmostEdge: Dynamic = Math.max(
-      ...items.map((artboard?: Dynamic): Dynamic => artboard.x + artboard.w),
+  let rightmostEdge: number = Math.max(
+      ...items.map((artboard: Artboard): number => artboard.x + artboard.w),
     ),
-    topmostEdge: Dynamic = Math.min(
-      ...items.map((artboard?: Dynamic): Dynamic => artboard.y),
+    topmostEdge: number = Math.min(
+      ...items.map((artboard: Artboard): number => artboard.y),
     );
   return {
     x: rightmostEdge + newArtboardGap,
@@ -1459,41 +2505,43 @@ function nextArtboardPosition(items?: Dynamic): Dynamic {
   };
 }
 function parseCanvasMetadata(
-  metadataJson?: Dynamic,
-  files?: Dynamic,
-): Dynamic {
-  let availableArtboardPaths: Dynamic = new Set(Object.keys(files).filter(isArtboardFile)),
-    artboards: Dynamic = [],
-    includedArtboardPaths: Dynamic = new Set(),
-    metadata: Dynamic = null;
+  metadataJson: string | null | undefined,
+  files: Readonly<Record<string, string | undefined>>,
+): CanvasMetadata {
+  let availableArtboardPaths: Set<string> = new Set(Object.keys(files).filter(isArtboardFile)),
+    artboards: Artboard[] = [],
+    includedArtboardPaths: Set<string> = new Set(),
+    metadata: RawCanvasMetadata | null = null;
   if (metadataJson) {
     try {
-      metadata = JSON.parse(metadataJson);
+      // JSON.parse 的结果按 RawCanvasMetadata 的可选字段读取，每个字段单独校验。
+      metadata = JSON.parse(metadataJson) as RawCanvasMetadata;
     } catch {
       metadata = null;
     }
-    let rawArtboards: Dynamic = metadata?.artboards;
+    let rawArtboards: unknown = metadata?.artboards;
     if (Array.isArray(rawArtboards))
-      for (let rawArtboard of rawArtboards as Dynamic) {
+      for (let rawArtboard of rawArtboards as unknown[]) {
         if (!rawArtboard || typeof rawArtboard != "object") continue;
-        let file: Dynamic = rawArtboard.file;
+        let file: unknown = (rawArtboard as { file?: unknown }).file;
         typeof file == "string" &&
           (!availableArtboardPaths.has(file) ||
             includedArtboardPaths.has(file) ||
-            (includedArtboardPaths.add(file), artboards.push(parseArtboardSpec(rawArtboard))));
+            // 上面的判断已确认是对象且 file 是字符串。
+            (includedArtboardPaths.add(file), artboards.push(parseArtboardSpec(rawArtboard as ArtboardSpecInput))));
       }
   }
-  let normalizeEmbeddedDimension: Dynamic = (dimension?: Dynamic): Dynamic =>
+  let normalizeEmbeddedDimension = (dimension: unknown): number =>
     Math.round(
       clampNumber(
-        dimension,
+        dimension as number,
         minEmbeddedArtboardDimension,
         maxCanvasItemDimension,
       ),
     );
-  for (let filePath of availableArtboardPaths as Dynamic) {
+  for (let filePath of availableArtboardPaths) {
     if (includedArtboardPaths.has(filePath) || isDesignSystemFile(filePath)) continue;
-    let embeddedProps: Dynamic = readEmbeddedArtboardProps(files[filePath]);
+    let embeddedProps: { w: number; h: number } | null = readEmbeddedArtboardProps(files[filePath]);
     artboards.push(
       parseArtboardSpec({
         file: filePath,
@@ -1507,40 +2555,41 @@ function parseCanvasMetadata(
       }),
     );
   }
-  let annotations: Dynamic = [],
-    annotationIds: Dynamic = new Set(),
-    rawAnnotations: Dynamic = metadata?.annotations;
+  let annotations: CanvasAnnotation[] = [],
+    annotationIds: Set<string> = new Set(),
+    rawAnnotations: unknown = metadata?.annotations;
   if (Array.isArray(rawAnnotations))
-    for (let rawAnnotation of rawAnnotations as Dynamic) {
+    for (let rawAnnotation of rawAnnotations as unknown[]) {
       if (annotations.length >= maxAnnotations) break;
-      let annotation: Dynamic = parseAnnotation(rawAnnotation);
+      let annotation: CanvasAnnotation | null = parseAnnotation(rawAnnotation);
       annotation === null ||
         annotationIds.has(annotation.id) ||
         (annotationIds.add(annotation.id), annotations.push(annotation));
     }
-  let pages: Dynamic = parseDesignPages(metadata?.pages),
-    launch: Dynamic = normalizeDesignLaunch(metadata?.launch, artboards, pages),
-    pageIds: Dynamic = new Set(
-      pages.map((page?: Dynamic): Dynamic => page.id),
+  let pages: CanvasPage[] = parseDesignPages(metadata?.pages),
+    launch: CanvasLaunch | undefined = normalizeDesignLaunch(metadata?.launch, artboards, pages),
+    pageIds: Set<string> = new Set(
+      pages.map((page: CanvasPage): string => page.id),
     ),
-    removeUnknownPage: Dynamic = (item?: Dynamic): Dynamic => {
+    removeUnknownPage = <T extends { page?: string }>(item: T): T => {
       if (item.page !== undefined && !pageIds.has(item.page)) {
-        let { page: _unknownPage, ...itemWithoutPage }: Dynamic = item;
-        return itemWithoutPage;
+        let { page: _unknownPage, ...itemWithoutPage } = item;
+        // 去掉 page 后仍是同一标注/画板形状。
+        return itemWithoutPage as T;
       }
       return item;
     },
-    isMigrated: Dynamic = metadata?.migrated === true,
-    cover: Dynamic = validCoverArtboard(metadata?.cover, artboards);
+    isMigrated: boolean = metadata?.migrated === true,
+    cover: string | undefined = validCoverArtboard(metadata?.cover, artboards);
   const deviceChrome = parseDeviceChrome(metadata?.deviceChrome);
   return {
     artboards: artboards.map(removeUnknownPage),
     ...(deviceChrome && { deviceChrome }),
     ...(annotations.length > 0
       ? {
-          annotations: pruneDesignNoteBoards(
+          annotations: pruneDesignNoteBoards<CanvasAnnotation>(
             annotations.map(removeUnknownPage),
-            new Set(artboards.map((artboard?: Dynamic): Dynamic => artboard.file)),
+            new Set(artboards.map((artboard: Artboard): string => artboard.file)),
           ),
         }
       : {}),
@@ -1561,32 +2610,33 @@ function parseCanvasMetadata(
       : {}),
     ...(isMigrated
       ? {
-          migrated: isMigrated,
+          // 条件内已确认是 true。
+          migrated: isMigrated as true,
         }
       : {}),
   };
 }
-function serializeCanvasMetadata(metadata?: Dynamic): Dynamic {
-  let pages: Dynamic = parseDesignPages(metadata.pages),
-    launch: Dynamic = normalizeDesignLaunch(
+function serializeCanvasMetadata(metadata: CanvasMetadataInput): string {
+  let pages: CanvasPage[] = parseDesignPages(metadata.pages),
+    launch: CanvasLaunch | undefined = normalizeDesignLaunch(
       metadata.launch,
       metadata.artboards,
       pages,
     ),
-    cover: Dynamic = validCoverArtboard(metadata.cover, metadata.artboards),
+    cover: string | undefined = validCoverArtboard(metadata.cover, metadata.artboards),
     // 写出时去掉指向已删除画板的关联，内存里保留，撤销删除画板时关联随之回来
-    annotations: Dynamic = pruneDesignNoteBoards(
+    annotations: CanvasAnnotation[] = pruneDesignNoteBoards(
       (metadata.annotations ?? [])
-        .map((rawAnnotation?: Dynamic): Dynamic => parseAnnotation(rawAnnotation))
-        .filter((annotation?: Dynamic): Dynamic => annotation !== null)
+        .map((rawAnnotation: unknown): CanvasAnnotation | null => parseAnnotation(rawAnnotation))
+        .filter((annotation): annotation is CanvasAnnotation => annotation !== null)
         .slice(0, maxAnnotations),
-      new Set(metadata.artboards.map((artboard?: Dynamic): Dynamic => artboard.file)),
+      new Set(metadata.artboards.map((artboard: ArtboardSpecInput): string => artboard.file)),
     );
   return JSON.stringify(
     {
       deviceChrome: parseDeviceChrome(metadata.deviceChrome),
       artboards: metadata.artboards.map(
-        (rawArtboard?: Dynamic): Dynamic => parseArtboardSpec(rawArtboard),
+        (rawArtboard: ArtboardSpecInput): Artboard => parseArtboardSpec(rawArtboard),
       ),
       ...(annotations.length > 0
         ? {
@@ -1618,91 +2668,92 @@ function serializeCanvasMetadata(metadata?: Dynamic): Dynamic {
     2,
   );
 }
-function artboardStackOrder(orderedPaths?: Dynamic, artboards?: Dynamic): Dynamic {
-  let entries: Dynamic = new Map(
+function artboardStackOrder(orderedPaths: readonly string[], artboards: readonly { file: string }[]): { spec: Artboard; z: number }[] {
+  let entries: Map<string, number> = new Map(
       artboards.map(
-        (artboard?: Dynamic, artboardIndex?: Dynamic): Dynamic => [
+        (artboard: { file: string }, artboardIndex: number): [string, number] => [
           artboard.file,
           artboardIndex,
         ],
       ),
     ),
-    value: Dynamic = orderedPaths.filter(
-      (filePath?: Dynamic): Dynamic => entries.has(filePath),
+    value: string[] = orderedPaths.filter(
+      (filePath: string): boolean => entries.has(filePath),
     ),
-    values: Dynamic = new Set(value),
-    unlistedPaths: Dynamic = artboards
-      .map((artboard?: Dynamic): Dynamic => artboard.file)
-      .filter((filePath?: Dynamic): Dynamic => !values.has(filePath));
+    values: Set<string> = new Set(value),
+    unlistedPaths: string[] = artboards
+      .map((artboard: { file: string }): string => artboard.file)
+      .filter((filePath: string): boolean => !values.has(filePath));
   return [...value, ...unlistedPaths].map(
-    (filePath?: Dynamic): Dynamic => ({
-      spec: artboards[entries.get(filePath)],
-      z: entries.get(filePath),
+    (filePath: string): { spec: Artboard; z: number } => ({
+      // filter 已确认路径存在于 entries；清单里的画板字段齐全。
+      spec: artboards[entries.get(filePath)!] as Artboard,
+      z: entries.get(filePath)!,
     }),
   );
 }
-function reorderArtboardsOnPages(
-  artboards?: Dynamic,
-  selectedPaths?: Dynamic,
-  direction?: Dynamic,
-  pages?: Dynamic,
-): Dynamic {
-  let items: Dynamic = [...artboards],
-    values: Dynamic = new Set(
+function reorderArtboardsOnPages<ArtboardEntry extends { file: string }>(
+  artboards: readonly ArtboardEntry[],
+  selectedPaths: ReadonlySet<string>,
+  direction: "front" | "back",
+  pages?: readonly { id: string }[],
+): ArtboardEntry[] | null {
+  let items: ArtboardEntry[] = [...artboards],
+    values: Set<string> = new Set(
       artboards
-        .filter((artboard?: Dynamic): Dynamic => selectedPaths.has(artboard.file))
-        .map((artboard?: Dynamic): Dynamic => designPageId(artboard, pages)),
+        .filter((artboard: ArtboardEntry): boolean => selectedPaths.has(artboard.file))
+        .map((artboard: ArtboardEntry): string => designPageId(artboard, pages)),
     );
-  for (let pageId of values as Dynamic) {
-    let pageIndices: Dynamic = artboards.flatMap(
-        (artboard?: Dynamic, artboardIndex?: Dynamic): Dynamic =>
+  for (let pageId of values) {
+    let pageIndices: number[] = artboards.flatMap(
+        (artboard: ArtboardEntry, artboardIndex: number): number[] =>
           designPageId(artboard, pages) === pageId ? [artboardIndex] : [],
       ),
-      selectedIndices: Dynamic = pageIndices.filter(
-        (artboardIndex?: Dynamic): Dynamic => selectedPaths.has(artboards[artboardIndex].file),
+      selectedIndices: number[] = pageIndices.filter(
+        (artboardIndex: number): boolean => selectedPaths.has(artboards[artboardIndex].file),
       ),
-      otherIndices: Dynamic = pageIndices.filter(
-        (artboardIndex?: Dynamic): Dynamic => !selectedPaths.has(artboards[artboardIndex].file),
+      otherIndices: number[] = pageIndices.filter(
+        (artboardIndex: number): boolean => !selectedPaths.has(artboards[artboardIndex].file),
       ),
-      reorderedIndices: Dynamic =
+      reorderedIndices: number[] =
         direction === "front" ? [...otherIndices, ...selectedIndices] : [...selectedIndices, ...otherIndices];
     pageIndices.forEach(
-      (artboardIndex?: Dynamic, orderIndex?: Dynamic): Dynamic =>
+      (artboardIndex: number, orderIndex: number) =>
         (items[artboardIndex] = artboards[reorderedIndices[orderIndex]]),
     );
   }
   return items.every(
-    (artboard?: Dynamic, artboardIndex?: Dynamic): Dynamic =>
+    (artboard: ArtboardEntry, artboardIndex: number): boolean =>
       artboard === artboards[artboardIndex],
   )
     ? null
     : items;
 }
 function uniqueArtboardFile(
-  files?: Dynamic,
-  prefix: Dynamic = "Artboard",
-  randomize: Dynamic = false,
-): Dynamic {
-  let values: Dynamic = new Set(
+  files: Readonly<Record<string, unknown>>,
+  prefix: string = "Artboard",
+  randomize: boolean = false,
+): string {
+  let values: Set<string> = new Set(
     Object.keys(files)
       .filter(isArtboardFile)
-      .map((filePath?: Dynamic): Dynamic => filePath.replace(/\.dc\.html$/, "")),
+      .map((filePath: string): string => filePath.replace(/\.dc\.html$/, "")),
   );
   if (randomize)
     for (;;) {
-      let value: Dynamic =
+      let value: string =
         prefix + "-" + Math.random().toString(36).slice(2, 6);
       if (!values.has(value)) return value + ".dc.html";
     }
   if (!values.has(prefix)) return prefix + ".dc.html";
-  let count: Dynamic = 2;
+  let count: number = 2;
   for (; values.has(prefix + String(count)); ) count += 1;
   return prefix + String(count) + ".dc.html";
 }
-function nextArtboardTitle(artboards?: Dynamic): Dynamic {
-  let index: Dynamic = 0;
-  for (let value of artboards as Dynamic) {
-    let defaultTitleMatch: Dynamic = /^Artboard(?: ?(\d{1,9}))?$/.exec(
+function nextArtboardTitle(artboards: readonly ArtboardDisplay[]): string {
+  let index: number = 0;
+  for (let value of artboards) {
+    let defaultTitleMatch: RegExpExecArray | null = /^Artboard(?: ?(\d{1,9}))?$/.exec(
       artboardDisplayName(value),
     );
     defaultTitleMatch && (index = Math.max(index, defaultTitleMatch[1] ? Number(defaultTitleMatch[1]) : 1));
@@ -1710,57 +2761,57 @@ function nextArtboardTitle(artboards?: Dynamic): Dynamic {
   return "Artboard " + String(index + 1);
 }
 function uniqueElementArtboardTitle(
-  requestedTitle?: Dynamic,
-  artboards?: Dynamic,
-): Dynamic {
-  let value: Dynamic = (
+  requestedTitle: string,
+  artboards: readonly ArtboardDisplay[],
+): string {
+  let value: string = (
       requestedTitle.trim() === ""
         ? "Element"
         : requestedTitle
             .trim()
             .replace(
               /^./,
-              (letter?: Dynamic): Dynamic => letter.toUpperCase(),
+              (letter: string): string => letter.toUpperCase(),
             )
     ).slice(0, maxCanvasLabelChars - 10),
-    values: Dynamic = new Set(artboards.map(artboardDisplayName));
+    values: Set<string> = new Set(artboards.map(artboardDisplayName));
   if (!values.has(value)) return value;
-  let count: Dynamic = 2;
+  let count: number = 2;
   for (; values.has(value + " (" + String(count) + ")"); ) count += 1;
   return value + " (" + String(count) + ")";
 }
 function duplicateArtboardTitle(
-  title?: Dynamic,
-  artboards?: Dynamic,
-): Dynamic {
-  let baseTitle: Dynamic = title
+  title: string,
+  artboards: readonly ArtboardDisplay[],
+): string {
+  let baseTitle: string = title
       .replace(/ copy(?: \d{1,9})?$/, "")
       .slice(0, maxCanvasLabelChars - 10),
-    titles: Dynamic = new Set(artboards.map(artboardDisplayName));
+    titles: Set<string> = new Set(artboards.map(artboardDisplayName));
   if (!titles.has(baseTitle + " copy")) return baseTitle + " copy";
-  let suffix: Dynamic = 2;
+  let suffix: number = 2;
   for (; titles.has(baseTitle + " copy " + String(suffix)); ) suffix += 1;
   return baseTitle + " copy " + String(suffix);
 }
 function createAnnotationId(
-  annotations?: Dynamic,
-  randomize: Dynamic = false,
-  prefix: Dynamic = "note",
-): Dynamic {
-  let values: Dynamic = new Set(
-    annotations.map((annotation?: Dynamic): Dynamic => annotation.id),
+  annotations: readonly { id: string }[],
+  randomize: boolean = false,
+  prefix: string = "note",
+): string {
+  let values: Set<string> = new Set(
+    annotations.map((annotation: { id: string }): string => annotation.id),
   );
   if (randomize)
     for (;;) {
-      let value: Dynamic =
+      let value: string =
         prefix + "-" + Math.random().toString(36).slice(2, 8);
       if (!values.has(value)) return value;
     }
-  let count: Dynamic = 1;
+  let count: number = 1;
   for (; values.has(prefix + "-" + String(count)); ) count += 1;
   return prefix + "-" + String(count);
 }
-function blankDcDocument(): Dynamic {
+function blankDcDocument(): string {
   return [
     "<!doctype html>",
     "<html>",
@@ -1781,25 +2832,26 @@ function blankDcDocument(): Dynamic {
   ].join(`
 `);
 }
-function replaceDesignArtboards(
-  metadata?: Dynamic,
-  artboards?: Dynamic,
-): Dynamic {
+function replaceDesignArtboards<T extends { artboards: readonly unknown[] }>(
+  metadata: T,
+  artboards: readonly unknown[],
+): T {
+  // artboards 是调用方给出的画板清单，其余字段原样保留。
   return {
     ...metadata,
     artboards: artboards,
-  };
+  } as T;
 }
 function designArtboardsMatchFiles(
-  metadata?: Dynamic,
-  files?: Dynamic,
-): Dynamic {
-  let value: Dynamic = metadata.artboards
-      .map((artboard?: Dynamic): Dynamic => artboard.file)
+  metadata: { artboards: readonly { file: string }[] },
+  files: Readonly<Record<string, unknown>>,
+): boolean {
+  let value: string[] = metadata.artboards
+      .map((artboard: { file: string }): string => artboard.file)
       .sort(),
-    actualPaths: Dynamic = Object.keys(files)
+    actualPaths: string[] = Object.keys(files)
       .filter(
-        (filePath?: Dynamic): Dynamic =>
+        (filePath: string): boolean =>
           isArtboardFile(filePath) &&
           (!isDesignSystemFile(filePath) || value.includes(filePath)),
       )
@@ -1807,53 +2859,57 @@ function designArtboardsMatchFiles(
   return (
     actualPaths.length === value.length &&
     actualPaths.every(
-      (filePath?: Dynamic, fileIndex?: Dynamic): Dynamic =>
+      (filePath: string, fileIndex: number): boolean =>
         filePath === value[fileIndex],
     )
   );
 }
-function designPageContents(metadata?: Dynamic, pageId?: Dynamic): Dynamic {
-  let callback: Dynamic = (item?: Dynamic): Dynamic =>
+function designPageContents<T extends { artboards: readonly unknown[]; annotations?: readonly unknown[]; pages?: readonly { id: string }[] }>(
+  metadata: T,
+  pageId: string,
+): T & { artboards: Artboard[]; annotations?: CanvasAnnotation[] } {
+  let callback = (item: unknown): boolean =>
       designPageId(item, metadata.pages) === pageId,
-    value: Dynamic = (metadata.annotations ?? []).filter(callback);
+    value = (metadata.annotations ?? []).filter(callback);
   return {
     ...metadata,
-    artboards: metadata.artboards.filter(callback),
+    // 页面内容来自已解析的清单，画板字段齐全。
+    artboards: metadata.artboards.filter(callback) as Artboard[],
     ...(metadata.annotations !== undefined
       ? {
-          annotations: value,
+          annotations: value as CanvasAnnotation[],
         }
       : {}),
   };
 }
-function replaceDesignPageContents(
-  manifest?: Dynamic,
-  pageId?: Dynamic,
-  replacement?: Dynamic,
-): Dynamic {
-  let isOnPage: Dynamic = (item?: Dynamic): Dynamic =>
+function replaceDesignPageContents<T extends { artboards: readonly unknown[]; annotations?: readonly unknown[]; pages?: readonly { id: string }[]; launch?: unknown }>(
+  manifest: T,
+  pageId: string,
+  replacement: T,
+): T {
+  let isOnPage = (item: unknown): boolean =>
       designPageId(item, manifest.pages) === pageId,
-    assignPage: Dynamic = (item?: Dynamic): Dynamic =>
-      item.page === undefined && pageId !== (manifest.pages?.[0]?.id ?? "")
+    assignPage = (item: unknown): unknown =>
+      (item as { page?: string }).page === undefined && pageId !== (manifest.pages?.[0]?.id ?? "")
         ? {
-            ...item,
+            ...(item as Record<string, unknown>),
             page: pageId,
           }
         : item,
-    artboards: Dynamic = [
+    artboards: unknown[] = [
       ...manifest.artboards.filter(
-        (artboard?: Dynamic): Dynamic => !isOnPage(artboard),
+        (artboard): boolean => !isOnPage(artboard),
       ),
       ...replacement.artboards.map(assignPage),
     ],
-    nextManifest: Dynamic = {
+    nextManifest = {
       ...manifest,
       artboards: artboards,
     };
   if ("annotations" in replacement) {
-    let annotations: Dynamic = [
+    let annotations: unknown[] = [
       ...(manifest.annotations ?? []).filter(
-        (annotation?: Dynamic): Dynamic => !isOnPage(annotation),
+        (annotation): boolean => !isOnPage(annotation),
       ),
       ...(replacement.annotations ?? []).map(assignPage),
     ];
@@ -1865,16 +2921,16 @@ function replaceDesignPageContents(
     (replacement.launch !== undefined
       ? (nextManifest.launch = replacement.launch)
       : delete nextManifest.launch);
-  return nextManifest;
+  return nextManifest as T;
 }
-function isSupportedProjectAsset(filePath?: Dynamic): Dynamic {
+function isSupportedProjectAsset(filePath: string | undefined): boolean {
   return (
     PlatformFileContentWebpAvifPattern.test(filePath) ||
-    (PlatformFileContentJsonPattern.test(filePath) &&
-      !PlatformFileContentNodeModulesPattern.test(filePath))
+    (PlatformFileContentJsonPattern.test(filePath!) &&
+      !PlatformFileContentNodeModulesPattern.test(filePath!))
   );
 }
-function isSafeProjectPath(path?: Dynamic): Dynamic {
+function isSafeProjectPath(path: unknown): path is string {
   return (
     typeof path == "string" &&
     path.length > 0 &&
@@ -1883,65 +2939,65 @@ function isSafeProjectPath(path?: Dynamic): Dynamic {
     path
       .split("/")
       .every(
-        (segment?: Dynamic): Dynamic =>
+        (segment: string): boolean =>
           PlatformFileContentAZaZAZaZPattern.test(segment) &&
           !reservedProjectSegmentPattern.test(segment),
       )
   );
 }
-function isProjectTextFilePath(path?: Dynamic): Dynamic {
+function isProjectTextFilePath(path: unknown): boolean {
   return (
     isSafeProjectPath(path) &&
     PlatformFileContentJsonPattern.test(path) &&
     !PlatformFileContentNodeModulesPattern.test(path)
   );
 }
-function isTypeDeclarationPath(path?: Dynamic): Dynamic {
+function isTypeDeclarationPath(path: unknown): boolean {
   return isSafeProjectPath(path) && declarationPathPattern.test(path);
 }
-function isFullProjectPath(path?: Dynamic): Dynamic {
+function isFullProjectPath(path: unknown): boolean {
   return isSafeProjectPath(path) && path.startsWith(ProjectValue);
 }
-function hashProjectFileKey(filePath?: Dynamic): Dynamic {
-  let hash: Dynamic = 0x6c62272e07bb014262b821756295c58dn,
-    fnvPrime: Dynamic = 0x0000000001000000000000000000013bn,
-    hashMask: Dynamic = (1n << 128n) - 1n;
-  for (let byte of PlatformFileContentTextEncoder.encode(filePath) as Dynamic)
+function hashProjectFileKey(filePath: string): string {
+  let hash: bigint = 0x6c62272e07bb014262b821756295c58dn,
+    fnvPrime: bigint = 0x0000000001000000000000000000013bn,
+    hashMask: bigint = (1n << 128n) - 1n;
+  for (let byte of PlatformFileContentTextEncoder.encode(filePath))
     hash = ((hash ^ BigInt(byte)) * fnvPrime) & hashMask;
   return hash.toString(16).padStart(32, "0");
 }
-function encodeStorePathSegment(segment?: Dynamic): Dynamic {
-  let text: Dynamic = "";
-  for (let value of PlatformFileContentTextEncoder.encode(segment) as Dynamic) {
-    let character: Dynamic = String.fromCharCode(value);
+function encodeStorePathSegment(segment: string | undefined): string {
+  let text: string = "";
+  for (let value of PlatformFileContentTextEncoder.encode(segment!)) {
+    let character: string = String.fromCharCode(value);
     text +=
       value < 128 && PlatformFileContentAZaZPattern.test(character)
         ? character
         : "~" + value.toString(16).padStart(2, "0");
   }
   (text === "." || text === "..") && (text = text.replaceAll(".", "~2e"));
-  return text.length > 150 ? "h~" + hashProjectFileKey(segment) : text;
+  return text.length > 150 ? "h~" + hashProjectFileKey(segment!) : text;
 }
 /** 画板文件在作品存储中的路径：`boards/<编码后的文件名>`。 */
 function artboardStorePath(file: string): string {
   return BoardsValue + "/" + encodeStorePathSegment(file);
 }
-function artboardDocument(spec?: Dynamic, html?: Dynamic): Dynamic {
-  let boardDocument: Dynamic = {
+function artboardDocument(spec: Artboard, html: string): Record<string, JsonValue> {
+  let boardDocument: Record<string, JsonValue> = {
     path: spec.file,
   };
-  for (let value of PlatformFileContentXYWValues as Dynamic)
-    spec[value] !== undefined && (boardDocument[value] = spec[value]);
+  for (let value of PlatformFileContentXYWValues)
+    spec[value] !== undefined && (boardDocument[value] = spec[value] as JsonValue);
   boardDocument.html = html;
   return boardDocument;
 }
-function annotationDocument(annotation?: Dynamic): Dynamic {
-  let noteDocument: Dynamic = {};
-  for (let [value, fieldValue] of Object.entries(annotation) as Dynamic)
-    value !== "id" && fieldValue !== undefined && (noteDocument[value] = fieldValue);
+function annotationDocument(annotation: object): Record<string, JsonValue> {
+  let noteDocument: Record<string, JsonValue> = {};
+  for (let [value, fieldValue] of Object.entries(annotation as Record<string, unknown>))
+    value !== "id" && fieldValue !== undefined && (noteDocument[value] = fieldValue as JsonValue);
   return noteDocument;
 }
-function projectFileDocument(path?: Dynamic, data?: Dynamic): Dynamic {
+function projectFileDocument(path: string, data: string): { path: string; kind: string; data: string } {
   return {
     path: path,
     kind: PlatformFileContentWebpAvifPattern.test(path) ? "image" : "text",
@@ -1949,16 +3005,16 @@ function projectFileDocument(path?: Dynamic, data?: Dynamic): Dynamic {
   };
 }
 function canvasMetaDocument(
-  title?: Dynamic,
-  manifest?: Dynamic,
-  boardOrder?: Dynamic,
-): Dynamic {
-  let state: Dynamic = {
+  title: string | undefined,
+  manifest: { artboards: readonly { file: string }[]; pages?: unknown; launch?: unknown; cover?: unknown; migrated?: unknown },
+  boardOrder?: readonly string[],
+): Record<string, unknown> {
+  let state: Record<string, unknown> = {
     v: 2,
     title: title,
     boardOrder:
       boardOrder ??
-      manifest.artboards.map((artboard?: Dynamic): Dynamic => artboard.file),
+      manifest.artboards.map((artboard: { file: string }): string => artboard.file),
   };
   manifest.pages !== undefined && (state.pages = manifest.pages);
   manifest.launch !== undefined && (state.launch = manifest.launch);
@@ -1967,10 +3023,10 @@ function canvasMetaDocument(
   return state;
 }
 function designSourceDocument(
-  url?: Dynamic,
-  projectId?: Dynamic,
-  exportedAt?: Dynamic,
-): Dynamic {
+  url: string,
+  projectId: string,
+  exportedAt: string,
+): { v: 1; app: string; url: string; projectId: string; exportedAt: string } {
   return {
     v: 1,
     app: ClaudeDesignValue,
@@ -1979,10 +3035,11 @@ function designSourceDocument(
     exportedAt: exportedAt,
   };
 }
-function designSourceRefusal(candidate?: Dynamic): Dynamic {
+function designSourceRefusal(candidate: unknown): string | undefined {
   if (typeof candidate != "object" || candidate === null || Array.isArray(candidate))
     return "not an object";
-  let value: Dynamic = candidate;
+  // 上面的对象判断之后按原始字段逐个校验。
+  let value = candidate as { v?: unknown; app?: unknown; url?: unknown; projectId?: unknown; exportedAt?: unknown };
   if (value.v !== 1) return "v is not 1";
   if (value.app !== ClaudeDesignValue)
     return "app is not " + ClaudeDesignValue;
@@ -1991,7 +3048,7 @@ function designSourceRefusal(candidate?: Dynamic): Dynamic {
     return (
       "url is over " + String(maxSourceUrlChars) + " characters"
     );
-  let parsedUrl: Dynamic;
+  let parsedUrl: URL;
   try {
     parsedUrl = new URL(value.url);
   } catch {
@@ -2018,23 +3075,21 @@ function designSourceRefusal(candidate?: Dynamic): Dynamic {
   )
     return "exportedAt is not an ISO-8601 date-time with a zone";
 }
-function parseDesignSource(candidate?: Dynamic): Dynamic {
+function parseDesignSource(candidate: unknown): { v: 1; app: string; url: string; projectId: string; exportedAt: string } | undefined {
   if (designSourceRefusal(candidate) !== undefined) return;
-  let value: Dynamic = candidate;
+  // designSourceRefusal 已逐字段校验。
+  let value = candidate as { url: string; projectId: string; exportedAt: string };
   return designSourceDocument(value.url, value.projectId, value.exportedAt);
 }
 function parseDesignContent(
-  rawContent?: Dynamic,
-  maxFileBytes: Dynamic = defaultDocumentFileBytes,
-  allowLongPaths: Dynamic = false,
-): Dynamic {
-  let value: Dynamic =
-      typeof rawContent == "object" && rawContent !== null ? rawContent : {},
-    rawFiles: Dynamic =
-      typeof value.files == "object" && value.files !== null
-        ? value.files
-        : {},
-    items: Dynamic = [];
+  rawContent: unknown,
+  maxFileBytes: number = defaultDocumentFileBytes,
+  allowLongPaths: boolean = false,
+): { files: Record<string, string> } {
+  // typeof/对象判断之后按原始字段逐个校验。
+  let value = (typeof rawContent == "object" && rawContent !== null ? rawContent : {}) as { files?: unknown },
+    rawFiles = (typeof value.files == "object" && value.files !== null ? value.files : {}) as Record<string, unknown>,
+    items: [string, string][] = [];
   for (let filePath in rawFiles) {
     if (items.length >= PlatformFileContentFilesValue) break;
     if (
@@ -2047,7 +3102,7 @@ function parseDesignContent(
           filePath.includes("..")))
     )
       continue;
-    let fileContent: Dynamic = rawFiles[filePath];
+    let fileContent: unknown = rawFiles[filePath];
     typeof fileContent == "string" &&
       (designContentEncoder.encode(fileContent).length > maxFileBytes ||
         items.push([filePath, fileContent]));
@@ -2056,14 +3111,14 @@ function parseDesignContent(
     files: Object.fromEntries(items),
   };
 }
-function getDocumentFileCap(document?: Dynamic): Dynamic {
+function getDocumentFileCap(document: object): number {
   return "maxFileBytes" in document && typeof document.maxFileBytes == "number"
     ? document.maxFileBytes
     : "loadState" in document
       ? maxSyncedFileBytes
       : defaultDocumentFileBytes;
 }
-function createDesignDocumentStore(storeOptions: Dynamic = {}): Dynamic {
+function createDesignDocumentStore(storeOptions: Record<string, unknown> = {}): unknown {
   return createDocumentStore({
     parseContent: parseDesignContent,
     initialContent: {
@@ -2073,18 +3128,18 @@ function createDesignDocumentStore(storeOptions: Dynamic = {}): Dynamic {
     ...storeOptions,
   });
 }
-function primaryDesignFile(content?: Dynamic): Dynamic {
-  let value: Dynamic = Object.keys(content.files).sort();
+function primaryDesignFile(content: { files: Record<string, string> }): string | null {
+  let value: string[] = Object.keys(content.files).sort();
   return value.includes("Main.dc.html")
     ? "Main.dc.html"
     : (value.find(
-        (filePath?: Dynamic): Dynamic => filePath.endsWith(".dc.html"),
+        (filePath: string): boolean => filePath.endsWith(".dc.html"),
       ) ??
         value[0] ??
         null);
 }
-function fileCapFailureMessage(error?: Dynamic): Dynamic {
-  let value: Dynamic = PlatformFileContentOverPerFilePattern.exec(
+function fileCapFailureMessage(error: unknown): string | undefined {
+  let value: RegExpExecArray | null = PlatformFileContentOverPerFilePattern.exec(
     error instanceof Error
       ? error.message
       : typeof error == "string"
@@ -2100,21 +3155,21 @@ function fileCapFailureMessage(error?: Dynamic): Dynamic {
     : undefined;
 }
 function createDocumentKvAdapter(
-  document?: Dynamic,
-  maxFileBytes: Dynamic = defaultDocumentFileBytes,
-  oversizedFileExplanation: Dynamic = "it would be dropped at the next load",
-): Dynamic {
-  let filePathForKey: Dynamic = (key?: Dynamic): Dynamic =>
+  document: DesignDocumentSeam,
+  maxFileBytes: number = defaultDocumentFileBytes,
+  oversizedFileExplanation: string = "it would be dropped at the next load",
+): KvClient {
+  let filePathForKey = (key: string): string | null =>
     key.startsWith(FileValue) ? key.slice(FileValue.length) : null;
   return {
-    get(key: Dynamic): Dynamic {
-      let value: Dynamic = filePathForKey(key);
+    get(key: string): Promise<string | null> {
+      let value: string | null = filePathForKey(key);
       if (value === null) return Promise.resolve(null);
-      let fileContent: Dynamic = document.content().files[value];
+      let fileContent: string | undefined = document.content().files[value];
       return Promise.resolve(fileContent === undefined ? null : fileContent);
     },
-    set(key: Dynamic, fileContent: Dynamic, updateOptions: Dynamic): Dynamic {
-      let value: Dynamic = filePathForKey(key);
+    set(key: string, fileContent: string, updateOptions?: unknown): Promise<unknown> {
+      let value: string | null = filePathForKey(key);
       if (value === null)
         return Promise.reject(
           new Error("only file/ keys exist in the document seam: " + key),
@@ -2128,7 +3183,7 @@ function createDocumentKvAdapter(
               oversizedFileExplanation,
           ),
         );
-      let files: Dynamic = document.content().files;
+      let files: Record<string, string> = document.content().files;
       return !Object.hasOwn(files, value) &&
         Object.keys(files).length >= PlatformFileContentFilesValue
         ? Promise.reject(
@@ -2139,7 +3194,7 @@ function createDocumentKvAdapter(
             ),
           )
         : (document.updateContent(
-            (content?: Dynamic): Dynamic => ({
+            (content: DesignDocumentContent): DesignDocumentContent => ({
               files: {
                 ...content.files,
                 [value]: fileContent,
@@ -2149,21 +3204,21 @@ function createDocumentKvAdapter(
           ),
           Promise.resolve());
     },
-    list(prefix: Dynamic): Dynamic {
-      let value: Dynamic = Object.keys(document.content().files).sort();
+    list(prefix: string): Promise<string[]> {
+      let value: string[] = Object.keys(document.content().files).sort();
       return Promise.resolve(
         value
-          .map((filePath?: Dynamic): Dynamic => FileValue + filePath)
-          .filter((key?: Dynamic): Dynamic => key.startsWith(prefix)),
+          .map((filePath: string): string => FileValue + filePath)
+          .filter((key: string): boolean => key.startsWith(prefix)),
       );
     },
-    delete(key: Dynamic): Dynamic {
-      let value: Dynamic = filePathForKey(key);
+    delete(key: string): Promise<boolean> {
+      let value: string | null = filePathForKey(key);
       if (value === null) return Promise.resolve(false);
-      let hadFile: Dynamic = Object.hasOwn(document.content().files, value);
+      let hadFile: boolean = Object.hasOwn(document.content().files, value);
       hadFile &&
-        document.updateContent((content?: Dynamic): Dynamic => {
-          let state: Dynamic = {
+        document.updateContent((content: DesignDocumentContent): DesignDocumentContent => {
+          let state: Record<string, string> = {
             ...content.files,
           };
           delete state[value];
@@ -2175,34 +3230,35 @@ function createDocumentKvAdapter(
     },
   };
 }
-function setKvClient(client?: Dynamic): Dynamic {
+function setKvClient(client: KvClient): void {
   PlatformFileContentAlias = client;
 }
-function getKvClient(): Dynamic {
+function getKvClient(): KvClientFull {
   if (!PlatformFileContentAlias)
     throw new Error(
       "kv client not initialized \u2014 call setKvClient() before mounting",
     );
-  return PlatformFileContentAlias;
+  // 初始化后调用 list/delete 的路径都要求客户端具备这两个方法。
+  return PlatformFileContentAlias as KvClientFull;
 }
-function stripAppifactPathPrefix(path?: Dynamic): Dynamic {
+function stripAppifactPathPrefix(path: string): string {
   return path.startsWith(AppifactValue)
     ? path.slice(AppifactValue.length)
     : path;
 }
-function registerAssetUrl(filePath?: Dynamic, assetUrl?: Dynamic): Dynamic {
+function registerAssetUrl(filePath: string, assetUrl: string): void {
   assetUrlByFilePath.set(filePath, assetUrl);
 }
-function registerImageFileUrls(files?: Dynamic): Dynamic {
-  for (let [value, base64Content] of Object.entries(files) as Dynamic)
+function registerImageFileUrls(files: Record<string, string>): void {
+  for (let [value, base64Content] of Object.entries(files))
     imageFilePathPattern.test(value) &&
       assetUrlByFilePath.set(
         value,
         "data:" + imageFileMimeType(value) + ";base64," + base64Content,
       );
 }
-function imageFileMimeType(filePath?: Dynamic): Dynamic {
-  let value: Dynamic = filePath.slice(filePath.lastIndexOf(".") + 1).toLowerCase();
+function imageFileMimeType(filePath: string): string {
+  let value: string = filePath.slice(filePath.lastIndexOf(".") + 1).toLowerCase();
   return (
     (
       {
@@ -2214,54 +3270,55 @@ function imageFileMimeType(filePath?: Dynamic): Dynamic {
         avif: "image/avif",
         bmp: "image/bmp",
         svg: "image/svg+xml",
-      } as Dynamic
+      } as Record<string, string>
     )[value] ?? "application/octet-stream"
   );
 }
-function previewMessageOrigin(): Dynamic {
+function previewMessageOrigin(): { origin: string } {
   return {
     origin: currentHttpOrigin(),
   };
 }
-function currentHttpOrigin(): Dynamic {
+function currentHttpOrigin(): string {
   if (typeof location === "undefined") return "null";
-  let value: Dynamic = (globalThis as Dynamic).origin ?? location.origin;
+  // globalThis 在宿主全局上可能带 origin（DOM 的 window.origin）。
+  let value: string = (globalThis as { origin?: string }).origin ?? location.origin;
   // Codex 的同源 srcdoc 消息保留宿主 scheme，不能将它折成 opaque origin。
   return /^(?:https?|codex-sandbox):\/\//i.test(value) ? value : "null";
 }
 function resolveProjectAssetUrl(
-  project?: Dynamic,
-  path?: Dynamic,
-  _assetOptions: Dynamic = {},
-): Dynamic {
+  project?: unknown,
+  path?: string,
+  _assetOptions: Record<string, unknown> = {},
+): string {
   return (
-    assetUrlByFilePath.get(stripAppifactPathPrefix(path)) ??
-    `./${stripAppifactPathPrefix(path)}`
+    assetUrlByFilePath.get(stripAppifactPathPrefix(path!)) ??
+    `./${stripAppifactPathPrefix(path!)}`
   );
 }
-function probePreviewRuntime(port?: Dynamic, probeOptions?: Dynamic): Dynamic {
-  let attempts: Dynamic = probeOptions?.attempts ?? 1,
-    timeoutMs: Dynamic = probeOptions?.timeoutMs ?? 400;
-  return new Promise((resolve?: Dynamic): Dynamic => {
-    let pendingPingIds: Dynamic = new Set(),
-      attemptCount: Dynamic = 0,
-      probeTimer: Dynamic,
-      receivePong: Dynamic = (message?: Dynamic): Dynamic => {
-        let data: Dynamic = message.data;
+function probePreviewRuntime(port: MessagePort, probeOptions?: { attempts?: number; timeoutMs?: number }): Promise<"alive" | "dead"> {
+  let attempts: number = probeOptions?.attempts ?? 1,
+    timeoutMs: number = probeOptions?.timeoutMs ?? 400;
+  return new Promise((resolve): void => {
+    let pendingPingIds: Set<string> = new Set(),
+      attemptCount: number = 0,
+      probeTimer: ReturnType<typeof setTimeout>,
+      receivePong = (message: MessageEvent): void => {
+        let data: unknown = message.data;
         data == null ||
           typeof data != "object" ||
-          (typeof data.__om_pong == "string" &&
-            pendingPingIds.has(data.__om_pong) &&
+          (typeof (data as { __om_pong?: unknown }).__om_pong == "string" &&
+            pendingPingIds.has((data as { __om_pong: string }).__om_pong) &&
             finishProbe("alive"));
       },
-      finishProbe: Dynamic = (outcome?: Dynamic): Dynamic => {
+      finishProbe = (outcome: "alive" | "dead"): void => {
         clearTimeout(probeTimer);
         port.removeEventListener("message", receivePong);
         resolve(outcome);
       },
-      sendPing: Dynamic = (): Dynamic => {
+      sendPing = (): void => {
         attemptCount += 1;
-        let pingId: Dynamic = crypto.randomUUID();
+        let pingId: string = crypto.randomUUID();
         pendingPingIds.add(pingId);
         try {
           port.postMessage({
@@ -2271,7 +3328,7 @@ function probePreviewRuntime(port?: Dynamic, probeOptions?: Dynamic): Dynamic {
           finishProbe("dead");
           return;
         }
-        probeTimer = setTimeout((): Dynamic => {
+        probeTimer = setTimeout((): void => {
           attemptCount < attempts ? sendPing() : finishProbe("dead");
         }, timeoutMs);
       };
@@ -2280,40 +3337,41 @@ function probePreviewRuntime(port?: Dynamic, probeOptions?: Dynamic): Dynamic {
     sendPing();
   });
 }
-function hasRoomCapability(): Dynamic {
+function hasRoomCapability(): boolean {
   // MineDesign: the host is globalThis.designHost (packages/design/src/editor/design-host.ts), not globalThis.claude.
-  let claude: Dynamic = (globalThis as Dynamic).designHost;
+  let claude: DesignHost | undefined = (globalThis as { designHost?: DesignHost }).designHost;
   return (
     typeof claude?.use == "function" ||
     typeof claude?.room?.presence == "function"
   );
 }
-async function requestRoomCapability(): Promise<Dynamic> {
+async function requestRoomCapability(): Promise<RoomCapability | null> {
   // MineDesign: the host is globalThis.designHost (packages/design/src/editor/design-host.ts), not globalThis.claude.
-  let claude: Dynamic = (globalThis as Dynamic).designHost;
+  let claude: DesignHost | undefined = (globalThis as { designHost?: DesignHost }).designHost;
   try {
     if (typeof claude?.use == "function") {
-      let value: Dynamic = await requestHostCapability("room");
-      return typeof value == "object" && value !== null ? value : null;
+      let value: HostLoadedCapability = await requestHostCapability("room");
+      // 能力对象存在时按 RoomCapability 的可选方法读取。
+      return typeof value == "object" && value !== null ? (value as RoomCapability) : null;
     }
   } catch {
     return null;
   }
   return typeof claude?.room?.presence == "function" ? claude.room : null;
 }
-function roomErrorCode(error?: Dynamic): Dynamic {
-  let value: Dynamic =
-    typeof error == "object" && error !== null ? error.code : "";
+function roomErrorCode(error?: unknown): string {
+  let value: unknown =
+    typeof error == "object" && error !== null ? (error as { code?: unknown }).code : "";
   return typeof value == "string" ? value : "";
 }
-async function publishRoomPresence(presence?: Dynamic): Promise<Dynamic> {
-  let value: Dynamic = await requestRoomCapability();
+async function publishRoomPresence(presence?: Record<string, unknown>): Promise<"ok" | "retry" | "off"> {
+  let value: RoomCapability | null = await requestRoomCapability();
   if (typeof value?.presence != "function") return "off";
   try {
     await value.presence.call(value, presence);
     return "ok";
-  } catch (presenceError: Dynamic) {
-    let errorCode: Dynamic = roomErrorCode(presenceError);
+  } catch (presenceError: unknown) {
+    let errorCode: string = roomErrorCode(presenceError);
     return errorCode === "upstream_error"
       ? "retry"
       : (errorCode === "invalid_argument" &&
@@ -2321,21 +3379,30 @@ async function publishRoomPresence(presence?: Dynamic): Promise<Dynamic> {
         "off");
   }
 }
-function cachedRoomCapability(): Dynamic {
+function cachedRoomCapability(): Promise<RoomCapability | null> {
   // MineDesign: the host is globalThis.designHost (packages/design/src/editor/design-host.ts), not globalThis.claude.
-  let claude: Dynamic = (globalThis as Dynamic).designHost;
+  let claude: DesignHost | undefined = (globalThis as { designHost?: DesignHost }).designHost;
   (requestRoomCapabilityValue === undefined ||
     roomCapabilityHost !== claude) &&
     ((roomCapabilityHost = claude),
     (requestRoomCapabilityValue = requestRoomCapability()));
-  return requestRoomCapabilityValue;
+  // 上面的赋值保证已经存在 Promise。
+  return requestRoomCapabilityValue!;
 }
-function normalizeRoomPeers(peers?: Dynamic): Dynamic {
+function normalizeRoomPeers(peers?: unknown): readonly RoomPeer[] {
   if (!Array.isArray(peers)) return PlatformFileContentFreezeValue;
-  let items: Dynamic = [];
-  for (let value of peers as Dynamic) {
+  let items: RoomPeer[] = [];
+  for (let value of peers as unknown[]) {
     if (typeof value != "object" || value === null) continue;
-    let peerRecord: Dynamic = value;
+    // 上面的对象判断之后按原始字段逐个校验。
+    let peerRecord = value as {
+      peer?: unknown;
+      by?: unknown;
+      isMe?: unknown;
+      sameTab?: unknown;
+      presence?: unknown;
+      updatedAt?: unknown;
+    };
     typeof peerRecord.peer == "string" &&
       items.push({
         peer: peerRecord.peer,
@@ -2345,76 +3412,78 @@ function normalizeRoomPeers(peers?: Dynamic): Dynamic {
         sameTab: peerRecord.sameTab === true,
         presence:
           typeof peerRecord.presence == "object" && peerRecord.presence !== null
-            ? peerRecord.presence
+            ? (peerRecord.presence as Record<string, unknown>)
             : {},
         updatedAt: typeof peerRecord.updatedAt == "number" ? peerRecord.updatedAt : 0,
       });
   }
   return items;
 }
-function subscribeRoomPeers(): Dynamic {
+function subscribeRoomPeers(): void {
   roomPeerSubscriptionStarted ||
     ((roomPeerSubscriptionStarted = true),
-    cachedRoomCapability().then((room?: Dynamic): Dynamic => {
+    cachedRoomCapability().then((room): void => {
       if (
         !(typeof room?.onPeers != "function" || !roomPeerSubscriptionStarted)
       )
         try {
-          let value: Dynamic = room.onPeers.call(
-            room,
-            (update?: Dynamic): Dynamic => {
+          // 上面的判断已确认 room 与 onPeers 都存在。
+          let value: unknown = room!.onPeers!.call(
+            room!,
+            (update: { peers?: unknown }): void => {
               PlatformFileContentFreezeValueAlias = normalizeRoomPeers(
                 update.peers,
               );
               for (let listener of [
                 ...roomPeerListeners,
-              ] as Dynamic)
+              ])
                 listener();
             },
-            (): Dynamic => {
+            (): void => {
               PlatformFileContentFreezeValueAlias =
                 PlatformFileContentFreezeValue;
               for (let listener of [
                 ...roomPeerListeners,
-              ] as Dynamic)
+              ])
                 listener();
             },
           );
           typeof value == "function" &&
-            (PlatformFileContentCurrentState = value);
+            // typeof 已确认是可调用的取消函数。
+            (PlatformFileContentCurrentState = value as () => void);
         } catch {}
     }));
 }
-function resetRoomPeers(): Dynamic {
+function resetRoomPeers(): void {
   PlatformFileContentCurrentState?.();
   PlatformFileContentCurrentState = null;
   roomPeerSubscriptionStarted = false;
   PlatformFileContentFreezeValueAlias = PlatformFileContentFreezeValue;
   roomPeerListeners.clear();
 }
-function hasInvalidEmbedContext(): Dynamic {
+function hasInvalidEmbedContext(): boolean {
   return (
     typeof window !== "undefined" &&
-    (window as Dynamic).__appifactEmbed !== undefined &&
+    window["__appifactEmbed"] !== undefined &&
     getEmbedContext() === null
   );
 }
-function getEmbedContext(): Dynamic {
+function getEmbedContext(): EmbedContext | null {
   if (cachedEmbedContext !== undefined)
     return cachedEmbedContext;
-  let value: Dynamic =
+  let value: EmbedBridge | undefined =
       typeof window === "undefined"
         ? undefined
-        : (window as Dynamic).__appifactEmbed,
-    embedRecord: Dynamic =
+        : (window["__appifactEmbed"] as EmbedBridge | undefined),
+    embedRecord: EmbedBridge | null =
       typeof value == "object" && value !== null ? value : null,
-    storePrefix: Dynamic =
+    storePrefix: string | null =
       embedRecord !== null &&
       typeof embedRecord.storePrefix == "string" &&
       embedStorePrefixPattern.test(embedRecord.storePrefix)
         ? embedRecord.storePrefix
         : null,
-    memoryScope: Dynamic =
+    memoryScope: string | null =
       embedRecord !== null &&
       typeof embedRecord.memoryScope == "string" &&
       embedMemoryScopePattern.test(embedRecord.memoryScope)
@@ -2429,79 +3498,80 @@ function getEmbedContext(): Dynamic {
       : null;
   return cachedEmbedContext;
 }
-function trackEmbeddedWrite(writePromise?: Dynamic): Dynamic {
+function trackEmbeddedWrite(writePromise: Promise<unknown>): Promise<unknown> {
   !embeddedWritesTracked ||
     embeddedEditorFrozen ||
     (pendingEmbeddedWrites.add(writePromise),
     writePromise.then(
-      (writeSucceeded?: Dynamic): Dynamic => {
+      (writeSucceeded: unknown): void => {
         pendingEmbeddedWrites.delete(writePromise);
         embeddedFreezeRequested &&
           writeSucceeded === false &&
           (embeddedWriteFailed = true);
       },
-      (): Dynamic => {
+      (): void => {
         pendingEmbeddedWrites.delete(writePromise);
         embeddedFreezeRequested && (embeddedWriteFailed = true);
       },
     ));
   return writePromise;
 }
-function isEmbedFrozen(): Dynamic {
+function isEmbedFrozen(): boolean {
   return embeddedEditorFrozen;
 }
-async function awaitEmbeddedWrites(deadline?: Dynamic): Promise<Dynamic> {
+async function awaitEmbeddedWrites(deadline: number): Promise<boolean> {
   for (; pendingEmbeddedWrites.size > 0; ) {
-    let value: Dynamic = deadline - Date.now();
+    let value: number = deadline - Date.now();
     if (value <= 0) return false;
-    let timeout: Dynamic;
+    let timeout: ReturnType<typeof setTimeout>;
     await Promise.race([
       Promise.allSettled([...pendingEmbeddedWrites]),
       new Promise(
-        (resolve?: Dynamic): Dynamic => (timeout = setTimeout(resolve, value)),
+        (resolve) => (timeout = setTimeout(resolve, value)),
       ),
     ]);
-    clearTimeout(timeout);
+    clearTimeout(timeout!);
   }
   return true;
 }
-function setEmbedSettler(settle?: Dynamic): Dynamic {
+function setEmbedSettler(settle: (() => void | Promise<void>) | null): void {
   embeddedEditorSettler = settle;
 }
-function setEmbedPresenceListener(notify?: Dynamic): Dynamic {
+function setEmbedPresenceListener(notify: (() => void) | null): void {
   embeddedPresenceListener = notify;
 }
-function setEmbedSilencer(silence?: Dynamic): Dynamic {
+function setEmbedSilencer(silence: (() => void) | null): void {
   embeddedEditorSilencer = silence;
 }
-function silenceEmbeddedEditor(): Dynamic {
-  let value: Dynamic = embeddedEditorSilencer;
+function silenceEmbeddedEditor(): void {
+  let value: (() => void) | null = embeddedEditorSilencer;
   embeddedEditorSilencer = null;
   try {
     value?.();
-  } catch (silenceError: Dynamic) {
+  } catch (silenceError: unknown) {
     console.error("design: silencing the editor failed", silenceError);
   }
 }
-function dispatchDesignReady(): Dynamic {
+function dispatchDesignReady(): void {
   try {
-    (window as Dynamic).frameElement?.dispatchEvent(new Event("designready"));
+    window.frameElement?.dispatchEvent(new Event("designready"));
   } catch {}
 }
-function installEmbeddedLifecycle(document?: Dynamic): Dynamic {
-  let __appifactEmbed: Dynamic = (window as Dynamic).__appifactEmbed,
-    flag: Dynamic = false;
+function installEmbeddedLifecycle(document: EmbeddedDocument): void {
+  // 只有存在有效嵌入上下文时才会安装生命周期，此时宿主已注入 __appifactEmbed。
+  let __appifactEmbed: EmbedBridge = (window["__appifactEmbed"] as EmbedBridge),
+    flag: boolean = false;
   embeddedWritesTracked = true;
   embeddedEditorFrozen =
     embeddedFreezeRequested =
     embeddedWriteFailed =
       false;
-  __appifactEmbed.setPresence = (presence?: Dynamic): Dynamic => {
+  __appifactEmbed.setPresence = (presence?: Record<string, unknown>): void => {
     __appifactEmbed.presence = presence;
     embeddedPresenceListener?.();
   };
-  let value: Dynamic = null,
-    callback: Dynamic = (): Dynamic => {
+  let value: string | null = null,
+    callback = (): void => {
       if (
         value === null ||
         flag ||
@@ -2509,15 +3579,15 @@ function installEmbeddedLifecycle(document?: Dynamic): Dynamic {
         document.loadState?.() !== "live"
       )
         return;
-      let requestedTitle: Dynamic = value;
+      let requestedTitle: string = value;
       value = null;
       document.title() !== requestedTitle && document.setTitle(requestedTitle);
     },
-    unsubscribeLoad: Dynamic = document.subscribeLoad?.(callback);
-  __appifactEmbed.setTitle = (title?: Dynamic): Dynamic => {
+    unsubscribeLoad: (() => void) | undefined = document.subscribeLoad?.(callback);
+  __appifactEmbed.setTitle = (title?: unknown): void => {
     typeof title == "string" && ((value = title), callback());
   };
-  __appifactEmbed.dispose = (): Dynamic => {
+  __appifactEmbed.dispose = (): void => {
     flag ||
       ((flag = true),
       (embeddedEditorFrozen = true),
@@ -2526,47 +3596,47 @@ function installEmbeddedLifecycle(document?: Dynamic): Dynamic {
       document.dispose?.(),
       resetRoomPeers());
   };
-  let settleEditor: Dynamic = async (): Promise<Dynamic> => {
+  let settleEditor = async (): Promise<void> => {
     try {
       await embeddedEditorSettler?.();
     } catch {}
   };
-  __appifactEmbed.settle = async (): Promise<Dynamic> => {
-    let deadline: Dynamic = Date.now() + embeddedSettleTimeoutMs;
+  __appifactEmbed.settle = async (): Promise<boolean> => {
+    let deadline: number = Date.now() + embeddedSettleTimeoutMs;
     embeddedFreezeRequested = true;
-    let hadPendingWrites: Dynamic = pendingEmbeddedWrites.size > 0;
+    let hadPendingWrites: boolean = pendingEmbeddedWrites.size > 0;
     silenceEmbeddedEditor();
     await settleEditor();
-    let didSettleWrites: Dynamic = true;
+    let didSettleWrites: boolean = true;
     (hadPendingWrites || pendingEmbeddedWrites.size > 0) &&
       ((didSettleWrites = await awaitEmbeddedWrites(
         deadline - embeddedFlushBufferMs,
       )),
       await settleEditor());
-    let didSettle: Dynamic = (): Dynamic => didSettleWrites && !embeddedWriteFailed;
-    return new Promise((resolve?: Dynamic): Dynamic => {
-      let isSyncIdle: Dynamic = (): Dynamic => {
-        let syncDetail: Dynamic = document.syncDetail?.();
+    let didSettle = (): boolean => didSettleWrites && !embeddedWriteFailed;
+    return new Promise((resolve): void => {
+      let isSyncIdle = (): boolean => {
+        let syncDetail = document.syncDetail?.();
         return (
           syncDetail === undefined ||
           (syncDetail.pending === 0 && syncDetail.inflight === null)
         );
       };
       document.flushNow?.();
-      setTimeout((): Dynamic => {
+      setTimeout((): void => {
         document.flushNow?.();
         if (isSyncIdle()) return resolve(didSettle());
         if (document.saveState().status === "readonly") return resolve(false);
-        let settleTimer: Dynamic = setTimeout(
-            (): Dynamic => finish(isSyncIdle() && didSettle()),
+        let settleTimer: ReturnType<typeof setTimeout> = setTimeout(
+            (): void => finish(isSyncIdle() && didSettle()),
             Math.max(0, deadline - Date.now()),
           ),
-          unsubscribeSave: Dynamic = document.subscribeSave((): Dynamic => {
+          unsubscribeSave: () => void = document.subscribeSave((): void => {
             isSyncIdle()
               ? finish(didSettle())
               : document.saveState().status === "readonly" && finish(false);
           });
-        function finish(success?: Dynamic): Dynamic {
+        function finish(success: boolean): void {
           clearTimeout(settleTimer);
           unsubscribeSave();
           resolve(success);
@@ -2575,48 +3645,48 @@ function installEmbeddedLifecycle(document?: Dynamic): Dynamic {
     });
   };
 }
-function getEmbeddedPresence(): Dynamic {
+function getEmbeddedPresence(): Record<string, unknown> {
   if (getEmbedContext() === null) return {};
-  let presence: Dynamic = (window as Dynamic).__appifactEmbed.presence;
+  let presence = (window["__appifactEmbed"] as EmbedBridge).presence;
   if (typeof presence != "object" || presence === null) return {};
-  let state: Dynamic = {};
+  let state: Record<string, unknown> = {};
   for (let [value, presenceValue] of Object.entries(presence).slice(
     0,
     24,
-  ) as Dynamic)
+  ))
     presenceValue === null ||
     typeof presenceValue == "string" ||
     typeof presenceValue == "number" ||
     typeof presenceValue == "boolean"
       ? (state[value] = presenceValue)
       : typeof presenceValue == "object" &&
-        typeof presenceValue.text == "string" &&
+        typeof (presenceValue as { text?: unknown }).text == "string" &&
         (state[value] = {
-          text: presenceValue.text,
+          text: (presenceValue as { text: string }).text,
         });
   return state;
 }
-function embedMemoryPrefix(): Dynamic {
-  let value: Dynamic = getEmbedContext();
+function embedMemoryPrefix(): string {
+  let value: EmbedContext | null = getEmbedContext();
   return value === null ? "" : value.memoryScope + "/";
 }
-function prefixDocumentStore(store?: Dynamic, pathPrefix?: Dynamic): Dynamic {
+function prefixDocumentStore(store: DocumentStorePort, pathPrefix: string): DocumentStorePort {
   return {
     subscribe: (
-      path?: Dynamic,
-      onRecords?: Dynamic,
-      onError?: Dynamic,
-    ): Dynamic =>
+      path: string,
+      onRecords: (records: DocumentStoreRecord[], snapshotOptions?: unknown) => void,
+      onError?: unknown,
+    ): unknown =>
       store.subscribe(
         pathPrefix + path,
-        (records?: Dynamic, snapshotOptions?: Dynamic): Dynamic =>
+        (records: DocumentStoreRecord[], snapshotOptions?: unknown): void =>
           onRecords(
             records
               .filter(
-                (record?: Dynamic): Dynamic => record.path.startsWith(pathPrefix),
+                (record: DocumentStoreRecord): boolean => record.path.startsWith(pathPrefix),
               )
               .map(
-                (record?: Dynamic): Dynamic => ({
+                (record: DocumentStoreRecord): DocumentStoreRecord => ({
                   ...record,
                   path: record.path.slice(pathPrefix.length),
                 }),
@@ -2625,18 +3695,18 @@ function prefixDocumentStore(store?: Dynamic, pathPrefix?: Dynamic): Dynamic {
           ),
         onError,
       ),
-    set: (path?: Dynamic, record?: Dynamic): Dynamic =>
+    set: (path: string, record: unknown): unknown =>
       store.set(pathPrefix + path, record),
-    update: (path?: Dynamic, patch?: Dynamic): Dynamic =>
+    update: (path: string, patch: unknown): unknown =>
       store.update(pathPrefix + path, patch),
-    del: (path?: Dynamic): Dynamic => store.del(pathPrefix + path),
+    del: (path: string): unknown => store.del(pathPrefix + path),
   };
 }
 function isPreviewMessage(
-  dataset?: Dynamic,
-  frame?: Dynamic,
-  expectedOrigin?: Dynamic,
-): Dynamic {
+  dataset: { source?: unknown; origin?: unknown },
+  frame?: HTMLIFrameElement | null,
+  expectedOrigin?: string | null,
+): boolean {
   if (
     (expectedOrigin == null && getPreviewGenerationGate(frame).blocked != null) ||
     !frame ||
@@ -2645,7 +3715,7 @@ function isPreviewMessage(
     dataset.source !== frame.contentWindow
   )
     return false;
-  let value: Dynamic = expectedOrigin ?? previewMessageOrigin()?.origin;
+  let value: string = expectedOrigin ?? previewMessageOrigin()?.origin;
   return value ? dataset.origin === value : false;
 }
 export {
@@ -2899,271 +3969,13 @@ export {
   parseAnnotationImageUrl,
   parseAnnotationVideoUrl,
 };
+// 保留 install（spec 例外 ④ 宿主 API：创建 TextEncoder；其余赋值随同保留在启动时执行）
 export function installPlatformFileContent(): () => void {
   return () => {
-    PlatformFileContentLimit = 256;
-    maxFilePathBytes = 512;
-    PlatformFileContentResolvedValue = 16 * 1024 * 1024;
-    PlatformFileContentFilesBytesConfig = {
-      files: 512,
-      bytes: 256 * 1024 * 1024,
-    };
-    maxPublishBatchBytes = 15 * 1024 * 1024;
-    PlatformFileContentCache = new Map([
-      ["html", "text/html"],
-      ["htm", "text/html"],
-      ["css", "text/css"],
-      ["js", "text/javascript"],
-      ["mjs", "text/javascript"],
-      ["json", "application/json"],
-      ["webmanifest", "application/manifest+json"],
-      ["txt", "text/plain"],
-      ["md", "text/markdown"],
-      ["xml", "application/xml"],
-      ["svg", "image/svg+xml"],
-      ["png", "image/png"],
-      ["jpg", "image/jpeg"],
-      ["jpeg", "image/jpeg"],
-      ["gif", "image/gif"],
-      ["webp", "image/webp"],
-      ["avif", "image/avif"],
-      ["ico", "image/x-icon"],
-      ["woff", "font/woff"],
-      ["woff2", "font/woff2"],
-      ["ttf", "font/ttf"],
-      ["otf", "font/otf"],
-      ["mp3", "audio/mpeg"],
-      ["wav", "audio/wav"],
-      ["mp4", "video/mp4"],
-      ["webm", "video/webm"],
-      ["pdf", "application/pdf"],
-      ["wasm", "application/wasm"],
-    ]);
-    PlatformFileContentSubscribers = new Set([
-      "text/html",
-      "text/css",
-      "text/plain",
-      "text/markdown",
-      "text/csv",
-      "text/javascript",
-      "application/javascript",
-      "application/json",
-      "application/manifest+json",
-      "application/xml",
-      "text/xml",
-      "application/wasm",
-      "image/svg+xml",
-      "image/png",
-      "image/jpeg",
-      "image/gif",
-      "image/webp",
-      "image/avif",
-      "image/x-icon",
-      "image/vnd.microsoft.icon",
-      "font/woff",
-      "font/woff2",
-      "font/ttf",
-      "font/otf",
-      "application/font-woff",
-      "application/font-woff2",
-      "audio/mpeg",
-      "audio/ogg",
-      "audio/wav",
-      "audio/webm",
-      "video/mp4",
-      "video/webm",
-      "video/ogg",
-      "application/pdf",
-      "application/zip+dotlottie",
-    ]);
-    explicitContentTypes = new Set([
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "application/zip",
-      "application/x-figma",
-    ]);
-    textContentTypes = new Set([
-      "text/html",
-      "text/ldx",
-      "text/css",
-      "text/plain",
-      "text/markdown",
-      "text/csv",
-      "text/javascript",
-      "application/javascript",
-      "application/json",
-      "application/manifest+json",
-      "application/xml",
-      "text/xml",
-      "image/svg+xml",
-    ]);
-    replacementCharacter = "\uFFFD";
-    PlatformFileContentUDBFFUDFFFPattern =
-      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
-    PlatformFileContentIncludes = (text?: Dynamic): Dynamic =>
-      text.includes(replacementCharacter) ||
-      PlatformFileContentUDBFFUDFFFPattern.test(text);
-    isHtmlPath = (filePath?: Dynamic): Dynamic => /\.html?$/i.test(filePath);
-    frameRuntimeStartMarker = "<\!-- frame-runtime -->";
-    frameRuntimeEndMarker = "<\!-- /frame-runtime -->";
-    getFileContent = (fileEntry?: Dynamic): Dynamic =>
-      typeof fileEntry == "object" &&
-      !(typeof Blob !== "undefined" && fileEntry instanceof Blob)
-        ? fileEntry.content
-        : fileEntry;
-    encodePathSegments = (filePath?: Dynamic): Dynamic =>
-      filePath.split("/").map(encodeURIComponent).join("/");
-    canvasMetadataFile = "canvas.json";
-    PlatformFileContentLabel = "rgba(255, 0, 0, 0.1)";
-    PlatformFileContentGridSizeCountSizeConfig = {
-      gridSize: {
-        min: 1,
-        max: 2e3,
-      },
-      count: {
-        min: 1,
-        max: 64,
-      },
-      size: {
-        min: 1,
-        max: 4e3,
-      },
-      gutter: {
-        min: 0,
-        max: 4e3,
-      },
-      margin: {
-        min: 0,
-        max: 4e3,
-      },
-      offset: {
-        min: 0,
-        max: 8e3,
-      },
-    };
-    PlatformFileContentConstant = 1e3;
-    PlatformFileContentPattern =
-      /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\([0-9.,%\s/]{1,40}\))$/i;
-    PlatformFileContentExpandPrintPaperValues = [
-      "expand",
-      "print",
-      "paper",
-      "is_interactive",
-      "frameless",
-      "guides",
-      "radius",
-      "deviceChrome",
-    ];
-    defaultDesignPageLimit = 40;
-    PlatformFileContentLimitAlias = defaultDesignPageLimit;
-    PlatformFileContentBackgroundBackgroundColorOpacityValues = [
-      "background",
-      "background-color",
-      "opacity",
-      "border-radius",
-      "border-top-left-radius",
-      "border-top-right-radius",
-      "border-bottom-right-radius",
-      "border-bottom-left-radius",
-      "border-style",
-      "border-color",
-      "border-width",
-      "border-top-width",
-      "border-right-width",
-      "border-bottom-width",
-      "border-left-width",
-      "box-shadow",
-      "filter",
-      "backdrop-filter",
-      "object-fit",
-      "object-position",
-      "stroke",
-      "stroke-width",
-    ];
-    safeAnnotationCssSyntax = /^[a-z0-9#%(),.\/ +-]{1,1200}$/i;
-    PlatformFileContentAZPattern = /([a-z-]+)\(/gi;
-    PlatformFileContentRgbaHslaPattern =
-      /^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark|(repeating-)?(linear|radial|conic)-gradient|blur|brightness|contrast|drop-shadow|grayscale|hue-rotate|invert|opacity|saturate|sepia)$/i;
-    PlatformFileContentBorderStyleObjectFitOpacityConfig = {
-      "border-style": /^(none|solid|dashed|dotted|double)$/,
-      "object-fit": /^(fill|contain|cover|none|scale-down)$/,
-      opacity: /^(\d{1,3}(\.\d{1,6})?|\.\d{1,6}|\d{1,3}(\.\d{1,3})?%)$/,
-      "stroke-width": /^\d{1,3}(\.\d{1,2})?(px)?$/,
-    };
-    PlatformFileContentTrim = (property?: Dynamic, candidate?: Dynamic): Dynamic => {
-      if (typeof candidate != "string") return null;
-      let value: Dynamic = candidate.trim();
-      if (!safeAnnotationCssSyntax.test(value)) return null;
-      let propertyPattern: Dynamic =
-        PlatformFileContentBorderStyleObjectFitOpacityConfig[property];
-      if (propertyPattern !== undefined)
-        return propertyPattern.test(value)
-          ? property === "opacity" && !value.endsWith("%") && parseFloat(value) > 1
-            ? "1"
-            : value
-          : null;
-      if (
-        (value.match(/\(/g) ?? []).length !==
-        [...value.matchAll(PlatformFileContentAZPattern)].length
-      )
-        return null;
-      for (let colorMatch of value.matchAll(
-        PlatformFileContentAZPattern,
-      ) as Dynamic)
-        if (!PlatformFileContentRgbaHslaPattern.test(colorMatch[1])) return null;
-      return property === "stroke" && /gradient|^none$/i.test(value)
-        ? null
-        : value;
-    };
-    annotationArrowHeads = (source?: Dynamic): Dynamic => ({
-      start: source.headStart ?? "none",
-      end: source.kind === "arrow" ? (source.headEnd ?? "filled") : "none",
-    });
-    normalizeAnnotationCss = (rawCss?: Dynamic): Dynamic => {
-      if (rawCss === null || typeof rawCss != "object" || Array.isArray(rawCss))
-        return;
-      let value: Dynamic = rawCss,
-        state: Dynamic = {};
-      for (let property of PlatformFileContentBackgroundBackgroundColorOpacityValues as Dynamic) {
-        let cssValue: Dynamic = PlatformFileContentTrim(property, value[property]);
-        cssValue !== null && (state[property] = cssValue);
-      }
-      return Object.keys(state).length > 0 ? state : undefined;
-    };
-    isShapeAnnotation = (source?: Dynamic): Dynamic =>
-      source.kind === "rect" ||
-      source.kind === "oval" ||
-      source.kind === "line" ||
-      source.kind === "arrow" ||
-      source.kind === "pen" ||
-      source.kind === "image";
-    annotationRotation = (source?: Dynamic): Dynamic =>
-      source.kind === "line" || source.kind === "arrow"
-        ? 0
-        : (source.rotate ?? 0);
-    PlatformFileContentSMLConfig = {
-      s: 14,
-      m: 24,
-      l: 40,
-      xl: 72,
-      xxl: 120,
-    };
-    defaultNoteFontSize = 14;
-    minAnnotationFontSize = 8;
-    maxAnnotationFontSize = 400;
-    PlatformFileContentGrayRedOrangeValues = [
-      "gray",
-      "red",
-      "orange",
-      "green",
-      "teal",
-      "blue",
-      "purple",
-      "pink",
-    ];
-    PlatformFileContentGrayRedOrangeValuesAlias =
-      PlatformFileContentGrayRedOrangeValues;
+    // TextEncoder/TextDecoder 是宿主 API，保持在启动时创建，不在模块求值时访问
+    PlatformFileContentTextEncoder = new TextEncoder();
+    designContentEncoder = new TextEncoder();
+    documentKvEncoder = new TextEncoder();
     PlatformFileContentNoteTitle1Config = {
       note: {
         size: defaultNoteFontSize,
@@ -3182,553 +3994,14 @@ export function installPlatformFileContent(): () => void {
         fill: "default",
       },
     };
-    annotationTextStyle = (source?: Dynamic): Dynamic => {
-      let value: Dynamic =
-        PlatformFileContentNoteTitle1Config[source.kind ?? "note"];
-      return {
-        size: source.size ?? value.size,
-        kind: value.kind,
-        bold: source.bold ?? value.bold,
-        italic: source.italic ?? value.italic,
-        color: source.color ?? "default",
-        fill: value.kind === "note" ? (source.fill ?? "default") : "default",
-      };
-    };
-    PlatformFileContentHas = (
-      beforeAnnotations?: Dynamic,
-      afterAnnotations?: Dynamic,
-      selectedIds?: Dynamic,
-    ): Dynamic => {
-      for (let value of afterAnnotations as Dynamic) {
-        let previousAnnotation: Dynamic = selectedIds.has(value.id)
-          ? beforeAnnotations.find((annotation?: Dynamic): Dynamic => annotation.id === value.id)
-          : undefined;
-        if (
-          previousAnnotation &&
-          !isShapeAnnotation(previousAnnotation) &&
-          !isShapeAnnotation(value) &&
-          previousAnnotation.kind === value.kind &&
-          (previousAnnotation.maxW !== value.maxW || previousAnnotation.maxH !== value.maxH)
-        )
-          return [previousAnnotation, value];
-      }
-      return null;
-    };
-    PlatformFileContentMax = (
-      isTitle?: Dynamic,
-      maxHeight?: Dynamic,
-      width?: Dynamic,
-      fontSize?: Dynamic,
-    ): Dynamic =>
-      isTitle
-        ? maxHeight === undefined
-          ? 1 / 0
-          : Math.max(
-              maxHeight,
-              Math.ceil(
-                (PlatformFileContentLh(1, fontSize) *
-                  Math.min(maxFittedAnnotationFontSize, fontSize)) /
-                  fontSize,
-              ),
-            )
-        : Math.max(
-            maxHeight ?? defaultAnnotationMaxHeight(width, fontSize),
-            PlatformFileContentLh(1, fontSize),
-          );
-    PlatformFileContentKind = (source?: Dynamic): Dynamic =>
-      PlatformFileContentMax(
-        source.kind === "title1",
-        source.maxH,
-        source.w,
-        annotationTextStyle(source).size,
-      );
-    PlatformFileContentMaxW = (annotation?: Dynamic): Dynamic =>
-      annotation.maxW ?? defaultTextAnnotationMaxWidth;
-    PlatformFileContentHandler = (
-      kind?: Dynamic,
-      requestedMaxWidth?: Dynamic,
-      requestedMaxHeight?: Dynamic,
-    ): Dynamic => {
-      let callback: Dynamic = (candidate?: Dynamic): Dynamic =>
-          typeof candidate == "number" && Number.isFinite(candidate)
-            ? Math.round(
-                clampNumber(
-                  candidate,
-                  minAnnotationDimensionLimit,
-                  maxAnnotationDimensionLimit,
-                ),
-              )
-            : undefined,
-        [maxWidth, maxHeight]: Dynamic = [
-          kind === "title1" ? callback(requestedMaxWidth) : undefined,
-          callback(requestedMaxHeight),
-        ];
-      return {
-        ...(maxWidth !== undefined
-          ? {
-              maxW: maxWidth,
-            }
-          : {}),
-        ...(maxHeight !== undefined
-          ? {
-              maxH: maxHeight,
-            }
-          : {}),
-      };
-    };
-    annotationStyleOverrides = (source?: Dynamic): Dynamic => {
-      let value: Dynamic = PlatformFileContentNoteTitle1Config[source.kind];
-      return {
-        ...(source.kind === "title1"
-          ? {
-              kind: "title1",
-            }
-          : {}),
-        ...(source.size !== value.size
-          ? {
-              size: source.size,
-            }
-          : {}),
-        ...(source.bold !== value.bold
-          ? {
-              bold: source.bold,
-            }
-          : {}),
-        ...(source.italic !== value.italic
-          ? {
-              italic: source.italic,
-            }
-          : {}),
-        ...(source.color !== "default"
-          ? {
-              color: source.color,
-            }
-          : {}),
-        ...(source.kind === "note" && source.fill !== "default"
-          ? {
-              fill: source.fill,
-            }
-          : {}),
-      };
-    };
-    validCoverArtboard = (coverPath?: Dynamic, artboards?: Dynamic): Dynamic =>
-      typeof coverPath == "string" &&
-      artboards.some((artboard?: Dynamic): Dynamic => artboard.file === coverPath)
-        ? coverPath
-        : undefined;
-    artboardNameWithoutExtension = (filePath?: Dynamic): Dynamic =>
-      (filePath.split("/").pop() ?? filePath).replace(/\.dc\.html$/, "");
-    defaultArtboardWidth = 800;
-    defaultArtboardHeight = 600;
-    newArtboardGap = 80;
-    defaultTextAnnotationWidth = 240;
-    minTextAnnotationWidth = 120;
-    maxTextAnnotationWidth = 2e3;
-    defaultTextAnnotationMaxWidth = 2e3;
-    minAnnotationDimensionLimit = 24;
-    maxAnnotationDimensionLimit = 8e3;
-    maxFittedAnnotationFontSize = 24;
-    PlatformFileContentMin = (fontSize?: Dynamic): Dynamic => ({
-      lh: Math.min(1.45, Math.max(1.1, 1.45 - (fontSize - 14) * 0.006)),
-      px: Math.round(12 + (fontSize - 14) * 0.2),
-      py: Math.round(10 + (fontSize - 14) * 0.11),
-      ls: fontSize >= 64 ? "-0.02em" : fontSize >= 36 ? "-0.01em" : undefined,
-    });
-    PlatformFileContentLh = (lineCount?: Dynamic, fontSize?: Dynamic): Dynamic => {
-      let value: Dynamic = PlatformFileContentMin(fontSize);
-      return Math.round(lineCount * fontSize * value.lh) + 2 * value.py;
-    };
-    defaultAnnotationMaxHeight = (width?: Dynamic, fontSize?: Dynamic): Dynamic =>
-      Math.max(Math.round((width * 4) / 3), PlatformFileContentLh(6, fontSize));
-    PlatformFileContentMatch = (
-      text?: Dynamic,
-      fontSize?: Dynamic,
-    ): Dynamic => {
-      let wideCharacterCount: Dynamic = (
-          text.match(
-            /[\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/g,
-          ) ?? []
-        ).length,
-        uppercaseCount: Dynamic = (text.match(/[A-Z]/g) ?? []).length;
-      return Math.ceil(
-        (wideCharacterCount +
-          uppercaseCount * 0.75 +
-          ([...text].length - wideCharacterCount - uppercaseCount) * 0.55) *
-          fontSize,
-      );
-    };
-    PlatformFileContentL = (text?: Dynamic, fontSize?: Dynamic): Dynamic =>
-      fontSize < PlatformFileContentSMLConfig.l
-        ? defaultTextAnnotationWidth
-        : Math.min(
-            maxTextAnnotationWidth,
-            Math.max(
-              defaultTextAnnotationWidth,
-              text
-                .split(
-                  `
-`,
-                )
-                .reduce(
-                  (maxWidth?: Dynamic, line?: Dynamic): Dynamic =>
-                    Math.max(
-                      maxWidth,
-                      PlatformFileContentMatch(line, fontSize),
-                    ),
-                  0,
-                ) + fontSize,
-            ),
-          );
-    PlatformFileContentTest = (kind?: Dynamic): Dynamic =>
-      typeof kind == "string" &&
-      /^((title|heading|header)\d*|h[1-6])$/i.test(kind);
-    maxAnnotationTextChars = 5e3;
-    maxAnnotations = 200;
-    minArtboardDimension = 40;
-    minEmbeddedArtboardDimension = 120;
-    minFramelessArtboardDimension = 8;
-    maxCanvasItemDimension = 8e3;
-    maxArtboardRadius = maxCanvasItemDimension / 2;
-    maxCanvasCoordinate = 1e6;
-    PlatformFileContentRectOvalLineConfig = {
-      rect: [120, 120],
-      oval: [96, 96],
-      line: [160, 0],
-      arrow: [160, 0],
-      pen: [2, 2],
-      image: [320, 240],
-    };
-    minShapeDimension = 2;
-    minImageDimension = 16;
-    parseAnnotationImageUrl = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "string" &&
-      (/^\/?_blob\/[0-9a-f]{32}$/.test(candidate) ||
-        /^\.\/[^\/\\:%?#"'\u0000-\u001f]{1,200}\.(png|jpe?g|gif|webp|svg|avif)$/i.test(
-          candidate,
-        ) ||
-        /^blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36}$/.test(candidate))
-        ? candidate
-        : null;
-    parseAnnotationVideoUrl = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "string" &&
-      (/^\/?_blob\/[0-9a-f]{32}$/.test(candidate) ||
-        /^blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36}$/.test(candidate))
-        ? candidate
-        : null;
-    maxPenPathChars = 24e3;
-    sanitizePenPath = (items?: Dynamic): Dynamic => {
-      if (typeof items != "string" || items.length > maxPenPathChars)
-        return null;
-      let value: Dynamic = items.trim();
-      return /^M ?\d+(\.\d+)?[ ,]\d+(\.\d+)?( ?([ML] ?\d+(\.\d+)?[ ,]\d+(\.\d+)?|C ?\d+(\.\d+)?([ ,]\d+(\.\d+)?){5}))+$/.test(
-        value,
-      ) &&
-        (value.match(/\d+(\.\d+)?/g) ?? []).every(
-          (coordinate?: Dynamic): Dynamic =>
-            Number(coordinate) <= maxCanvasItemDimension,
-        )
-        ? value
-        : null;
-    };
-    clampNumber = (
-      valueToClamp?: Dynamic,
-      min?: Dynamic,
-      max?: Dynamic,
-    ): Dynamic => Math.min(max, Math.max(min, valueToClamp));
-    maxCanvasLabelChars = 120;
-    PlatformFileContentSlice = (candidate?: Dynamic): Dynamic => {
-      if (typeof candidate != "string") return;
-      let value: Dynamic = candidate
-        .replace(/[\u0000-\u001f\u007f]/g, "")
-        .trim()
-        .slice(0, maxCanvasLabelChars);
-      return value.length > 0 ? value : undefined;
-    };
-    normalizeAnnotationText = (candidate?: Dynamic): Dynamic =>
-      typeof candidate != "string"
-        ? ""
-        : candidate
-            .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
-            .slice(0, maxAnnotationTextChars);
-    parseCanvasItemId = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "string" && /^[A-Za-z0-9_-]{1,40}$/.test(candidate)
-        ? candidate
-        : null;
-    normalizeAnnotationFontSize = (
-      requestedSize?: Dynamic,
-      fallbackSize?: Dynamic,
-    ): Dynamic =>
-      typeof requestedSize == "string" &&
-      Object.hasOwn(PlatformFileContentSMLConfig, requestedSize)
-        ? PlatformFileContentSMLConfig[requestedSize]
-        : typeof requestedSize != "number" || !Number.isFinite(requestedSize)
-          ? fallbackSize
-          : Math.round(
-              clampNumber(
-                requestedSize,
-                minAnnotationFontSize,
-                maxAnnotationFontSize,
-              ),
-            );
-    normalizeAnnotationColorName = (color?: Dynamic): Dynamic =>
-      typeof color == "string" &&
-      PlatformFileContentGrayRedOrangeValues.includes(color)
-        ? color
-        : "default";
-    normalizeAnnotationFillName = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "string" &&
-      PlatformFileContentGrayRedOrangeValuesAlias.includes(candidate)
-        ? candidate
-        : "default";
-    normalizeAnnotationKind = (kind?: Dynamic): Dynamic =>
-      kind === "rect" ||
-      kind === "oval" ||
-      kind === "line" ||
-      kind === "arrow" ||
-      kind === "pen" ||
-      kind === "image"
-        ? kind
-        : null;
-    normalizeDesignLaunch = (
-      rawLaunch?: Dynamic,
-      artboards?: Dynamic,
-      items?: Dynamic,
-    ): Dynamic => {
-      if (rawLaunch === null || typeof rawLaunch != "object") return;
-      let view: Dynamic = rawLaunch.view;
-      if (view === "canvas") {
-        let page: Dynamic = rawLaunch.page;
-        return typeof page == "string" &&
-          items !== undefined &&
-          items.length > 1 &&
-          items.some((entry?: Dynamic): Dynamic => entry.id === page)
-          ? {
-              view: "canvas",
-              page: page,
-            }
-          : {
-              view: "canvas",
-            };
-      }
-      if (view === "focused") {
-        let file: Dynamic = rawLaunch.file;
-        if (
-          typeof file == "string" &&
-          artboards.some((artboard?: Dynamic): Dynamic => artboard.file === file)
-        )
-          return {
-            view: "focused",
-            file: file,
-          };
-      }
-    };
-    PlatformFileContentScriptDataPropsPattern =
-      /<script\b(?:\s+(?!data-props\b)[^\s"'=<>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>]+))?)*\s+data-props\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
-    artboardDisplayName = (artboard?: Dynamic): Dynamic =>
-      artboard.title ?? artboard.file.replace(/\.dc\.html$/, "");
-    annotationKindCategory = (source?: Dynamic): Dynamic =>
-      source.kind === undefined || source.kind === "title1"
-        ? "note"
-        : source.kind === "image"
-          ? "image"
-          : "shape";
-    DesignValue = "design";
-    MetaValue = "meta";
-    designMetadataPath = DesignValue + "/" + MetaValue;
-    SourceValue = "source";
-    designSourceDocumentPath = DesignValue + "/" + SourceValue;
-    BoardsValue = "boards";
-    FilesValue = "files";
-    NotesValue = "notes";
-    maxSyncedArtboardBytes = 240 * 1024;
-    maxSyncedFileBytes = 180 * 1024;
-    maxCollectionBytes = 2 * 1024 * 1024;
-    maxInlineArtboardBytes =
-      maxSyncedArtboardBytes - 2048;
-    PlatformFileContentWebpAvifPattern =
-      /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
-    PlatformFileContentNodeModulesPattern =
-      /(^|\/)(node_modules\/.*|(package(-lock)?|npm-shrinkwrap|composer|bower|cypress|jasmine|cdk|railway|claudia|cloudbuild|renovate|biome|app|nodemon|turbo|vercel|now|firebase|nx|project|workspace|angular|lerna|rush)\.json|wrangler\.jsonc?|(ts|js)config(\.[^/]*)?\.json|deno\.jsonc?|[^/]*\.(config|conf|workspace|mix)(\.[^/]*)?\.([cm]?[jt]sx?|json)|(gulp|grunt|jake|danger|plop|broc)file(\.[^/]*)?\.[cm]?[jt]sx?|(gatsby-(config|node|ssr|browser)|ember-cli-build|(brunch|truffle|bs|workbox|sw-precache|medusa|migrate-mongo)-config|truffle|knexfile|testem|cucumber|wallaby|serverless|ormconfig|electron-builder|nightwatch|newrelic|lighthouserc|codegen|setup(Tests|Proxy))(\.[^/]*)?\.([cm]?[jt]sx?|json)|((test|tests|spec|cypress|__tests__|__mocks__)\/.*|([^/]*[._-])?(test|spec)+|(test|spec)[._-][^/]*|[^/]*\.(cy|stories))\.[cm]?[jt]sx?)$/i;
-    PlatformFileContentJsonPattern = /\.(css|m?js|jsx|tsx|json)$/i;
-    maxProjectPathChars = 300;
-    PlatformFileContentAZaZAZaZPattern =
-      /^[A-Za-z0-9_](?:[A-Za-z0-9 ._-]*[A-Za-z0-9_-])?$/;
-    reservedProjectSegmentPattern =
-      /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
-    ProjectValue = "project/";
-    declarationPathPattern = /\.d\.ts$/i;
-    maxDeclarationFileBytes = 2 * 1024 * 1024;
-    PlatformFileContentAZaZPattern = /[A-Za-z0-9_.-]/;
-    PlatformFileContentTextEncoder = new TextEncoder();
-    PlatformFileContentXYWValues = [
-      "x",
-      "y",
-      "w",
-      "h",
-      "title",
-      "expand",
-      "print",
-      "paper",
-      "page",
-      "is_interactive",
-      "frameless",
-      "guides",
-      "radius",
-      "deviceChrome",
-    ];
-    ClaudeDesignValue = "claude-design";
-    maxSourceUrlChars = 2048;
-    sourceProjectIdPattern = /^[A-Za-z0-9_-]{1,64}$/;
-    DesignPValue = "/design/p/";
-    zonedDateTimePattern =
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
     PlatformFileContentFilesValue = PlatformFileContentFilesBytesConfig.files;
-    defaultDocumentFileBytes = 2 * 1024 * 1024;
-    maxEmbeddedFilePathChars = 300;
-    designContentEncoder = new TextEncoder();
-    documentKvEncoder = new TextEncoder();
-    FileValue = "file/";
-    PlatformFileContentOverPerFilePattern =
-      /over the (\d+(?:\.\d+)?) MiB per-file cap — (.*)$/;
-    projectFileKey = (path?: Dynamic): Dynamic => `file/${path}`;
     PlatformFileContentAlias = null;
-    AppifactValue = "appifact/";
     PlatformFileContentBeforeWriteVersionOfState = null;
-    PlatformFileContentController = class extends Error {
-      constructor(filePath: Dynamic) {
-        super(`file not found: ${filePath}`);
-      }
-    };
-    assetUrlByFilePath = new Map();
-    imageFilePathPattern =
-      /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
-    projectFilesystem = {
-      async readdir(directoryPath: Dynamic): Promise<Dynamic> {
-        let value: Dynamic = stripAppifactPathPrefix(directoryPath),
-          directoryKeyPrefix: Dynamic = projectFileKey(
-            value ? `${value}/` : "",
-          );
-        return (await getKvClient().list(directoryKeyPrefix)).map(
-          (key?: Dynamic): Dynamic => ({
-            name: key.slice(directoryKeyPrefix.length),
-            isFile: true,
-          }),
-        );
-      },
-      async readFile(filePath: Dynamic): Promise<Dynamic> {
-        let value: Dynamic = await getKvClient().get(
-          projectFileKey(stripAppifactPathPrefix(filePath)),
-        );
-        if (value == null) throw new PlatformFileContentController(filePath);
-        return value;
-      },
-      async readFileWithVersion(filePath: Dynamic): Promise<Dynamic> {
-        let value: Dynamic = await getKvClient().get(
-          projectFileKey(stripAppifactPathPrefix(filePath)),
-        );
-        if (value == null) throw new PlatformFileContentController(filePath);
-        return {
-          content: value,
-          version: PlatformFileContentBeforeWriteVersionOfState?.versionOf(
-            stripAppifactPathPrefix(filePath),
-          ),
-          isBase64: false,
-        };
-      },
-      async writeFile(
-        filePath: Dynamic,
-        content: Dynamic,
-        encoding: Dynamic,
-      ): Promise<Dynamic> {
-        let value: Dynamic = stripAppifactPathPrefix(filePath);
-        if (encoding === "base64") {
-          await getKvClient().set(projectFileKey(value), content);
-          let contentType: Dynamic = imageFileMimeType(value);
-          registerAssetUrl(value, `data:${contentType};base64,${content}`);
-          return;
-        }
-        let writeDecision: Dynamic =
-          PlatformFileContentBeforeWriteVersionOfState === null
-            ? "write"
-            : PlatformFileContentBeforeWriteVersionOfState.beforeWrite(
-                value,
-                content,
-                undefined,
-              );
-        if (writeDecision === "skip") return;
-        let contentToWrite: Dynamic =
-          typeof writeDecision == "object" ? writeDecision.content : content;
-        await getKvClient().set(projectFileKey(value), contentToWrite);
-        await PlatformFileContentBeforeWriteVersionOfState?.afterWrite(
-          value,
-          contentToWrite,
-          false,
-        );
-      },
-      async writeFileVersioned(
-        filePath: Dynamic,
-        content: Dynamic,
-        writeOptions: Dynamic,
-      ): Promise<Dynamic> {
-        if (
-          PlatformFileContentBeforeWriteVersionOfState === null ||
-          writeOptions.encoding === "base64"
-        ) {
-          await projectFilesystem.writeFile(filePath, content, writeOptions.encoding);
-          return {
-            version: undefined,
-          };
-        }
-        let value: Dynamic = stripAppifactPathPrefix(filePath),
-          writeDecision: Dynamic =
-            PlatformFileContentBeforeWriteVersionOfState.beforeWrite(
-              value,
-              content,
-              writeOptions.baseline,
-            );
-        if (writeDecision === "skip")
-          return {
-            version:
-              PlatformFileContentBeforeWriteVersionOfState.versionOf(value),
-          };
-        let contentToWrite: Dynamic =
-          typeof writeDecision == "object" ? writeDecision.content : content;
-        await getKvClient().set(projectFileKey(value), contentToWrite);
-        return {
-          version:
-            await PlatformFileContentBeforeWriteVersionOfState.afterWrite(
-              value,
-              contentToWrite,
-              true,
-            ),
-        };
-      },
-    };
     PlatformFileContentFreezeValue = Object.freeze([]);
     PlatformFileContentFreezeValueAlias = PlatformFileContentFreezeValue;
-    roomPeerListeners = new Set();
-    roomPeerSubscriptionStarted = false;
     PlatformFileContentCurrentState = null;
-    roomPeersStore = {
-      getSnapshot: (): Dynamic => PlatformFileContentFreezeValueAlias,
-      subscribe(listener: Dynamic): Dynamic {
-        roomPeerListeners.add(listener);
-        subscribeRoomPeers();
-        return (): Dynamic => roomPeerListeners.delete(listener);
-      },
-    };
-    embedStorePrefixPattern = /^(?:[A-Za-z0-9_-]{1,80}\/){1,4}$/;
-    embedMemoryScopePattern = /^[A-Za-z0-9_-]{1,80}$/;
-    pendingEmbeddedWrites = new Set();
-    embeddedWritesTracked = false;
-    embeddedEditorFrozen = false;
-    embeddedFreezeRequested = false;
-    embeddedWriteFailed = false;
     embeddedEditorSettler = null;
     embeddedPresenceListener = null;
     embeddedEditorSilencer = null;
-    PlatformFileContentDelayMs = 60;
-    embeddedSettleTimeoutMs = 6e4;
-    embeddedFlushBufferMs = 500;
   };
 }

@@ -1,7 +1,7 @@
 interface InsertedTextOptions {
   enabled(): boolean;
   readOnly(): boolean;
-  editedElement(): HTMLElement | null;
+  editedElement(): Element | null;
   findTemplateInstances(id: string, component: string | null): Element[];
   canEditText(id: number, element: Element): boolean;
   beginTextEdit(element: Element): void;
@@ -19,7 +19,7 @@ interface InsertedTextWatch {
   timer: ReturnType<typeof setTimeout>;
 }
 
-function textNodeAtOffset(element: HTMLElement, offset: number): [Node, number] {
+function textNodeAtOffset(element: Element, offset: number): [Node, number] {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   let last: Text | null = null;
   for (let current = walker.nextNode(); current; current = walker.nextNode()) {
@@ -34,7 +34,7 @@ function textNodeAtOffset(element: HTMLElement, offset: number): [Node, number] 
 export function createInsertedTextEditor(options: InsertedTextOptions) {
   let watch: InsertedTextWatch | null = null;
   let snapshot: { at: number; stampCount: number; seen: WeakSet<Element> } | null = null;
-  let heldTextElement: HTMLElement | null = null;
+  let heldTextElement: Element | null = null;
   let typedOffset = 0;
   const stampedElements = () => document.querySelectorAll("[data-dc-tpl]");
 
@@ -51,7 +51,7 @@ export function createInsertedTextEditor(options: InsertedTextOptions) {
     watch = null;
   }
 
-  function insertHeldText(element: HTMLElement, text: string) {
+  function insertHeldText(element: Element, text: string) {
     const selection = document.getSelection();
     const range = selection && selection.rangeCount ? selection.getRangeAt(0) : null;
     let previousRange: Range | null = null;

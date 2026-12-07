@@ -1,42 +1,60 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { load_react } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactChromeOverlayState: Dynamic;
-var blockingOverlaySelector: Dynamic;
-var openCdsOverlaySelector: Dynamic;
-var undoStepOverlayAttribute: Dynamic;
-var heldUndoStepOverlayAttribute: Dynamic;
-var undoStepPointerState: Dynamic;
-var undoStepOverlayProps: Dynamic;
-function joinClassNames(...classNames: Dynamic[]): Dynamic {
+var reactChromeOverlayState: typeof import("react") & { default: typeof import("react") };
+const blockingOverlaySelector = [
+  "[data-mc-popover]",
+  "[data-mc-menu]",
+  "[data-mc-scrim]",
+  '[data-cds="Menu"]',
+  '[data-cds="Popover"]',
+  '[data-cds="Dialog"]',
+  '[role="alertdialog"]:not([aria-modal="false"])',
+  '[role="dialog"][aria-modal="true"]',
+].join(", ");
+const openCdsOverlaySelector = [
+  '[data-cds="Menu"]',
+  '[data-cds="ContextMenu"]',
+  '[data-cds="DropdownButton"]',
+  '[data-cds="SplitDropdownButton"]',
+  '[data-cds="ModelSelector"]',
+].join(", ");
+const undoStepOverlayAttribute = "data-mc-undo-steps";
+const heldUndoStepOverlayAttribute = "data-mc-undo-steps-held";
+const undoStepPointerState: WeakMap<Element, Set<number>> = new WeakMap();
+// 该对象会整体展开到未类型化的属性面板上；精确形状会让那些文件里原本被 any
+// 掩盖的 props 不匹配报错，故按实际赋值的属性标注。
+var undoStepOverlayProps: {
+  "data-mc-undo-steps": string;
+  onPointerDownCapture(event: React.PointerEvent<Element>): void;
+};
+function joinClassNames(...classNames: (string | false | null | undefined)[]): string {
   return classNames.filter(Boolean).join(" ");
 }
-function hasOpenCdsOverlay(root: Dynamic = document): Dynamic {
-  for (let overlay of root.querySelectorAll(openCdsOverlaySelector) as Dynamic)
+function hasOpenCdsOverlay(root: Document | Element = document): boolean {
+  for (let overlay of root.querySelectorAll(openCdsOverlaySelector))
     if (overlay.hasAttribute("data-open")) return true;
   return false;
 }
-function hasBlockingOverlay(root: Dynamic = document): Dynamic {
+function hasBlockingOverlay(root: Document | Element = document): boolean {
   for (let overlay of root.querySelectorAll(
     blockingOverlaySelector,
-  ) as Dynamic)
+  ))
     if (!isClosedOverlay(overlay)) return true;
   return false;
 }
-function holdOverlayUndoStep(pointerEvent?: Dynamic): Dynamic {
+function holdOverlayUndoStep(pointerEvent: React.PointerEvent<Element>): void {
   if (pointerEvent.button !== 0) return;
-  let currentTarget: Dynamic = pointerEvent.currentTarget,
-    ownerDocument: Dynamic = currentTarget.ownerDocument,
-    pointerId: Dynamic = pointerEvent.pointerId,
-    activePointerIds: Dynamic = undoStepPointerState.get(currentTarget) ?? new Set();
+  let currentTarget = pointerEvent.currentTarget,
+    ownerDocument = currentTarget.ownerDocument,
+    pointerId = pointerEvent.pointerId,
+    activePointerIds = undoStepPointerState.get(currentTarget) ?? new Set<number>();
   undoStepPointerState.set(currentTarget, activePointerIds);
   activePointerIds.add(pointerId);
   currentTarget.setAttribute(heldUndoStepOverlayAttribute, "");
-  let handlePointerEnd: Dynamic = (endEvent?: Dynamic): Dynamic => {
+  let handlePointerEnd = (endEvent: PointerEvent): void => {
     endEvent.pointerId === pointerId &&
       (activePointerIds.delete(pointerId),
       activePointerIds.size === 0 &&
@@ -47,10 +65,10 @@ function holdOverlayUndoStep(pointerEvent?: Dynamic): Dynamic {
   ownerDocument.addEventListener("pointerup", handlePointerEnd, true);
   ownerDocument.addEventListener("pointercancel", handlePointerEnd, true);
 }
-function isUndoBlockedByOverlay(root: Dynamic = document): Dynamic {
+function isUndoBlockedByOverlay(root: Document | Element = document): boolean {
   for (let overlay of root.querySelectorAll(
     blockingOverlaySelector,
-  ) as Dynamic) {
+  )) {
     if (overlay.hasAttribute(heldUndoStepOverlayAttribute)) return true;
     if (
       !(overlay.hasAttribute("data-mc-scrim") || isClosedOverlay(overlay)) &&
@@ -60,7 +78,7 @@ function isUndoBlockedByOverlay(root: Dynamic = document): Dynamic {
   }
   return false;
 }
-function isClosedOverlay(overlay?: Dynamic): Dynamic {
+function isClosedOverlay(overlay: Element): boolean {
   return (overlay.closest("[data-open], [data-closed]") ?? overlay).hasAttribute(
     "data-closed",
   );
@@ -80,32 +98,13 @@ export {
   undoStepOverlayProps,
   undoStepPointerState,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react 取得 React 运行时命名空间，须在启动注入 React 后执行）
 export function installEditorChromeOverlayState(): () => void {
   return () => {
     reactChromeOverlayState = toModuleNamespace(
       load_react(),
       1,
     );
-    blockingOverlaySelector = [
-      "[data-mc-popover]",
-      "[data-mc-menu]",
-      "[data-mc-scrim]",
-      '[data-cds="Menu"]',
-      '[data-cds="Popover"]',
-      '[data-cds="Dialog"]',
-      '[role="alertdialog"]:not([aria-modal="false"])',
-      '[role="dialog"][aria-modal="true"]',
-    ].join(", ");
-    openCdsOverlaySelector = [
-      '[data-cds="Menu"]',
-      '[data-cds="ContextMenu"]',
-      '[data-cds="DropdownButton"]',
-      '[data-cds="SplitDropdownButton"]',
-      '[data-cds="ModelSelector"]',
-    ].join(", ");
-    undoStepOverlayAttribute = "data-mc-undo-steps";
-    heldUndoStepOverlayAttribute = "data-mc-undo-steps-held";
-    undoStepPointerState = new WeakMap();
     undoStepOverlayProps = {
       [undoStepOverlayAttribute]: "",
       onPointerDownCapture: holdOverlayUndoStep,

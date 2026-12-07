@@ -1,9 +1,6 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { DesignCanvas } from "../canvas/design-canvas";
 import { CanvasDialogHost } from "../canvas/dialogs";
 import { CanvasLoadFailure, useCanvasLoadState } from "../canvas/load-state";
@@ -16,30 +13,39 @@ import { CodePasteTrustDialog } from "../editor/clipboard/trust-dialog";
 import { blurTextOutsideFind } from "../editor/keyboard/find";
 import { NotesLinkEditingLabel } from "../editor/notes/link-editing";
 import { useExportDeliveries as R_useExportDeliveries } from "../export/delivery-ui";
+import type { ApplicationBootDocument } from "../contracts/application-boot";
+import type { RuntimeAssets } from "../preview/runtime-loading";
 
-function initializeDesignKeyboardBindings(): Dynamic {
+/** 画布入口的输入：作品文档、入口文件与预览素材。 */
+interface DesignDocumentRootProps {
+  doc: ApplicationBootDocument;
+  filePath: string;
+  assets: RuntimeAssets;
+}
+
+function initializeDesignKeyboardBindings(): void {
   blurTextOutsideFind(
     document,
     undefined,
-    (document as Dynamic).querySelector("[data-note-typing-strip]") !== null
+    document.querySelector("[data-note-typing-strip]") !== null
       ? NotesLinkEditingLabel
       : undefined,
   );
 }
-function DesignDocumentRoot(props?: Dynamic): Dynamic {
+function DesignDocumentRoot(props: DesignDocumentRootProps): React.ReactElement {
   useUiLocale();
-  let loadState: Dynamic = useCanvasLoadState(props.doc),
-    [restoreCount, setRestoreCount]: Dynamic = (0,
+  let loadState: string = useCanvasLoadState(props.doc),
+    [restoreCount, setRestoreCount] = (0,
     React.useState)(
-      (): Dynamic => props.doc.restoreCount(),
+      (): number => props.doc.restoreCount(),
     );
-  (0, React.useEffect)((): Dynamic => {
-    let callback: Dynamic = (): Dynamic => {
+  (0, React.useEffect)((): (() => void) => {
+    let callback = (): void => {
       setRestoreCount(props.doc.restoreCount());
-      let value: Dynamic = props.doc.title();
+      let value: string = props.doc.title();
       value !== "" &&
-        value !== (document as Dynamic).title &&
-        ((document as Dynamic).title = value);
+        value !== document.title &&
+        (document.title = value);
     };
     callback();
     return props.doc.subscribe(callback);

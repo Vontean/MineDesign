@@ -1,48 +1,139 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { parseHsvaColor } from "../color/picker-primitives";
 
-var InspectorComputedDataPattern: Dynamic;
-var D13D16Value: Dynamic;
-var rgbComputedValuePattern: Dynamic;
-var opaqueRgbComputedValuePattern: Dynamic;
-var InspectorComputedDataRectCircleEllipseSet: Dynamic;
-var InspectorComputedDataPathLinePolylineSet: Dynamic;
-var InspectorComputedDataItems: Dynamic;
-function normalizePixelValue(pixelValue?: Dynamic): Dynamic {
+/** 计算样式的原始输入。 */
+export interface InspectorComputedDataInput {
+  tag?: unknown;
+  computed?: Record<string, string | undefined>;
+  instances?: unknown;
+  ground?: {
+    behind?: unknown;
+    ink?: unknown;
+  };
+}
+/** 文字对比度基准色。 */
+export interface InspectorContrastGround {
+  behind: string;
+  ink: string;
+}
+/** 归一化后的计算样式数据，供属性面板按需取用。 */
+export interface InspectorComputedData {
+  box: Record<string, string>;
+  fontWeight: string | null;
+  fontFamily: string | null;
+  fontStyle: string | null;
+  textAlign: string | null;
+  textDecoration: string | null;
+  fontSize: string | null;
+  lineHeight: string | null;
+  letterSpacing: string | null;
+  color: string | null;
+  textClip: boolean;
+  ground: InspectorContrastGround | null | false;
+  background: string | null;
+  stroke: string | null;
+}
+const InspectorComputedDataPattern = /^[\p{L}\p{N}_\s"',.-]{1,200}$/u;
+const D13D16Value = "\\d{1,3}(?:\\.\\d{1,6})?";
+const rgbComputedValuePattern: RegExp = new RegExp(
+  "^rgba?\\(" +
+    D13D16Value +
+    ", " +
+    D13D16Value +
+    ", " +
+    D13D16Value +
+    "(?:, " +
+    D13D16Value +
+    ")?\\)$",
+);
+const opaqueRgbComputedValuePattern: RegExp = new RegExp(
+  "^rgb\\(" +
+    D13D16Value +
+    ", " +
+    D13D16Value +
+    ", " +
+    D13D16Value +
+    "\\)$",
+);
+const InspectorComputedDataRectCircleEllipseSet = new Set([
+  "rect",
+  "circle",
+  "ellipse",
+  "polygon",
+]);
+const InspectorComputedDataPathLinePolylineSet = new Set([
+  "path",
+  "line",
+  "polyline",
+]);
+const InspectorComputedDataItems = [
+  "borderTopStyle",
+  "borderRightStyle",
+  "borderBottomStyle",
+  "borderLeftStyle",
+  "borderTopWidth",
+  "borderRightWidth",
+  "borderBottomWidth",
+  "borderLeftWidth",
+  "borderRightColor",
+  "borderBottomColor",
+  "borderLeftColor",
+  "borderTopLeftRadius",
+  "borderTopRightRadius",
+  "borderBottomRightRadius",
+  "borderBottomLeftRadius",
+  "paddingTop",
+  "paddingRight",
+  "paddingBottom",
+  "paddingLeft",
+  "fontWeight",
+  "fontFamily",
+  "fontStyle",
+  "textAlign",
+  "textDecorationLine",
+  "fontSize",
+  "lineHeight",
+  "letterSpacing",
+  "color",
+  "backgroundColor",
+  "backgroundClip",
+  "webkitBackgroundClip",
+  "fill",
+  "stroke",
+  "borderTopColor",
+];
+function normalizePixelValue(pixelValue?: unknown): string | null {
   return typeof pixelValue != "string"
     ? null
     : /^\d{1,4}(\.\d{1,6})?px$/.test(pixelValue)
       ? pixelValue
       : null;
 }
-function normalizeRgbValue(rgbValue?: Dynamic): Dynamic {
+function normalizeRgbValue(rgbValue?: unknown): string | null {
   return typeof rgbValue != "string"
     ? null
     : rgbComputedValuePattern.test(rgbValue)
       ? rgbValue
       : null;
 }
-function normalizeFontWeight(fontWeightValue?: Dynamic): Dynamic {
+function normalizeFontWeight(fontWeightValue?: unknown): string | null {
   return typeof fontWeightValue == "string" &&
     /^(1000|[1-9]\d{0,2}(\.\d{1,3})?)$/.test(fontWeightValue)
     ? fontWeightValue
     : null;
 }
-function normalizeContrastGround(rawData?: Dynamic): Dynamic {
-  let dataObject: Dynamic = rawData != null && typeof rawData == "object" ? rawData : {};
+function normalizeContrastGround(rawData?: InspectorComputedDataInput | null): InspectorContrastGround | null {
+  let dataObject: InspectorComputedDataInput = rawData != null && typeof rawData == "object" ? rawData : {};
   if (dataObject.instances !== 1) return null;
-  let ground: Dynamic = dataObject.ground;
+  let ground = dataObject.ground;
   if (ground == null || typeof ground != "object") return null;
-  let { behind: behind, ink: ink }: Dynamic = ground;
+  let { behind: behind, ink: ink } = ground;
   if (
     typeof behind != "string" ||
     !opaqueRgbComputedValuePattern.test(behind)
   )
     return null;
-  let normalizedInk: Dynamic = normalizeRgbValue(ink);
+  let normalizedInk = normalizeRgbValue(ink);
   return normalizedInk === null
     ? null
     : {
@@ -51,39 +142,39 @@ function normalizeContrastGround(rawData?: Dynamic): Dynamic {
       };
 }
 function normalizeInspectorComputedData(
-  kind?: Dynamic,
-  rawData?: Dynamic,
-  flags: Dynamic = {},
-): Dynamic {
-  let dataObject: Dynamic =
+  kind?: string,
+  rawData?: InspectorComputedDataInput,
+  flags: { ground?: boolean } = {},
+): InspectorComputedData {
+  let dataObject: InspectorComputedDataInput =
       rawData != null && typeof rawData == "object" ? rawData : {},
-    computed: Dynamic =
+    computed: Record<string, string | undefined> =
       dataObject.computed != null && typeof dataObject.computed == "object"
         ? dataObject.computed
         : {},
-    tagName: Dynamic = typeof dataObject.tag == "string" ? dataObject.tag : "",
-    computedRgb: Dynamic = (propName?: Dynamic): Dynamic =>
+    tagName = typeof dataObject.tag == "string" ? dataObject.tag : "",
+    computedRgb = (propName: string): string | null =>
       normalizeRgbValue(computed[propName]),
-    visibleColor: Dynamic = (color?: Dynamic): Dynamic =>
+    visibleColor = (color?: string | null): string | null =>
       color != null && parseHsvaColor(color).a > 0
         ? color
         : null,
-    isSvgShape: Dynamic =
+    isSvgShape: boolean =
       InspectorComputedDataRectCircleEllipseSet.has(tagName) ||
       InspectorComputedDataPathLinePolylineSet.has(tagName) ||
       tagName === "svg",
-    matchingString: Dynamic = (text?: string, pattern?: Dynamic): Dynamic =>
+    matchingString = (text: string | undefined, pattern: RegExp): string | null =>
       typeof text == "string" && pattern.test(text) ? text : null,
-    boxStyles: Dynamic = {};
+    boxStyles: Record<string, string> = {};
   if (kind !== "line" && !isSvgShape) {
-    let setBoxStyle: Dynamic = (
-        propName?: Dynamic,
-        propValue?: Dynamic,
-      ): Dynamic => {
+    let setBoxStyle = (
+        propName: string,
+        propValue?: string | null,
+      ): void => {
         propValue != null && propValue !== "0px" && (boxStyles[propName] = propValue);
       },
-      sideBorders: Dynamic = ["Top", "Right", "Bottom", "Left"].map(
-        (side?: Dynamic): Dynamic => ({
+      sideBorders = ["Top", "Right", "Bottom", "Left"].map(
+        (side: string) => ({
           S: side,
           w: normalizePixelValue(computed["border" + side + "Width"]),
           st: matchingString(
@@ -92,33 +183,33 @@ function normalizeInspectorComputedData(
           ),
         }),
       ),
-      visibleBorder: Dynamic = sideBorders.find(
-        (sideBorder?: Dynamic): Dynamic =>
+      visibleBorder = sideBorders.find(
+        (sideBorder): boolean =>
           sideBorder.st !== null && sideBorder.w !== null && sideBorder.w !== "0px",
       );
     if (visibleBorder) {
       setBoxStyle("border-style", visibleBorder.st);
       setBoxStyle("border-width", visibleBorder.w);
       setBoxStyle("border-color", computedRgb("border" + visibleBorder.S + "Color"));
-      for (let sideBorder of sideBorders as Dynamic)
+      for (let sideBorder of sideBorders)
         sideBorder.w != null &&
           (boxStyles["border-" + sideBorder.S.toLowerCase() + "-width"] =
             sideBorder.st === null ? "0px" : sideBorder.w);
     }
-    let cornerRadii: Dynamic = [
+    let cornerRadii: (string | null)[] = [
       normalizePixelValue(computed.borderTopLeftRadius),
       normalizePixelValue(computed.borderTopRightRadius),
       normalizePixelValue(computed.borderBottomRightRadius),
       normalizePixelValue(computed.borderBottomLeftRadius),
     ];
-    cornerRadii.every((radius?: Dynamic): Dynamic => radius === cornerRadii[0])
+    cornerRadii.every((radius): boolean => radius === cornerRadii[0])
       ? setBoxStyle("border-radius", cornerRadii[0])
       : [
           "border-top-left-radius",
           "border-top-right-radius",
           "border-bottom-right-radius",
           "border-bottom-left-radius",
-        ].forEach((propName?: Dynamic, index?: Dynamic): Dynamic => {
+        ].forEach((propName: string, index: number): void => {
           cornerRadii[index] != null && (boxStyles[propName] = cornerRadii[index]);
         });
     setBoxStyle("padding-top", normalizePixelValue(computed.paddingTop));
@@ -189,11 +280,11 @@ function normalizeInspectorComputedData(
   };
 }
 function normalizeLineHeightRatio(
-  lineHeightPx?: Dynamic,
-  fontSizePx?: Dynamic,
-): Dynamic {
-  let lineHeight: Dynamic = lineHeightPx !== null ? parseFloat(lineHeightPx) : NaN,
-    fontSize: Dynamic = fontSizePx !== null ? parseFloat(fontSizePx) : NaN;
+  lineHeightPx: string | null,
+  fontSizePx: string | null,
+): string | null {
+  let lineHeight = lineHeightPx !== null ? parseFloat(lineHeightPx) : NaN,
+    fontSize = fontSizePx !== null ? parseFloat(fontSizePx) : NaN;
   return lineHeight > 0 && fontSize > 0
     ? String(Math.round((lineHeight / fontSize) * 100) / 100)
     : null;
@@ -213,76 +304,3 @@ export {
   opaqueRgbComputedValuePattern,
   rgbComputedValuePattern,
 };
-export function installEditorInspectorComputedData(): () => void {
-  return () => {
-    InspectorComputedDataPattern = /^[\p{L}\p{N}_\s"',.-]{1,200}$/u;
-    D13D16Value = "\\d{1,3}(?:\\.\\d{1,6})?";
-    rgbComputedValuePattern = new RegExp(
-      "^rgba?\\(" +
-        D13D16Value +
-        ", " +
-        D13D16Value +
-        ", " +
-        D13D16Value +
-        "(?:, " +
-        D13D16Value +
-        ")?\\)$",
-    );
-    opaqueRgbComputedValuePattern = new RegExp(
-      "^rgb\\(" +
-        D13D16Value +
-        ", " +
-        D13D16Value +
-        ", " +
-        D13D16Value +
-        "\\)$",
-    );
-    InspectorComputedDataRectCircleEllipseSet = new Set([
-      "rect",
-      "circle",
-      "ellipse",
-      "polygon",
-    ]);
-    InspectorComputedDataPathLinePolylineSet = new Set([
-      "path",
-      "line",
-      "polyline",
-    ]);
-    InspectorComputedDataItems = [
-      "borderTopStyle",
-      "borderRightStyle",
-      "borderBottomStyle",
-      "borderLeftStyle",
-      "borderTopWidth",
-      "borderRightWidth",
-      "borderBottomWidth",
-      "borderLeftWidth",
-      "borderRightColor",
-      "borderBottomColor",
-      "borderLeftColor",
-      "borderTopLeftRadius",
-      "borderTopRightRadius",
-      "borderBottomRightRadius",
-      "borderBottomLeftRadius",
-      "paddingTop",
-      "paddingRight",
-      "paddingBottom",
-      "paddingLeft",
-      "fontWeight",
-      "fontFamily",
-      "fontStyle",
-      "textAlign",
-      "textDecorationLine",
-      "fontSize",
-      "lineHeight",
-      "letterSpacing",
-      "color",
-      "backgroundColor",
-      "backgroundClip",
-      "webkitBackgroundClip",
-      "fill",
-      "stroke",
-      "borderTopColor",
-    ];
-  };
-}

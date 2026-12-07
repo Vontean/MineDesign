@@ -3,16 +3,19 @@ import { announce } from "../../editor/accessibility/announcer";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { getArtboardPaperSize, isFlowExport } from "../../editor/capture/paper-and-scale";
 import type { FlowExportOptions, PrintableArtboard } from "../../editor/capture/paper-and-scale";
-import type { Dynamic } from "../../runtime-types";
 import type { BackgroundEdit } from "../artboard-style-commands";
 import { artboardOrderHistoryStep, updateArtboardGuides } from "../manifest-history";
-import type { CanvasArtboard, CanvasManifest } from "../manifest-history";
+import type { CanvasArtboard, CanvasHistoryStep } from "../manifest-history";
+import type { Artboard } from "../../contracts/canvas";
+import type { ArtboardManifest as StrictArtboardManifest } from "./artboards";
 import { structurallyEqual } from "../../platform/document-values";
 import { artboardRadiusCss, normalizeArtboardRadius, PlatformFileContentSlice, reorderArtboardsOnPages, updateArtboardRadius } from "../../platform/file-content";
+import type { ArtboardGuideRecord } from "../../platform/file-content";
+import type { ArtboardRadius } from "../../contracts/canvas";
 import { resizeArtboardFromInput } from "./artboards";
 
 type Ref<T> = { current: T };
-type ArtboardManifest = { artboards: (CanvasArtboard & PrintableArtboard)[] };
+type ArtboardManifest = { artboards: (CanvasArtboard & PrintableArtboard & { guides?: ArtboardGuideRecord[] })[] };
 type PageFill = { background: string; backgroundColor: string; vars: Record<string, string> };
 type InspectedFill = (PageFill & { file: string }) | null;
 type FillUpdate = InspectedFill | ((previous: InspectedFill) => InspectedFill);
@@ -36,7 +39,7 @@ function useArtboardFill(file: string | null, options: ArtboardFillOptions) {
     timer: ReturnType<typeof setTimeout> | null;
     edit: { file: string; changes: BackgroundEdit[] } | null;
   }> = useRef({ timer: null, edit: null });
-  const [fill, setFill]: [InspectedFill, (next: FillUpdate) => void] = useState(null);
+  const [fill, setFill]: [InspectedFill, (next: FillUpdate) => void] = useState<InspectedFill>(null);
   const generation: Ref<number> = useRef(0);
   const activeWrites: Ref<number> = useRef(0);
   const { frames, activeEditorFile, selectionRevision, modelRevision, historyRevision } = options;
@@ -110,15 +113,15 @@ function useArtboardFill(file: string | null, options: ArtboardFillOptions) {
 }
 
 interface ArtboardSettingsOptions extends ArtboardFillOptions {
-  selection: { artboards: Set<string>; annotations: Set<string> };
+  selection: { artboards: ReadonlySet<string>; annotations: ReadonlySet<string> };
   manifest: ArtboardManifest;
   currentManifest: Ref<ArtboardManifest>;
   exportRules: FlowExportOptions;
-  setPrint(file: string, mode: Dynamic): void;
-  setPaper(file: string, paper: Dynamic): void;
-  setSize(file: string, size: Dynamic, recordHistory?: Dynamic): void;
-  setRadius(file: string, radius: Dynamic, preview?: boolean): void;
-  setGuides(file: string, guides: Dynamic, preview: boolean): void;
+  setPrint(file: string, mode: string): void;
+  setPaper(file: string, paper: string): void;
+  setSize(file: string, size: Record<string, number | undefined>, recordHistory?: boolean): void;
+  setRadius(file: string, radius: ArtboardRadius | undefined, preview?: boolean): void;
+  setGuides(file: string, guides: ArtboardGuideRecord[], preview: boolean): void;
   canFit(file: string): boolean;
   fitHeight(files: string[]): void;
 }
@@ -147,29 +150,29 @@ export function useCanvasArtboardSettings(options: ArtboardSettingsOptions) {
       radius,
       ...(frameless ? { frameless: true, label: title } : {}),
       fill: fill?.file === file ? fill : null,
-      onSetPrint: (mode: Dynamic) => setPrint(file, mode),
-      onSetPaper: (paper: Dynamic) => setPaper(file, paper),
-      onSetSize: (size: Dynamic, recordHistory?: Dynamic) => setSize(file, size, recordHistory),
+      onSetPrint: (mode: string) => setPrint(file, mode),
+      onSetPaper: (paper: string) => setPaper(file, paper),
+      onSetSize: (size: Record<string, number | undefined>, recordHistory?: boolean) => setSize(file, size, recordHistory),
       ...(canFit(file) ? { onFitHeight: () => { fitHeight([file]); } } : {}),
       onSetFill: (edits: BackgroundEdit[]) => update(file, edits),
-      onSetRadius: (radius: Dynamic, preview?: boolean) => setRadius(file, radius, preview),
-      onSetGuides: (guides: Dynamic) => setGuides(file, guides, false),
-      onLiveGuides: (guides: Dynamic) => setGuides(file, guides, true),
+      onSetRadius: (radius: ArtboardRadius | undefined, preview?: boolean) => setRadius(file, radius, preview),
+      onSetGuides: (guides: ArtboardGuideRecord[]) => setGuides(file, guides, false),
+      onLiveGuides: (guides: ArtboardGuideRecord[]) => setGuides(file, guides, true),
       onLiveEnd: () => setGuides(file, currentManifest.current.artboards.find((candidate) => candidate.file === file)?.guides ?? [], false),
     };
   }, [selected, fill, exportRules, fitHeight, canFit, setPrint, setPaper, setSize, update, setGuides, setRadius]);
 }
 
 interface ArtboardManifestEdits {
-  manifest: CanvasManifest;
-  current: Ref<CanvasManifest>;
-  saved: Ref<CanvasManifest | null>;
-  record: Ref<(step: Dynamic, excluded: Set<string>) => void>;
-  setPreview(manifest: CanvasManifest): void;
-  persist(manifest: CanvasManifest): void;
+  manifest: StrictArtboardManifest;
+  current: Ref<StrictArtboardManifest>;
+  saved: Ref<StrictArtboardManifest | null>;
+  record: Ref<(step: CanvasHistoryStep, excluded: Set<string>) => void>;
+  setPreview(manifest: StrictArtboardManifest): void;
+  persist(manifest: StrictArtboardManifest): void;
 }
 
-function replaceArtboard(manifest: CanvasManifest, file: string, update: (artboard: CanvasArtboard) => CanvasArtboard) {
+function replaceArtboard(manifest: StrictArtboardManifest, file: string, update: (artboard: Artboard) => Artboard): StrictArtboardManifest {
   return { artboards: manifest.artboards.map((artboard) => artboard.file === file ? update(artboard) : artboard) };
 }
 
@@ -185,12 +188,13 @@ export function useArtboardManifestEdits(options: ArtboardManifestEdits) {
     const target = manifest.artboards.find((artboard) => artboard.file === file);
     const title = normalized === defaultTitle ? undefined : normalized;
     if (!target || (target.title ?? undefined) === title) return;
-    record.current({ kind: "rename", file, from: target.title, to: title }, new Set());
+    // 运行时保证：画板标题经 PlatformFileContentSlice 规范化，存在时必为字符串。
+    record.current({ kind: "rename", file, from: target.title as string | undefined, to: title }, new Set());
     persist(replaceArtboard(manifest, file, ({ title: _previous, ...artboard }) =>
       title ? { ...artboard, title } : artboard));
   }, [manifest, persist]);
 
-  const setPrint = useCallback((file: string, mode: Dynamic) => {
+  const setPrint = useCallback((file: string, mode: string) => {
     const target = manifest.artboards.find((artboard) => artboard.file === file);
     const previous = target?.print === "flow" ? "flow" : "fixed";
     if (!target || previous === mode) return;
@@ -199,23 +203,24 @@ export function useArtboardManifestEdits(options: ArtboardManifestEdits) {
       mode === "flow" ? { ...artboard, print: "flow" } : artboard));
   }, [manifest, persist]);
 
-  const setPaper = useCallback((file: string, paper: Dynamic) => {
+  const setPaper = useCallback((file: string, paper: string) => {
     const target = manifest.artboards.find((artboard) => artboard.file === file);
     if (!target || target.paper === paper) return;
     record.current({ kind: "paper", file, from: target.paper, to: paper }, new Set());
-    persist(replaceArtboard(manifest, file, (artboard) => ({ ...artboard, paper })));
+    // 运行时保证：纸张选择来自面板的固定选项。
+    persist(replaceArtboard(manifest, file, (artboard) => ({ ...artboard, paper: paper as Artboard["paper"] })));
   }, [manifest, persist]);
 
-  const resize = useCallback((file: string, size: Dynamic, recordHistory?: boolean) => resizeArtboardFromInput(
+  const resize = useCallback((file: string, size: Record<string, number | undefined>, recordHistory?: boolean) => resizeArtboardFromInput(
     { record, setPreview, saved, current, persist }, file, size, recordHistory,
   ), [persist]);
 
   const updatePreviewableProperty = useCallback((
-    file: string, kind: "guides" | "radius", value: Dynamic, preview: boolean,
+    file: string, kind: "guides" | "radius", value: ArtboardRadius | ArtboardGuideRecord[] | undefined, preview: boolean,
   ) => {
     const manifest = current.current;
     if (!manifest.artboards.some((artboard) => artboard.file === file)) return;
-    const next = kind === "guides" ? updateArtboardGuides(manifest, file, value) : updateArtboardRadius(manifest, file, value);
+    const next: StrictArtboardManifest = kind === "guides" ? updateArtboardGuides(manifest, file, value) : updateArtboardRadius(manifest, file, value);
     if (preview) {
       current.current = next;
       setPreview(next);
@@ -233,17 +238,18 @@ export function useArtboardManifestEdits(options: ArtboardManifestEdits) {
     }
   }, [persist]);
 
-  const setGuides = useCallback((file: string, guides: Dynamic[], preview: boolean) => {
+  const setGuides = useCallback((file: string, guides: ArtboardGuideRecord[], preview: boolean) => {
     updatePreviewableProperty(file, "guides", guides.length > 0 ? [...guides] : undefined, preview);
   }, [updatePreviewableProperty]);
 
-  const setRadius = useCallback((file: string, radius: Dynamic, preview = false) => {
+  const setRadius = useCallback((file: string, radius: ArtboardRadius | undefined, preview = false) => {
     updatePreviewableProperty(file, "radius", normalizeArtboardRadius(radius), preview);
   }, [updatePreviewableProperty]);
 
-  const reorder = useCallback((files: Dynamic, position: Dynamic) => {
+  const reorder = useCallback((files: ReadonlySet<string>, position: "front" | "back") => {
     const manifest = current.current;
-    const artboards = reorderArtboardsOnPages(manifest.artboards, files, position, manifest.pages);
+    // 运行时保证：重排返回传入画板的重新排列结果，元素仍是完整画板。
+    const artboards: Artboard[] | null = reorderArtboardsOnPages(manifest.artboards, files, position, manifest.pages);
     if (artboards !== null) {
       record.current(artboardOrderHistoryStep(manifest.artboards, artboards), new Set());
       persist({ ...manifest, artboards });

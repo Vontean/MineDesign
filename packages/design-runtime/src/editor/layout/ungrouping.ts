@@ -1,8 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { GroupLayoutCapture, LayoutModel } from "../../contracts/layout-group";
+
 import { restoreUngroupedLayout, ungroupedElementRect } from "./grouping";
 import { selectedRootElementIds } from "../selection/element-order";
 
@@ -12,10 +11,10 @@ const componentInstanceMessage = (): string => uiMessage("inspector.ungrouping.a
 const slideMessage = (): string => uiMessage("inspector.ungrouping.aSlideCanTBe");
 const repeatedLayerMessage = (): string => uiMessage("inspector.ungrouping.aRepeatedOrConditionalLayer");
 const drawingPartMessage = (): string => uiMessage("inspector.ungrouping.partsOfADrawingCan");
-function ungroupElementRefusal(model?: Dynamic, tid?: Dynamic): Dynamic {
-  let element: Dynamic = model.element(tid),
-    tagName: Dynamic = model.tagName(tid) ?? "",
-    isGroup: Dynamic = element?.hasAttribute("data-dc-group") === true;
+function ungroupElementRefusal(model: LayoutModel, tid: number): string | undefined {
+  let element = model.element(tid),
+    tagName: string = model.tagName(tid) ?? "",
+    isGroup: boolean = element?.hasAttribute("data-dc-group") === true;
   if (model.isUneditable(tid))
     return selfManagedComponentMessage();
   if (tagName === "dc-import" || tagName === "x-import")
@@ -26,12 +25,12 @@ function ungroupElementRefusal(model?: Dynamic, tid?: Dynamic): Dynamic {
     (model.isLoopDriven(tid) && !isGroup)
   )
     return repeatedLayerMessage();
-  let isSectionContainer: Dynamic =
+  let isSectionContainer: boolean =
     isGroup ||
     (!!element &&
       element.children.length > 0 &&
       [...element.children].every(
-        (child?: Dynamic): Dynamic => child.localName === "section",
+        (child: Element): boolean => child.localName === "section",
       ));
   if (
     model.targetParentLocked(tid, "before") &&
@@ -39,8 +38,8 @@ function ungroupElementRefusal(model?: Dynamic, tid?: Dynamic): Dynamic {
   )
     return slideMessage();
   if (element?.closest("svg")) return drawingPartMessage();
-  let hasTextNode: Dynamic = [...(element?.childNodes ?? [])].some(
-    (node: Node): Dynamic =>
+  let hasTextNode: boolean = [...(element?.childNodes ?? [])].some(
+    (node: Node): boolean =>
       node.nodeType === Node.TEXT_NODE &&
       (node.nodeValue ?? "").trim() !== "",
   );
@@ -48,32 +47,33 @@ function ungroupElementRefusal(model?: Dynamic, tid?: Dynamic): Dynamic {
     return NothingToUngroupSelectAGroupMessage();
 }
 function selectionUngroupRefusal(
-  model?: Dynamic,
-  tids?: Dynamic,
-): Dynamic {
-  let firstRefusal: Dynamic;
+  model: LayoutModel,
+  tids: number[],
+): string | undefined {
+  let firstRefusal: string | undefined;
   for (let tid of selectedRootElementIds(model, [
     ...tids,
-  ]) as Dynamic) {
-    let refusal: Dynamic = ungroupElementRefusal(model, tid);
+  ])) {
+    let refusal: string | undefined = ungroupElementRefusal(model, tid);
     if (refusal === undefined) return;
     firstRefusal ??= refusal;
   }
   return firstRefusal;
 }
 function ungroupModelElement(
-  model?: Dynamic,
+  model: LayoutModel,
   tid?: number,
-  layoutByTid?: Dynamic,
-): Dynamic {
-  if (!model.element(tid)?.parentNode) return null;
-  let zIndexValue: Dynamic = /^(absolute|relative|fixed|sticky)$/.test(
-    model.effectiveStyleValue(tid, "position").trim(),
+  layoutByTid?: Map<number, GroupLayoutCapture> | null,
+): Element[] | null {
+  // 运行时保证：调用方只在拿到选中 tid 时才解组；缺失时与原来一样按无效 tid 处理。
+  if (!model.element(tid!)?.parentNode) return null;
+  let zIndexValue: string = /^(absolute|relative|fixed|sticky)$/.test(
+    model.effectiveStyleValue(tid!, "position").trim(),
   )
-    ? model.effectiveStyleValue(tid, "z-index").trim()
+    ? model.effectiveStyleValue(tid!, "z-index").trim()
     : "";
-  for (let childTid of model.childTids(tid) as Dynamic) {
-    let childLayout: Dynamic = layoutByTid?.get(childTid);
+  for (let childTid of model.childTids(tid!)) {
+    let childLayout = layoutByTid?.get(childTid);
     childLayout &&
       (childLayout.position !== "flow" &&
         !childLayout.sameSpace &&
@@ -91,7 +91,7 @@ function ungroupModelElement(
         !model.hasAuthoredStyle(childTid, "z-index") &&
         model.setStyleProperty(childTid, "z-index", zIndexValue));
   }
-  return model.unwrapElement(tid);
+  return model.unwrapElement(tid!);
 }
 export {
   componentInstanceMessage as LayoutUngroupingLabel,

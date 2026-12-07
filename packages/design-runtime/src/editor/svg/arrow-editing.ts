@@ -1,37 +1,65 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { LayoutModel } from "../../contracts/layout-group";
+import type { PropertyEditModel } from "../session/property-edits";
 import { HooksAlternateCursorHandler, HooksAlternateCursorSubscribers, HooksAlternateCursorTest } from "../hooks/alternate-cursor";
-import { arrowHeadFillAttribute, arrowHeadFillStyle, arrowHeadKindFromId, arrowHeadMarkerHtml, arrowMarkerLength, createArrowHeadId, inspectSvgArrow, inspectSvgArrowHeads, normalizeSvgPaint, OpenValue, recognizeArrowHeadPath, regenerateArrowHeadIds, shortenLineEnds, SvgArrowsExec, SvgArrowsRefX } from "./arrows";
+import { arrowHeadFillAttribute, arrowHeadFillStyle, arrowHeadKindFromId, arrowHeadMarkerHtml, arrowMarkerLength, createArrowHeadId, inspectSvgArrow, inspectSvgArrowHeads, normalizeSvgPaint, OpenValue, recognizeArrowHeadPath, regenerateArrowHeadIds, shortenLineEnds, SvgArrowsExec, SvgArrowsRefX, type SvgArrowGeometry, type SvgArrowHeads } from "./arrows";
 import { resizeSvgArrow, setSvgLineEndpoints } from "./layout";
 
-const SvgArrowEditingElement: Dynamic = (
-  model?: Dynamic,
-  arrow?: Dynamic,
-  elementId?: Dynamic,
-  head?: Dynamic,
-): Dynamic =>
+/** 箭头写回时用到的端点样式。 */
+interface SvgArrowDetails {
+  stroke?: string;
+  strokeWidth?: string | number | null;
+}
+
+/** 箭头在模型里的位置。 */
+interface SvgArrowState {
+  svgTid: number;
+  svg: Element;
+  shaft: Element;
+  shaftTid: number;
+  ends: SvgArrowHeads;
+}
+
+/** 箭头轴线的笔画状态。 */
+interface SvgArrowShaft {
+  svgTid: number;
+  width: number | null;
+  stroke: string;
+  ruled: boolean;
+}
+
+/** 延长后的线段端点。 */
+interface SvgArrowEndpoints {
+  p: { x: number; y: number };
+  q: { x: number; y: number };
+}
+
+const SvgArrowEditingElement = (
+  model: LayoutModel,
+  arrow: SvgArrowState,
+  elementId: number,
+  head: SvgArrowDetails,
+): SvgArrowDetails =>
   model.element(elementId) === arrow.shaft
     ? head
     : {
         stroke: head.stroke,
       };
-function getModelSvgArrow(model?: Dynamic, elementId?: Dynamic): Dynamic {
-  let value: Dynamic = model.element(elementId),
-    shaftElement: Dynamic =
+function getModelSvgArrow(model: LayoutModel, elementId: number): SvgArrowState | null {
+  let value = model.element(elementId),
+    shaftElement: Element | null =
       value?.tagName.toLowerCase() === "svg"
         ? value
         : value?.parentElement?.tagName.toLowerCase() === "svg"
           ? value.parentElement
           : null,
-    arrowParts: Dynamic = shaftElement
+    arrowParts = shaftElement
       ? inspectSvgArrowHeads(shaftElement)
       : null;
   if (!shaftElement || !arrowParts || (value !== shaftElement && value !== arrowParts.shaft))
     return null;
-  let svgTid: Dynamic = HooksAlternateCursorHandler(shaftElement),
-    shaftTid: Dynamic = HooksAlternateCursorHandler(arrowParts.shaft);
+  let svgTid: number = HooksAlternateCursorHandler(shaftElement),
+    shaftTid: number = HooksAlternateCursorHandler(arrowParts.shaft);
   return svgTid >= 0 && shaftTid >= 0
     ? {
         svgTid: svgTid,
@@ -42,18 +70,18 @@ function getModelSvgArrow(model?: Dynamic, elementId?: Dynamic): Dynamic {
       }
     : null;
 }
-function getModelArrowShaft(model?: Dynamic, elementId?: Dynamic): Dynamic {
-  let value: Dynamic = getModelSvgArrow(model, elementId);
+function getModelArrowShaft(model: LayoutModel, elementId: number): SvgArrowShaft | null {
+  let value = getModelSvgArrow(model, elementId);
   if (!value) return null;
-  let callback: Dynamic = (attributeName?: Dynamic): Dynamic =>
+  let callback = (attributeName: string): string =>
       model.inlineStyleValue(value.shaftTid, attributeName) ||
       model.attribute(value.shaftTid, attributeName) ||
       model.inlineStyleValue(value.svgTid, attributeName) ||
       model.attribute(value.svgTid, attributeName) ||
       "",
-    strokeWidth: Dynamic = callback("stroke-width").trim(),
-    hasClassMarker: Dynamic = [value.shaftTid, value.svgTid].some(
-      (child?: Dynamic): Dynamic =>
+    strokeWidth = callback("stroke-width").trim(),
+    hasClassMarker = [value.shaftTid, value.svgTid].some(
+      (child: number): boolean =>
         model.attribute(child, "class") != null ||
         model.attribute(child, "id") != null,
     );
@@ -70,12 +98,12 @@ function getModelArrowShaft(model?: Dynamic, elementId?: Dynamic): Dynamic {
   };
 }
 function extendedArrowEndpoints(
-  element?: Dynamic,
-  startPoint?: Dynamic,
-  startExtension?: Dynamic,
-  endExtension?: Dynamic,
-): Dynamic {
-  let length: Dynamic = Math.hypot(
+  element: Element,
+  startPoint: SvgArrowGeometry,
+  startExtension: number,
+  endExtension: number,
+): SvgArrowEndpoints {
+  let length = Math.hypot(
     startPoint.ex - startPoint.sx,
     startPoint.ey - startPoint.sy,
   );
@@ -90,9 +118,9 @@ function extendedArrowEndpoints(
         y: startPoint.ey,
       },
     };
-  let directionX: Dynamic = (startPoint.ex - startPoint.sx) / length,
-    directionY: Dynamic = (startPoint.ey - startPoint.sy) / length,
-    state: Dynamic = {
+  let directionX = (startPoint.ex - startPoint.sx) / length,
+    directionY = (startPoint.ey - startPoint.sy) / length,
+    state: SvgArrowEndpoints = {
       p: {
         x: startPoint.sx - directionX * startExtension,
         y: startPoint.sy - directionY * startExtension,
@@ -102,7 +130,7 @@ function extendedArrowEndpoints(
         y: startPoint.ey + directionY * endExtension,
       },
     },
-    center: Dynamic = (
+    center: number[] = (
       element.getAttribute("viewBox") ??
       element.getAttribute("sc-camel-view-box") ??
       ""
@@ -125,24 +153,24 @@ function extendedArrowEndpoints(
     startExtension + endExtension === 0
   )
     return state;
-  let centerX: Dynamic = center[2],
-    centerY: Dynamic = center[3],
-    isDegenerate: Dynamic = length <= 0.5 + 4 * 0.005,
-    callback: Dynamic = (x?: Dynamic, y?: Dynamic): Dynamic =>
+  let centerX = center[2],
+    centerY = center[3],
+    isDegenerate = length <= 0.5 + 4 * 0.005,
+    callback = (x: number, y: number): number =>
       (x - startPoint.sx) * directionX + (y - startPoint.sy) * directionY;
   if (
-    ((x?: Dynamic, y?: Dynamic): Dynamic =>
+    ((x: number, y: number): number =>
       Math.abs(
         (x - startPoint.sx) * directionY - (y - startPoint.sy) * directionX,
       ))(centerX / 2, centerY / 2) >= 0.75
   )
     return state;
   if (startExtension === 0 || endExtension === 0) {
-    let [endpointX, endpointY]: Dynamic =
+    let [endpointX, endpointY] =
         startExtension === 0
           ? [centerX - startPoint.sx, centerY - startPoint.sy]
           : [centerX - startPoint.ex, centerY - startPoint.ey],
-      projection: Dynamic =
+      projection =
         startExtension === 0
           ? callback(endpointX, endpointY) - length
           : -callback(endpointX, endpointY);
@@ -166,7 +194,7 @@ function extendedArrowEndpoints(
           };
   }
   if (!isDegenerate) return state;
-  let extension: Dynamic =
+  let extension =
     Math.abs(directionX) >= Math.abs(directionY)
       ? centerX / Math.abs(directionX)
       : centerY / Math.abs(directionY);
@@ -184,17 +212,18 @@ function extendedArrowEndpoints(
     : state;
 }
 function updateArrowShaftMarkers(
-  model?: Dynamic,
-  arrowOptions?: Dynamic,
-): Dynamic {
-  let value: Dynamic = getModelSvgArrow(model, arrowOptions.svgTid),
-    arrowModel: Dynamic = value
+  model: LayoutModel,
+  arrowOptions: SvgArrowShaft,
+): boolean {
+  let value = getModelSvgArrow(model, arrowOptions.svgTid),
+    arrowModel = value
       ? getModelArrowShaft(model, arrowOptions.svgTid)
       : null;
   if (!value || !arrowModel) return false;
-  let flag: Dynamic = false,
-    geometry: Dynamic = inspectSvgArrow(value.svg),
-    state: Dynamic = {
+  let flag = false,
+    // 运行时保证：getModelSvgArrow 只在该 svg 有唯一可解析轴元素时返回结果，几何必然存在。
+    geometry = inspectSvgArrow(value.svg)!,
+    state: { start: number; end: number } = {
       start: arrowMarkerLength(value.svg, value.shaft, "start"),
       end: arrowMarkerLength(value.svg, value.shaft, "end"),
     };
@@ -205,13 +234,13 @@ function updateArrowShaftMarkers(
     arrowOptions.width !== arrowModel.width &&
     Math.hypot(geometry.ex - geometry.sx, geometry.ey - geometry.sy) > 0
   ) {
-    let { p: startPoint, q: endPoint }: Dynamic = extendedArrowEndpoints(
+    let { p: startPoint, q: endPoint } = extendedArrowEndpoints(
         value.svg,
         geometry,
         state.start * arrowOptions.width,
         state.end * arrowOptions.width,
       ),
-      shortenedLine: Dynamic = shortenLineEnds(
+      shortenedLine = shortenLineEnds(
         startPoint.x,
         startPoint.y,
         endPoint.x,
@@ -229,23 +258,23 @@ function updateArrowShaftMarkers(
     );
     flag = true;
   }
-  let fillColor: Dynamic =
+  let fillColor: string | null =
       arrowModel.stroke === "" && arrowModel.ruled
         ? null
         : normalizeSvgPaint(
             arrowModel.stroke === "" ? "none" : arrowModel.stroke,
           ),
-    values: Dynamic = new Set(
+    values: Set<string | null> = new Set(
       ["start", "end"].map(
-        (markerSide?: Dynamic): Dynamic =>
+        (markerSide: string): string | null =>
           SvgArrowsExec(
             value.shaft.getAttribute("marker-" + markerSide),
           ),
       ),
     );
-  for (let markerElement of value.svg.getElementsByTagName("marker") as Dynamic) {
-    let markerId: Dynamic = markerElement.getAttribute("id") ?? "",
-      markerPath: Dynamic = markerElement.getElementsByTagName("path")[0];
+  for (let markerElement of value.svg.getElementsByTagName("marker")) {
+    let markerId = markerElement.getAttribute("id") ?? "",
+      markerPath = markerElement.getElementsByTagName("path")[0];
     if (
       !(
         !(
@@ -263,7 +292,7 @@ function updateArrowShaftMarkers(
       )
     ) {
       if (arrowModel.stroke !== arrowOptions.stroke && fillColor != null) {
-        let markerTid: Dynamic = HooksAlternateCursorHandler(
+        let markerTid: number = HooksAlternateCursorHandler(
           markerPath,
         );
         flag =
@@ -283,8 +312,9 @@ function updateArrowShaftMarkers(
             )?.[1] ?? null,
           ) || flag;
       }
+      // 运行时保证：元素的根节点是文档或 shadow root，都实现了 ParentNode。
       flag =
-        regenerateArrowHeadIds(value.svg.getRootNode(), [
+        regenerateArrowHeadIds(value.svg.getRootNode() as ParentNode, [
           markerElement,
         ]) || flag;
     }
@@ -292,25 +322,26 @@ function updateArrowShaftMarkers(
   return flag;
 }
 function arrowSnapshotsForPropertyChange(
-  model?: Dynamic,
-  elementIds?: Dynamic,
-  snapshots?: Dynamic,
-): Dynamic {
+  model: PropertyEditModel,
+  elementIds: Iterable<number>,
+  snapshots: Iterable<string>,
+): SvgArrowShaft[] {
   if (
     ![...snapshots].some(
-      (elementId?: Dynamic): Dynamic =>
+      (elementId: string): boolean =>
         HooksAlternateCursorSubscribers.has(elementId),
     )
   )
     return [];
-  let entries: Dynamic = new Map();
-  for (let value of elementIds as Dynamic) {
-    let arrowEnds: Dynamic = getModelSvgArrow(model, value)?.ends,
-      arrowModel: Dynamic =
+  let entries = new Map<number, SvgArrowShaft>();
+  // 运行时保证：属性面板拿到的是完整编辑模型，PropertyEditModel 只是它暴露的子集。
+  for (let value of elementIds) {
+    let arrowEnds = getModelSvgArrow(model as LayoutModel, value)?.ends,
+      arrowModel =
         arrowEnds &&
         !arrowEnds.legacy &&
         (arrowEnds.start !== "none" || arrowEnds.end !== "none")
-          ? getModelArrowShaft(model, value)
+          ? getModelArrowShaft(model as LayoutModel, value)
           : null;
     arrowModel &&
       !entries.has(arrowModel.svgTid) &&
@@ -318,20 +349,22 @@ function arrowSnapshotsForPropertyChange(
   }
   return [...entries.values()];
 }
-function restoreArrowSnapshots(model?: Dynamic, snapshots?: Dynamic): Dynamic {
-  let flag: Dynamic = false;
-  for (let value of snapshots as Dynamic)
-    flag = updateArrowShaftMarkers(model, value) || flag;
+function restoreArrowSnapshots(model: PropertyEditModel, snapshots: unknown): boolean {
+  let flag = false;
+  // 运行时保证：快照来自 arrowSnapshotsForPropertyChange 的返回值，调用方按 unknown 暂存。
+  for (let value of snapshots as SvgArrowShaft[])
+    // 运行时保证：属性面板拿到的是完整编辑模型，PropertyEditModel 只是它暴露的子集。
+    flag = updateArrowShaftMarkers(model as LayoutModel, value) || flag;
   return flag;
 }
 function getArrowHeadState(
-  model?: Dynamic,
-  elementId?: Dynamic,
-  details: Dynamic = {},
-): Dynamic {
-  let value: Dynamic = getModelSvgArrow(model, elementId);
+  model: LayoutModel,
+  elementId: number,
+  details: SvgArrowDetails = {},
+): { start: string; end: string; width: number | null } | null {
+  let value = getModelSvgArrow(model, elementId);
   if (!value) return null;
-  let strokeWidth: Dynamic =
+  let strokeWidth: number | null =
     getModelArrowShaft(model, elementId)?.width ??
     HooksAlternateCursorTest(
       SvgArrowEditingElement(model, value, elementId, details).strokeWidth,
@@ -343,32 +376,33 @@ function getArrowHeadState(
   };
 }
 function removeUnusedSvgMarker(
-  model?: Dynamic,
-  svgRoot?: Dynamic,
-  markerId?: Dynamic,
-): Dynamic {
-  let value: Dynamic = [...svgRoot.getElementsByTagName("marker")].find(
-      (element: Element): Dynamic => element.getAttribute("id") === markerId,
+  model: LayoutModel,
+  svgRoot: Element,
+  markerId: string,
+): void {
+  let value = [...svgRoot.getElementsByTagName("marker")].find(
+      (element: Element): boolean => element.getAttribute("id") === markerId,
     ),
-    rootNode: Dynamic = svgRoot.getRootNode(),
-    markerPattern: Dynamic = new RegExp(
+    // 运行时保证：元素的根节点是文档或 shadow root，都实现了 ParentNode。
+    rootNode = svgRoot.getRootNode() as ParentNode,
+    markerPattern = new RegExp(
       "#" + markerId.replace(/[^\w-]/g, "\\$&") + "(?![\\w-])",
     ),
-    markerAttributes: Dynamic = [
+    markerAttributes = [
       ...rootNode.querySelectorAll(
         '[marker-start], [marker-mid], [marker-end], [style*="marker"], style',
       ),
     ].some(
-      (element: Element): Dynamic =>
+      (element: Element): boolean =>
         element.tagName.toLowerCase() === "style"
           ? markerPattern.test(element.textContent ?? "")
           : ["marker-start", "marker-mid", "marker-end", "style"].some(
-              (attributeName?: Dynamic): Dynamic =>
+              (attributeName: string): boolean =>
                 markerPattern.test(element.getAttribute(attributeName) ?? ""),
             ),
     );
   if (!value || markerAttributes) return;
-  let parentElement: Dynamic = value.parentElement;
+  let parentElement = value.parentElement;
   model.removeElement(HooksAlternateCursorHandler(value));
   parentElement &&
     parentElement !== svgRoot &&
@@ -379,26 +413,26 @@ function removeUnusedSvgMarker(
     );
 }
 function setArrowHead(
-  model?: Dynamic,
-  arrowOptions?: Dynamic,
-  head?: Dynamic,
-  headKind?: Dynamic,
-  details?: Dynamic,
-): Dynamic {
-  let shaft: Dynamic = getModelArrowShaft(model, arrowOptions.svgTid),
-    geometry: Dynamic = inspectSvgArrow(arrowOptions.svg),
-    strokeWidth: Dynamic =
+  model: LayoutModel,
+  arrowOptions: SvgArrowState,
+  head: "start" | "end",
+  headKind: string,
+  details: SvgArrowDetails,
+): Element | null {
+  let shaft = getModelArrowShaft(model, arrowOptions.svgTid),
+    geometry = inspectSvgArrow(arrowOptions.svg),
+    strokeWidth: number | null =
       shaft?.width ??
       HooksAlternateCursorTest(details.strokeWidth);
   if (arrowOptions.ends[head] === headKind || !shaft || strokeWidth == null || !geometry)
     return null;
   if (arrowOptions.ends.legacy) {
-    let headState: Dynamic = {
+    let headState: Record<string, string> = {
         start: "none",
         end: OpenValue,
         [head]: headKind,
       },
-      lineGeometry: Dynamic = shortenLineEnds(
+      lineGeometry = shortenLineEnds(
         geometry.sx,
         geometry.sy,
         geometry.ex,
@@ -406,7 +440,7 @@ function setArrowHead(
         SvgArrowsRefX(headState.start) * strokeWidth,
         SvgArrowsRefX(headState.end) * strokeWidth,
       ),
-      stroke: Dynamic = details.stroke
+      stroke: Record<string, string> = details.stroke
         ? {
             stroke: details.stroke,
           }
@@ -426,13 +460,13 @@ function setArrowHead(
     return (
       [...arrowOptions.svg.children]
         .filter(
-          (child?: Dynamic): Dynamic =>
+          (child: Element): boolean =>
             child.tagName.toLowerCase() === "path",
         )
         .pop() ?? null
     );
   }
-  let state: Dynamic = {
+  let state: { start: number; end: number } = {
       start:
         arrowMarkerLength(arrowOptions.svg, arrowOptions.shaft, "start") *
         strokeWidth,
@@ -440,37 +474,37 @@ function setArrowHead(
         arrowMarkerLength(arrowOptions.svg, arrowOptions.shaft, "end") *
         strokeWidth,
     },
-    { p: startPoint, q: endPoint }: Dynamic = extendedArrowEndpoints(
+    { p: startPoint, q: endPoint } = extendedArrowEndpoints(
       arrowOptions.svg,
       geometry,
       state.start,
       state.end,
     ),
-    markerMarkup: Dynamic = SvgArrowsExec(
+    markerMarkup = SvgArrowsExec(
       arrowOptions.shaft.getAttribute("marker-" + head),
     );
-  for (let elementId of [arrowOptions.shaftTid, arrowOptions.svgTid] as Dynamic) {
-    let markerValue: Dynamic = model.inlineStyleValue(elementId, "marker"),
-      oppositeMarkerProperty: Dynamic = head === "start" ? "marker-end" : "marker-start";
+  for (let elementId of [arrowOptions.shaftTid, arrowOptions.svgTid]) {
+    let markerValue = model.inlineStyleValue(elementId, "marker"),
+      oppositeMarkerProperty = head === "start" ? "marker-end" : "marker-start";
     markerValue &&
       !model.inlineStyleValue(arrowOptions.shaftTid, oppositeMarkerProperty) &&
       !model.inlineStyleValue(arrowOptions.svgTid, oppositeMarkerProperty) &&
       model.setStyleProperty(arrowOptions.shaftTid, oppositeMarkerProperty, markerValue);
-    for (let markerProperty of ["marker", "marker-" + head] as Dynamic)
+    for (let markerProperty of ["marker", "marker-" + head])
       model.inlineStyleValue(elementId, markerProperty) &&
         model.setStyleProperty(elementId, markerProperty, null);
   }
   model.setAttribute(arrowOptions.shaftTid, "marker-" + head, null);
   markerMarkup != null && removeUnusedSvgMarker(model, arrowOptions.svg, markerMarkup);
   if (headKind !== "none") {
-    let markerId: Dynamic = createArrowHeadId(headKind),
-      markerPath: Dynamic =
+    let markerId = createArrowHeadId(headKind),
+      markerPath =
         [shaft.stroke, details.stroke].find(
-          (paint?: Dynamic): Dynamic =>
+          (paint?: string): boolean =>
             normalizeSvgPaint(paint) != null,
         ) ?? "",
-      defsElement: Dynamic = [...arrowOptions.svg.children].find(
-        (child?: Dynamic): Dynamic =>
+      defsElement = [...arrowOptions.svg.children].find(
+        (child: Element): boolean =>
           child.tagName.toLowerCase() === "defs",
       );
     defsElement
@@ -490,11 +524,11 @@ function setArrowHead(
       `url(#${markerId})`,
     );
   }
-  let updatedEnds: Dynamic = {
+  let updatedEnds: Record<string, number> = {
       ...state,
       [head]: SvgArrowsRefX(headKind) * strokeWidth,
     },
-    shortenedLine: Dynamic = shortenLineEnds(
+    shortenedLine = shortenLineEnds(
       startPoint.x,
       startPoint.y,
       endPoint.x,
@@ -513,15 +547,16 @@ function setArrowHead(
   return arrowOptions.shaft;
 }
 function changeSelectedArrowHeads(
-  model?: Dynamic,
-  elementIds?: Dynamic,
-  head?: Dynamic,
-  newKind?: Dynamic,
-  details: Dynamic = {},
-): Dynamic {
-  let entries: Dynamic = new Map();
-  for (let elementId of elementIds as Dynamic) {
-    let arrow: Dynamic = getModelSvgArrow(model, elementId);
+  model: PropertyEditModel,
+  elementIds: Iterable<number>,
+  head: "start" | "end",
+  newKind: string,
+  details: SvgArrowDetails = {},
+): { replaced: Map<Element, Element>; changed: number } | null {
+  let entries = new Map<Element, { a: SvgArrowState; tid: number }>();
+  // 运行时保证：属性面板拿到的是完整编辑模型，PropertyEditModel 只是它暴露的子集。
+  for (let elementId of elementIds) {
+    let arrow = getModelSvgArrow(model as LayoutModel, elementId);
     arrow &&
       !entries.has(arrow.svg) &&
       entries.set(arrow.svg, {
@@ -529,15 +564,16 @@ function changeSelectedArrowHeads(
         tid: elementId,
       });
   }
-  let replacementMap: Dynamic = new Map(),
-    index: Dynamic = 0;
-  for (let { a: shaft, tid: shaftId } of entries.values() as Dynamic) {
-    let replacement: Dynamic = setArrowHead(
-      model,
+  let replacementMap = new Map<Element, Element>(),
+    index = 0;
+  for (let { a: shaft, tid: shaftId } of entries.values()) {
+    // 运行时保证：属性面板拿到的是完整编辑模型，PropertyEditModel 只是它暴露的子集。
+    let replacement = setArrowHead(
+      model as LayoutModel,
       shaft,
       head,
       newKind,
-      SvgArrowEditingElement(model, shaft, shaftId, details),
+      SvgArrowEditingElement(model as LayoutModel, shaft, shaftId, details),
     );
     replacement && replacement !== shaft.shaft && replacementMap.set(shaft.shaft, replacement);
     replacement && index++;

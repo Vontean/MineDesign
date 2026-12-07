@@ -46,7 +46,7 @@ export interface DcPropsState {
   dirty: boolean;
   /** 把当前草稿保存为属性默认值；读写失败时保持原状态并打印错误。 */
   saveAsDefaults(): Promise<void>;
-  adoptSavedDefaults(savedValues: Record<string, unknown>): void;
+  adoptSavedDefaults(savedValues: Record<string, unknown> | undefined): void;
   saving: boolean;
   isSaving(): boolean;
   currentDefault(propName: string): unknown;

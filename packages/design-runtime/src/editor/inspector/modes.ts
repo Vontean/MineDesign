@@ -1,14 +1,17 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-
-const OutlineValue: Dynamic = "outline";
+/** 检查器模式：属性、微调、代码与只读大纲。 */
+type InspectorMode = "pro" | "tweaks" | "code" | "outline";
+/** 模式切换后落到面板与页签的状态。 */
+interface InspectorModeState {
+  mode: "pro" | "tweaks" | "code";
+  sheetTab: "edit" | "outline" | null;
+}
+const OutlineValue = "outline";
 function getInspectorMode(
-  requestedMode?: Dynamic,
-  layout?: Dynamic,
-  sheetTab?: Dynamic,
-): Dynamic {
+  requestedMode?: string,
+  layout?: string,
+  sheetTab?: string,
+): InspectorMode {
   return requestedMode === "tweaks"
     ? "tweaks"
     : requestedMode === "code"
@@ -17,7 +20,11 @@ function getInspectorMode(
         ? "outline"
         : "pro";
 }
-function inspectorModeState(mode?: Dynamic): Dynamic {
+/** 切换检查器分区后要写入的编辑模式与面板分区；未知分区为 undefined。 */
+type InspectorModeChange =
+  | { mode: "tweaks"; sheetTab: null }
+  | { mode: "code" | "pro"; sheetTab: "edit" | "outline" };
+function inspectorModeState(mode?: string): InspectorModeChange | undefined {
   switch (mode) {
     case "tweaks":
       return {
@@ -41,7 +48,7 @@ function inspectorModeState(mode?: Dynamic): Dynamic {
       };
   }
 }
-function isOutlineKeyboardFocus(element?: Element, isSuppressed?: Dynamic): Dynamic {
+function isOutlineKeyboardFocus(element?: Element, isSuppressed?: unknown): boolean {
   return isSuppressed ||
     element?.closest(
       `[data-testid="dc-outline"], [data-menu-owner="${OutlineValue}"]`,

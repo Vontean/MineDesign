@@ -1,27 +1,24 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as ReactTypes from "react";
 import { initializeNpm_usehooks_ts_p0, load_react, load_react_dom } from "../../dependencies";
-import { toModuleNamespace } from "../../module-helpers";
-import type { SessionSelection } from "../../contracts/canvas";
+import { toModuleNamespace, type ModuleNamespace } from "../../module-helpers";
 
-var reactVectorToolState: Dynamic;
-var React: Dynamic;
-var reactDomVectorToolState: Dynamic;
+var reactVectorToolState: typeof import("react");
+var React: ModuleNamespace<typeof import("react")>;
+var reactDomVectorToolState: typeof import("react-dom");
 function useVectorToolReset(
-  toolKind?: Dynamic,
-  selection?: SessionSelection,
-  resetToolState?: Dynamic,
-): Dynamic {
-  let value: Dynamic = (0, reactVectorToolState.useRef)(null);
-  (0, reactVectorToolState.useEffect)((): Dynamic => {
+  toolKind: string,
+  selection: string,
+  resetToolState: (value: number | ((previous: number) => number)) => void,
+): void {
+  let value: ReactTypes.RefObject<string | null> = (0, reactVectorToolState.useRef)(null);
+  (0, reactVectorToolState.useEffect)((): void => {
     toolKind !== "vector"
       ? (value.current = null)
       : value.current == null
         ? (value.current = selection)
         : value.current !== selection &&
-          resetToolState((resetCount?: Dynamic): Dynamic => resetCount + 1);
+          resetToolState((resetCount: number): number => resetCount + 1);
   }, [toolKind, selection, resetToolState]);
 }
 export {
@@ -30,6 +27,7 @@ export {
   React as vectorToolStateReact,
   useVectorToolReset,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react、load_react_dom 取得 React 运行时命名空间，须在启动注入 React 后执行；并调用 initializeNpm_usehooks_ts_p0）
 export function installEditorVectorToolState(): () => void {
   return () => {
     reactVectorToolState = toModuleNamespace(

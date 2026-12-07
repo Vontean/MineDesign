@@ -25,7 +25,14 @@ export const bidiRunPattern =
 /** 空格在两种编码下的操作数与宽度；宽度来自其他模块，由 install 函数赋值。 */
 export var spaceOperands: Record<string, PdfTextOperand>;
 /** WinAnsi 文本编码器；由 install 函数赋值。 */
-export var encodeWinAnsiOperand: PdfTextEncoder;
+export const encodeWinAnsiOperand: PdfTextEncoder = (text) => {
+  const bytes = encodeWinAnsiText(text);
+  if (bytes !== undefined)
+    return {
+      operand: "(" + escapePdfLiteralBytes(bytes) + ")",
+      em: bytes.reduce((total, byte) => total + winAnsiGlyphWidth(byte), 0) / 1e3,
+    };
+};
 
 /**
  * 含右到左文字且没有其他文字（只有数字符号）时，返回按视觉顺序反转后的文本；
@@ -52,6 +59,7 @@ export function createPdfUnicodeEncoder(state: PdfUnicodeFontState): (text: stri
   };
 }
 
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 winAnsiGlyphWidth、unicodeGlyphWidth）
 export function installExportPdfTextEncoding(): () => void {
   return () => {
     spaceOperands = {
@@ -63,14 +71,6 @@ export function installExportPdfTextEncoding(): () => void {
         operand: "<0020>",
         em: unicodeGlyphWidth(32) / 1e3,
       },
-    };
-    encodeWinAnsiOperand = (text) => {
-      const bytes = encodeWinAnsiText(text);
-      if (bytes !== undefined)
-        return {
-          operand: "(" + escapePdfLiteralBytes(bytes) + ")",
-          em: bytes.reduce((total, byte) => total + winAnsiGlyphWidth(byte), 0) / 1e3,
-        };
     };
   };
 }

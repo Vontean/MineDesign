@@ -1,9 +1,8 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
+import type { ToolbarSaveState, ToolbarUndoApi } from "../../contracts/toolbar";
 import { reactCanvasMeasurements } from "../../canvas/measurements";
 import { CdsRoot } from "@minedesign/cds/theme/root";
 import { TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
@@ -15,6 +14,29 @@ import { ToolbarSaveFailure, ToolbarSaveStatus } from "./save-status";
 import { ToolbarScroller } from "./scroller";
 import { hostDrawsReadOnly, subscribeHostChrome } from "../../platform/frame-host-bridge";
 
+/** 编辑器工具栏的属性。 */
+interface EditorToolbarProps {
+  title?: React.ReactNode;
+  saveState: ToolbarSaveState;
+  saveMode?: string;
+  syncDot?: boolean;
+  onSave?: () => void;
+  undo?: ToolbarUndoApi;
+  publishControls?: boolean;
+  pinned?: React.ReactNode;
+  trailing?: React.ReactNode;
+  leading?: React.ReactNode;
+  afterUndo?: React.ReactNode;
+  undoButtons?: boolean;
+  density?: string;
+  touchTargets?: string;
+  readOnly?: boolean;
+  quietReadOnlyReason?: string;
+  variant?: string;
+  center?: React.ReactNode;
+  children?: React.ReactNode;
+  extrasEnd?: React.ReactNode;
+}
 function EditorToolbar({
   title: title,
   saveState: saveState,
@@ -36,39 +58,39 @@ function EditorToolbar({
   center: center,
   children: children,
   extrasEnd: extrasEnd,
-}: Dynamic): Dynamic {
+}: EditorToolbarProps): React.JSX.Element {
   useUiLocale();
-  let [, value]: Dynamic = (0, reactCanvasMeasurements.useState)(0);
+  let [, value]: [unknown, React.Dispatch<React.SetStateAction<number>>] = (0, reactCanvasMeasurements.useState)(0);
   (0, reactCanvasMeasurements.useEffect)(
-    (): Dynamic =>
+    () =>
       undo?.subscribe(
-        (): Dynamic => value((increment?: Dynamic): Dynamic => increment + 1),
+        () => value((increment: number): number => increment + 1),
       ),
     [undo],
   );
-  let isReadOnly: Dynamic = readOnly === true || saveState.status === "readonly",
-    hostReadOnly: Dynamic = (0,
+  let isReadOnly: boolean = readOnly === true || saveState.status === "readonly",
+    hostReadOnly: boolean = (0,
     reactCanvasMeasurements.useSyncExternalStore)(
       subscribeHostChrome,
       hostDrawsReadOnly,
-      (): Dynamic => false,
+      () => false,
     ),
-    toolbarSize: Dynamic = toolbarDensity(density),
-    resolvedDensity: Dynamic = touchTargets === "square" ? toolbarSize : density,
-    toolbarRef: Dynamic = (0, reactCanvasMeasurements.useRef)(null),
-    [isCollapsed, setCollapsed]: Dynamic = (0, reactCanvasMeasurements.useState)(
+    toolbarSize: React.ComponentProps<typeof CdsRoot>["density"] = toolbarDensity(density as React.ComponentProps<typeof CdsRoot>["density"]),
+    resolvedDensity: React.ComponentProps<typeof CdsRoot>["density"] = touchTargets === "square" ? toolbarSize : density as React.ComponentProps<typeof CdsRoot>["density"],
+    toolbarRef: { current: HTMLElement | null } = (0, reactCanvasMeasurements.useRef)(null),
+    [isCollapsed, setCollapsed]: [boolean, React.Dispatch<React.SetStateAction<boolean>>] = (0, reactCanvasMeasurements.useState)(
       false,
     ),
-    [isPinnedFixed, setPinnedFixed]: Dynamic = (0,
+    [isPinnedFixed, setPinnedFixed]: [boolean, React.Dispatch<React.SetStateAction<boolean>>] = (0,
     reactCanvasMeasurements.useState)(false),
-    isTouchToolbar: Dynamic = useTouchToolbar(),
-    isFloating: Dynamic = variant === "floating";
-  (0, reactCanvasMeasurements.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = toolbarRef.current;
+    isTouchToolbar: boolean = useTouchToolbar(),
+    isFloating: boolean = variant === "floating";
+  (0, reactCanvasMeasurements.useLayoutEffect)(() => {
+    let current: HTMLElement | null = toolbarRef.current;
     if (!current) return;
-    let callback: Dynamic = (): Dynamic => {
-        let computedStyle: Dynamic = getComputedStyle(current),
-          contentWidth: Dynamic =
+    let callback = (): void => {
+        let computedStyle: CSSStyleDeclaration = getComputedStyle(current!),
+          contentWidth: number =
             current.clientWidth -
             parseFloat(computedStyle.paddingLeft || "0") -
             parseFloat(computedStyle.paddingRight || "0");
@@ -92,33 +114,33 @@ function EditorToolbar({
             String(current.offsetHeight) + "px",
           ));
       },
-      ancestor: Dynamic = current.closest("[data-mc-paned]"),
-      resizeObserver: Dynamic =
+      ancestor: HTMLElement | null = current!.closest<HTMLElement>("[data-mc-paned]"),
+      resizeObserver: ResizeObserver | null =
         typeof ResizeObserver !== "undefined"
           ? new ResizeObserver(callback)
           : null;
     resizeObserver?.observe(current);
     callback();
-    return (): Dynamic => {
+    return () => {
       resizeObserver?.disconnect();
       ancestor?.style.removeProperty("--tb-row-h");
       current.parentElement?.style.removeProperty("--tb-overlay-h");
     };
   }, [isTouchToolbar, isFloating]);
-  (0, reactCanvasMeasurements.useLayoutEffect)((): Dynamic => {
+  (0, reactCanvasMeasurements.useLayoutEffect)(() => {
     toolbarRef.current &&
       (updateToolbarEmptySlots(toolbarRef.current),
       updateToolbarPinnedWords(toolbarRef.current));
   });
-  (0, reactCanvasMeasurements.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = toolbarRef.current;
+  (0, reactCanvasMeasurements.useLayoutEffect)(() => {
+    let current: HTMLElement | null = toolbarRef.current;
     if (!current || typeof MutationObserver === "undefined") return;
-    let index: Dynamic = 0,
-      observer: Dynamic = new MutationObserver((): Dynamic => {
+    let index: number = 0,
+      observer: MutationObserver = new MutationObserver(() => {
         cancelAnimationFrame(index);
-        index = requestAnimationFrame((): Dynamic => {
-          updateToolbarEmptySlots(current);
-          updateToolbarPinnedWords(current);
+        index = requestAnimationFrame(() => {
+          updateToolbarEmptySlots(current!);
+          updateToolbarPinnedWords(current!);
         });
       });
     observer.observe(current, {
@@ -133,7 +155,7 @@ function EditorToolbar({
         "data-pin-fixed",
       ],
     });
-    return (): Dynamic => {
+    return () => {
       observer.disconnect();
       cancelAnimationFrame(index);
     };
@@ -182,7 +204,7 @@ function EditorToolbar({
                           disabledTip={"Nothing to undo yet"}
                           shortcut={"cmd+z"}
                           disabled={!undo.canUndo()}
-                          onClick={(): Dynamic => undo.undo()}
+                          onClick={() => undo.undo()}
                         />
                         <ToolbarPrimitivesComponent
                           iconOnly={true}
@@ -191,7 +213,7 @@ function EditorToolbar({
                           disabledTip={"Nothing to redo"}
                           shortcut={"shift+cmd+z"}
                           disabled={!undo.canRedo()}
-                          onClick={(): Dynamic => undo.redo()}
+                          onClick={() => undo.redo()}
                         />
                       </jsxToolbarLayout.Fragment>) : (null)}
                     {afterUndo}

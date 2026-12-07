@@ -49,7 +49,7 @@ export function findEditableSvgText(svg: SVGElement, pointer: Pointer, isEditabl
   const range = document.createRange();
   let closestText: SVGElement | null = null;
   let bestDistance = 1;
-  for (const candidate of root.querySelectorAll<SVGElement>("text[data-dc-tpl], tspan[data-dc-tpl], textPath[data-dc-tpl]")) {
+  for (const candidate of root.querySelectorAll<SVGGraphicsElement>("text[data-dc-tpl], tspan[data-dc-tpl], textPath[data-dc-tpl]")) {
     if (componentScopeName(candidate) !== component || !isEditable(candidate)) continue;
     const padding = (parseFloat(getComputedStyle(candidate).fontSize) || 16) * svgTextViewportScale(candidate);
     const bounds = candidate.getBoundingClientRect();

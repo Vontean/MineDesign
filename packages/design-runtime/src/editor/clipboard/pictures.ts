@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { ClipboardAnnotationsGetLength, ClipboardAnnotationsIncludes, isNoteOrTitleAnnotation, ClipboardAnnotationsResolvedValue, maxAnnotationJsonBytes as totalContentLengthLimit, maxAnnotationClipboardBytes as totalSerializedLengthLimit, normalizeBlobReference as normalizeImageSource, normalizeClipboardAnnotation } from "./annotations";
 import { maxOffset as maxOffsetLimit, ClipboardArtboardsMax } from "./artboards";
 import { ClipboardStateHandler } from "./state";
@@ -9,8 +6,24 @@ import { validateStyleColor } from "../style-schema/color-and-font";
 import { StyleSchemaShadowXYBlurConfig } from "../style-schema/shadow";
 import { StyleSchemaValuesLimit } from "../style-schema/values";
 import { annotationVisibleBounds, parseCanvasMetadata, maxAnnotations as maxAnnotationCount } from "../../platform/file-content";
+import type { CanvasAnnotation, ImageAnnotation } from "../../contracts/canvas";
+import type { ClipboardNotePlacement, ClipboardPicturePlacement } from "../../contracts/clipboard";
 
-const ClipboardPicturesObjectFitObjectPositionOpacityValues: Dynamic = [
+interface ParsedPictureClipboard {
+  entries: ClipboardNotePlacement[];
+  pictures: ClipboardPicturePlacement[];
+  leftOut: number;
+  videos: number;
+  unread: number;
+  unreadPictures: number;
+}
+interface RawClipboardEntry {
+  spec?: unknown;
+  dx?: unknown;
+  dy?: unknown;
+}
+
+const ClipboardPicturesObjectFitObjectPositionOpacityValues = [
   "object-fit",
   "object-position",
   "opacity",
@@ -27,18 +40,18 @@ const ClipboardPicturesObjectFitObjectPositionOpacityValues: Dynamic = [
   "border-bottom-width",
   "border-left-width",
 ];
-const ClipboardPicturesPattern: Dynamic = /^(-?[\d.]{1,8})px (-?[\d.]{1,8})px ([\d.]{1,8})px (-?[\d.]{1,8})px (.{1,64})$/;
-const ClipboardPicturesJoin: Dynamic = (shadows?: Dynamic): Dynamic =>
+const ClipboardPicturesPattern = /^(-?[\d.]{1,8})px (-?[\d.]{1,8})px ([\d.]{1,8})px (-?[\d.]{1,8})px (.{1,64})$/;
+const ClipboardPicturesJoin = (shadows: string): string =>
   shadows
     .split(/,\s*(?![^(]*\))/)
     .filter(isSafePictureShadow)
     .slice(0, StyleSchemaValuesLimit)
     .join(", ");
-function isSafePictureShadow(shadow?: Dynamic): Dynamic {
-  let isWithinRange: Dynamic = (partValue?: Dynamic, partName?: Dynamic): Dynamic =>
+function isSafePictureShadow(shadow: string): boolean {
+  let isWithinRange = (partValue: string, partName: "x" | "y" | "blur" | "spread"): boolean =>
       Number(partValue) >= StyleSchemaShadowXYBlurConfig[partName].min &&
       Number(partValue) <= StyleSchemaShadowXYBlurConfig[partName].max,
-    match: Dynamic = ClipboardPicturesPattern.exec(shadow);
+    match = ClipboardPicturesPattern.exec(shadow);
   return (
     match !== null &&
     isWithinRange(match[1], "x") &&
@@ -48,26 +61,26 @@ function isSafePictureShadow(shadow?: Dynamic): Dynamic {
     validateStyleColor(match[5]) !== undefined
   );
 }
-function normalizeClipboardPictureCss(
-  picture?: Dynamic,
-  keepCss?: Dynamic,
-): Dynamic {
-  let { css: css, ...specWithoutCss }: Dynamic = picture.spec;
+function normalizeClipboardPictureCss<T extends ClipboardNotePlacement>(
+  picture: T,
+  keepCss: boolean,
+): { picture: T; plain: boolean } {
+  let { css: css, ...specWithoutCss } = picture.spec;
   if (keepCss || css === undefined)
     return {
       picture: picture,
       plain: false,
     };
-  let state: Dynamic = {};
-  for (let propertyName of ClipboardPicturesObjectFitObjectPositionOpacityValues as Dynamic)
+  let state: Record<string, string> = {};
+  for (let propertyName of ClipboardPicturesObjectFitObjectPositionOpacityValues)
     css[propertyName] !== undefined && (state[propertyName] = css[propertyName]);
-  for (let propertyName of ["background", "background-color"] as Dynamic)
+  for (let propertyName of ["background", "background-color"])
     css[propertyName] !== undefined &&
       validateStyleColor(css[propertyName]) !== undefined &&
       (state[propertyName] = css[propertyName]);
-  let boxShadow: Dynamic = ClipboardPicturesJoin(css["box-shadow"] ?? "");
+  let boxShadow = ClipboardPicturesJoin(css["box-shadow"] ?? "");
   boxShadow !== "" && (state["box-shadow"] = boxShadow);
-  let wasStripped: Dynamic =
+  let wasStripped =
     Object.keys(state).length < Object.keys(css).length ||
     state["box-shadow"] !== css["box-shadow"];
   return {
@@ -84,37 +97,40 @@ function normalizeClipboardPictureCss(
     plain: wasStripped,
   };
 }
-function parseAnnotationClipboard(rawClipboard?: Dynamic): Dynamic {
+function parseAnnotationClipboard(rawClipboard: unknown): ParsedPictureClipboard | null {
   if (typeof rawClipboard != "object" || rawClipboard === null) return null;
-  let clipboard: Dynamic = rawClipboard,
-    leftOutCount: Dynamic = ClipboardStateHandler(clipboard.leftOut),
-    videoCount: Dynamic = Math.min(
+  // 上一行的 typeof 与非 null 判断已保证这里是可按字段读取的对象。
+  let clipboard: Record<string, unknown> = rawClipboard as Record<string, unknown>,
+    leftOutCount = ClipboardStateHandler(clipboard.leftOut),
+    videoCount = Math.min(
       ClipboardStateHandler(clipboard.videos),
       leftOutCount,
     ),
-    rawAnnotations: Dynamic = Array.isArray(clipboard.annotations)
+    rawAnnotations: unknown[] = Array.isArray(clipboard.annotations)
       ? clipboard.annotations
       : [];
   if (rawAnnotations.length > maxAnnotationCount) return null;
-  let totalLength: Dynamic = 0,
-    contentLength: Dynamic = 0,
-    imageCount: Dynamic = 0,
-    seenIds: Dynamic = new Set(),
-    acceptedIds: Dynamic = new Set(),
-    entries: Dynamic = [],
-    pictures: Dynamic = [];
-  for (let [order, rawEntry] of rawAnnotations.entries() as Dynamic)
+  let totalLength = 0,
+    contentLength = 0,
+    imageCount = 0,
+    seenIds: Set<unknown> = new Set(),
+    acceptedIds: Set<unknown> = new Set(),
+    entries: ClipboardNotePlacement[] = [],
+    pictures: ClipboardPicturePlacement[] = [];
+  for (let [order, rawEntry] of rawAnnotations.entries())
     try {
       if (typeof rawEntry != "object" || rawEntry === null) continue;
-      let { spec: rawSpec, dx: dx, dy: dy }: Dynamic = rawEntry;
+      // 上面的 typeof 与非 null 判断已排除非对象条目。
+      let { spec: rawSpec, dx: dx, dy: dy } = rawEntry as RawClipboardEntry;
       if (
         typeof rawSpec != "object" ||
         rawSpec === null ||
         Array.isArray(rawSpec)
       )
         continue;
-      let specRecord: Dynamic = rawSpec,
-        kind: Dynamic = ClipboardAnnotationsIncludes(
+      // 上面的 typeof、非 null 与非数组判断已保证这里是可按字段读取的规格对象。
+      let specRecord: Record<string, unknown> = rawSpec as Record<string, unknown>,
+        kind = ClipboardAnnotationsIncludes(
           Object.hasOwn(specRecord, "kind") ? specRecord.kind : undefined,
         );
       if (
@@ -126,7 +142,7 @@ function parseAnnotationClipboard(rawClipboard?: Dynamic): Dynamic {
             specRecord.src)
       )
         continue;
-      let normalizedSpec: Dynamic =
+      let normalizedSpec =
         kind === null || seenIds.has(specRecord.id)
           ? null
           : normalizeClipboardAnnotation(
@@ -135,7 +151,7 @@ function parseAnnotationClipboard(rawClipboard?: Dynamic): Dynamic {
             );
       if (normalizedSpec === null) continue;
       seenIds.add(specRecord.id);
-      let serialized: Dynamic = JSON.stringify({
+      let serialized: string = JSON.stringify({
         annotations: [normalizedSpec],
       });
       if (
@@ -145,7 +161,7 @@ function parseAnnotationClipboard(rawClipboard?: Dynamic): Dynamic {
         return null;
       if (serialized.length > ClipboardAnnotationsResolvedValue)
         continue;
-      let parsedSpec: Dynamic = parseCanvasMetadata(serialized, {})
+      let parsedSpec = parseCanvasMetadata(serialized, {})
         .annotations?.[0];
       if (
         parsedSpec === undefined ||
@@ -159,8 +175,8 @@ function parseAnnotationClipboard(rawClipboard?: Dynamic): Dynamic {
       )
         return null;
       acceptedIds.add(parsedSpec.id);
-      let bounds: Dynamic = annotationVisibleBounds(parsedSpec),
-        state: Dynamic = {
+      let bounds = annotationVisibleBounds(parsedSpec),
+        state = {
           dx: ClipboardArtboardsMax(
             dx,
             -maxOffsetLimit,
@@ -179,9 +195,10 @@ function parseAnnotationClipboard(rawClipboard?: Dynamic): Dynamic {
           video: video,
           page: page,
           ...imageSpec
-        }: Dynamic = parsedSpec;
+        } = parsedSpec;
         pictures.push({
-          spec: imageSpec,
+          // 运行时保证：imageSpec 是去掉 src/video/page 的图片标注，上传后由 replaceClipboardPictureSource 补回 src。
+          spec: imageSpec as CanvasAnnotation,
           asset: assetSrc,
           ...state,
         });
@@ -193,8 +210,8 @@ function parseAnnotationClipboard(rawClipboard?: Dynamic): Dynamic {
     } catch {
       continue;
     }
-  let unreadPictures: Dynamic = imageCount - pictures.length,
-    unreadCount: Dynamic = rawAnnotations.length - entries.length - pictures.length - unreadPictures;
+  let unreadPictures = imageCount - pictures.length,
+    unreadCount = rawAnnotations.length - entries.length - pictures.length - unreadPictures;
   return entries.length > 0 || pictures.length > 0 || unreadPictures > 0 || leftOutCount > 0
     ? {
         entries: entries,
@@ -206,9 +223,12 @@ function parseAnnotationClipboard(rawClipboard?: Dynamic): Dynamic {
       }
     : null;
 }
-function clipboardPictureEntries(items?: Dynamic): Dynamic {
-  let specEntries: Dynamic = items.filter(
-    (entry?: Dynamic): Dynamic =>
+function clipboardPictureEntries(items: ClipboardNotePlacement[]): {
+  entries: ClipboardNotePlacement[];
+  shapes: number;
+} {
+  let specEntries = items.filter(
+    (entry): boolean =>
       isNoteOrTitleAnnotation(entry.spec),
   );
   return {

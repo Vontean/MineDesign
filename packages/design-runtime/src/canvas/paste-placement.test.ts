@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { installEditorClipboardHtmlSanitization } from "../editor/clipboard/html-sanitization";
 import { installPlatformFileContent } from "../platform/file-content";
 import {
   avoidPastedObjectCollisions,
@@ -23,7 +22,6 @@ import {
 
 beforeAll(() => {
   installPlatformFileContent()();
-  installEditorClipboardHtmlSanitization()();
 });
 
 const board = { x: 100, y: 50, w: 300, h: 200 };

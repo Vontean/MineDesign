@@ -1,22 +1,37 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 
-const ConvertedFromValue: Dynamic = "convertedFrom";
-const CreatedOnFilesValue: Dynamic = "createdOnFiles";
-const MovedToValue: Dynamic = "movedTo";
-const PlatformStorageMigrationIsArray: Dynamic = (metadata?: Dynamic): Dynamic =>
+type StorageMetadata = Record<string, unknown>;
+interface StorageMigrationMarker {
+  kind: "converted" | "created";
+  marker: StorageMetadata;
+}
+interface MigrationTimestampMarker {
+  v: number;
+  at: string;
+}
+interface MovedToMarker {
+  path: string;
+  at: string;
+  [key: string]: unknown;
+}
+const ConvertedFromValue = "convertedFrom";
+const CreatedOnFilesValue = "createdOnFiles";
+const MovedToValue = "movedTo";
+const PlatformStorageMigrationIsArray = (
+  metadata?: unknown,
+): metadata is StorageMetadata =>
   typeof metadata == "object" && metadata !== null && !Array.isArray(metadata);
-function getStorageMigrationMarker(metadata?: Dynamic): Dynamic {
+function getStorageMigrationMarker(
+  metadata?: unknown,
+): StorageMigrationMarker | null {
   if (!PlatformStorageMigrationIsArray(metadata)) return null;
-  let value: Dynamic = metadata[ConvertedFromValue];
+  let value = metadata[ConvertedFromValue];
   if (PlatformStorageMigrationIsArray(value))
     return {
       kind: "converted",
       marker: value,
     };
-  let createdMarker: Dynamic = metadata[CreatedOnFilesValue];
+  let createdMarker = metadata[CreatedOnFilesValue];
   return PlatformStorageMigrationIsArray(createdMarker)
     ? {
         kind: "created",
@@ -24,10 +39,12 @@ function getStorageMigrationMarker(metadata?: Dynamic): Dynamic {
       }
     : null;
 }
-function getStorageModeFromMetadata(metadata?: Dynamic): Dynamic {
+function getStorageModeFromMetadata(
+  metadata?: unknown,
+): "store" | "files" {
   return getStorageMigrationMarker(metadata) === null ? "store" : "files";
 }
-function getStorageModeFromJson(metadataJson?: Dynamic): Dynamic {
+function getStorageModeFromJson(metadataJson?: string): "store" | "files" {
   if (typeof metadataJson != "string") return "store";
   try {
     return getStorageModeFromMetadata(JSON.parse(metadataJson));
@@ -35,27 +52,30 @@ function getStorageModeFromJson(metadataJson?: Dynamic): Dynamic {
     return "store";
   }
 }
-function migrationTimestampMarker(timestamp?: Dynamic): Dynamic {
+function migrationTimestampMarker(timestamp: {
+  at: string;
+}): MigrationTimestampMarker {
   return {
     v: 1,
     at: timestamp.at,
   };
 }
-function getMovedToMarker(metadata?: Dynamic): Dynamic {
+function getMovedToMarker(metadata?: unknown): MovedToMarker | null {
   if (!PlatformStorageMigrationIsArray(metadata)) return null;
-  let value: Dynamic = metadata[MovedToValue];
+  let value = metadata[MovedToValue];
   if (
     !PlatformStorageMigrationIsArray(value) ||
     typeof value.path != "string" ||
     typeof value.at != "string"
   )
     return null;
-  let state: Dynamic = {
+  let state: StorageMetadata = {
     ...value,
   };
-  for (let timestampKey of ["dropping", "dropped", "took"] as Dynamic)
+  for (let timestampKey of ["dropping", "dropped", "took"])
     typeof state[timestampKey] != "string" && delete state[timestampKey];
-  return state;
+  // 上面的判断已确认 path 与 at 都是字符串，其余字段原样保留。
+  return state as MovedToMarker;
 }
 export {
   ConvertedFromValue,

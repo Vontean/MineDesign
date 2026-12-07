@@ -1,9 +1,7 @@
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { ReactElement } from "react";
 import { fitArtboardsLabel } from "./design-canvas/messages";
 import { CanvasZoomControl } from "./zoom";
 import { Icon } from "@minedesign/cds/components/icon";
@@ -15,40 +13,49 @@ import { ToolbarPrimitivesComponent } from "../editor/toolbar/primitives";
 import { ToolbarPublishControls } from "../editor/toolbar/publish-controls";
 import { EditorToolbar } from "../editor/toolbar/toolbar";
 import { useFrameSaveState } from "../platform/frame-host-bridge";
+import type { ApplicationBootDocument } from "../contracts/application-boot";
+import type { ToolbarUndoApi } from "../contracts/toolbar";
 
+/** 画布尚未加载时的空历史；编辑器工具栏只用到 ToolbarUndoApi 的部分。 */
+interface UnavailableCanvasHistory extends ToolbarUndoApi {
+  exec(): void;
+  seed(): void;
+  redoDepth(): number;
+  clear(): void;
+}
 const canvasNotLoadedMessage = (): string => uiMessage("canvas.loadState.availableOnceTheCanvasHas");
-const unavailableCanvasHistory: Dynamic = {
-  exec(): Dynamic {},
-  seed(): Dynamic {},
-  undo(): Dynamic {},
-  redo(): Dynamic {},
-  canUndo: (): Dynamic => false,
-  canRedo: (): Dynamic => false,
-  redoDepth: (): Dynamic => 0,
-  clear(): Dynamic {},
-  subscribe: (): Dynamic => (): Dynamic => {},
+const unavailableCanvasHistory: UnavailableCanvasHistory = {
+  exec(): void {},
+  seed(): void {},
+  undo(): void {},
+  redo(): void {},
+  canUndo: (): boolean => false,
+  canRedo: (): boolean => false,
+  redoDepth: (): number => 0,
+  clear(): void {},
+  subscribe: (): (() => void) => (): void => {},
 };
-function useCanvasLoadState(canvasDocument?: Dynamic): Dynamic {
-  let readLoadState: Dynamic = (): Dynamic => {
-      let currentLoadState: Dynamic =
+function useCanvasLoadState(canvasDocument: ApplicationBootDocument): string {
+  let readLoadState: () => string = (): string => {
+      let currentLoadState: string =
         "loadState" in canvasDocument ? canvasDocument.loadState() : "live";
       return currentLoadState === "cached" ? "live" : currentLoadState;
     },
-    [loadState, setLoadState]: Dynamic = (0, React.useState)(
+    [loadState, setLoadState] = (0, React.useState)(
       readLoadState,
     );
   (0, React.useEffect)(
-    (): Dynamic => (
+    (): (() => void) | undefined => (
       setLoadState(readLoadState()),
       "subscribeLoad" in canvasDocument
-        ? canvasDocument.subscribeLoad((): Dynamic => setLoadState(readLoadState()))
+        ? canvasDocument.subscribeLoad((): void => setLoadState(readLoadState()))
         : undefined
     ),
     [canvasDocument],
   );
   return loadState;
 }
-function CanvasLoadingPlaceholder(): Dynamic {
+function CanvasLoadingPlaceholder(): ReactElement {
   useUiLocale();
   return (
     <div
@@ -70,16 +77,19 @@ function CanvasLoadingPlaceholder(): Dynamic {
 function CanvasLoadFailure({
   doc: doc,
   filePath: filePath,
-}: Dynamic): Dynamic {
+}: {
+  doc: ApplicationBootDocument;
+  filePath: string;
+}): ReactElement {
   useUiLocale();
-  let [saveState, setSaveState]: Dynamic = (0, React.useState)(
+  let [saveState, setSaveState] = (0, React.useState)(
     doc.saveState(),
   );
   (0, React.useEffect)(
-    (): Dynamic => doc.subscribeSave(setSaveState),
+    (): (() => void) => doc.subscribeSave(setSaveState),
     [doc],
   );
-  let saveDocument: Dynamic = (): Dynamic => {
+  let saveDocument: () => void = (): void => {
     doc.save();
   };
   useFrameSaveState(saveState.status, saveDocument);
@@ -90,7 +100,7 @@ function CanvasLoadFailure({
       }
     >
       <EditorToolbar
-        title={(document as Dynamic).title || (filePath)}
+        title={document.title || (filePath)}
         saveState={saveState}
         saveMode={doc.saveMode()}
         syncDot={true}
@@ -125,16 +135,16 @@ function CanvasLoadFailure({
                 label={uiMessage("canvas.loadState.properties")}
                 iconOnly={true}
                 tip={canvasNotLoadedMessage()}
-                onClick={(): Dynamic => {}}
+                onClick={(): void => {}}
               />
             </fieldset>
             <ToolbarDivider />
             <span data-view-control={""} className={"contents"}>
               <CanvasZoomControl
                 readout={true}
-                getScale={(): Dynamic => 1}
-                onPickScale={(): Dynamic => {}}
-                onFit={(): Dynamic => {}}
+                getScale={(): number => 1}
+                onPickScale={(): void => {}}
+                onFit={(): void => {}}
                 fitLabel={fitArtboardsLabel()}
                 disabled={true}
                 disabledTip={canvasNotLoadedMessage()}

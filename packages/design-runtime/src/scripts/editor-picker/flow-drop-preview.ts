@@ -1,5 +1,5 @@
-import type { Dynamic } from "../../runtime-types";
 import { effectiveTransformSigns } from "./element-transform-geometry";
+import type { FlowSlot } from "../../contracts/source-drag";
 
 interface FlowDropOptions {
   unwrap(element: Element): Element;
@@ -11,23 +11,23 @@ interface FlowDropOptions {
 
 export function createFlowDropPreview(options: FlowDropOptions) {
   function flowChildren(
-    this: Dynamic,
-    container?: Dynamic,
-    source?: Dynamic,
-    excluded?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    container: Element,
+    source?: Element | null,
+    excluded?: Element[] | null,
+    ..._unusedArgs: unknown[]
+  ): Element[] {
     for (
-      var children: Dynamic = [], index: Dynamic = 0;
+      var children: Element[] = [], index = 0;
       index < container.children.length;
       index++
     ) {
-      var child: Dynamic = container.children[index];
+      var child: Element = container.children[index];
       if (
         !(child === source || (excluded && excluded.indexOf(child) >= 0)) &&
         !(!child.getAttribute || child.getAttribute("data-dc-tpl") == null)
       ) {
-        var positioning: Dynamic = getComputedStyle(child).position;
+        var positioning: string = getComputedStyle(child).position;
         if (!(positioning === "absolute" || positioning === "fixed")) {
           children.push(child);
         }
@@ -36,14 +36,14 @@ export function createFlowDropPreview(options: FlowDropOptions) {
     return children;
   }
   function flowInsertionCounts(
-    this: Dynamic,
-    children?: Dynamic,
-    source?: Dynamic,
-    excluded?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    children: Element[],
+    source?: Element | null,
+    excluded?: Element[] | null,
+    ..._unusedArgs: unknown[]
+  ): number[] {
     for (
-      var indices: Dynamic = [], count: Dynamic = 0, index: Dynamic = 0;
+      var indices: number[] = [], count = 0, index = 0;
       index < children.length;
       index++
     ) {
@@ -58,40 +58,40 @@ export function createFlowDropPreview(options: FlowDropOptions) {
     return indices;
   }
   function pointInsideRect(
-    this: Dynamic,
-    rect?: Dynamic,
-    x?: Dynamic,
-    y?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    rect: DOMRect,
+    x: number,
+    y: number,
+    ..._unusedArgs: unknown[]
+  ): boolean {
     return (
       x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
     );
   }
   function flowInsertionPlan(
-    this: Dynamic,
-    container?: Dynamic,
-    containerTid?: Dynamic,
-    source?: Dynamic,
-    pointerX?: Dynamic,
-    pointerY?: Dynamic,
-    previous?: Dynamic,
-    keepPrevious?: Dynamic,
-    excluded?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    var children: Dynamic = flowChildren(container, source, excluded);
+    this: unknown,
+    container: Element,
+    containerTid: number | null,
+    source: Element | null,
+    pointerX: number,
+    pointerY: number,
+    previous: { n: number } | null,
+    keepPrevious: boolean,
+    excluded: Element[] | null,
+    ..._unusedArgs: unknown[]
+  ): FlowSlot {
+    var children: Element[] = flowChildren(container, source, excluded);
     if (children.length === 0)
       return {
         targetTid: containerTid,
         position: containerTid == null ? "root-end" : "into",
         n: 0,
       };
-    var slotAt: Dynamic = function (
-      this: Dynamic,
-      input?: Dynamic,
-      ..._unusedNestedArgs: Dynamic[]
-    ): Dynamic {
+    var slotAt = function (
+      this: unknown,
+      input: number,
+      ..._unusedNestedArgs: unknown[]
+    ): FlowSlot {
       return input < children.length
         ? {
             targetTid: options.templateId(children[input]),
@@ -104,52 +104,53 @@ export function createFlowDropPreview(options: FlowDropOptions) {
             n: children.length,
           };
     };
-    var previousSlot: Dynamic = previous && previous.n <= children.length ? slotAt(previous.n) : null;
-    var style: Dynamic = getComputedStyle(container);
-    var display: Dynamic = style.display || "";
-    var flex: Dynamic = display.indexOf("flex") !== -1;
-    var grid: Dynamic = display.indexOf("grid") !== -1;
+    var previousSlot: FlowSlot | null = previous && previous.n <= children.length ? slotAt(previous.n) : null;
+    var style: CSSStyleDeclaration = getComputedStyle(container);
+    var display: string = style.display || "";
+    var flex: boolean = display.indexOf("flex") !== -1;
+    var grid: boolean = display.indexOf("grid") !== -1;
     if (grid || (flex && style.flexWrap !== "nowrap")) {
       if (previousSlot && keepPrevious) return previousSlot;
       for (
-        var vertical: Dynamic = flex
+        var vertical: boolean = flex
             ? style.flexDirection.indexOf("column") === 0
             : String(style.gridTemplateColumns || "none")
                 .trim()
                 .split(/\s+/).length < 2,
-          reversed: Dynamic =
+          reversed: boolean =
             flex && style.flexDirection.indexOf("reverse") !== -1,
-          transformSigns: Dynamic = effectiveTransformSigns(container),
-          visuallyReversed: Dynamic = vertical
+          transformSigns: { x: number; y: number } = effectiveTransformSigns(container),
+          visuallyReversed: boolean = vertical
             ? reversed !== transformSigns.y < 0
             : ((style.direction === "rtl") !== reversed) != transformSigns.x < 0,
-          pointerFraction: Dynamic = function (
-            this: Dynamic,
-            input?: Dynamic,
-            ..._unusedNestedArgs: Dynamic[]
-          ): Dynamic {
-            var value_et: Dynamic = vertical
+          pointerFraction = function (
+            this: unknown,
+            input: DOMRect,
+            ..._unusedNestedArgs: unknown[]
+          ): number {
+            var value_et: number = vertical
               ? (pointerY - input.top) / (input.bottom - input.top || 1)
               : (pointerX - input.left) / (input.right - input.left || 1);
             return visuallyReversed ? 1 - value_et : value_et;
           },
-          allChildren: Dynamic = flowChildren(container, null),
-          slotIndices: Dynamic = flowInsertionCounts(allChildren, source, excluded),
-          slotFor: Dynamic = function (
-            this: Dynamic,
-            input?: Dynamic,
-            ..._unusedNestedArgs: Dynamic[]
-          ): Dynamic {
-            var value_et: Dynamic = allChildren.indexOf(input);
+          allChildren: Element[] = flowChildren(container, null),
+          slotIndices: number[] = flowInsertionCounts(allChildren, source, excluded),
+          slotFor = function (
+            this: unknown,
+            input: Element | null,
+            ..._unusedNestedArgs: unknown[]
+          ): FlowSlot | null {
+            // 原实现把 null 也直接交给 indexOf（结果为 -1），保持原样
+            var value_et: number = allChildren.indexOf(input!);
             return value_et < 0 ? null : slotAt(slotIndices[value_et]);
           },
-          sourceSlot: Dynamic = slotFor(source),
-          movingElements: Dynamic = [source].concat(excluded || []),
-          movingIndex: Dynamic = 0;
+          sourceSlot: FlowSlot | null = slotFor(source),
+          movingElements: Element[] = [source as Element].concat(excluded || []),
+          movingIndex = 0;
         movingIndex < movingElements.length;
         movingIndex++
       ) {
-        var movingSlot: Dynamic = slotFor(movingElements[movingIndex]);
+        var movingSlot: FlowSlot | null = slotFor(movingElements[movingIndex]);
         if (
           movingSlot &&
           pointInsideRect(
@@ -160,12 +161,12 @@ export function createFlowDropPreview(options: FlowDropOptions) {
         )
           return movingSlot;
       }
-      for (var childIndex: Dynamic = 0; childIndex < children.length; childIndex++) {
-        var bounds: Dynamic = options.unwrap(
+      for (var childIndex = 0; childIndex < children.length; childIndex++) {
+        var bounds: DOMRect = options.unwrap(
           children[childIndex],
         ).getBoundingClientRect();
         if (pointInsideRect(bounds, pointerX, pointerY)) {
-          var fraction: Dynamic = pointerFraction(bounds);
+          var fraction: number = pointerFraction(bounds);
           return previousSlot &&
             ((previousSlot.n === childIndex && fraction < 0.65) ||
               (previousSlot.n === childIndex + 1 && fraction > 0.35))
@@ -173,10 +174,10 @@ export function createFlowDropPreview(options: FlowDropOptions) {
             : slotAt(fraction < 0.5 ? childIndex : childIndex + 1);
         }
       }
-      var lastChildBounds: Dynamic = options.unwrap(
+      var lastChildBounds: DOMRect = options.unwrap(
         children[children.length - 1],
       ).getBoundingClientRect();
-      var beyondLast: Dynamic = vertical
+      var beyondLast: boolean = vertical
         ? (visuallyReversed ? pointerY < lastChildBounds.top : pointerY > lastChildBounds.bottom) &&
           pointerX >= lastChildBounds.left &&
           pointerX <= lastChildBounds.right
@@ -184,18 +185,19 @@ export function createFlowDropPreview(options: FlowDropOptions) {
           pointerY >= lastChildBounds.top &&
           pointerY <= lastChildBounds.bottom;
       if (beyondLast) return slotAt(children.length);
-      if (previousSlot || sourceSlot) return previousSlot || sourceSlot;
+      // 条件已保证二者至少一个非空
+      if (previousSlot || sourceSlot) return (previousSlot || sourceSlot)!;
       for (
-        var closestIndex: Dynamic = -1, closestDistance: Dynamic = 1 / 0, candidateIndex: Dynamic = 0;
+        var closestIndex = -1, closestDistance = 1 / 0, candidateIndex = 0;
         candidateIndex < children.length;
         candidateIndex++
       ) {
-        var candidateBounds: Dynamic = options.unwrap(
+        var candidateBounds: DOMRect = options.unwrap(
           children[candidateIndex],
         ).getBoundingClientRect();
         if (!(candidateBounds.right <= candidateBounds.left || candidateBounds.bottom <= candidateBounds.top)) {
-          var deltaX: Dynamic = pointerX - (candidateBounds.left + candidateBounds.right) / 2;
-          var deltaY: Dynamic = pointerY - (candidateBounds.top + candidateBounds.bottom) / 2;
+          var deltaX: number = pointerX - (candidateBounds.left + candidateBounds.right) / 2;
+          var deltaY: number = pointerY - (candidateBounds.top + candidateBounds.bottom) / 2;
           if (deltaX * deltaX + deltaY * deltaY < closestDistance) {
             closestDistance = deltaX * deltaX + deltaY * deltaY;
             closestIndex = candidateIndex;
@@ -213,20 +215,20 @@ export function createFlowDropPreview(options: FlowDropOptions) {
           );
     }
     for (
-      var horizontal: Dynamic =
+      var horizontal: boolean =
           (flex && style.flexDirection.indexOf("row") === 0) ||
           display === "table-row" ||
           (container.tagName || "").toLowerCase() === "tr",
-        pointerOffset: Dynamic = horizontal ? pointerX : pointerY,
-        flipped: Dynamic = horizontal
+        pointerOffset: number = horizontal ? pointerX : pointerY,
+        flipped: boolean = horizontal
           ? effectiveTransformSigns(container).x < 0
           : effectiveTransformSigns(container).y < 0,
-        index: Dynamic = 0;
+        index = 0;
       index < children.length;
       index++
     ) {
-      var childBounds: Dynamic = children[index].getBoundingClientRect();
-      var midpoint: Dynamic = horizontal
+      var childBounds: DOMRect = children[index].getBoundingClientRect();
+      var midpoint: number = horizontal
         ? (childBounds.left + childBounds.right) / 2
         : (childBounds.top + childBounds.bottom) / 2;
       if (flipped ? pointerOffset > midpoint : pointerOffset < midpoint)
@@ -236,9 +238,9 @@ export function createFlowDropPreview(options: FlowDropOptions) {
   }
   let flowOverlay: HTMLDivElement | null = null;
   function ensureFlowOverlay(
-    this: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    ..._unusedArgs: unknown[]
+  ): HTMLDivElement {
     return (
       flowOverlay ||
       ((flowOverlay = document.createElement("div")),
@@ -250,24 +252,24 @@ export function createFlowDropPreview(options: FlowDropOptions) {
     );
   }
   function clearFlowOverlay(
-    this: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    ..._unusedArgs: unknown[]
+  ): void {
     if (flowOverlay)
       for (flowOverlay.style.display = "none"; flowOverlay.firstChild; )
         flowOverlay.removeChild(flowOverlay.firstChild);
   }
   function appendFlowIndicator(
-    this: Dynamic,
-    overlay?: Dynamic,
-    left?: Dynamic,
-    top?: Dynamic,
-    width?: Dynamic,
-    height?: Dynamic,
-    selected?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    var indicator: Dynamic = document.createElement("div");
+    this: unknown,
+    overlay: HTMLDivElement,
+    left: number,
+    top: number,
+    width: number,
+    height: number,
+    selected: boolean,
+    ..._unusedArgs: unknown[]
+  ): void {
+    var indicator: HTMLDivElement = document.createElement("div");
     indicator.style.cssText =
       "position:fixed;pointer-events:none;border-radius:2px;background:color-mix(in srgb," +
       options.stroke +
@@ -280,28 +282,29 @@ export function createFlowDropPreview(options: FlowDropOptions) {
     overlay.appendChild(indicator);
   }
   function paintFlowInsertion(
-    this: Dynamic,
-    container?: Dynamic,
-    source?: Dynamic,
-    slot?: Dynamic,
-    excluded?: Dynamic,
-    placeholderIndex?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    for (var overlay: Dynamic = ensureFlowOverlay(); overlay.firstChild; )
+    this: unknown,
+    container: Element,
+    source: Element | null,
+    slot: FlowSlot | null,
+    excluded: Element[] | null,
+    placeholderIndex?: number | null,
+    ..._unusedArgs: unknown[]
+  ): void {
+    for (var overlay: HTMLDivElement = ensureFlowOverlay(); overlay.firstChild; )
       overlay.removeChild(overlay.firstChild);
     overlay.style.display = "block";
-    var children: Dynamic = flowChildren(container, source, excluded);
-    var allChildren: Dynamic =
+    var children: Element[] = flowChildren(container, source, excluded);
+    var allChildren: Element[] =
       options.isParked() ? flowChildren(container, null) : [];
-    var sourceIndex: Dynamic = allChildren.indexOf(source);
-    var omittedIndex: Dynamic = placeholderIndex ?? -1;
+    // 原实现把 null 也直接交给 indexOf（结果为 -1），保持原样
+    var sourceIndex: number = allChildren.indexOf(source!);
+    var omittedIndex: number = placeholderIndex ?? -1;
     if (sourceIndex >= 0) {
       omittedIndex = flowInsertionCounts(allChildren, source, excluded)[sourceIndex];
       for (
-        var movingElements: Dynamic = [source].concat(excluded || []),
-          movingBounds: Dynamic = [],
-          movingIndex: Dynamic = 0;
+        var movingElements: Element[] = [source as Element].concat(excluded || []),
+          movingBounds: DOMRect[] = [],
+          movingIndex = 0;
         movingIndex < movingElements.length;
         movingIndex++
       )
@@ -314,30 +317,30 @@ export function createFlowDropPreview(options: FlowDropOptions) {
         appendDropBounds(overlay, movingBounds[movingIndex]);
     }
     if (children.length !== 0) {
-      var style: Dynamic = getComputedStyle(container);
-      var display: Dynamic = style.display || "";
-      var wrappedFlex: Dynamic =
+      var style: CSSStyleDeclaration = getComputedStyle(container);
+      var display: string = style.display || "";
+      var wrappedFlex: boolean =
         display.indexOf("flex") !== -1 && style.flexWrap !== "nowrap";
-      var showCellBounds: Dynamic =
+      var showCellBounds: boolean =
         display.indexOf("grid") !== -1 ||
         wrappedFlex ||
         display === "table-row" ||
         (container.tagName || "").toLowerCase() === "tr";
       if (showCellBounds) {
         for (
-          var cellBounds: Dynamic = children.map(function (
-              this: Dynamic,
-              K?: Dynamic,
-              ..._unusedNestedArgs: Dynamic[]
-            ): Dynamic {
+          var cellBounds: DOMRect[] = children.map(function (
+              this: unknown,
+              K: Element,
+              ..._unusedNestedArgs: unknown[]
+            ): DOMRect {
               return options.unwrap(K).getBoundingClientRect();
             }),
-            cellIndex: Dynamic = 0;
+            cellIndex = 0;
           cellIndex < children.length;
           cellIndex++
         ) {
-          var cell: Dynamic = cellBounds[cellIndex];
-          var marker: Dynamic = document.createElement("div");
+          var cell: DOMRect = cellBounds[cellIndex];
+          var marker: HTMLDivElement = document.createElement("div");
           marker.style.cssText =
             "position:fixed;pointer-events:none;border:1px dotted color-mix(in srgb," +
             options.stroke +
@@ -353,45 +356,47 @@ export function createFlowDropPreview(options: FlowDropOptions) {
         return;
       }
       for (
-        var horizontal: Dynamic =
+        var horizontal: boolean =
             display.indexOf("flex") !== -1 &&
             style.flexDirection.indexOf("row") === 0,
-          containerBounds: Dynamic = container.getBoundingClientRect(),
-          childBounds: Dynamic = children.map(function (
-            this: Dynamic,
-            K?: Dynamic,
-            ..._unusedNestedArgs: Dynamic[]
-          ): Dynamic {
+          containerBounds: DOMRect = container.getBoundingClientRect(),
+          childBounds: DOMRect[] = children.map(function (
+            this: unknown,
+            K: Element,
+            ..._unusedNestedArgs: unknown[]
+          ): DOMRect {
             return K.getBoundingClientRect();
           }),
-          index: Dynamic = 0;
+          index = 0;
         index <= children.length;
         index++
       ) {
-        var selected: Dynamic = !!slot && slot.n === index;
+        var selected: boolean = !!slot && slot.n === index;
         if (index !== omittedIndex) {
-          var previous: Dynamic = index > 0 ? childBounds[index - 1] : null;
-          var next: Dynamic =
+          var previous: DOMRect | null = index > 0 ? childBounds[index - 1] : null;
+          var next: DOMRect | null =
             index < children.length ? childBounds[index] : null;
           if (horizontal) {
-            var centerX: Dynamic =
+            // previous/next 至少一个非空：index 两侧至少有一侧存在边界框
+            var centerX: number =
               previous && next
                 ? (previous.right + next.left) / 2
                 : previous
                   ? previous.right + 3
-                  : next.left - 3;
+                  : next!.left - 3;
             if (
               (!previous && centerX < containerBounds.left) ||
               (!next && centerX > containerBounds.right)
             )
               continue;
-            var topEdge: Dynamic = Math.min(
-              previous ? previous.top : next.top,
-              next ? next.top : previous.top,
+            // 插槽两侧的 previous 与 next 至少有一个存在。
+            var topEdge: number = Math.min(
+              previous ? previous.top : next!.top,
+              next ? next.top : previous!.top,
             );
-            var bottomEdge: Dynamic = Math.max(
-              previous ? previous.bottom : next.bottom,
-              next ? next.bottom : previous.bottom,
+            var bottomEdge: number = Math.max(
+              previous ? previous.bottom : next!.bottom,
+              next ? next.bottom : previous!.bottom,
             );
             appendFlowIndicator(
               overlay,
@@ -402,24 +407,26 @@ export function createFlowDropPreview(options: FlowDropOptions) {
               selected,
             );
           } else {
-            var centerY: Dynamic =
+            // previous/next 至少一个非空：index 两侧至少有一侧存在边界框
+            var centerY: number =
               previous && next
                 ? (previous.bottom + next.top) / 2
                 : previous
                   ? previous.bottom + 3
-                  : next.top - 3;
+                  : next!.top - 3;
             if (
               (!previous && centerY < containerBounds.top) ||
               (!next && centerY > containerBounds.bottom)
             )
               continue;
-            var leftEdge: Dynamic = Math.min(
-              previous ? previous.left : next.left,
-              next ? next.left : previous.left,
+            // 同上：previous 与 next 至少有一个存在。
+            var leftEdge: number = Math.min(
+              previous ? previous.left : next!.left,
+              next ? next.left : previous!.left,
             );
-            var rightEdge: Dynamic = Math.max(
-              previous ? previous.right : next.right,
-              next ? next.right : previous.right,
+            var rightEdge: number = Math.max(
+              previous ? previous.right : next!.right,
+              next ? next.right : previous!.right,
             );
             appendFlowIndicator(overlay, leftEdge, centerY - 1, rightEdge - leftEdge, 2, selected);
           }
@@ -428,12 +435,12 @@ export function createFlowDropPreview(options: FlowDropOptions) {
     }
   }
   function appendDropBounds(
-    this: Dynamic,
-    overlay?: Dynamic,
-    bounds?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    var marker: Dynamic = document.createElement("div");
+    this: unknown,
+    overlay: HTMLDivElement,
+    bounds: DOMRect,
+    ..._unusedArgs: unknown[]
+  ): void {
+    var marker: HTMLDivElement = document.createElement("div");
     marker.style.cssText =
       "position:fixed;pointer-events:none;box-sizing:border-box;border-radius:3px;border:calc(1*var(--dc-chrome-unit,1px)) dashed color-mix(in srgb," +
       options.stroke +

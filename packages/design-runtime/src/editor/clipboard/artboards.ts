@@ -1,98 +1,178 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { isPastableProjectPath, ClipboardFileTransferSubscribers, ClipboardFileTransferTest, isCarryableProjectFile } from "./file-transfer";
 import { isLoadingArtboardHtml } from "../../platform/design-document-adapter";
 import { artboardAppearanceProperties, artboardSpecFromProps, canvasMetadataFile, isArtboardFile, isProjectTextFilePath, isTypeDeclarationPath, PlatformFileContentFilesValue, maxProjectPathChars as maxProjectPathLength, defaultDocumentFileBytes as maxFileContentBytes, PlatformFileContentWebpAvifPattern } from "../../platform/file-content";
 import { isEmulatorBlobUrl } from "../../platform/image-upload";
 import { getImportedArtboardNames, isProjectSourcePath } from "../../preview/component-imports";
 import { collectProjectDependencyFiles } from "../../preview/dependency-graph";
-import type { Artboard } from "../../contracts/canvas";
+import type { CanvasArtboard } from "../../canvas/manifest-history";
+import type { ClipboardArtboardClip } from "../../contracts/clipboard";
 
-var ClipboardArtboardsResolvedValue: Dynamic;
-var ClipboardArtboardsLimit: Dynamic;
-var maxAssetBytes: Dynamic;
-var ClipboardArtboardsBlobBlobPattern: Dynamic;
-var ClipboardArtboardsDataImagePattern: Dynamic;
-var ClipboardArtboardsDataTextPattern: Dynamic;
-var ClipboardArtboardsTest: Dynamic;
-var ClipboardArtboardsDataFontPattern: Dynamic;
-var anyDataFontPattern: Dynamic;
-var isFontDataUrl: Dynamic;
-var maxFontAssets: Dynamic;
-var ClipboardArtboardsConstant: Dynamic;
-var isSupportedAssetDataUrl: Dynamic;
-var maxReferencedAssetFiles: Dynamic;
-var ClipboardArtboardsReplace: Dynamic;
-var isCarryableAssetPath: Dynamic;
-var ClipboardArtboardsAZaZPattern: Dynamic;
-var artboardGap: Dynamic;
-var maxOffset: Dynamic;
-var ClipboardArtboardsBlobPattern: Dynamic;
-var ClipboardArtboardsBlobHttpsPattern: Dynamic;
-var stripArtboardExtension: Dynamic;
-var artboardBaseName: Dynamic;
-var fileBaseName: Dynamic;
-var clipboardSourceStrings: Dynamic;
-var ClipboardArtboardsTextEncoder: Dynamic;
-var ClipboardArtboardsEncode: Dynamic;
-var ClipboardArtboardsMax: Dynamic;
-function referencedAssetFiles(sourceStrings?: Dynamic, candidateFiles?: Dynamic): Dynamic {
+interface ClipboardArtboardSpec {
+  file: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  title?: string;
+  [key: string]: unknown;
+}
+interface ClipboardHeldFile {
+  path: string;
+  ref: string;
+}
+interface ClipboardClipboardSource {
+  artboards: { src: string }[];
+  carried: Record<string, string>;
+}
+interface ClipboardArtboardClipData {
+  v: number;
+  artboards: ClipboardArtboardClip[];
+  files: Record<string, string>;
+  assets: Record<string, string>;
+  held?: Record<string, string>;
+  fontsLeftOut?: number;
+}
+interface ClipboardArtboardBuildResult {
+  clip: ClipboardArtboardClipData;
+  json: string;
+  missingAssets: number;
+  unsupportedAssets: number;
+  origin: { x: number; y: number };
+  tooLarge: boolean;
+}
+interface ParsedArtboardClipboardData {
+  v: number;
+  artboards: ClipboardArtboardClip[];
+  files: Record<string, string>;
+  assets: Record<string, string>;
+  held?: Record<string, string>;
+  fontsLeftOut?: number;
+}
+interface ParsedRawArtboard {
+  src?: unknown;
+  stem?: unknown;
+  dx?: unknown;
+  dy?: unknown;
+}
+
+const ClipboardArtboardsResolvedValue = 8 * 1024 * 1024;
+const ClipboardArtboardsLimit = 80;
+const maxAssetBytes = 6 * 1024 * 1024;
+const ClipboardArtboardsBlobBlobPattern = /^(?:_blob\/[0-9a-f]{32}|blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36})$/;
+const ClipboardArtboardsDataImagePattern = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|svg\+xml);base64,[A-Za-z0-9+/=\s]*$/i;
+const ClipboardArtboardsDataTextPattern = /^data:(?:text\/(?:css|javascript|plain)|application\/json)(?:;\s*charset="?[\w-]+"?)?;base64,[A-Za-z0-9+/=\s]*$/i;
+const ClipboardArtboardsTest = (text: string): boolean =>
+  ClipboardArtboardsDataTextPattern.test(text);
+const ClipboardArtboardsDataFontPattern = /^data:font\/(?:woff2?|ttf|otf);base64,[A-Za-z0-9+/=\s]*$/i;
+const anyDataFontPattern = /^data:font\//i;
+const isFontDataUrl = (text: string): boolean =>
+  ClipboardArtboardsDataFontPattern.test(text);
+const maxFontAssets = 24;
+const ClipboardArtboardsConstant = 24;
+const isSupportedAssetDataUrl = (dataUrl: string): boolean =>
+  ClipboardArtboardsDataImagePattern.test(dataUrl) ||
+  ClipboardArtboardsDataTextPattern.test(dataUrl) ||
+  ClipboardArtboardsDataFontPattern.test(dataUrl);
+const maxReferencedAssetFiles = 24;
+const ClipboardArtboardsReplace = (fileName: string): string =>
+  fileName.replace(/\.(?:d\.ts|css|m?js)$/i, "");
+const isCarryableAssetPath = (path: string): boolean =>
+  typeof path == "string" &&
+  ((isProjectTextFilePath(path) &&
+    /\.(?:css|m?js)$/i.test(path)) ||
+    isTypeDeclarationPath(path)) &&
+  path.length <= maxProjectPathLength - 16 &&
+  !/^(?:artifact-type|project)\//i.test(path) &&
+  !ClipboardFileTransferSubscribers.has(
+    (path.split("/").pop() ?? path).toLowerCase(),
+  );
+const ClipboardArtboardsAZaZPattern = /^[A-Za-z0-9+/=\s]*$/;
+const artboardGap = 80;
+const maxOffset = 1e6;
+const ClipboardArtboardsBlobPattern = /_blob\/([0-9a-f]{32})(?![0-9a-f])/g;
+const ClipboardArtboardsBlobHttpsPattern = /blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36}/g;
+const stripArtboardExtension = (fileName: string): string =>
+  fileName.replace(/\.dc\.html$/, "");
+const artboardBaseName = (path: string): string =>
+  stripArtboardExtension(path.split("/").pop() ?? path);
+const fileBaseName = (path: string): string =>
+  path.split("/").pop() ?? path;
+const clipboardSourceStrings = (source: ClipboardClipboardSource): string[] => [
+  ...source.artboards.map((artboard): string => artboard.src),
+  ...Object.entries(source.carried)
+    .filter(
+      ([path]): boolean =>
+        isProjectSourcePath(path),
+    )
+    .map(([, content]): string => content),
+];
+var ClipboardArtboardsTextEncoder: TextEncoder;
+const ClipboardArtboardsEncode = (text: string): boolean =>
+  text.length <= maxFileContentBytes &&
+  (text.length * 3 <= maxFileContentBytes ||
+    ClipboardArtboardsTextEncoder.encode(text).length <=
+      maxFileContentBytes);
+const ClipboardArtboardsMax = (amount: unknown, minimum: number = 0): number =>
+  typeof amount == "number" && Number.isFinite(amount)
+    ? Math.max(minimum, Math.min(maxOffset, amount))
+    : 0;
+function referencedAssetFiles(sourceStrings: string[], candidateFiles: ClipboardHeldFile[]): ClipboardHeldFile[] {
   if (candidateFiles.length === 0) return [];
-  let referencedBlobs: Dynamic = new Set(sourceStrings.flatMap(getBlobAssetReferences)),
-    referencedPaths: Dynamic = new Set(
+  let referencedBlobs = new Set(sourceStrings.flatMap(getBlobAssetReferences)),
+    referencedPaths = new Set(
       candidateFiles
-        .filter((file?: Dynamic): Dynamic => referencedBlobs.has(file.ref))
+        .filter((file): boolean => referencedBlobs.has(file.ref))
         .map(
-          (file?: Dynamic): Dynamic =>
+          (file): string =>
             ClipboardArtboardsReplace(file.path),
         ),
     );
   return candidateFiles
     .filter(
-      (file?: Dynamic): Dynamic =>
+      (file): boolean =>
         referencedPaths.has(ClipboardArtboardsReplace(file.path)) &&
         isCarryableAssetPath(file.path),
     )
     .slice(0, maxReferencedAssetFiles);
 }
-function getBlobAssetReferences(source?: Dynamic): Dynamic {
-  let references: Dynamic = new Set();
+function getBlobAssetReferences(source: string): string[] {
+  let references: Set<string> = new Set();
   if (source.includes("_blob/"))
     for (let match of source.matchAll(
       ClipboardArtboardsBlobPattern,
-    ) as Dynamic)
+    ))
       references.add("_blob/" + match[1]);
   if (source.includes("blob:") && isEmulatorBlobUrl("blob:"))
     for (let match of source.matchAll(
       ClipboardArtboardsBlobHttpsPattern,
-    ) as Dynamic)
+    ))
       references.add(match[0]);
   return [...references];
 }
 function collectArtboardClipboardSource(
-  selectedArtboards?: Dynamic,
-  artboardSpecs?: Dynamic,
-  files?: Dynamic,
-): Dynamic {
-  let loadedArtboards: Dynamic = selectedArtboards.filter(
-    (artboard: Artboard): Dynamic =>
+  selectedArtboards: CanvasArtboard[],
+  artboardSpecs: CanvasArtboard[],
+  files: Record<string, string>,
+): { artboards: ClipboardArtboardClip[]; carried: Record<string, string>; origin: { x: number; y: number } } | null {
+  // 运行时保证：画板元数据解析后带数字几何字段，标题是字符串。
+  let loadedArtboards = (selectedArtboards as ClipboardArtboardSpec[]).filter(
+    (artboard): boolean =>
       typeof files[artboard.file] == "string" &&
       !isLoadingArtboardHtml(files[artboard.file]),
   );
   if (loadedArtboards.length === 0) return null;
-  let originX: Dynamic = Math.min(
-      ...loadedArtboards.map((artboard: Artboard): Dynamic => artboard.x),
+  let originX: number = Math.min(
+      ...loadedArtboards.map((artboard): number => artboard.x),
     ),
-    originY: Dynamic = Math.min(
-      ...loadedArtboards.map((artboard: Artboard): Dynamic => artboard.y),
+    originY: number = Math.min(
+      ...loadedArtboards.map((artboard): number => artboard.y),
     ),
-    toClipboardArtboard: Dynamic = (
-      spec?: Dynamic,
-      offsetX?: Dynamic,
-      offsetY?: Dynamic,
-    ): Dynamic => ({
+    toClipboardArtboard = (
+      spec: ClipboardArtboardSpec,
+      offsetX: number,
+      offsetY: number,
+    ): ClipboardArtboardClip => ({
       src: files[spec.file],
       stem: stripArtboardExtension(spec.file),
       dx: offsetX,
@@ -106,29 +186,29 @@ function collectArtboardClipboardSource(
         : {}),
       ...artboardAppearanceProperties(spec),
     }),
-    clipboardArtboards: Dynamic = loadedArtboards.map(
-      (artboard: Artboard): Dynamic =>
+    clipboardArtboards: ClipboardArtboardClip[] = loadedArtboards.map(
+      (artboard): ClipboardArtboardClip =>
         toClipboardArtboard(artboard, artboard.x - originX, artboard.y - originY),
     ),
-    artboardFileByName: Dynamic = new Map(
+    artboardFileByName: Map<string, string> = new Map(
       Object.keys(files)
         .filter(isArtboardFile)
         .map(
-          (file: string): Dynamic => [artboardBaseName(file), file],
+          (file): [string, string] => [artboardBaseName(file), file],
         ),
     ),
-    includedFiles: Dynamic = new Set(
-      loadedArtboards.map((artboard: Artboard): Dynamic => artboard.file),
+    includedFiles: Set<string> = new Set(
+      loadedArtboards.map((artboard): string => artboard.file),
     ),
-    nextImportX: Dynamic =
+    nextImportX: number =
       Math.max(
-        ...clipboardArtboards.map((placed?: Dynamic): Dynamic => placed.dx + placed.w),
+        ...clipboardArtboards.map((placed): number => placed.dx + placed.w),
       ) + artboardGap;
-  for (let index: Dynamic = 0; index < clipboardArtboards.length; index++)
+  for (let index = 0; index < clipboardArtboards.length; index++)
     for (let importedName of getImportedArtboardNames(
       clipboardArtboards[index].src,
-    ) as Dynamic) {
-      let entry: Dynamic = artboardFileByName.get(importedName);
+    )) {
+      let entry = artboardFileByName.get(importedName);
       if (
         entry === undefined ||
         includedFiles.has(entry) ||
@@ -136,8 +216,9 @@ function collectArtboardClipboardSource(
       )
         continue;
       includedFiles.add(entry);
-      let importedSpec: Dynamic = artboardSpecs.find(
-        (spec?: Dynamic): Dynamic => spec.file === entry,
+      // 运行时保证：画板元数据解析后带数字几何字段与字符串标题。
+      let importedSpec: ClipboardArtboardSpec = (artboardSpecs as ClipboardArtboardSpec[]).find(
+        (spec): boolean => spec.file === entry,
       ) ?? {
         file: entry,
         x: 0,
@@ -147,14 +228,14 @@ function collectArtboardClipboardSource(
       clipboardArtboards.push(toClipboardArtboard(importedSpec, nextImportX, 0));
       nextImportX += importedSpec.w + artboardGap;
     }
-  let nonArtboardFiles: Dynamic = {};
-  for (let [filePath, fileContent] of Object.entries(files) as Dynamic)
+  let nonArtboardFiles: Record<string, string> = {};
+  for (let [filePath, fileContent] of Object.entries(files))
     !isArtboardFile(filePath) &&
       filePath !== canvasMetadataFile &&
       (nonArtboardFiles[filePath] = fileContent);
-  let carriedFiles: Dynamic = {};
-  for (let placedArtboard of clipboardArtboards as Dynamic) {
-    let artboardPath: Dynamic = placedArtboard.stem + ".dc.html";
+  let carriedFiles: Record<string, string> = {};
+  for (let placedArtboard of clipboardArtboards) {
+    let artboardPath: string = placedArtboard.stem + ".dc.html";
     for (let [dependencyPath, dependencyContent] of Object.entries(
       collectProjectDependencyFiles(
         {
@@ -163,7 +244,7 @@ function collectArtboardClipboardSource(
         },
         artboardPath,
       ),
-    ) as Dynamic)
+    ))
       dependencyPath !== artboardPath && (carriedFiles[dependencyPath] = dependencyContent);
   }
   return {
@@ -176,42 +257,42 @@ function collectArtboardClipboardSource(
   };
 }
 function clipboardBlobAssets(
-  selectedArtboards?: Dynamic,
-  artboardSpecs?: Dynamic,
-  files?: Dynamic,
-  heldFiles: Dynamic = [],
-): Dynamic {
+  selectedArtboards: CanvasArtboard[],
+  artboardSpecs: CanvasArtboard[],
+  files: Record<string, string>,
+  heldFiles: ClipboardHeldFile[] = [],
+): string[] {
   if (
     !Object.values(files).some(
-      (content?: Dynamic): Dynamic =>
+      (content): boolean =>
         getBlobAssetReferences(content).length > 0,
     )
   )
     return [];
-  let source: Dynamic = collectArtboardClipboardSource(
+  let source = collectArtboardClipboardSource(
     selectedArtboards,
     artboardSpecs,
     files,
   );
   if (source === null) return [];
-  let sourceStrings: Dynamic = clipboardSourceStrings(source);
+  let sourceStrings = clipboardSourceStrings(source);
   return [
     ...new Set([
       ...sourceStrings.flatMap(getBlobAssetReferences),
       ...referencedAssetFiles(sourceStrings, heldFiles).map(
-        (file?: Dynamic): Dynamic => file.ref,
+        (file): string => file.ref,
       ),
     ]),
   ];
 }
 function buildArtboardClipboard(
-  selectedArtboards?: Dynamic,
-  artboardSpecs?: Dynamic,
-  files?: Dynamic,
-  readAsset?: Dynamic,
-  heldFiles: Dynamic = [],
-): Dynamic {
-  let source: Dynamic = collectArtboardClipboardSource(
+  selectedArtboards: CanvasArtboard[],
+  artboardSpecs: CanvasArtboard[],
+  files: Record<string, string>,
+  readAsset: (assetRef: string) => string | undefined,
+  heldFiles: ClipboardHeldFile[] = [],
+): ClipboardArtboardBuildResult | null {
+  let source = collectArtboardClipboardSource(
     selectedArtboards,
     artboardSpecs,
     files,
@@ -221,18 +302,18 @@ function buildArtboardClipboard(
       artboards: artboards,
       carried: carriedFiles,
       origin: origin,
-    }: Dynamic = source,
-    assets: Dynamic = {},
-    missingRefs: Dynamic = new Set(),
-    unsupportedRefs: Dynamic = new Set(),
-    fontAssets: Dynamic = new Map(),
-    fontsLeftOut: Dynamic = 0,
-    sourceStrings: Dynamic = clipboardSourceStrings(source),
-    heldAssetFiles: Dynamic = referencedAssetFiles(sourceStrings, heldFiles);
+    } = source,
+    assets: Record<string, string> = {},
+    missingRefs: Set<string> = new Set(),
+    unsupportedRefs: Set<string> = new Set(),
+    fontAssets: Map<string, string> = new Map(),
+    fontsLeftOut = 0,
+    sourceStrings = clipboardSourceStrings(source),
+    heldAssetFiles = referencedAssetFiles(sourceStrings, heldFiles);
   for (let assetRef of [
     ...sourceStrings.flatMap(getBlobAssetReferences),
-    ...heldAssetFiles.map((file?: Dynamic): Dynamic => file.ref),
-  ] as Dynamic) {
+    ...heldAssetFiles.map((file): string => file.ref),
+  ]) {
     if (
       assets[assetRef] !== undefined ||
       fontAssets.has(assetRef) ||
@@ -240,7 +321,7 @@ function buildArtboardClipboard(
       unsupportedRefs.has(assetRef)
     )
       continue;
-    let assetData: Dynamic = readAsset(assetRef);
+    let assetData = readAsset(assetRef);
     assetData === undefined
       ? missingRefs.add(assetRef)
       : assetData.length > maxAssetBytes ||
@@ -253,14 +334,14 @@ function buildArtboardClipboard(
             ? (assets[assetRef] = assetData)
             : missingRefs.add(assetRef);
   }
-  let heldMap: Dynamic = Object.fromEntries(
+  let heldMap: Record<string, string> = Object.fromEntries(
       heldAssetFiles
         .filter(
-          (file?: Dynamic): Dynamic => assets[file.ref] !== undefined,
+          (file): boolean => assets[file.ref] !== undefined,
         )
-        .map((file?: Dynamic): Dynamic => [file.path, file.ref]),
+        .map((file): [string, string] => [file.path, file.ref]),
     ),
-    clip: Dynamic = {
+    clip: ClipboardArtboardClipData = {
       v: 1,
       artboards: artboards,
       files: carriedFiles,
@@ -271,15 +352,15 @@ function buildArtboardClipboard(
           }
         : {}),
     },
-    countSkippedAssets: Dynamic = (): Dynamic => ({
+    countSkippedAssets = (): { missingAssets: number; unsupportedAssets: number } => ({
       missingAssets: missingRefs.size,
       unsupportedAssets: unsupportedRefs.size,
     }),
-    totalChars: Dynamic = 0;
-  for (let artboard of artboards as Dynamic) totalChars += artboard.src.length;
-  for (let fileContent of Object.values(carriedFiles) as Dynamic)
+    totalChars = 0;
+  for (let artboard of artboards) totalChars += artboard.src.length;
+  for (let fileContent of Object.values(carriedFiles))
     totalChars += fileContent.length;
-  for (let assetContent of Object.values(assets) as Dynamic)
+  for (let assetContent of Object.values(assets))
     totalChars += assetContent.length;
   if (totalChars > ClipboardArtboardsResolvedValue)
     return {
@@ -289,13 +370,14 @@ function buildArtboardClipboard(
       origin: origin,
       tooLarge: true,
     };
-  let clipJson: Dynamic = JSON.stringify(clip),
-    remainingBudget: Dynamic =
+  // clip 是对象，JSON.stringify 一定返回字符串。
+  let clipJson: string = JSON.stringify(clip)!,
+    remainingBudget: number =
       ClipboardArtboardsResolvedValue -
       clipJson.length -
       ClipboardArtboardsConstant;
   if (remainingBudget < 0)
-    for (let fontRef of fontAssets.keys() as Dynamic) unsupportedRefs.add(fontRef);
+    for (let fontRef of fontAssets.keys()) unsupportedRefs.add(fontRef);
   if (remainingBudget < 0 || (fontAssets.size === 0 && fontsLeftOut === 0))
     return {
       clip: clip,
@@ -304,9 +386,9 @@ function buildArtboardClipboard(
       origin: origin,
       tooLarge: clipJson.length > ClipboardArtboardsResolvedValue,
     };
-  let keptFonts: Dynamic = 0;
-  for (let [fontRef, fontData] of fontAssets as Dynamic) {
-    let entrySize: Dynamic =
+  let keptFonts = 0;
+  for (let [fontRef, fontData] of fontAssets) {
+    let entrySize =
       JSON.stringify(fontRef).length + JSON.stringify(fontData).length + 2;
     keptFonts < maxFontAssets &&
     Object.keys(assets).length < ClipboardArtboardsLimit &&
@@ -315,7 +397,8 @@ function buildArtboardClipboard(
       : (fontsLeftOut += 1);
   }
   fontsLeftOut > 0 && (clip.fontsLeftOut = fontsLeftOut);
-  let finalJson: Dynamic = JSON.stringify(clip);
+  // clip 是对象，JSON.stringify 一定返回字符串。
+  let finalJson: string = JSON.stringify(clip)!;
   return {
     clip: clip,
     json: finalJson,
@@ -324,25 +407,27 @@ function buildArtboardClipboard(
     tooLarge: finalJson.length > ClipboardArtboardsResolvedValue,
   };
 }
-function parseArtboardClipboard(clipboard?: Dynamic): Dynamic {
+function parseArtboardClipboard(clipboard: unknown): ParsedArtboardClipboardData | null {
   if (typeof clipboard != "object" || clipboard === null) return null;
-  let parsed: Dynamic = clipboard;
+  // 上一行的 typeof 与非 null 判断已保证这里是可按字段读取的对象。
+  let parsed: Record<string, unknown> = clipboard as Record<string, unknown>;
   if (!Array.isArray(parsed.artboards)) return null;
-  let totalChars: Dynamic = 0,
-    fitsBudget: Dynamic = (text: string): Dynamic =>
+  let totalChars = 0,
+    fitsBudget = (text: string): boolean =>
       (totalChars += text.length) <= ClipboardArtboardsResolvedValue,
-    artboards: Dynamic = [];
-  for (let rawArtboard of parsed.artboards as Dynamic) {
+    artboards: ClipboardArtboardClip[] = [];
+  for (let rawArtboard of parsed.artboards) {
     if (artboards.length >= PlatformFileContentFilesValue) break;
     if (typeof rawArtboard != "object" || rawArtboard === null) continue;
-    let artboardEntry: Dynamic = rawArtboard;
+    // 上一行的 typeof 与非 null 判断已排除非对象条目。
+    let artboardEntry = rawArtboard as ParsedRawArtboard;
     if (
       typeof artboardEntry.src != "string" ||
       !ClipboardArtboardsEncode(artboardEntry.src)
     )
       continue;
     if (!fitsBudget(artboardEntry.src)) return null;
-    let stem: Dynamic =
+    let stem: string =
       typeof artboardEntry.stem == "string" &&
       isPastableProjectPath(artboardEntry.stem + ".dc.html") &&
       !ClipboardFileTransferTest(artboardEntry.stem)
@@ -357,10 +442,13 @@ function parseArtboardClipboard(clipboard?: Dynamic): Dynamic {
     });
   }
   if (artboards.length === 0) return null;
-  let files: Dynamic = {};
+  let files: Record<string, string> = {};
   if (typeof parsed.files == "object" && parsed.files !== null) {
-    let fileCount: Dynamic = 0;
-    for (let [filePath, fileContent] of Object.entries(parsed.files) as Dynamic) {
+    let fileCount = 0;
+    for (let [filePath, fileContent] of Object.entries(
+      // 上面的 typeof 与非 null 判断已保证这里是可按字段读取的对象。
+      parsed.files as Record<string, unknown>,
+    )) {
       if (fileCount >= PlatformFileContentFilesValue) break;
       if (
         !(
@@ -379,12 +467,15 @@ function parseArtboardClipboard(clipboard?: Dynamic): Dynamic {
       }
     }
   }
-  let assets: Dynamic = {},
-    droppedFonts: Dynamic = 0;
+  let assets: Record<string, string> = {},
+    droppedFonts = 0;
   if (typeof parsed.assets == "object" && parsed.assets !== null) {
-    let assetCount: Dynamic = 0,
-      fontCount: Dynamic = 0;
-    for (let [assetRef, assetData] of Object.entries(parsed.assets) as Dynamic) {
+    let assetCount = 0,
+      fontCount = 0;
+    for (let [assetRef, assetData] of Object.entries(
+      // 上面的 typeof 与非 null 判断已保证这里是可按字段读取的对象。
+      parsed.assets as Record<string, unknown>,
+    )) {
       if (assetCount >= ClipboardArtboardsLimit) break;
       if (
         !(
@@ -407,18 +498,21 @@ function parseArtboardClipboard(clipboard?: Dynamic): Dynamic {
       }
     }
   }
-  let sourceStrings: Dynamic = [
-      ...artboards.map((artboard?: Dynamic): Dynamic => artboard.src),
+  let sourceStrings: string[] = [
+      ...artboards.map((artboard): string => artboard.src),
       ...Object.entries(files)
         .filter(
-          ([path]: Dynamic): Dynamic =>
+          ([path]): boolean =>
             isProjectSourcePath(path),
         )
-        .map(([, content]: Dynamic): Dynamic => content),
+        .map(([, content]): string => content),
     ],
-    heldFiles: Dynamic = [];
+    heldFiles: ClipboardHeldFile[] = [];
   if (typeof parsed.held == "object" && parsed.held !== null)
-    for (let [heldPath, heldRef] of Object.entries(parsed.held) as Dynamic) {
+    for (let [heldPath, heldRef] of Object.entries(
+      // 上面的 typeof 与非 null 判断已保证这里是可按字段读取的对象。
+      parsed.held as Record<string, unknown>,
+    )) {
       if (heldFiles.length >= maxReferencedAssetFiles * 4) break;
       isCarryableAssetPath(heldPath) &&
         typeof heldRef == "string" &&
@@ -429,26 +523,26 @@ function parseArtboardClipboard(clipboard?: Dynamic): Dynamic {
           ref: heldRef,
         });
     }
-  let heldMap: Dynamic = Object.fromEntries(
+  let heldMap: Record<string, string> = Object.fromEntries(
       referencedAssetFiles(sourceStrings, heldFiles).map(
-        (file?: Dynamic): Dynamic => [file.path, file.ref],
+        (file): [string, string] => [file.path, file.ref],
       ),
     ),
-    referencedRefs: Dynamic = new Set([
+    referencedRefs: Set<string> = new Set([
       ...sourceStrings.flatMap(getBlobAssetReferences),
       ...Object.values(heldMap),
     ]);
-  for (let ref of Object.keys(assets) as Dynamic)
+  for (let ref of Object.keys(assets))
     referencedRefs.has(ref) || delete assets[ref];
-  let missingCount: Dynamic = [...referencedRefs].filter(
-      (ref?: Dynamic): Dynamic => assets[ref] === undefined,
+  let missingCount: number = [...referencedRefs].filter(
+      (ref): boolean => assets[ref] === undefined,
     ).length,
-    declaredFontsLeftOut: Dynamic =
+    declaredFontsLeftOut: number =
       typeof parsed.fontsLeftOut == "number" &&
       Number.isInteger(parsed.fontsLeftOut)
         ? Math.max(0, parsed.fontsLeftOut)
         : 0,
-    fontsLeftOutCount: Dynamic = Math.min(
+    fontsLeftOutCount: number = Math.min(
       missingCount,
       declaredFontsLeftOut + droppedFonts,
       ClipboardArtboardsLimit,
@@ -506,73 +600,9 @@ export {
   parseArtboardClipboard,
   referencedAssetFiles,
 };
+// 保留 install（spec 例外 ④ 宿主 API：访问宿主 API TextEncoder）
 export function installEditorClipboardArtboards(): () => void {
   return () => {
-    ClipboardArtboardsResolvedValue = 8 * 1024 * 1024;
-    ClipboardArtboardsLimit = 80;
-    maxAssetBytes = 6 * 1024 * 1024;
-    ClipboardArtboardsBlobBlobPattern =
-      /^(?:_blob\/[0-9a-f]{32}|blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36})$/;
-    ClipboardArtboardsDataImagePattern =
-      /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|svg\+xml);base64,[A-Za-z0-9+/=\s]*$/i;
-    ClipboardArtboardsDataTextPattern =
-      /^data:(?:text\/(?:css|javascript|plain)|application\/json)(?:;\s*charset="?[\w-]+"?)?;base64,[A-Za-z0-9+/=\s]*$/i;
-    ClipboardArtboardsTest = (text: string): Dynamic =>
-      ClipboardArtboardsDataTextPattern.test(text);
-    ClipboardArtboardsDataFontPattern =
-      /^data:font\/(?:woff2?|ttf|otf);base64,[A-Za-z0-9+/=\s]*$/i;
-    anyDataFontPattern = /^data:font\//i;
-    isFontDataUrl = (text: string): Dynamic =>
-      ClipboardArtboardsDataFontPattern.test(text);
-    maxFontAssets = 24;
-    ClipboardArtboardsConstant = 24;
-    isSupportedAssetDataUrl = (dataUrl?: Dynamic): Dynamic =>
-      ClipboardArtboardsDataImagePattern.test(dataUrl) ||
-      ClipboardArtboardsDataTextPattern.test(dataUrl) ||
-      ClipboardArtboardsDataFontPattern.test(dataUrl);
-    maxReferencedAssetFiles = 24;
-    ClipboardArtboardsReplace = (fileName?: Dynamic): Dynamic =>
-      fileName.replace(/\.(?:d\.ts|css|m?js)$/i, "");
-    isCarryableAssetPath = (path: string): Dynamic =>
-      typeof path == "string" &&
-      ((isProjectTextFilePath(path) &&
-        /\.(?:css|m?js)$/i.test(path)) ||
-        isTypeDeclarationPath(path)) &&
-      path.length <= maxProjectPathLength - 16 &&
-      !/^(?:artifact-type|project)\//i.test(path) &&
-      !ClipboardFileTransferSubscribers.has(
-        (path.split("/").pop() ?? path).toLowerCase(),
-      );
-    ClipboardArtboardsAZaZPattern = /^[A-Za-z0-9+/=\s]*$/;
-    artboardGap = 80;
-    maxOffset = 1e6;
-    ClipboardArtboardsBlobPattern = /_blob\/([0-9a-f]{32})(?![0-9a-f])/g;
-    ClipboardArtboardsBlobHttpsPattern =
-      /blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36}/g;
-    stripArtboardExtension = (fileName?: Dynamic): Dynamic =>
-      fileName.replace(/\.dc\.html$/, "");
-    artboardBaseName = (path: string): Dynamic =>
-      stripArtboardExtension(path.split("/").pop() ?? path);
-    fileBaseName = (path: string): Dynamic =>
-      path.split("/").pop() ?? path;
-    clipboardSourceStrings = (source?: Dynamic): Dynamic => [
-      ...source.artboards.map((artboard?: Dynamic): Dynamic => artboard.src),
-      ...Object.entries(source.carried)
-        .filter(
-          ([path]: Dynamic): Dynamic =>
-            isProjectSourcePath(path),
-        )
-        .map(([, content]: Dynamic): Dynamic => content),
-    ];
     ClipboardArtboardsTextEncoder = new TextEncoder();
-    ClipboardArtboardsEncode = (text: string): Dynamic =>
-      text.length <= maxFileContentBytes &&
-      (text.length * 3 <= maxFileContentBytes ||
-        ClipboardArtboardsTextEncoder.encode(text).length <=
-          maxFileContentBytes);
-    ClipboardArtboardsMax = (amount?: Dynamic, minimum: Dynamic = 0): Dynamic =>
-      typeof amount == "number" && Number.isFinite(amount)
-        ? Math.max(minimum, Math.min(maxOffset, amount))
-        : 0;
   };
 }

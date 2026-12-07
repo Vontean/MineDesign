@@ -1,11 +1,62 @@
-import type { Dynamic } from "../../runtime-types";
+import type { Point } from "../../contracts/geometry";
 
-export const readSvgLineGeometry: Dynamic = function (
-  this: Dynamic,
-  svg?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const ignoredTags: Dynamic = {
+/** 可编辑线条的端点坐标，坐标系与 SVG viewBox 一致。 */
+export interface LineEndpoints {
+  sx: number;
+  sy: number;
+  ex: number;
+  ey: number;
+}
+/** 识别出的单条 SVG 线：shaft 是承载端点的子元素。 */
+export interface SvgLineGeometry extends LineEndpoints {
+  shaft: SVGElement;
+  tag: string;
+  legacy: boolean;
+}
+/** 线端标记在 viewBox 里的位置，用于把线框扩到标记范围。 */
+interface LineMarkerGeometry {
+  back: number;
+  startBack: number;
+  px: number;
+  py: number;
+  tx: number;
+  ty: number;
+  vbW: number;
+  vbH: number;
+}
+/** 缩放线条需要的起始状态。 */
+interface LineResizeState {
+  scl: number;
+  startLeft: number;
+  startTop: number;
+  startRect: { left: number; top: number };
+  back?: number;
+  startBack?: number;
+}
+/** 写回 SVG 的线条几何（与 svg-line-preview 的 LinePreviewGeometry 同形）。 */
+interface LineEndpointGeometry extends LineEndpoints {
+  left: number;
+  top: number;
+  w: number;
+  h: number;
+  d: string;
+}
+/** 被标记撑大后的视口矩形。 */
+interface ExpandedLineBounds {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+export const readSvgLineGeometry = function (
+  this: unknown,
+  svg: SVGSVGElement,
+  ..._unusedArgs: unknown[]
+): SvgLineGeometry | null {
+  const ignoredTags: Record<string, number> = {
     defs: 1,
     title: 1,
     desc: 1,
@@ -13,9 +64,10 @@ export const readSvgLineGeometry: Dynamic = function (
     style: 1,
     script: 1,
   };
-  let lineElement: Dynamic = null;
-  for (let index: Dynamic = 0; index < svg.children.length; index++) {
-    const child: Dynamic = svg.children[index];
+  let lineElement: SVGElement | null = null;
+  for (let index = 0; index < svg.children.length; index++) {
+    // 运行时保证：svg 的 children 只会是 SVG 元素。
+    const child = svg.children[index] as SVGElement;
     if (ignoredTags[(child.tagName || "").toLowerCase()] !== 1) {
       if (lineElement) return null;
       lineElement = child;
@@ -27,26 +79,27 @@ export const readSvgLineGeometry: Dynamic = function (
     /transform\s*:/.test(lineElement.getAttribute("style") || "")
   )
     return null;
-  const tagName: Dynamic = (lineElement.tagName || "").toLowerCase();
-  const parseCoordinate: Dynamic = (
-    attribute?: Dynamic,
-    ..._unusedParseArgs: Dynamic[]
-  ): Dynamic => {
+  const tagName = (lineElement.tagName || "").toLowerCase();
+  const parseCoordinate = (
+    attribute: string | null,
+    ..._unusedParseArgs: unknown[]
+  ): number | null => {
     if (attribute == null) return 0;
-    const coordinateText: Dynamic = attribute.trim();
+    const coordinateText = attribute.trim();
     return /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?(?:px)?$/.test(coordinateText)
       ? parseFloat(coordinateText)
       : null;
   };
-  const createGeometry: Dynamic = (
-    startX?: Dynamic,
-    startY?: Dynamic,
-    endX?: Dynamic,
-    endY?: Dynamic,
-    isLegacyArrow?: Dynamic,
-    ..._unusedGeometryArgs: Dynamic[]
-  ): Dynamic => ({
-    shaft: lineElement,
+  const createGeometry = (
+    startX: number,
+    startY: number,
+    endX: number,
+    endY: number,
+    isLegacyArrow: boolean,
+    ..._unusedGeometryArgs: unknown[]
+  ): SvgLineGeometry => ({
+    // 保持原实现：上面的守卫已排除 null，闭包内按同一引用返回。
+    shaft: lineElement!,
     tag: tagName,
     sx: startX,
     sy: startY,
@@ -55,40 +108,47 @@ export const readSvgLineGeometry: Dynamic = function (
     legacy: isLegacyArrow,
   });
   if (tagName === "line") {
-    const lineStartX: Dynamic = parseCoordinate(lineElement.getAttribute("x1"));
-    const lineStartY: Dynamic = parseCoordinate(lineElement.getAttribute("y1"));
-    const lineEndX: Dynamic = parseCoordinate(lineElement.getAttribute("x2"));
-    const lineEndY: Dynamic = parseCoordinate(lineElement.getAttribute("y2"));
+    const lineStartX = parseCoordinate(lineElement.getAttribute("x1"));
+    const lineStartY = parseCoordinate(lineElement.getAttribute("y1"));
+    const lineEndX = parseCoordinate(lineElement.getAttribute("x2"));
+    const lineEndY = parseCoordinate(lineElement.getAttribute("y2"));
     return lineStartX == null || lineStartY == null || lineEndX == null || lineEndY == null
       ? null
       : createGeometry(lineStartX, lineStartY, lineEndX, lineEndY, false);
   }
   if (tagName === "polyline") {
-    const coordinates: Dynamic = (lineElement.getAttribute("points") || "")
+    const coordinates = (lineElement.getAttribute("points") || "")
       .trim()
       .split(/[\s,]+/)
       .filter(
-        (token?: Dynamic, ..._unusedFilterArgs: Dynamic[]): Dynamic =>
+        (token: string, ..._unusedFilterArgs: unknown[]): boolean =>
           token !== "",
       )
       .map(parseCoordinate);
     return coordinates.length !== 4 ||
       coordinates.some(
-        (coordinate?: Dynamic, ..._unusedPredicateArgs: Dynamic[]): Dynamic =>
+        (coordinate: number | null, ..._unusedPredicateArgs: unknown[]): boolean =>
           coordinate == null,
       )
       ? null
-      : createGeometry(coordinates[0], coordinates[1], coordinates[2], coordinates[3], false);
+      : createGeometry(
+          // 运行时保证：上面 some 已排除 null，四个坐标都是数字。
+          coordinates[0] as number,
+          coordinates[1] as number,
+          coordinates[2] as number,
+          coordinates[3] as number,
+          false,
+        );
   }
   if (tagName !== "path") return null;
-  const pathData: Dynamic = lineElement.getAttribute("d") || "";
-  const pathTokens: Dynamic =
+  const pathData = lineElement.getAttribute("d") || "";
+  const pathTokens: string[] =
     pathData.match(/[a-zA-Z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) || [];
   if (pathTokens.join("").length !== pathData.replace(/[\s,]/g, "").length) return null;
-  const isCoordinateToken: Dynamic = (
-    token?: Dynamic,
-    ..._unusedPredicateArgs: Dynamic[]
-  ): Dynamic => token != null && /^[-+.\d]/.test(token);
+  const isCoordinateToken = (
+    token: string | null | undefined,
+    ..._unusedPredicateArgs: unknown[]
+  ): boolean => token != null && /^[-+.\d]/.test(token);
   if (
     pathTokens.length === 15 &&
     pathTokens[0] === "M" &&
@@ -97,7 +157,7 @@ export const readSvgLineGeometry: Dynamic = function (
     pathTokens[9] === "L" &&
     pathTokens[12] === "L" &&
     [1, 2, 4, 5, 7, 8, 10, 11, 13, 14].every(
-      (tokenIndex?: Dynamic, ..._unusedPredicateArgs: Dynamic[]): Dynamic =>
+      (tokenIndex: number, ..._unusedPredicateArgs: unknown[]): boolean =>
         isCoordinateToken(pathTokens[tokenIndex]),
     )
   )
@@ -113,13 +173,13 @@ export const readSvgLineGeometry: Dynamic = function (
     !isCoordinateToken(pathTokens[2])
   )
     return null;
-  const pathStartX: Dynamic = +pathTokens[1];
-  const pathStartY: Dynamic = +pathTokens[2];
-  const pathCommand: Dynamic = pathTokens[3];
-  const isRelative: Dynamic = pathCommand === pathCommand.toLowerCase();
-  let pathEndX: Dynamic;
-  let pathEndY: Dynamic;
-  let expectedTokens: Dynamic;
+  const pathStartX: number = +pathTokens[1];
+  const pathStartY: number = +pathTokens[2];
+  const pathCommand: string = pathTokens[3];
+  const isRelative = pathCommand === pathCommand.toLowerCase();
+  let pathEndX: number;
+  let pathEndY: number;
+  let expectedTokens: number;
   if (isCoordinateToken(pathCommand)) {
     if (!isCoordinateToken(pathTokens[4])) return null;
     pathEndX = +pathCommand;
@@ -151,39 +211,40 @@ export const readSvgLineGeometry: Dynamic = function (
   } else return null;
   return pathTokens.length === expectedTokens ? createGeometry(pathStartX, pathStartY, pathEndX, pathEndY, false) : null;
 };
-export const measureSvgMarkerOverhang: Dynamic = function (
-  this: Dynamic,
-  svg?: Dynamic,
-  lineElement?: Dynamic,
-  endpoint: Dynamic = "end",
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const markerReference: Dynamic = /^\s*url\(\s*["']?#([^"')\s]+)["']?\s*\)\s*$/.exec(
+export const measureSvgMarkerOverhang = function (
+  this: unknown,
+  svg: SVGSVGElement,
+  lineElement: SVGElement,
+  endpoint: "start" | "end" = "end",
+  ..._unusedArgs: unknown[]
+): number {
+  const markerReference = /^\s*url\(\s*["']?#([^"')\s]+)["']?\s*\)\s*$/.exec(
     lineElement.getAttribute("marker-" + endpoint) || "",
   );
   if (!markerReference) return 0;
-  const markers: Dynamic = svg.getElementsByTagName("marker");
-  let marker: Dynamic = null;
-  for (let index: Dynamic = 0; index < markers.length; index++)
+  const markers = svg.getElementsByTagName("marker");
+  let marker: SVGMarkerElement | null = null;
+  for (let index = 0; index < markers.length; index++)
     if (markers[index].getAttribute("id") === markerReference[1]) {
       marker = markers[index];
       break;
     }
   if (!marker) return 0;
-  const readMarkerAttribute: Dynamic = (
-    attribute?: Dynamic,
-    ..._unusedAttributeArgs: Dynamic[]
-  ): Dynamic =>
-    marker.getAttribute(attribute) ??
-    marker.getAttribute(
+  const readMarkerAttribute = (
+    attribute: string,
+    ..._unusedAttributeArgs: unknown[]
+  ): string | null =>
+    // 运行时保证：上面 !marker 已提前返回，闭包内 marker 仍是找到的元素。
+    marker!.getAttribute(attribute) ??
+    marker!.getAttribute(
       "sc-camel-" +
         attribute.replace(
           /[A-Z]/g,
-          (capital?: Dynamic, ..._unusedReplaceArgs: Dynamic[]): Dynamic =>
+          (capital: string, ..._unusedReplaceArgs: unknown[]): string =>
             "-" + capital.toLowerCase(),
         ),
     );
-  const orientation: Dynamic = marker.getAttribute("orient") || "";
+  const orientation = marker.getAttribute("orient") || "";
   if (
     readMarkerAttribute("viewBox") != null ||
     (readMarkerAttribute("markerUnits") ?? "strokeWidth") !== "strokeWidth" ||
@@ -192,17 +253,17 @@ export const measureSvgMarkerOverhang: Dynamic = function (
       : /^auto/.test(orientation))
   )
     return 0;
-  const markerPath: Dynamic = marker.getElementsByTagName("path")[0];
-  const pathData: Dynamic = (markerPath && markerPath.getAttribute("d")) || "";
+  const markerPath: SVGPathElement | undefined = marker.getElementsByTagName("path")[0];
+  const pathData = (markerPath && markerPath.getAttribute("d")) || "";
   if (
     !markerPath ||
     markerPath.hasAttribute("transform") ||
     !/^[MLZz\d\s,.+-]+$/.test(pathData)
   )
     return 0;
-  const coordinates: Dynamic = pathData.match(/[-+]?(?:\d+\.?\d*|\.\d+)/g) || [];
-  let rightmost: Dynamic = -1 / 0;
-  for (let index: Dynamic = 0; index + 1 < coordinates.length; index += 2)
+  const coordinates = pathData.match(/[-+]?(?:\d+\.?\d*|\.\d+)/g) || [];
+  let rightmost = -1 / 0;
+  for (let index = 0; index + 1 < coordinates.length; index += 2)
     rightmost = Math.max(rightmost, parseFloat(coordinates[index]));
   if (
     marker.getAttribute("overflow") !== "visible" &&
@@ -210,41 +271,41 @@ export const measureSvgMarkerOverhang: Dynamic = function (
   ) {
     rightmost = Math.min(rightmost, parseFloat(readMarkerAttribute("markerWidth") || "3") || 0);
   }
-  const overhang: Dynamic = rightmost - parseFloat(readMarkerAttribute("refX") || "0");
+  const overhang = rightmost - parseFloat(readMarkerAttribute("refX") || "0");
   return overhang > 0 && overhang < 64 ? overhang : 0;
 };
-export const shortenLineEndpoint: Dynamic = function (
-  this: Dynamic,
-  startX?: Dynamic,
-  startY?: Dynamic,
-  endX?: Dynamic,
-  endY?: Dynamic,
-  inset?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const length: Dynamic = Math.hypot(endX - startX, endY - startY);
+export const shortenLineEndpoint = function (
+  this: unknown,
+  startX: number,
+  startY: number,
+  endX: number,
+  endY: number,
+  inset: number,
+  ..._unusedArgs: unknown[]
+): Point {
+  const length = Math.hypot(endX - startX, endY - startY);
   if (!(length > 0) || !(inset > 0))
     return {
       x: endX,
       y: endY,
     };
-  const remainingFraction: Dynamic = Math.max(length - inset, Math.min(length, 0.5)) / length;
-  const roundCoordinate: Dynamic = (
-    coordinate?: Dynamic,
-    ..._unusedRoundArgs: Dynamic[]
-  ): Dynamic => Math.round(coordinate * 100) / 100;
+  const remainingFraction = Math.max(length - inset, Math.min(length, 0.5)) / length;
+  const roundCoordinate = (
+    coordinate: number,
+    ..._unusedRoundArgs: unknown[]
+  ): number => Math.round(coordinate * 100) / 100;
   return {
     x: roundCoordinate(startX + (endX - startX) * remainingFraction),
     y: roundCoordinate(startY + (endY - startY) * remainingFraction),
   };
 };
-export const extendLineEndpoint: Dynamic = function (
-  this: Dynamic,
-  geometry?: Dynamic,
-  extension?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const length: Dynamic = Math.hypot(
+export const extendLineEndpoint = function (
+  this: unknown,
+  geometry: LineEndpoints,
+  extension: number,
+  ..._unusedArgs: unknown[]
+): Point {
+  const length = Math.hypot(
     geometry.ex - geometry.sx,
     geometry.ey - geometry.sy,
   );
@@ -258,45 +319,45 @@ export const extendLineEndpoint: Dynamic = function (
         y: geometry.ey,
       };
 };
-export const resolveSelectedSvgElement: Dynamic = function (
-  this: Dynamic,
-  element?: Dynamic,
-  groupMembers?: Dynamic,
-  getOuterSvgElement?: Dynamic,
-  getEditableGeometry?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const svg: Dynamic = getOuterSvgElement(element);
+export const resolveSelectedSvgElement = function (
+  this: unknown,
+  element: Element,
+  groupMembers: readonly { el: Element; sep?: unknown }[] | null | undefined,
+  getOuterSvgElement: (element: Element) => Element,
+  getEditableGeometry: (element: Element) => unknown,
+  ..._unusedArgs: unknown[]
+): Element {
+  const svg = getOuterSvgElement(element);
   if (svg === element) return element;
-  for (let index: Dynamic = 0; groupMembers && index < groupMembers.length; index++)
+  for (let index = 0; groupMembers && index < groupMembers.length; index++)
     if (groupMembers[index].el === svg) return groupMembers[index].sep ? svg : element;
   return getEditableGeometry(svg) ? svg : element;
 };
-export const expandBoundsForLineMarkers: Dynamic = function (
-  this: Dynamic,
-  geometry?: Dynamic,
-  svgBounds?: Dynamic,
-  elementBounds?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+export const expandBoundsForLineMarkers = function (
+  this: unknown,
+  geometry: LineMarkerGeometry | null,
+  svgBounds: Pick<DOMRectReadOnly, "left" | "top" | "width" | "height">,
+  elementBounds: Pick<DOMRectReadOnly, "left" | "top" | "right" | "bottom">,
+  ..._unusedArgs: unknown[]
+): ExpandedLineBounds | null {
   if (!geometry || !(geometry.back > 0 || geometry.startBack > 0))
     return null;
-  const markerX: Dynamic =
+  const markerX =
     svgBounds.left + (geometry.px / geometry.vbW) * svgBounds.width;
-  const markerY: Dynamic =
+  const markerY =
     svgBounds.top + (geometry.py / geometry.vbH) * svgBounds.height;
-  const endpointX: Dynamic =
+  const endpointX =
     svgBounds.left + (geometry.tx / geometry.vbW) * svgBounds.width;
-  const endpointY: Dynamic =
+  const endpointY =
     svgBounds.top + (geometry.ty / geometry.vbH) * svgBounds.height;
-  const hasSameX: Dynamic = geometry.px === geometry.tx;
-  const hasSameY: Dynamic = geometry.py === geometry.ty;
-  const left: Dynamic = hasSameX ? elementBounds.left : Math.min(markerX, endpointX, elementBounds.left);
-  const right: Dynamic = hasSameX
+  const hasSameX = geometry.px === geometry.tx;
+  const hasSameY = geometry.py === geometry.ty;
+  const left = hasSameX ? elementBounds.left : Math.min(markerX, endpointX, elementBounds.left);
+  const right = hasSameX
     ? elementBounds.right
     : Math.max(markerX, endpointX, elementBounds.right);
-  const top: Dynamic = hasSameY ? elementBounds.top : Math.min(markerY, endpointY, elementBounds.top);
-  const bottom: Dynamic = hasSameY
+  const top = hasSameY ? elementBounds.top : Math.min(markerY, endpointY, elementBounds.top);
+  const bottom = hasSameY
     ? elementBounds.bottom
     : Math.max(markerY, endpointY, elementBounds.bottom);
   return {
@@ -308,50 +369,50 @@ export const expandBoundsForLineMarkers: Dynamic = function (
     height: bottom - top,
   };
 };
-export const resizeLineFromEndpoints: Dynamic = function (
-  this: Dynamic,
-  resizeState?: Dynamic,
-  startPoint?: Dynamic,
-  endPoint?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const viewportLeft: Dynamic = Math.min(startPoint.x, endPoint.x);
-  const viewportTop: Dynamic = Math.min(startPoint.y, endPoint.y);
-  const unpaddedWidth: Dynamic = Math.abs(endPoint.x - startPoint.x) / resizeState.scl;
-  const unpaddedHeight: Dynamic = Math.abs(endPoint.y - startPoint.y) / resizeState.scl;
-  const width: Dynamic = Math.max(Math.round(unpaddedWidth), 8);
-  const height: Dynamic = Math.max(Math.round(unpaddedHeight), 8);
-  const paddingX: Dynamic = (width - unpaddedWidth) / 2;
-  const paddingY: Dynamic = (height - unpaddedHeight) / 2;
-  const roundCoordinate: Dynamic = (
-    coordinate?: Dynamic,
-    ..._unusedRoundArgs: Dynamic[]
-  ): Dynamic => Math.round(coordinate * 100) / 100;
-  let startX: Dynamic = roundCoordinate(paddingX + (startPoint.x - viewportLeft) / resizeState.scl);
-  let startY: Dynamic = roundCoordinate(paddingY + (startPoint.y - viewportTop) / resizeState.scl);
-  let endX: Dynamic = roundCoordinate(paddingX + (endPoint.x - viewportLeft) / resizeState.scl);
-  let endY: Dynamic = roundCoordinate(paddingY + (endPoint.y - viewportTop) / resizeState.scl);
-  const endMarkerInset: Dynamic =
+export const resizeLineFromEndpoints = function (
+  this: unknown,
+  resizeState: LineResizeState,
+  startPoint: Point,
+  endPoint: Point,
+  ..._unusedArgs: unknown[]
+): LineEndpointGeometry {
+  const viewportLeft = Math.min(startPoint.x, endPoint.x);
+  const viewportTop = Math.min(startPoint.y, endPoint.y);
+  const unpaddedWidth = Math.abs(endPoint.x - startPoint.x) / resizeState.scl;
+  const unpaddedHeight = Math.abs(endPoint.y - startPoint.y) / resizeState.scl;
+  const width = Math.max(Math.round(unpaddedWidth), 8);
+  const height = Math.max(Math.round(unpaddedHeight), 8);
+  const paddingX = (width - unpaddedWidth) / 2;
+  const paddingY = (height - unpaddedHeight) / 2;
+  const roundCoordinate = (
+    coordinate: number,
+    ..._unusedRoundArgs: unknown[]
+  ): number => Math.round(coordinate * 100) / 100;
+  let startX = roundCoordinate(paddingX + (startPoint.x - viewportLeft) / resizeState.scl);
+  let startY = roundCoordinate(paddingY + (startPoint.y - viewportTop) / resizeState.scl);
+  let endX = roundCoordinate(paddingX + (endPoint.x - viewportLeft) / resizeState.scl);
+  let endY = roundCoordinate(paddingY + (endPoint.y - viewportTop) / resizeState.scl);
+  const endMarkerInset =
     resizeState.back && resizeState.back > 0 ? resizeState.back : 0;
-  const startMarkerInset: Dynamic =
+  const startMarkerInset =
     resizeState.startBack && resizeState.startBack > 0 ? resizeState.startBack : 0;
-  const lineLength: Dynamic = Math.hypot(endX - startX, endY - startY);
+  const lineLength = Math.hypot(endX - startX, endY - startY);
   if (endMarkerInset + startMarkerInset > 0 && lineLength > 0) {
-    const minimumLength: Dynamic = Math.min(lineLength, 0.5);
-    const allowsFullInsets: Dynamic = lineLength - startMarkerInset - endMarkerInset >= minimumLength;
-    const coordinatePrecision: Dynamic = startMarkerInset > 0 && endMarkerInset > 0 ? 1e4 : 100;
-    const roundEndpoint: Dynamic = (
-      coordinate?: Dynamic,
-      ..._unusedRoundArgs: Dynamic[]
-    ): Dynamic => Math.round(coordinate * coordinatePrecision) / coordinatePrecision;
-    const startDistance: Dynamic = allowsFullInsets
+    const minimumLength = Math.min(lineLength, 0.5);
+    const allowsFullInsets = lineLength - startMarkerInset - endMarkerInset >= minimumLength;
+    const coordinatePrecision = startMarkerInset > 0 && endMarkerInset > 0 ? 1e4 : 100;
+    const roundEndpoint = (
+      coordinate: number,
+      ..._unusedRoundArgs: unknown[]
+    ): number => Math.round(coordinate * coordinatePrecision) / coordinatePrecision;
+    const startDistance = allowsFullInsets
       ? startMarkerInset
       : ((lineLength - minimumLength) * startMarkerInset) / (startMarkerInset + endMarkerInset);
-    const endDistance: Dynamic = allowsFullInsets ? lineLength - endMarkerInset : startDistance + minimumLength;
-    const originalStartX: Dynamic = startX;
-    const originalStartY: Dynamic = startY;
-    const directionX: Dynamic = (endX - startX) / lineLength;
-    const directionY: Dynamic = (endY - startY) / lineLength;
+    const endDistance = allowsFullInsets ? lineLength - endMarkerInset : startDistance + minimumLength;
+    const originalStartX = startX;
+    const originalStartY = startY;
+    const directionX = (endX - startX) / lineLength;
+    const directionY = (endY - startY) / lineLength;
     if (startMarkerInset > 0) {
       startX = roundEndpoint(originalStartX + directionX * startDistance);
       startY = roundEndpoint(originalStartY + directionY * startDistance);
@@ -379,28 +440,28 @@ export const resizeLineFromEndpoints: Dynamic = function (
     d: "M " + startX + " " + startY + " L " + endX + " " + endY,
   };
 };
-export const readSvgLineAttributes: Dynamic = function (
-  this: Dynamic,
-  element?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const attributes: Dynamic = {};
-  for (const attribute of ((element.tagName || "").toLowerCase() === "line"
+export const readSvgLineAttributes = function (
+  this: unknown,
+  element: Element,
+  ..._unusedArgs: unknown[]
+): Record<string, string | null> {
+  const attributes: Record<string, string | null> = {};
+  for (const attribute of (element.tagName || "").toLowerCase() === "line"
     ? ["x1", "y1", "x2", "y2"]
-    : ["d", "points"]) as Dynamic)
+    : ["d", "points"])
     attributes[attribute] = element.getAttribute(attribute);
   return attributes;
 };
-export const writeSvgLineEndpoints: Dynamic = function (
-  this: Dynamic,
-  element?: Dynamic,
-  startX?: Dynamic,
-  startY?: Dynamic,
-  endX?: Dynamic,
-  endY?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const tagName: Dynamic = (element.tagName || "").toLowerCase();
+export const writeSvgLineEndpoints = function (
+  this: unknown,
+  element: Element,
+  startX: number,
+  startY: number,
+  endX: number,
+  endY: number,
+  ..._unusedArgs: unknown[]
+): void {
+  const tagName = (element.tagName || "").toLowerCase();
   if (tagName === "line") {
     element.setAttribute("x1", String(startX));
     element.setAttribute("y1", String(startY));
@@ -420,13 +481,13 @@ export const writeSvgLineEndpoints: Dynamic = function (
     }
   }
 };
-export const hasOnlyMatchingSvgContent: Dynamic = function (
-  this: Dynamic,
-  svg?: Dynamic,
-  matchesElement?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const ignoredTags: Dynamic = {
+export const hasOnlyMatchingSvgContent = function (
+  this: unknown,
+  svg: Element,
+  matchesElement: (element: Element) => boolean,
+  ..._unusedArgs: unknown[]
+): boolean {
+  const ignoredTags: Record<string, number> = {
     defs: 1,
     marker: 1,
     metadata: 1,
@@ -434,13 +495,13 @@ export const hasOnlyMatchingSvgContent: Dynamic = function (
     desc: 1,
     style: 1,
   };
-  const matchesChildren: Dynamic = (
-    parent?: Dynamic,
-    ..._unusedRecursiveArgs: Dynamic[]
-  ): Dynamic => {
-    for (let index: Dynamic = 0; index < parent.children.length; index++) {
-      const child: Dynamic = parent.children[index];
-      const tagName: Dynamic = (child.tagName || "").toLowerCase();
+  const matchesChildren = (
+    parent: Element,
+    ..._unusedRecursiveArgs: unknown[]
+  ): boolean => {
+    for (let index = 0; index < parent.children.length; index++) {
+      const child = parent.children[index];
+      const tagName = (child.tagName || "").toLowerCase();
       if (
         !(ignoredTags[tagName] === 1 || matchesElement(child)) &&
         !(tagName === "g" && matchesChildren(child))
@@ -451,19 +512,22 @@ export const hasOnlyMatchingSvgContent: Dynamic = function (
   };
   return matchesChildren(svg);
 };
-export const resolveSingleContentSvg: Dynamic = function (
-  this: Dynamic,
-  element?: Dynamic,
-  svg?: Dynamic,
-  hasOnlyMatchingContent?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+export const resolveSingleContentSvg = function (
+  this: unknown,
+  element: Element,
+  svg: Element,
+  hasOnlyMatchingContent: (
+    svg: Element,
+    matchesElement: (child: Element) => boolean,
+  ) => boolean,
+  ..._unusedArgs: unknown[]
+): Element {
   return svg &&
     svg !== element &&
     svg.contains(element) &&
     hasOnlyMatchingContent(
       svg,
-      (child?: Dynamic, ..._unusedPredicateArgs: Dynamic[]): Dynamic =>
+      (child: Element, ..._unusedPredicateArgs: unknown[]): boolean =>
         child === element,
     )
     ? svg

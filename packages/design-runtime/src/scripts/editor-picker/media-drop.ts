@@ -11,7 +11,6 @@ import {
 import { componentScopeName, unwrapDisplayContentsHost } from "./element-query";
 import { createMediaDropTargeting, type MediaDropTarget } from "./media-drop-target";
 import { isMediaFile } from "./media-files";
-import type { Dynamic } from "../../runtime-types";
 
 const ownDropTarget = 'input[type="file" i], [ondrop], [ondragover], image-slot';
 
@@ -27,7 +26,7 @@ interface MediaDropOptions {
   normalizeHit(element: Element): Element | null;
   canContainElements(element: Element): boolean;
   elementViewportScale(element: Element): number;
-  emit(event: Dynamic): void;
+  emit(event: object): void;
 }
 
 function viewportAtDrop(event: DragEvent) {

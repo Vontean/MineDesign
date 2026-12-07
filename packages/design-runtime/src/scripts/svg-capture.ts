@@ -1,18 +1,17 @@
 /** Restored injected script; compiled as an isolated IIFE before insertion into a preview. */
-import type { Dynamic } from "../runtime-types";
 import { elementToSVG as elementToSVG, inlineResources as inlineResources } from "dom-to-svg";
-var SVG_NAMESPACE: Dynamic = "http://www.w3.org/2000/svg",
-  CAPTURE_OVERLAY_STYLES: Dynamic =
+var SVG_NAMESPACE: string = "http://www.w3.org/2000/svg",
+  CAPTURE_OVERLAY_STYLES: string =
     ":root:root:root body *{user-select:text!important;-webkit-user-select:text!important}[data-dc-editor-overlay],[data-omelette-chrome],[data-noncommentable]{display:none!important}",
-  TOP_LEVEL_SHADOW_HOST_SELECTOR: Dynamic = ".sc-host:not(.sc-host .sc-host)",
-  colorSamplingContext: Dynamic = null;
+  TOP_LEVEL_SHADOW_HOST_SELECTOR: string = ".sc-host:not(.sc-host .sc-host)",
+  colorSamplingContext: CanvasRenderingContext2D | null = null;
 function toRgbaColor(
-  this: Dynamic,
-  cssColor?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+  this: unknown,
+  cssColor: string,
+  ..._unusedArgs: unknown[]
+): string | null {
   if (
-    ((colorSamplingContext ??= (document as Dynamic)
+    ((colorSamplingContext ??= document
       .createElement("canvas")
       .getContext("2d", {
         willReadFrequently: true,
@@ -20,11 +19,12 @@ function toRgbaColor(
     !colorSamplingContext || !CSS.supports("color", cssColor))
   )
     return null;
-  colorSamplingContext.clearRect(0, 0, 1, 1);
-  colorSamplingContext.fillStyle = "#0000";
-  colorSamplingContext.fillStyle = cssColor;
-  colorSamplingContext.fillRect(0, 0, 1, 1);
-  let [red, green, blue, alphaByte]: Dynamic = colorSamplingContext.getImageData(
+  // 上面的条件已把 null 挡在外面
+  colorSamplingContext!.clearRect(0, 0, 1, 1);
+  colorSamplingContext!.fillStyle = "#0000";
+  colorSamplingContext!.fillStyle = cssColor;
+  colorSamplingContext!.fillRect(0, 0, 1, 1);
+  let [red, green, blue, alphaByte] = colorSamplingContext!.getImageData(
     0,
     0,
     1,
@@ -42,29 +42,36 @@ function toRgbaColor(
     ")"
   );
 }
-var SHADOW_COLOR_PATTERN: Dynamic =
+interface OuterShadow {
+  x: number;
+  y: number;
+  blur: number;
+  spread: number;
+  color: string;
+}
+var SHADOW_COLOR_PATTERN: RegExp =
   /(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\((?:[^()]|\([^()]*\))*\)|#[0-9a-f]{3,8}\b/i;
 function parseOuterShadows(
-  this: Dynamic,
-  boxShadow?: Dynamic,
-  ..._parserArgs: Dynamic[]
-): Dynamic {
+  this: unknown,
+  boxShadow?: string,
+  ..._parserArgs: unknown[]
+): OuterShadow[] {
   if (!boxShadow || boxShadow === "none") return [];
-  let shadows: Dynamic = [];
-  for (let rawShadow of boxShadow.split(/,(?![^(]*\))/) as Dynamic) {
-    let shadow: Dynamic = rawShadow.trim();
+  let shadows: OuterShadow[] = [];
+  for (let rawShadow of boxShadow.split(/,(?![^(]*\))/)) {
+    let shadow: string = rawShadow.trim();
     if (/\binset\b/.test(shadow)) continue;
-    let colorMatch: Dynamic = shadow.match(SHADOW_COLOR_PATTERN),
-      color: Dynamic = colorMatch ? toRgbaColor(colorMatch[0]) : null;
+    let colorMatch: RegExpMatchArray | null = shadow.match(SHADOW_COLOR_PATTERN),
+      color: string | null = colorMatch ? toRgbaColor(colorMatch[0]) : null;
     if (!colorMatch || !color) continue;
-    let filtered: Dynamic = shadow
+    let filtered: number[] = shadow
       .replace(colorMatch[0], " ")
       .trim()
       .split(/\s+/)
       .map(parseFloat)
       .filter(
-        (length?: Dynamic, ..._unusedArgs: Dynamic[]): Dynamic =>
-          !(Number as Dynamic).isNaN(length),
+        (length: number, ..._unusedArgs: unknown[]): boolean =>
+          !Number.isNaN(length),
       );
     filtered.length < 2 ||
       shadows.push({
@@ -78,46 +85,46 @@ function parseOuterShadows(
   return shadows;
 }
 function createSvgElement(
-  this: Dynamic,
-  svgDocument?: Dynamic,
-  tagName?: Dynamic,
-  attributes?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  let element: Dynamic = svgDocument.createElementNS(SVG_NAMESPACE, tagName);
-  for (let [attribute, attributeValue] of (Object as Dynamic).entries(attributes) as Dynamic)
+  this: unknown,
+  svgDocument: XMLDocument,
+  tagName: string,
+  attributes: Record<string, string | number>,
+  ..._unusedArgs: unknown[]
+): Element {
+  let element: Element = svgDocument.createElementNS(SVG_NAMESPACE, tagName);
+  for (let [attribute, attributeValue] of Object.entries(attributes))
     element.setAttribute(attribute, String(attributeValue));
   return element;
 }
 function appendBoxShadows(
-  this: Dynamic,
-  svgDocument?: Dynamic,
-  rootSvg?: Dynamic,
-  captureBounds?: Dynamic,
-  elements?: Dynamic,
-  ..._shadowArgs: Dynamic[]
-): Dynamic {
-  let definitions: Dynamic = rootSvg.querySelector("defs");
+  this: unknown,
+  svgDocument: XMLDocument,
+  rootSvg: Element,
+  captureBounds: DOMRect,
+  elements: Element[] | NodeListOf<Element>,
+  ..._shadowArgs: unknown[]
+): void {
+  let definitions: Element | null = rootSvg.querySelector("defs");
   definitions ||
     ((definitions = svgDocument.createElementNS(SVG_NAMESPACE, "defs")),
     rootSvg.insertBefore(definitions, rootSvg.firstChild));
-  let rootBackground: Dynamic = rootSvg.querySelector(
+  let rootBackground: Element | null = rootSvg.querySelector(
       'g[data-stacking-layer="rootBackgroundAndBorders"]',
     ),
-    index: Dynamic = 0;
-  for (let sourceElement of elements as Dynamic) {
-    let style: Dynamic = getComputedStyle(sourceElement);
+    index: number = 0;
+  for (let sourceElement of elements) {
+    let style: CSSStyleDeclaration = getComputedStyle(sourceElement);
     if (
       style.boxShadow === "none" ||
       style.display === "none" ||
       style.visibility === "hidden"
     )
       continue;
-    let bounds: Dynamic = sourceElement.getBoundingClientRect();
+    let bounds: DOMRect = sourceElement.getBoundingClientRect();
     if (!bounds.width || !bounds.height) continue;
-    let cornerRadius: Dynamic = parseFloat(style.borderTopLeftRadius) || 0,
-      matchingRect: Dynamic = [...rootSvg.querySelectorAll("rect")].find(
-        (rect?: Dynamic, ..._unusedArgs: Dynamic[]): Dynamic =>
+    let cornerRadius: number = parseFloat(style.borderTopLeftRadius) || 0,
+      matchingRect: Element | undefined = [...rootSvg.querySelectorAll("rect")].find(
+        (rect: Element, ..._unusedArgs: unknown[]): boolean =>
           !rect.hasAttribute("mask") &&
           Math.abs(Number(rect.getAttribute("x")) - bounds.x) < 0.6 &&
           Math.abs(Number(rect.getAttribute("y")) - bounds.y) < 0.6 &&
@@ -126,9 +133,9 @@ function appendBoxShadows(
           Math.abs(Number(rect.getAttribute("height")) - bounds.height) <
             0.6,
       );
-    for (let shadow of parseOuterShadows(style.boxShadow) as Dynamic) {
-      let captureArea: Dynamic = "dc-shadow-" + String(++index),
-        mask: Dynamic = createSvgElement(svgDocument, "mask", {
+    for (let shadow of parseOuterShadows(style.boxShadow)) {
+      let captureArea: string = "dc-shadow-" + String(++index),
+        mask: Element = createSvgElement(svgDocument, "mask", {
           id: captureArea + "-cut",
           maskUnits: "userSpaceOnUse",
           x: captureBounds.x,
@@ -155,7 +162,7 @@ function appendBoxShadows(
         }),
       );
       definitions.append(mask);
-      let shadowRect: Dynamic = createSvgElement(svgDocument, "rect", {
+      let shadowRect: Element = createSvgElement(svgDocument, "rect", {
         x: bounds.x - shadow.spread + shadow.x,
         y: bounds.y - shadow.spread + shadow.y,
         width: Math.max(0, bounds.width + 2 * shadow.spread),
@@ -166,7 +173,7 @@ function appendBoxShadows(
         mask: "url(#" + captureArea + "-cut)",
       });
       if (shadow.blur > 0) {
-        let blurFilter: Dynamic = createSvgElement(svgDocument, "filter", {
+        let blurFilter: Element = createSvgElement(svgDocument, "filter", {
           id: captureArea,
           x: "-50%",
           y: "-50%",
@@ -190,16 +197,16 @@ function appendBoxShadows(
   }
 }
 function appendCanvasImages(
-  this: Dynamic,
-  svgDocument?: Dynamic,
-  rootSvg?: Dynamic,
-  sourceRoot?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  for (let canvas of sourceRoot.querySelectorAll("canvas") as Dynamic) {
-    let bounds: Dynamic = canvas.getBoundingClientRect();
+  this: unknown,
+  svgDocument: XMLDocument,
+  rootSvg: Element,
+  sourceRoot: Element,
+  ..._unusedArgs: unknown[]
+): void {
+  for (let canvas of sourceRoot.querySelectorAll("canvas")) {
+    let bounds: DOMRect = canvas.getBoundingClientRect();
     if (!bounds.width || !bounds.height) continue;
-    let imageUrl: Dynamic;
+    let imageUrl: string;
     try {
       imageUrl = canvas.toDataURL("image/png");
     } catch {
@@ -216,50 +223,57 @@ function appendCanvasImages(
     );
   }
 }
+interface SvgCaptureResult {
+  e?: string;
+  s?: string;
+  clipped?: boolean;
+}
 async function __dcSvgCapture(
-  this: Dynamic,
-  captureMode?: Dynamic,
-  requestedSize: Dynamic = null,
-  ..._captureArgs: Dynamic[]
-): Promise<Dynamic> {
-  let capturePage: Dynamic = captureMode === "page",
-    selectedElement: Dynamic = capturePage
+  this: unknown,
+  captureMode?: string,
+  requestedSize: { w?: number; h?: number } | null = null,
+  ..._captureArgs: unknown[]
+): Promise<SvgCaptureResult> {
+  let capturePage: boolean = captureMode === "page",
+    selectedElement: Element | null = capturePage
       ? null
-      : (document as Dynamic).querySelector("[data-dc-editor-selected]"),
-    captureRoot: Dynamic = capturePage
-      ? (document as Dynamic).documentElement
+      : document.querySelector("[data-dc-editor-selected]"),
+    captureRoot: Element | null = capturePage
+      ? document.documentElement
       : selectedElement &&
-        (selectedElement.ownerSVGElement != null
+        // 原实现按 SVGElement 读取 ownerSVGElement 来判断选区是否在 svg 内
+        ((selectedElement as SVGElement).ownerSVGElement != null
           ? (selectedElement.closest("svg") ?? selectedElement)
           : selectedElement);
   if (!captureRoot)
     return {
       e: "no-selection",
     };
-  let shadowHost: Dynamic =
-      (document as Dynamic).querySelector(TOP_LEVEL_SHADOW_HOST_SELECTOR) ?? (document as Dynamic).body,
-    captureStyleSheet: Dynamic = new CSSStyleSheet();
+  let shadowHost: Element =
+      document.querySelector(TOP_LEVEL_SHADOW_HOST_SELECTOR) ?? document.body,
+    captureStyleSheet: CSSStyleSheet = new CSSStyleSheet();
   captureStyleSheet.replaceSync(
     CAPTURE_OVERLAY_STYLES +
-      (shadowHost.style.transform
-        ? (shadowHost === (document as Dynamic).body ? "body" : TOP_LEVEL_SHADOW_HOST_SELECTOR) +
+      // 原实现读取宿主元素的 style（普通元素或自定义宿主都是 HTMLElement）
+      ((shadowHost as HTMLElement).style.transform
+        ? (shadowHost === document.body ? "body" : TOP_LEVEL_SHADOW_HOST_SELECTOR) +
           "{transform:none!important}"
         : ""),
   );
-  let body: Dynamic = (document as Dynamic).body,
-    overlayWasHidden: Dynamic = body.hasAttribute("data-dc-editor-overlay-hidden"),
-    wasCapturing: Dynamic = body.hasAttribute("data-dc-capturing"),
-    selection: Dynamic = getSelection(),
-    previousSelectionRange: Dynamic =
+  let body: HTMLElement = document.body,
+    overlayWasHidden: boolean = body.hasAttribute("data-dc-editor-overlay-hidden"),
+    wasCapturing: boolean = body.hasAttribute("data-dc-capturing"),
+    selection: Selection | null = getSelection(),
+    previousSelectionRange: Range | null =
       selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null,
-    svgDocument: Dynamic,
-    captureArea: Dynamic,
-    wasClipped: Dynamic = false,
-    rootSvg: Dynamic;
+    svgDocument: XMLDocument,
+    captureArea: DOMRect,
+    wasClipped: boolean = false,
+    rootSvg: Element;
   try {
     if (
-      (((document as Dynamic).adoptedStyleSheets = [
-        ...(document as Dynamic).adoptedStyleSheets,
+      ((document.adoptedStyleSheets = [
+        ...document.adoptedStyleSheets,
         captureStyleSheet,
       ]),
       body.setAttribute("data-dc-editor-overlay-hidden", ""),
@@ -271,12 +285,12 @@ async function __dcSvgCapture(
             requestedSize?.w ??
               Math.max(
                 innerWidth,
-                (document as Dynamic).documentElement.scrollWidth,
+                document.documentElement.scrollWidth,
               ),
             requestedSize?.h ??
               Math.max(
                 innerHeight,
-                (document as Dynamic).documentElement.scrollHeight,
+                document.documentElement.scrollHeight,
               ),
           )
         : captureRoot.getBoundingClientRect()),
@@ -288,7 +302,7 @@ async function __dcSvgCapture(
     if (
       (capturePage &&
         requestedSize?.h != null &&
-        (document as Dynamic).documentElement.scrollHeight > requestedSize.h + 1 &&
+        document.documentElement.scrollHeight > requestedSize.h + 1 &&
         (wasClipped = true),
       (svgDocument = elementToSVG(captureRoot, {
         captureArea: captureArea,
@@ -297,16 +311,17 @@ async function __dcSvgCapture(
       (rootSvg = svgDocument.documentElement),
       capturePage)
     ) {
-      let element: Dynamic = rootSvg.querySelector(
+      let element: Element | null = rootSvg.querySelector(
         'g[data-stacking-layer="rootBackgroundAndBorders"] > rect',
       );
       if (element)
+        // 下面的字面量就是 [属性名, 数值] 成对数组
         for (let [attribute, attributeValue] of [
           ["x", captureArea.x],
           ["y", captureArea.y],
           ["width", captureArea.width],
           ["height", captureArea.height],
-        ] as Dynamic)
+        ] as [string, number][])
           element.setAttribute(attribute, String(attributeValue));
     }
     appendBoxShadows(
@@ -319,10 +334,10 @@ async function __dcSvgCapture(
     );
     appendCanvasImages(svgDocument, rootSvg, captureRoot);
   } finally {
-    (document as Dynamic).adoptedStyleSheets = (
-      document as Dynamic
+    document.adoptedStyleSheets = (
+      document
     ).adoptedStyleSheets.filter(
-      (styleSheet?: Dynamic, ..._unusedArgs: Dynamic[]): Dynamic =>
+      (styleSheet: CSSStyleSheet, ..._unusedArgs: unknown[]): boolean =>
         styleSheet !== captureStyleSheet,
     );
     overlayWasHidden || body.removeAttribute("data-dc-editor-overlay-hidden");
@@ -330,10 +345,10 @@ async function __dcSvgCapture(
     selection &&
       (selection.removeAllRanges(), previousSelectionRange && selection.addRange(previousSelectionRange));
   }
-  for (let styleElement of [...rootSvg.querySelectorAll("style")] as Dynamic)
+  for (let styleElement of [...rootSvg.querySelectorAll("style")])
     styleElement.remove();
   await inlineResources(rootSvg);
-  let svgText: Dynamic = new XMLSerializer().serializeToString(rootSvg);
+  let svgText: string = new XMLSerializer().serializeToString(rootSvg);
   return wasClipped
     ? {
         s: svgText,
@@ -343,4 +358,4 @@ async function __dcSvgCapture(
         s: svgText,
       };
 }
-(window as Dynamic).__dcSvgCapture = __dcSvgCapture;
+window.__dcSvgCapture = __dcSvgCapture;

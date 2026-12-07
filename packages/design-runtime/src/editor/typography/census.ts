@@ -1,17 +1,79 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { parseStyleDeclarations } from "../css/declarations";
 import { svgShapeTags } from "../inspector/style-metadata";
 import { findSvgShaft } from "../svg/arrow-properties";
 
-var TypographyCensusBorderBorderWidthBorderStyleValues: Dynamic;
-var TypographyCensusSubscribers: Dynamic;
-var TypographyCensusPattern: Dynamic;
-var TypographyCensusItems: Dynamic;
-var TypographyCensusH1H2H3Config: Dynamic;
+const TypographyCensusBorderBorderWidthBorderStyleValues = [
+  "border",
+  "border-width",
+  "border-style",
+  "border-color",
+  "border-top",
+  "border-right",
+  "border-bottom",
+  "border-left",
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-left-width",
+  "border-top-style",
+  "border-right-style",
+  "border-bottom-style",
+  "border-left-style",
+  "border-top-color",
+  "border-right-color",
+  "border-bottom-color",
+  "border-left-color",
+];
+const TypographyCensusSubscribers = new Set(
+  TypographyCensusBorderBorderWidthBorderStyleValues,
+);
+const TypographyCensusPattern = /^\s*M\s*([\d.eE+-]+)[\s,]+([\d.eE+-]+)\s*L\s*([\d.eE+-]+)[\s,]+([\d.eE+-]+)\s*$/;
+const TypographyCensusItems: [RegExp, string][] = [
+  [/eyebrow|kicker|overline/i, "Eyebrow"],
+  [/subhead|\blead\b|\bdek\b|intro|standfirst/i, "Lead"],
+  [/display|hero-?title/i, "Display"],
+  [/caption|footnote|\bmeta\b|footer|fine-?print|muted|byline/i, "Caption"],
+  [/quote/i, "Quote"],
+  [/\bcode\b|mono/i, "Code"],
+  [/\bstat|metric|kpi|figure|numeral/i, "Stat"],
+  [/wordmark|logo|brand/i, "Wordmark"],
+  [/\bbtn\b|button|cta/i, "Button"],
+  [/\bnav|menu|link/i, "Link"],
+  [/label|tag\b|badge|chip|pill/i, "Label"],
+];
+const TypographyCensusH1H2H3Config: Record<string, string> = {
+  get h1() { return uiMessage("inspector.census.heading1"); },
+  get h2() { return uiMessage("inspector.census.heading2"); },
+  get h3() { return uiMessage("inspector.census.heading3"); },
+  get h4() { return uiMessage("inspector.census.heading4"); },
+  get h5() { return uiMessage("inspector.census.heading5"); },
+  get h6() { return uiMessage("inspector.census.heading6"); },
+  get p() { return uiMessage("inspector.census.body"); },
+  get li() { return uiMessage("inspector.census.body"); },
+  get td() { return uiMessage("inspector.census.body"); },
+  get th() { return uiMessage("inspector.census.body"); },
+  get dd() { return uiMessage("inspector.census.body"); },
+  get dt() { return uiMessage("inspector.census.body"); },
+  get div() { return uiMessage("inspector.census.body"); },
+  button: "Button",
+  get a() { return uiMessage("inspector.census.link"); },
+  blockquote: "Quote",
+  q: "Quote",
+  get code() { return uiMessage("inspector.census.code"); },
+  get pre() { return uiMessage("inspector.census.code"); },
+  get kbd() { return uiMessage("inspector.census.code"); },
+  get small() { return uiMessage("inspector.census.caption"); },
+  get figcaption() { return uiMessage("inspector.census.caption"); },
+  get caption() { return uiMessage("inspector.census.caption"); },
+  get label() { return uiMessage("inspector.census.label"); },
+  get span() { return uiMessage("inspector.census.caption"); },
+  b: "Strong",
+  strong: "Strong",
+  get em() { return uiMessage("inspector.census.body"); },
+  get i() { return uiMessage("inspector.census.body"); },
+};
 function textRoleDisplayOrder(): string[] {
   return [
     "Display",
@@ -35,42 +97,45 @@ function textRoleDisplayOrder(): string[] {
     "Strong",
   ];
 }
-var TypographyCensusHeadingPattern: Dynamic;
-var CSS_VARIABLE_REFERENCE_PATTERN: Dynamic;
-var HEX_COLOR_PATTERN: Dynamic;
-var TypographyCensusRgbaPattern: Dynamic;
-function hasAuthoredAppearance(styleText?: Dynamic): Dynamic {
+const TypographyCensusHeadingPattern = /^Heading( [1-6])?$/;
+const CSS_VARIABLE_REFERENCE_PATTERN = /^var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)$/;
+const HEX_COLOR_PATTERN = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const TypographyCensusRgbaPattern = /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:[\s,/]+([\d.]+%?))?\s*\)$/i;
+function hasAuthoredAppearance(styleText?: string): boolean {
   return parseStyleDeclarations(styleText).some(
-    (declaration?: Dynamic): Dynamic =>
+    (declaration: { prop: string }): boolean =>
       TypographyCensusSubscribers.has(declaration.prop),
   );
 }
-function inspectSvgLine(svgElement?: Dynamic): Dynamic {
+function inspectSvgLine(svgElement?: Element | null): "height" | "width" | null {
   if (!svgElement || svgElement.tagName.toLowerCase() !== "svg") return null;
-  let value: Dynamic = null;
-  for (let child of Array.from(svgElement.children) as Dynamic)
+  let value: Element | null = null;
+  for (let child of Array.from(svgElement.children))
     if (child.tagName.toLowerCase() === "path") {
       if (value) return null;
       value = child;
     }
   if (!value) return null;
-  let pathMatch: Dynamic = TypographyCensusPattern.exec(
+  let pathMatch = TypographyCensusPattern.exec(
     value.getAttribute("d") ?? "",
   );
   if (!pathMatch) return null;
-  let startX: Dynamic = +pathMatch[1],
-    startY: Dynamic = +pathMatch[2],
-    endX: Dynamic = +pathMatch[3],
-    endY: Dynamic = +pathMatch[4];
+  let startX = +pathMatch[1],
+    startY = +pathMatch[2],
+    endX = +pathMatch[3],
+    endY = +pathMatch[4];
   if (![startX, startY, endX, endY].every(Number.isFinite)) return null;
-  let isHorizontal: Dynamic = Math.abs(startY - endY) < 0.01,
-    isVertical: Dynamic = Math.abs(startX - endX) < 0.01;
+  let isHorizontal = Math.abs(startY - endY) < 0.01,
+    isVertical = Math.abs(startX - endX) < 0.01;
   return isHorizontal && !isVertical ? "height" : isVertical && !isHorizontal ? "width" : null;
 }
-function selectedSvgElements(model?: Dynamic, elementIds?: Dynamic): Dynamic {
-  let values: Dynamic = new Set(elementIds),
-    callback: Dynamic = (element: Element): Dynamic => {
-      let value: Dynamic = parseInt(
+function selectedSvgElements(
+  model: { element(tid: number): Element | null | undefined },
+  elementIds: number[],
+): number[] {
+  let values = new Set(elementIds),
+    callback = (element: Element): boolean => {
+      let value = parseInt(
         element.getAttribute("data-dc-tpl") ?? "-1",
         10,
       );
@@ -78,14 +143,14 @@ function selectedSvgElements(model?: Dynamic, elementIds?: Dynamic): Dynamic {
     };
   return [
     ...new Set(
-      elementIds.map((elementId?: Dynamic): Dynamic => {
-        let value: Dynamic = model.element(elementId);
+      elementIds.map((elementId: number): number => {
+        let value = model.element(elementId);
         if (!value || !svgShapeTags.has(value.tagName.toLowerCase()))
           return elementId;
-        let ancestor: Dynamic = value.closest("svg");
+        let ancestor = value.closest("svg");
         if (!ancestor || !findSvgShaft(ancestor, callback))
           return elementId;
-        let index: Dynamic = parseInt(
+        let index = parseInt(
           ancestor.getAttribute("data-dc-tpl") ?? "-1",
           10,
         );
@@ -94,69 +159,69 @@ function selectedSvgElements(model?: Dynamic, elementIds?: Dynamic): Dynamic {
     ),
   ];
 }
-function collectFontFamilies(html: string): Dynamic {
-  let values: Dynamic = new Set(),
-    callback: Dynamic = (familyText?: Dynamic): Dynamic => {
-      let value: Dynamic = familyText.split(",")[0].trim().replace(/['"]/g, "");
+function collectFontFamilies(html: string): string[] {
+  let values = new Set<string>(),
+    callback = (familyText: string): void => {
+      let value = familyText.split(",")[0].trim().replace(/['"]/g, "");
       value && !value.includes("{{") && values.add(value);
     };
   for (let value of html.matchAll(
     /<style\b[^>]*>([\s\S]*?)<\/style>/gi,
-  ) as Dynamic)
+  ))
     for (let familyMatch of value[1].matchAll(
       /font-family\s*:\s*([^;}]+)/gi,
-    ) as Dynamic)
+    ))
       callback(familyMatch[1]);
-  for (let value of html.matchAll(/\bstyle="([^"]*)"/gi) as Dynamic)
+  for (let value of html.matchAll(/\bstyle="([^"]*)"/gi))
     for (let familyMatch of value[1]
       .replace(/&quot;/g, "'")
-      .matchAll(/font-family\s*:\s*([^;]+)/gi) as Dynamic)
+      .matchAll(/font-family\s*:\s*([^;]+)/gi))
       callback(familyMatch[1]);
   return [...values];
 }
-function collectGoogleFontFamilies(html: string): Dynamic {
-  let values: Dynamic = new Set();
+function collectGoogleFontFamilies(html: string): string[] {
+  let values = new Set<string>();
   for (let value of html.matchAll(
     /fonts\.googleapis\.com\/css2\?([^"')\s<>]*)/g,
-  ) as Dynamic)
+  ))
     for (let familyMatch of value[1]
       .replace(/&amp;/g, "&")
       .replace(/%20|%2B/gi, "+")
-      .matchAll(/(?:^|&)family=([^&:%]+)/g) as Dynamic)
+      .matchAll(/(?:^|&)family=([^&:%]+)/g))
       values.add(familyMatch[1].replace(/\+/g, " ").slice(0, 60));
   return [...values].slice(0, 40);
 }
-function collectFontSizes(html: string): Dynamic {
-  let values: Dynamic = new Set(),
-    value: Dynamic = /font-size\s*:\s*([^;">}]+)/gi,
-    fontSizeMatch: Dynamic;
+function collectFontSizes(html: string): string[] {
+  let values = new Set<string>(),
+    value = /font-size\s*:\s*([^;">}]+)/gi,
+    fontSizeMatch: RegExpExecArray | null;
   for (; (fontSizeMatch = value.exec(html)); ) {
-    let fontSize: Dynamic = fontSizeMatch[1].trim();
+    let fontSize = fontSizeMatch[1].trim();
     /^\d+(?:\.\d+)?(?:px|pt|em|rem|%)$/.test(fontSize) && values.add(fontSize);
   }
   return [...values];
 }
-function collectFontSizeFamilyUsage(html: string): Dynamic {
-  let entries: Dynamic = new Map(),
-    callback: Dynamic = (fontSize?: Dynamic, family?: Dynamic): Dynamic => {
+function collectFontSizeFamilyUsage(html: string): Map<string, Map<string, number>> {
+  let entries: Map<string, Map<string, number>> = new Map(),
+    callback = (fontSize: string, family?: string | null): void => {
       if (!family || !/^\d+(?:\.\d+)?(?:px|pt)$/.test(fontSize)) return;
-      let familyCounts: Dynamic = entries.get(fontSize) ?? new Map();
+      let familyCounts: Map<string, number> = entries.get(fontSize) ?? new Map();
       familyCounts.set(family, (familyCounts.get(family) ?? 0) + 1);
       entries.set(fontSize, familyCounts);
     },
-    classEntries: Dynamic = new Map(),
-    value: Dynamic,
-    tagPattern: Dynamic = /<([a-z][a-z0-9-]*)\b([^<>]*)>/gi;
+    classEntries: Map<string, Map<string, number>> = new Map(),
+    value: RegExpExecArray | null,
+    tagPattern = /<([a-z][a-z0-9-]*)\b([^<>]*)>/gi;
   for (; (value = tagPattern.exec(html)); ) {
-    let tagName: Dynamic = value[1].toLowerCase(),
-      attributes: Dynamic = value[2],
-      classNames: Dynamic = /\bclass="([^"]*)"/.exec(attributes)?.[1] ?? "";
-    for (let className of classNames.split(/\s+/).filter(Boolean) as Dynamic) {
-      let usageCounts: Dynamic = classEntries.get(className) ?? new Map();
+    let tagName = value[1].toLowerCase(),
+      attributes = value[2],
+      classNames = /\bclass="([^"]*)"/.exec(attributes)?.[1] ?? "";
+    for (let className of classNames.split(/\s+/).filter(Boolean)) {
+      let usageCounts: Map<string, number> = classEntries.get(className) ?? new Map();
       usageCounts.set(tagName, (usageCounts.get(tagName) ?? 0) + 1);
       classEntries.set(className, usageCounts);
     }
-    let inlineFontSize: Dynamic = /font-size\s*:\s*([^;"]+)/i
+    let inlineFontSize = /font-size\s*:\s*([^;"]+)/i
       .exec(/\bstyle="([^"]*)"/.exec(attributes)?.[1] ?? "")?.[1]
       ?.trim();
     inlineFontSize &&
@@ -165,38 +230,38 @@ function collectFontSizeFamilyUsage(html: string): Dynamic {
         inferTypographyRole(tagName, classNames, /\brole="button"/.test(attributes)),
       );
   }
-  let styleBlocks: Dynamic = [
+  let styleBlocks = [
       ...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi),
-    ].map((declaration?: Dynamic): Dynamic => declaration[1]).join(`
+    ].map((declaration: RegExpMatchArray): string => declaration[1]).join(`
 `),
-    rulePattern: Dynamic = /([^{}]+)\{([^{}]*)\}/g;
+    rulePattern = /([^{}]+)\{([^{}]*)\}/g;
   for (; (value = rulePattern.exec(styleBlocks)); ) {
-    let fontSizeRule: Dynamic = /(?:^|[\s;])font-size\s*:\s*([^;]+)/i
+    let fontSizeRule = /(?:^|[\s;])font-size\s*:\s*([^;]+)/i
       .exec(value[2])?.[1]
       ?.trim();
     if (fontSizeRule)
-      for (let selector of value[1].split(",") as Dynamic) {
-        let selectorText: Dynamic =
+      for (let selector of value[1].split(",")) {
+        let selectorText =
             selector
               .trim()
               .split(/[\s>+~]+/)
               .pop() ?? "",
-          classNames: Dynamic = [...selectorText.matchAll(/\.([\w-]+)/g)].map(
-            (match?: Dynamic): Dynamic => match[1],
+          classNames = [...selectorText.matchAll(/\.([\w-]+)/g)].map(
+            (match: RegExpMatchArray): string => match[1],
           ),
-          elementName: Dynamic =
+          elementName =
             /^[a-z][a-z0-9-]*/i.exec(selectorText)?.[0]?.toLowerCase() ?? "";
         !elementName &&
           classNames.length > 0 &&
           (elementName =
             [...(classEntries.get(classNames[0]) ?? new Map())].sort(
-              (left?: Dynamic, right?: Dynamic): Dynamic =>
+              (left: [string, number], right: [string, number]): number =>
                 right[1] - left[1],
             )[0]?.[0] ?? "");
         /^(b|strong)$/.test(elementName) &&
           classNames.length === 0 &&
           (classNames = [...selector.matchAll(/\.([\w-]+)/g)].map(
-            (match?: Dynamic): Dynamic => match[1],
+            (match: RegExpMatchArray): string => match[1],
           ));
         callback(
           fontSizeRule,
@@ -206,8 +271,8 @@ function collectFontSizeFamilyUsage(html: string): Dynamic {
   }
   return entries;
 }
-function collectTypographyRoles(html: string): Dynamic {
-  let state: Dynamic = {
+function collectTypographyRoles(html: string): Map<string, string> {
+  let state: Record<string, string> = {
       serif: "serif",
       "ui-serif": "serif",
       "sans-serif": "sans-serif",
@@ -219,32 +284,32 @@ function collectTypographyRoles(html: string): Dynamic {
       monospace: "monospace",
       "ui-monospace": "monospace",
     },
-    callback: Dynamic = (styleText?: Dynamic): Dynamic => {
-      let normalizedStyle: Dynamic = (styleText ?? "")
+    callback = (styleText?: string): string | null => {
+      let normalizedStyle = (styleText ?? "")
         .split(",")
         .map(
-          (fontName?: Dynamic): Dynamic =>
+          (fontName: string): string =>
             fontName.trim().replace(/^["']|["']$/g, ""),
         )
         .filter(Boolean);
       return (
         normalizedStyle.find(
-          (fontName?: Dynamic): Dynamic =>
+          (fontName: string): boolean =>
             !(fontName.toLowerCase() in state) &&
             !/^(cursive|fantasy|emoji|math|fangsong|inherit|initial|unset)$/i.test(
               fontName,
             ),
         ) ??
         normalizedStyle
-          .map((fontName?: Dynamic): Dynamic => state[fontName.toLowerCase()])
-          .find((role?: Dynamic): Dynamic => role !== undefined) ??
+          .map((fontName: string): string | undefined => state[fontName.toLowerCase()])
+          .find((role?: string): boolean => role !== undefined) ??
         null
       );
     },
-    extractFontSize: Dynamic = (
-      styleText?: Dynamic,
-      isInline: Dynamic = false,
-    ): Dynamic =>
+    extractFontSize = (
+      styleText: string,
+      isInline: boolean = false,
+    ): string | null =>
       callback(
         (isInline
           ? /(?:^|[\s;])font-family\s*:\s*([^;}]+)/i
@@ -253,40 +318,40 @@ function collectTypographyRoles(html: string): Dynamic {
           .exec(styleText)?.[1]
           ?.trim(),
       ),
-    extractFontSizeRule: Dynamic = (styleText?: Dynamic): Dynamic =>
+    extractFontSizeRule = (styleText: string): string | undefined =>
       /(?:^|[\s;"])font-size\s*:\s*([^;"]+)/i.exec(styleText)?.[1]?.trim(),
-    entries: Dynamic = new Map(),
-    recordUsage: Dynamic = (fontSize?: Dynamic, familyName?: Dynamic): Dynamic => {
+    entries: Map<string, Map<string, number>> = new Map(),
+    recordUsage = (fontSize?: string | null, familyName?: string | null): void => {
       if (!fontSize || !familyName || !/^\d+(?:\.\d+)?(?:px|pt)$/.test(fontSize))
         return;
-      let familyUsage: Dynamic = entries.get(fontSize) ?? new Map();
+      let familyUsage: Map<string, number> = entries.get(fontSize) ?? new Map();
       familyUsage.set(familyName, (familyUsage.get(familyName) ?? 0) + 1);
       entries.set(fontSize, familyUsage);
     },
-    value: Dynamic = null,
-    rule: Dynamic,
-    styleBlocks: Dynamic = [
+    value: string | null = null,
+    rule: RegExpExecArray | null,
+    styleBlocks = [
       ...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi),
-    ].map((declaration?: Dynamic): Dynamic => declaration[1]).join(`
+    ].map((declaration: RegExpMatchArray): string => declaration[1]).join(`
 `),
-    rulePattern: Dynamic = /([^{}]+)\{([^{}]*)\}/g;
+    rulePattern = /([^{}]+)\{([^{}]*)\}/g;
   for (; (rule = rulePattern.exec(styleBlocks)); ) {
     /(^|,)\s*(body|html|:root)\s*(,|$)/i.test(rule[1].trim()) &&
       (value = extractFontSize(rule[2], true) ?? value);
     recordUsage(extractFontSizeRule(rule[2]), extractFontSize(rule[2], true));
   }
-  let inlineStylePattern: Dynamic = /<[a-z][a-z0-9-]*\b[^<>]*\bstyle="([^"]*)"[^<>]*>/gi;
+  let inlineStylePattern = /<[a-z][a-z0-9-]*\b[^<>]*\bstyle="([^"]*)"[^<>]*>/gi;
   for (; (rule = inlineStylePattern.exec(html)); ) {
-    let inlineStyle: Dynamic = rule[1].replace(/&quot;/g, "'");
+    let inlineStyle = rule[1].replace(/&quot;/g, "'");
     recordUsage(extractFontSizeRule(inlineStyle), extractFontSize(inlineStyle));
   }
-  let roleEntries: Dynamic = new Map(),
-    fontSizePattern: Dynamic = /font-size\s*:\s*(\d+(?:\.\d+)?(?:px|pt))/gi;
+  let roleEntries: Map<string, string> = new Map(),
+    fontSizePattern = /font-size\s*:\s*(\d+(?:\.\d+)?(?:px|pt))/gi;
   for (; (rule = fontSizePattern.exec(html)); )
     if (!roleEntries.has(rule[1])) {
-      let roleUsage: Dynamic =
+      let roleUsage: string | null =
         [...(entries.get(rule[1]) ?? [])].sort(
-          (left?: Dynamic, right?: Dynamic): Dynamic =>
+          (left: [string, number], right: [string, number]): number =>
             right[1] - left[1],
         )[0]?.[0] ?? value;
       roleUsage && roleEntries.set(rule[1], roleUsage);
@@ -294,113 +359,118 @@ function collectTypographyRoles(html: string): Dynamic {
   return roleEntries;
 }
 function inferTypographyRole(
-  roleInput?: Dynamic,
-  roleOptions?: Dynamic,
-  elementContext?: Dynamic,
-): Dynamic {
+  roleInput: string,
+  roleOptions: string,
+  elementContext: boolean,
+): string | null {
   if (elementContext) return "Button";
   if (/^h[1-6]$/.test(roleInput)) return TypographyCensusH1H2H3Config[roleInput];
-  for (let [value, roleName] of TypographyCensusItems as Dynamic)
+  for (let [value, roleName] of TypographyCensusItems)
     if (value.test(roleOptions)) return roleName;
   return TypographyCensusH1H2H3Config[roleInput] ?? null;
 }
-function summarizeFontSizeUsage(items?: Dynamic, fontSizeUsage?: Dynamic): Dynamic {
+function summarizeFontSizeUsage(
+  items: number[],
+  fontSizeUsage: Map<number, Map<string, number>>,
+): Map<number, string> {
   const roleOrder = textRoleDisplayOrder();
-  let callback: Dynamic = (fontSize?: Dynamic): Dynamic =>
+  let callback = (fontSize: number): number =>
       [...(fontSizeUsage.get(fontSize)?.values() ?? [])].reduce(
-        (total?: Dynamic, usageCount?: Dynamic): Dynamic => total + usageCount,
+        (total: number, usageCount: number): number => total + usageCount,
         0,
       ),
-    entries: Dynamic = new Map();
-  for (let measuredFontSize of items as Dynamic)
+    entries: Map<number, string[]> = new Map();
+  for (let measuredFontSize of items)
     entries.set(
       measuredFontSize,
       [...(fontSizeUsage.get(measuredFontSize) ?? [])]
         .sort(
-          (leftEntry?: Dynamic, rightEntry?: Dynamic): Dynamic =>
+          (leftEntry: [string, number], rightEntry: [string, number]): number =>
             rightEntry[1] - leftEntry[1] ||
             roleOrder.indexOf(leftEntry[0]) -
               roleOrder.indexOf(rightEntry[0]),
         )
-        .map(([fontSize]: Dynamic): Dynamic => fontSize),
+        .map(([fontSize]: [string, number]): string => fontSize),
     );
-  let value: Dynamic =
+  // entries 的键在上一步由 items 逐个写入，取值必存在。
+  let value: number =
     items
-      .filter((fontSize?: Dynamic): Dynamic => entries.get(fontSize)[0] === "Body")
+      .filter((fontSize: number): boolean => entries.get(fontSize)![0] === "Body")
       .sort(
-        (leftSize?: Dynamic, rightSize?: Dynamic): Dynamic =>
+        (leftSize: number, rightSize: number): number =>
           callback(rightSize) - callback(leftSize) || leftSize - rightSize,
       )[0] ??
     [...items].sort(
-      (leftSize?: Dynamic, rightSize?: Dynamic): Dynamic => leftSize - rightSize,
+      (leftSize: number, rightSize: number): number => leftSize - rightSize,
     )[Math.floor(items.length / 2)] ??
     16;
-  for (let fontSize of items as Dynamic)
+  for (let fontSize of items)
     entries
-      .get(fontSize)
+      .get(fontSize)!
       .push(
         fontSize > value ? "Heading" : fontSize === value ? "Body" : "Caption",
       );
-  let roleByFontSize: Dynamic = new Map(),
-    headingFontSizes: Dynamic = [],
-    values: Dynamic = new Set(items);
-  for (let fontSize of items as Dynamic)
-    TypographyCensusHeadingPattern.test(entries.get(fontSize)[0]) &&
+  let roleByFontSize: Map<number, string> = new Map(),
+    headingFontSizes: number[] = [],
+    values = new Set(items);
+  for (let fontSize of items)
+    TypographyCensusHeadingPattern.test(entries.get(fontSize)![0]) &&
       (headingFontSizes.push(fontSize), values.delete(fontSize));
   for (let roleLabel of roleOrder.filter(
-    (roleName?: Dynamic): Dynamic => !TypographyCensusHeadingPattern.test(roleName),
-  ) as Dynamic) {
-    let candidateSizes: Dynamic = [...values]
+    (roleName: string): boolean => !TypographyCensusHeadingPattern.test(roleName),
+  )) {
+    let candidateSizes: number[] = [...values]
       .filter(
-        (fontSize?: Dynamic): Dynamic => entries.get(fontSize).includes(roleLabel),
+        (fontSize: number): boolean => entries.get(fontSize)!.includes(roleLabel),
       )
       .sort(
-        (leftSize?: Dynamic, rightSize?: Dynamic): Dynamic =>
-          entries.get(leftSize).indexOf(roleLabel) -
-            entries.get(rightSize).indexOf(roleLabel) ||
+        (leftSize: number, rightSize: number): number =>
+          entries.get(leftSize)!.indexOf(roleLabel) -
+            entries.get(rightSize)!.indexOf(roleLabel) ||
           callback(rightSize) - callback(leftSize) ||
           rightSize - leftSize,
       );
     candidateSizes[0] !== undefined &&
       (roleByFontSize.set(candidateSizes[0], roleLabel), values.delete(candidateSizes[0]));
   }
-  for (let fontSize of values as Dynamic) fontSize > value && headingFontSizes.push(fontSize);
+  for (let fontSize of values) fontSize > value && headingFontSizes.push(fontSize);
   headingFontSizes
-    .sort((leftSize?: Dynamic, rightSize?: Dynamic): Dynamic => rightSize - leftSize)
+    .sort((leftSize: number, rightSize: number): number => rightSize - leftSize)
     .forEach(
-      (fontSize?: Dynamic, headingIndex?: Dynamic): Dynamic =>
+      (fontSize: number, headingIndex: number): Map<number, string> =>
         roleByFontSize.set(fontSize, uiMessage("inspector.census.heading") + String(headingIndex + 1)),
     );
   return roleByFontSize;
 }
-function collectColorTokens(html?: string, knownTokens?: Dynamic): Dynamic {
-  let entries: Dynamic = new Map(),
-    value: Dynamic = /(--[\w-]+)\s*:\s*([^;"'>}]+)/g,
-    colorMatch: Dynamic;
+function collectColorTokens(html: string, knownTokens?: Set<string>): Map<string, number> {
+  let entries: Map<string, string> = new Map(),
+    value = /(--[\w-]+)\s*:\s*([^;"'>}]+)/g,
+    colorMatch: RegExpExecArray | null;
   for (; (colorMatch = value.exec(html)); )
     entries.set(colorMatch[1], colorMatch[2].trim());
-  let tokenCounts: Dynamic = new Map(),
-    callback: Dynamic = (token?: Dynamic): Dynamic => {
+  let tokenCounts: Map<string, number> = new Map(),
+    callback = (token: string): void => {
       tokenCounts.set(token, (tokenCounts.get(token) ?? 0) + 1);
     },
-    colorPattern: Dynamic =
+    colorPattern: RegExp =
       /(?:^|[\s;"'{])(?:color|background-color|border-color|fill|stroke)\s*:\s*([^;"'>}]+)/gi;
   for (; (colorMatch = colorPattern.exec(html)); ) {
-    let colorValue: Dynamic = colorMatch[1].trim().replace(/\s*!important$/i, ""),
-      tokenName: Dynamic = CSS_VARIABLE_REFERENCE_PATTERN.exec(colorValue)?.[1];
+    let colorValue = colorMatch[1].trim().replace(/\s*!important$/i, ""),
+      tokenName: string | undefined = CSS_VARIABLE_REFERENCE_PATTERN.exec(colorValue)?.[1];
     for (
-      let index: Dynamic = 0;
+      let index = 0;
       tokenName !== undefined &&
       knownTokens?.has(tokenName) !== true &&
       entries.has(tokenName) &&
       index < 8;
       index++
     ) {
-      colorValue = entries.get(tokenName);
+      // 循环条件已确认 entries.has(tokenName)。
+      colorValue = entries.get(tokenName)!;
       tokenName = CSS_VARIABLE_REFERENCE_PATTERN.exec(colorValue)?.[1];
     }
     if (tokenName !== undefined) {
-      let resolvedValue: Dynamic = resolveColorToken(entries, tokenName);
+      let resolvedValue: string | null = resolveColorToken(entries, tokenName);
       knownTokens?.has(tokenName) === true &&
         callback(
           "var(" + tokenName + (resolvedValue !== null ? ", " + resolvedValue : "") + ")",
@@ -413,38 +483,40 @@ function collectColorTokens(html?: string, knownTokens?: Dynamic): Dynamic {
       /^(none|inherit|currentcolor|transparent|initial|unset)$/i.test(colorValue)
     )
       continue;
-    let normalizedColor: Dynamic = normalizeHexColor(colorValue);
+    let normalizedColor = normalizeHexColor(colorValue);
     normalizedColor && callback(normalizedColor);
   }
   return tokenCounts;
 }
-function resolveColorToken(entries?: Dynamic, tokenName?: Dynamic): Dynamic {
-  let entry: Dynamic = entries.get(tokenName);
-  for (let index: Dynamic = 0; entry !== undefined && index < 8; index++) {
-    let value: Dynamic = CSS_VARIABLE_REFERENCE_PATTERN.exec(entry)?.[1];
+function resolveColorToken(entries: Map<string, string>, tokenName: string): string | null {
+  let entry: string | undefined = entries.get(tokenName);
+  for (let index = 0; entry !== undefined && index < 8; index++) {
+    let value = CSS_VARIABLE_REFERENCE_PATTERN.exec(entry)?.[1];
     if (value === undefined) return normalizeHexColor(entry);
     entry = entries.get(value);
   }
   return null;
 }
-function normalizeHexColor(color?: Dynamic): Dynamic {
-  let value: Dynamic,
-    green: Dynamic,
-    blue: Dynamic,
-    count: Dynamic = 1,
-    hexMatch: Dynamic = HEX_COLOR_PATTERN.exec(color.trim());
+// 调用方会把可能为 null 的背景色直接传进来（见 selection-quick-actions），类型如实标注；缺失时与原来一样抛错。
+function normalizeHexColor(color: string | null): string | null {
+  let value: number,
+    green: number,
+    blue: number,
+    count: number = 1,
+    // 保持原实现：调用方可能传 null，缺失时与原来一样抛错。
+    hexMatch = HEX_COLOR_PATTERN.exec(color!.trim());
   if (hexMatch) {
-    let hexValue: Dynamic = hexMatch[1];
+    let hexValue = hexMatch[1];
     hexValue.length <= 4 &&
       (hexValue = [...hexValue]
-        .map((channel?: Dynamic): Dynamic => channel + channel)
+        .map((channel: string): string => channel + channel)
         .join(""));
     value = parseInt(hexValue.slice(0, 2), 16);
     green = parseInt(hexValue.slice(2, 4), 16);
     blue = parseInt(hexValue.slice(4, 6), 16);
     hexValue.length === 8 && (count = parseInt(hexValue.slice(6, 8), 16) / 255);
   } else {
-    let rgbaMatch: Dynamic = TypographyCensusRgbaPattern.exec(color.trim());
+    let rgbaMatch = TypographyCensusRgbaPattern.exec(color!.trim());
     if (
       !rgbaMatch ||
       ((value = +rgbaMatch[1]),
@@ -455,17 +527,17 @@ function normalizeHexColor(color?: Dynamic): Dynamic {
           ? parseFloat(rgbaMatch[4]) / 100
           : parseFloat(rgbaMatch[4])),
       [value, green, blue].some(
-        (channel?: Dynamic): Dynamic => channel > 255,
+        (channel: number): boolean => channel > 255,
       ) || !(count >= 0 && count <= 1))
     )
       return null;
   }
   if (count < 0.2) return null;
-  let alpha: Dynamic =
+  let alpha =
     "#" +
     [value, green, blue]
       .map(
-        (channel?: Dynamic): Dynamic => channel.toString(16).padStart(2, "0"),
+        (channel: number): string => channel.toString(16).padStart(2, "0"),
       )
       .join("");
   return count >= 0.999
@@ -504,83 +576,3 @@ export {
   TypographyCensusRgbaPattern,
   TypographyCensusSubscribers,
 };
-export function installEditorTypographyCensus(): () => void {
-  return () => {
-    TypographyCensusBorderBorderWidthBorderStyleValues = [
-      "border",
-      "border-width",
-      "border-style",
-      "border-color",
-      "border-top",
-      "border-right",
-      "border-bottom",
-      "border-left",
-      "border-top-width",
-      "border-right-width",
-      "border-bottom-width",
-      "border-left-width",
-      "border-top-style",
-      "border-right-style",
-      "border-bottom-style",
-      "border-left-style",
-      "border-top-color",
-      "border-right-color",
-      "border-bottom-color",
-      "border-left-color",
-    ];
-    TypographyCensusSubscribers = new Set(
-      TypographyCensusBorderBorderWidthBorderStyleValues,
-    );
-    TypographyCensusPattern =
-      /^\s*M\s*([\d.eE+-]+)[\s,]+([\d.eE+-]+)\s*L\s*([\d.eE+-]+)[\s,]+([\d.eE+-]+)\s*$/;
-    TypographyCensusItems = [
-      [/eyebrow|kicker|overline/i, "Eyebrow"],
-      [/subhead|\blead\b|\bdek\b|intro|standfirst/i, "Lead"],
-      [/display|hero-?title/i, "Display"],
-      [/caption|footnote|\bmeta\b|footer|fine-?print|muted|byline/i, "Caption"],
-      [/quote/i, "Quote"],
-      [/\bcode\b|mono/i, "Code"],
-      [/\bstat|metric|kpi|figure|numeral/i, "Stat"],
-      [/wordmark|logo|brand/i, "Wordmark"],
-      [/\bbtn\b|button|cta/i, "Button"],
-      [/\bnav|menu|link/i, "Link"],
-      [/label|tag\b|badge|chip|pill/i, "Label"],
-    ];
-    TypographyCensusH1H2H3Config = {
-      get h1() { return uiMessage("inspector.census.heading1"); },
-      get h2() { return uiMessage("inspector.census.heading2"); },
-      get h3() { return uiMessage("inspector.census.heading3"); },
-      get h4() { return uiMessage("inspector.census.heading4"); },
-      get h5() { return uiMessage("inspector.census.heading5"); },
-      get h6() { return uiMessage("inspector.census.heading6"); },
-      get p() { return uiMessage("inspector.census.body"); },
-      get li() { return uiMessage("inspector.census.body"); },
-      get td() { return uiMessage("inspector.census.body"); },
-      get th() { return uiMessage("inspector.census.body"); },
-      get dd() { return uiMessage("inspector.census.body"); },
-      get dt() { return uiMessage("inspector.census.body"); },
-      get div() { return uiMessage("inspector.census.body"); },
-      button: "Button",
-      get a() { return uiMessage("inspector.census.link"); },
-      blockquote: "Quote",
-      q: "Quote",
-      get code() { return uiMessage("inspector.census.code"); },
-      get pre() { return uiMessage("inspector.census.code"); },
-      get kbd() { return uiMessage("inspector.census.code"); },
-      get small() { return uiMessage("inspector.census.caption"); },
-      get figcaption() { return uiMessage("inspector.census.caption"); },
-      get caption() { return uiMessage("inspector.census.caption"); },
-      get label() { return uiMessage("inspector.census.label"); },
-      get span() { return uiMessage("inspector.census.caption"); },
-      b: "Strong",
-      strong: "Strong",
-      get em() { return uiMessage("inspector.census.body"); },
-      get i() { return uiMessage("inspector.census.body"); },
-    };
-    TypographyCensusHeadingPattern = /^Heading( [1-6])?$/;
-    CSS_VARIABLE_REFERENCE_PATTERN = /^var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)$/;
-    HEX_COLOR_PATTERN = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-    TypographyCensusRgbaPattern =
-      /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:[\s,/]+([\d.]+%?))?\s*\)$/i;
-  };
-}

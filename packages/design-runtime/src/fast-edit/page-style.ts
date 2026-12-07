@@ -1,3 +1,4 @@
+// 保留动态类型（spec 例外 T5：fast-edit 整体锁定，功能开关关闭，经用户确认）
 import type {
   PageStyles,
   PageStyleInput,
@@ -417,6 +418,7 @@ export {
   validatePageFontFamilies,
   validatePageStyles,
 };
+// 保留 install（spec 例外 T5：fast-edit 整体锁定，经用户确认）
 export function installFastEditPageStyle(): () => void {
   return () => {
     MAX_PAGE_COLOR_CHARS = 64;

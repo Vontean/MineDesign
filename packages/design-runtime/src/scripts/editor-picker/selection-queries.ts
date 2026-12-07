@@ -42,7 +42,7 @@ function box(bounds: ElementBounds) {
   return { x: bounds.left, y: bounds.top, w: bounds.width, h: bounds.height };
 }
 
-function positiveBounds(bounds: ElementBounds) {
+function positiveBounds(bounds: Pick<ElementBounds, "width" | "height">) {
   return bounds.width > 0 && bounds.height > 0;
 }
 

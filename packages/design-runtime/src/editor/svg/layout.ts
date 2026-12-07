@@ -1,34 +1,80 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { LayoutModel } from "../../contracts/layout-group";
+import type { SelectionModel } from "../selection/selection-model";
 import { DcTplAttribute } from "../html/authoring";
 import { arrowHeadMarkerHtml, createArrowHeadId, inspectSvgArrow, normalizeSvgPaint, OpenValue } from "./arrows";
 
-var SvgLayoutStrokeStrokeWidthStrokeLinecapValues: Dynamic;
-var SvgLayoutStrokeWidthStrokeDasharrayStrokeDashoffsetSet: Dynamic;
-var SvgLayoutDX1Y1Set: Dynamic;
-var SvgLayoutReplace: Dynamic;
-var SvgLayoutAttributes: Dynamic;
-var svgHasDefs: Dynamic;
-var SvgLayoutStrokeStrokeWidthStrokeLinecapConfig: Dynamic;
+/** 写回 SVG 元素尺寸用的矩形。 */
+interface SvgElementRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** 缩放箭头的选项。 */
+interface SvgArrowResizeOptions {
+  heads?: Record<string, string> | null;
+  restamp?: boolean;
+}
+
+const SvgLayoutStrokeStrokeWidthStrokeLinecapValues = [
+  "stroke",
+  "stroke-width",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "stroke-opacity",
+  "stroke-miterlimit",
+];
+const SvgLayoutStrokeWidthStrokeDasharrayStrokeDashoffsetSet = new Set([
+  "stroke-width",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+]);
+const SvgLayoutDX1Y1Set = new Set(["d", "x1", "y1", "x2", "y2", "points"]);
+const SvgLayoutReplace = (replacementValue: string): string =>
+  replacementValue
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;");
+const SvgLayoutAttributes = (
+  model: LayoutModel,
+  elementId: number,
+  attributeName: string,
+): string | null => model.attributes(elementId)[attributeName] ?? null;
+const svgHasDefs = (model: LayoutModel, rootId: number): boolean =>
+  model
+    .childTids(rootId)
+    .some((childId: number): boolean => model.tagName(childId) === "defs");
+const SvgLayoutStrokeStrokeWidthStrokeLinecapConfig: Record<string, string> = {
+  get stroke() { return uiMessage("inspector.layout.none"); },
+  "stroke-width": "1px",
+  "stroke-linecap": "butt",
+  "stroke-linejoin": "miter",
+  get "stroke-dasharray"() { return uiMessage("inspector.layout.none"); },
+  "stroke-dashoffset": "0px",
+  "stroke-opacity": "1",
+  "stroke-miterlimit": "4",
+};
 function setCaseSensitiveModelAttribute(
-  model?: Dynamic,
-  elementId?: Dynamic,
-  attributeName?: Dynamic,
-  attributeValue?: Dynamic,
-): Dynamic {
-  let element: Dynamic = model.element(elementId);
+  model: LayoutModel,
+  elementId: number,
+  attributeName: string,
+  attributeValue: string,
+): void {
+  let element = model.element(elementId);
   element?.removeAttribute(attributeName);
   element?.removeAttribute(attributeName.toLowerCase());
   model.setAttribute(elementId, attributeName, attributeValue);
 }
 function setModelElementRect(
-  model?: Dynamic,
-  elementId?: Dynamic,
-  rect?: Dynamic,
-): Dynamic {
+  model: LayoutModel,
+  elementId: number,
+  rect: SvgElementRect,
+): void {
   model.setStyleProperty(elementId, "left", `${rect.left}px`);
   model.setStyleProperty(elementId, "top", `${rect.top}px`);
   model.setStyleProperty(elementId, "width", `${rect.width}px`);
@@ -43,9 +89,9 @@ function setModelElementRect(
   );
 }
 function normalizeSvgElementSizing(
-  svgElement?: Dynamic,
-  elementId?: Dynamic,
-): Dynamic {
+  svgElement: LayoutModel,
+  elementId: number,
+): void {
   SvgLayoutAttributes(svgElement, elementId, "preserveAspectRatio") !== "none" &&
     setCaseSensitiveModelAttribute(
       svgElement,
@@ -59,45 +105,45 @@ function normalizeSvgElementSizing(
   svgElement.inlineStyleValue(elementId, "overflow") === "" &&
     svgElement.setStyleProperty(elementId, "overflow", "visible");
 }
-function scaleSvgLengthList(lengthList?: Dynamic, scale?: Dynamic): Dynamic {
+function scaleSvgLengthList(lengthList: string, scale: number): string {
   return /^[\d.\s,px]+$/.test(lengthList)
     ? lengthList.replace(
         /\d*\.?\d+/g,
-        (length?: Dynamic): Dynamic =>
+        (length: string): string =>
           String(Math.round(parseFloat(length) * scale * 100) / 100),
       )
     : lengthList;
 }
 function copySvgStrokeProperties(
-  model?: Dynamic,
-  styleElementId?: Dynamic,
-  sourceElementId?: Dynamic,
-  scaleFactor: Dynamic = 1,
-  extraStyles: Dynamic = {},
-  originalStyles: Dynamic = {},
-  isStrict: Dynamic = false,
-): Dynamic {
-  let hasDefs: Dynamic = svgHasDefs(model, sourceElementId),
-    styleTarget: Dynamic = hasDefs ? styleElementId : sourceElementId,
-    strokeScale: Dynamic =
+  model: LayoutModel,
+  styleElementId: number,
+  sourceElementId: number,
+  scaleFactor: number = 1,
+  extraStyles: Record<string, string> = {},
+  originalStyles: Record<string, string> = {},
+  isStrict: boolean = false,
+): void {
+  let hasDefs = svgHasDefs(model, sourceElementId),
+    styleTarget = hasDefs ? styleElementId : sourceElementId,
+    strokeScale: number =
       model.attribute(styleElementId, "vector-effect") === "non-scaling-stroke" ||
       extraStyles["vector-effect"] === "non-scaling-stroke"
         ? 1
         : scaleFactor,
-    hasStroke: Dynamic =
+    hasStroke =
       model.attribute(styleElementId, "class") == null &&
       model.attribute(styleElementId, "id") == null,
-    shouldCopy: Dynamic = !hasDefs || hasStroke;
+    shouldCopy = !hasDefs || hasStroke;
   if (strokeScale !== 1 && !hasDefs)
-    for (let strokeProperty of SvgLayoutStrokeWidthStrokeDasharrayStrokeDashoffsetSet as Dynamic) {
-      let inlineValue: Dynamic = model.inlineStyleValue(sourceElementId, strokeProperty);
+    for (let strokeProperty of SvgLayoutStrokeWidthStrokeDasharrayStrokeDashoffsetSet) {
+      let inlineValue = model.inlineStyleValue(sourceElementId, strokeProperty);
       inlineValue &&
         model.setStyleProperty(
           sourceElementId,
           strokeProperty,
           scaleSvgLengthList(inlineValue, strokeScale),
         );
-      let attributeValue: Dynamic = model.attribute(sourceElementId, strokeProperty);
+      let attributeValue = model.attribute(sourceElementId, strokeProperty);
       attributeValue != null &&
         model.setAttribute(
           sourceElementId,
@@ -105,16 +151,16 @@ function copySvgStrokeProperties(
           scaleSvgLengthList(attributeValue, strokeScale),
         );
     }
-  for (let strokeProperty of SvgLayoutStrokeStrokeWidthStrokeLinecapValues as Dynamic) {
-    let inlineValue: Dynamic = model.inlineStyleValue(styleElementId, strokeProperty),
-      attributeValue: Dynamic = model.attribute(styleElementId, strokeProperty),
-      combinedValue: Dynamic = inlineValue || attributeValue || "",
-      fallbackValue: Dynamic =
+  for (let strokeProperty of SvgLayoutStrokeStrokeWidthStrokeLinecapValues) {
+    let inlineValue = model.inlineStyleValue(styleElementId, strokeProperty),
+      attributeValue = model.attribute(styleElementId, strokeProperty),
+      combinedValue = inlineValue || attributeValue || "",
+      fallbackValue =
         SvgLayoutStrokeWidthStrokeDasharrayStrokeDashoffsetSet.has(strokeProperty) &&
         strokeScale !== 1,
-      sourceValue: Dynamic = combinedValue,
-      targetElement: Dynamic = styleTarget,
-      detailValue: Dynamic =
+      sourceValue = combinedValue,
+      targetElement = styleTarget,
+      detailValue =
         model.inlineStyleValue(sourceElementId, strokeProperty) ||
         model.attribute(sourceElementId, strokeProperty) ||
         "";
@@ -132,8 +178,8 @@ function copySvgStrokeProperties(
         );
       continue;
     }
-    let matchesOriginal: Dynamic = extraStyles[strokeProperty] === originalStyles[strokeProperty],
-      shouldPreserve: Dynamic = !hasDefs && (isStrict ? hasStroke : hasStroke && matchesOriginal);
+    let matchesOriginal = extraStyles[strokeProperty] === originalStyles[strokeProperty],
+      shouldPreserve = !hasDefs && (isStrict ? hasStroke : hasStroke && matchesOriginal);
     if (
       !combinedValue &&
       fallbackValue &&
@@ -162,7 +208,7 @@ function copySvgStrokeProperties(
       (hasDefs && combinedValue && !fallbackValue)
     )
       continue;
-    let finalValue: Dynamic = fallbackValue
+    let finalValue = fallbackValue
       ? scaleSvgLengthList(sourceValue, strokeScale)
       : sourceValue;
     model.setStyleProperty(targetElement, strokeProperty, finalValue);
@@ -173,7 +219,7 @@ function copySvgStrokeProperties(
         !inlineValue &&
         model.setAttribute(styleElementId, strokeProperty, null);
   }
-  let callback: Dynamic = (elementId?: Dynamic): Dynamic =>
+  let callback = (elementId: number): boolean =>
     !!model.inlineStyleValue(elementId, "stroke-width") ||
     model.attribute(elementId, "stroke-width") != null;
   strokeScale !== 1 &&
@@ -187,14 +233,14 @@ function copySvgStrokeProperties(
     );
 }
 function setSvgLineEndpoints(
-  model?: Dynamic,
-  elementId?: Dynamic,
-  x1?: Dynamic,
-  y1?: Dynamic,
-  x2?: Dynamic,
-  y2?: Dynamic,
-): Dynamic {
-  let elementTag: Dynamic = model.tagName(elementId);
+  model: SelectionModel,
+  elementId: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): void {
+  let elementTag = model.tagName(elementId);
   elementTag === "line"
     ? (model.setAttribute(elementId, "x1", String(x1)),
       model.setAttribute(elementId, "y1", String(y1)),
@@ -213,22 +259,22 @@ function setSvgLineEndpoints(
         );
 }
 function resizeSvgArrow(
-  model?: Dynamic,
-  elementId?: Dynamic,
-  pathData?: Dynamic,
-  scaleFactor: Dynamic = 1,
-  extraStyles: Dynamic = {},
-  detailStyles: Dynamic = {},
-  resizeOptions: Dynamic = {},
-): Dynamic {
-  let arrowElement: Dynamic = model.element(elementId),
-    arrowGeometry: Dynamic = arrowElement ? inspectSvgArrow(arrowElement) : null;
+  model: LayoutModel,
+  elementId: number,
+  pathData: string,
+  scaleFactor: number = 1,
+  extraStyles: Record<string, string> = {},
+  detailStyles: Record<string, string> = {},
+  resizeOptions: SvgArrowResizeOptions = {},
+): { restamped: boolean } | null {
+  let arrowElement = model.element(elementId),
+    arrowGeometry = arrowElement ? inspectSvgArrow(arrowElement) : null;
   if (!arrowGeometry) return null;
-  let shaftTid: Dynamic = parseInt(
+  let shaftTid: number = parseInt(
       arrowGeometry.shaft.getAttribute(DcTplAttribute) ?? "-1",
       10,
     ),
-    markerFill: Dynamic =
+    markerFill: string =
       [
         shaftTid >= 0
           ? model.inlineStyleValue(shaftTid, "stroke") ||
@@ -238,11 +284,11 @@ function resizeSvgArrow(
           model.attribute(elementId, "stroke"),
         extraStyles.stroke,
       ].find(
-        (paint?: Dynamic): Dynamic =>
+        (paint?: string | null): boolean =>
           normalizeSvgPaint(paint) != null,
       ) ?? "";
   normalizeSvgElementSizing(model, elementId);
-  let isLegacyPath: Dynamic = arrowGeometry.tag === "path" && !arrowGeometry.legacy;
+  let isLegacyPath = arrowGeometry.tag === "path" && !arrowGeometry.legacy;
   shaftTid >= 0 &&
     copySvgStrokeProperties(
       model,
@@ -259,34 +305,34 @@ function resizeSvgArrow(
       restamped: false,
     };
   }
-  let shaftAttributes: Dynamic = [...arrowGeometry.shaft.attributes]
+  let shaftAttributes: string = [...arrowGeometry.shaft.attributes]
       .filter(
-        (attribute?: Dynamic): Dynamic =>
+        (attribute: Attr): boolean =>
           attribute.name !== DcTplAttribute &&
           attribute.name !== "style" &&
           !SvgLayoutDX1Y1Set.has(attribute.name),
       )
       .map(
-        (attribute?: Dynamic): Dynamic =>
+        (attribute: Attr): string =>
           ` ${attribute.name}="${SvgLayoutReplace(attribute.value)}"`,
       )
       .join(""),
-    inlineStyle: Dynamic = arrowGeometry.shaft.getAttribute("style") ?? "",
-    serializedStyle: Dynamic =
+    inlineStyle = arrowGeometry.shaft.getAttribute("style") ?? "",
+    serializedStyle =
       shaftTid >= 0
         ? model
             .childTids(shaftTid)
             .map(
-              (child?: Dynamic): Dynamic => model.subtreeHtml(child) ?? "",
+              (child: number): string => model.subtreeHtml(child) ?? "",
             )
             .join("")
         : "",
-    subtreeMarkup: Dynamic = model
+    subtreeMarkup = model
       .childTids(elementId)
-      .filter((child?: Dynamic): Dynamic => child !== shaftTid)
-      .map((child?: Dynamic): Dynamic => model.subtreeHtml(child) ?? "")
+      .filter((child: number): boolean => child !== shaftTid)
+      .map((child: number): string => model.subtreeHtml(child) ?? "")
       .join(""),
-    legacyEnds: Dynamic = arrowGeometry.legacy
+    legacyEnds: Record<string, string> = arrowGeometry.legacy
       ? (resizeOptions.heads ?? {
           start: "none",
           end: OpenValue,
@@ -295,10 +341,10 @@ function resizeSvgArrow(
           start: "none",
           end: "none",
         },
-    headPositions: Dynamic = ["start", "end"]
-      .filter((headPosition?: Dynamic): Dynamic => legacyEnds[headPosition] !== "none")
+    headPositions = ["start", "end"]
+      .filter((headPosition: string): boolean => legacyEnds[headPosition] !== "none")
       .map(
-        (headPosition?: Dynamic): Dynamic => ({
+        (headPosition: string): { end: string; kind: string; id: string } => ({
           end: headPosition,
           kind: legacyEnds[headPosition],
           id: createArrowHeadId(legacyEnds[headPosition]),
@@ -307,10 +353,10 @@ function resizeSvgArrow(
   model.setInnerHtml(
     elementId,
     (headPositions.length > 0
-      ? `<defs>${headPositions.map((source?: Dynamic): Dynamic => arrowHeadMarkerHtml(source.id, source.kind, source.end, markerFill)).join("")}</defs>`
+      ? `<defs>${headPositions.map((source): string => arrowHeadMarkerHtml(source.id, source.kind, source.end, markerFill)).join("")}</defs>`
       : "") +
       subtreeMarkup +
-      `<path d="${pathData}"${headPositions.map((headMarker?: Dynamic): Dynamic => ` marker-${headMarker.end}="url(#${headMarker.id})"`).join("")}${shaftAttributes}${inlineStyle ? ` style="${SvgLayoutReplace(inlineStyle)}"` : ""}>${serializedStyle}</path>`,
+      `<path d="${pathData}"${headPositions.map((headMarker): string => ` marker-${headMarker.end}="url(#${headMarker.id})"`).join("")}${shaftAttributes}${inlineStyle ? ` style="${SvgLayoutReplace(inlineStyle)}"` : ""}>${serializedStyle}</path>`,
   );
   resizeOptions.restamp !== false && model.restamp();
   return {
@@ -333,47 +379,3 @@ export {
   SvgLayoutStrokeStrokeWidthStrokeLinecapValues,
   SvgLayoutStrokeWidthStrokeDasharrayStrokeDashoffsetSet,
 };
-export function installEditorSvgLayout(): () => void {
-  return () => {
-    SvgLayoutStrokeStrokeWidthStrokeLinecapValues = [
-      "stroke",
-      "stroke-width",
-      "stroke-linecap",
-      "stroke-linejoin",
-      "stroke-dasharray",
-      "stroke-dashoffset",
-      "stroke-opacity",
-      "stroke-miterlimit",
-    ];
-    SvgLayoutStrokeWidthStrokeDasharrayStrokeDashoffsetSet = new Set([
-      "stroke-width",
-      "stroke-dasharray",
-      "stroke-dashoffset",
-    ]);
-    SvgLayoutDX1Y1Set = new Set(["d", "x1", "y1", "x2", "y2", "points"]);
-    SvgLayoutReplace = (replacementValue?: Dynamic): Dynamic =>
-      replacementValue
-        .replace(/&/g, "&amp;")
-        .replace(/"/g, "&quot;")
-        .replace(/</g, "&lt;");
-    SvgLayoutAttributes = (
-      model?: Dynamic,
-      elementId?: Dynamic,
-      attributeName?: Dynamic,
-    ): Dynamic => model.attributes(elementId)[attributeName] ?? null;
-    svgHasDefs = (model?: Dynamic, rootId?: Dynamic): Dynamic =>
-      model
-        .childTids(rootId)
-        .some((childId?: Dynamic): Dynamic => model.tagName(childId) === "defs");
-    SvgLayoutStrokeStrokeWidthStrokeLinecapConfig = {
-      get stroke() { return uiMessage("inspector.layout.none"); },
-      "stroke-width": "1px",
-      "stroke-linecap": "butt",
-      "stroke-linejoin": "miter",
-      get "stroke-dasharray"() { return uiMessage("inspector.layout.none"); },
-      "stroke-dashoffset": "0px",
-      "stroke-opacity": "1",
-      "stroke-miterlimit": "4",
-    };
-  };
-}

@@ -1,34 +1,248 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { CapabilityGuard } from "./host-capabilities";
 import { encodePathSegments, fileContentToBytes, getMimeTypeForPath, hasInjectedRuntime, isHtmlPath, normalizeFileEntry, stripFrameRuntime, validatePublishFileMap } from "./file-content";
 import { hasCapabilityMethod, resolveHostCapability } from "./host-capabilities";
 import { sha256 } from "./sha256";
 
-var ARTIFACT_FILE_LIST_PATH: Dynamic;
-var publishCapabilityName: Dynamic;
-var PUBLISH_ACCESS_ERROR_CODES: Dynamic;
-var PUBLISH_ERROR_CODE_ALIASES: Dynamic;
-var SHA256_PATTERN: Dynamic;
-var normalizeSha256: Dynamic;
-var VERSIONED_ARTIFACT_PATH_PATTERN: Dynamic;
-var FILE_PORT_REQUEST_TIMEOUT_MS: Dynamic;
-var filePortTextDecoder: Dynamic;
-async function resolvePublishCapability(): Promise<Dynamic> {
+/** 端口传输的单个文件内容：文本，或按二进制读取的 Blob。 */
+export interface PortFileEntry {
+  content: string | Blob;
+  contentType: string;
+}
+export type PortFileValue = PortFileEntry | null;
+export type PortFileMap = Record<string, PortFileValue>;
+
+/** 发布时随文件发送的写前校验值，或被标记删除的条目。 */
+export interface PortPublishEntry extends PortFileEntry {
+  ifMatch?: string | null;
+}
+export interface PortDeleteEntry {
+  delete: true;
+  ifMatch?: string | null;
+}
+export type PortPublishValue = PortPublishEntry | PortDeleteEntry | null;
+export type PortPublishFileMap = Record<string, PortPublishValue>;
+
+export interface PublishOptions {
+  ifMatch?: Record<string, string | null>;
+}
+export interface PublishedFileHash {
+  path: string;
+  sha256: string | null;
+}
+export interface PublishConflictHash {
+  path: string;
+  liveSha: string | null;
+  expected?: string | null;
+}
+export interface RemoteFileChange {
+  path: string;
+  sha256: string | null;
+}
+export interface PortVersion {
+  version: string;
+  seq?: number;
+}
+export interface RemoteChangeSet {
+  from?: PortVersion;
+  to: PortVersion;
+  changed: RemoteFileChange[];
+}
+export type RemoteChangeListener = (change: RemoteChangeSet) => void;
+
+export interface PortFileMetadata {
+  sha256: string;
+  size: number;
+  contentType: string;
+}
+export interface PortFileMetadataInput {
+  sha256?: string;
+  size?: number;
+  contentType?: string;
+}
+export type BootFileList =
+  | Array<PortFileMetadataInput & { path: string }>
+  | Record<string, PortFileMetadataInput>;
+
+export interface PortLocalFile {
+  sha256: string;
+  bytes: Uint8Array<ArrayBuffer>;
+  contentType: string;
+}
+export interface PortReadFile {
+  bytes: Uint8Array<ArrayBuffer>;
+  sha256: string;
+  contentType: string;
+  raw: boolean;
+}
+export interface PortBytes {
+  bytes: Uint8Array<ArrayBuffer>;
+  sha256: string;
+  contentType: string;
+}
+export interface PortPeekedBytes {
+  bytes: Uint8Array<ArrayBuffer>;
+  sha256?: string;
+  contentType: string;
+}
+export interface PortReadText {
+  text: string;
+  sha256: string;
+}
+export interface PortListedFile extends PortFileMetadata {
+  path: string;
+  provisional?: boolean;
+}
+export type DesignFilesListing = PortListedFile[] & {
+  readonly narrowed?: boolean;
+};
+export type PortListingMap = Map<string, PortFileMetadata> & {
+  readonly narrowed?: boolean;
+};
+export interface PortListingData {
+  files: Map<string, PortFileMetadata>;
+  narrowed: boolean;
+}
+
+/** 宿主发布能力的原始返回；成功时带新版本号。 */
+export interface PortRawPublishResult {
+  ok: boolean;
+  version: string;
+  seq?: number;
+  shas?: Record<string, string | null> | null;
+  changed?: RemoteFileChange[];
+  unchanged?: boolean;
+  preconditionsChecked?: boolean;
+  code?: string;
+}
+export interface PortPublisher {
+  publish(
+    files: PortPublishFileMap,
+    options?: PublishOptions,
+  ): Promise<PortRawPublishResult>;
+}
+
+export interface PublishSuccess {
+  ok: true;
+  version: string;
+  seq?: number;
+  shas: Record<string, string | null>;
+  computed?: string[];
+  unchanged?: true;
+  preconditionsChecked?: true;
+  unguarded?: string[];
+  changed?: PublishedFileHash[];
+}
+export interface PublishFailure {
+  ok: false;
+  code: string;
+  live?: string;
+  retryAfterMs?: number;
+  paths?: PublishConflictHash[];
+  changed?: PublishedFileHash[];
+}
+export type PublishResult = PublishSuccess | PublishFailure;
+
+export interface DesignFilesPortOptions {
+  fetch?(url: string): Promise<Response>;
+  fetchFresh?(url: string): Promise<Response>;
+  resolveNs?(): Promise<PortPublisher | null>;
+  location?: { pathname?: string };
+  bootVersion?: PortVersion;
+  canWrite?: boolean;
+  bootFiles?: BootFileList;
+  bootNarrowed?: boolean;
+  preconditions?: false | { writes?: boolean; deletes?: boolean };
+  onRead?(filePath: string, elapsedMs: number, status: number, fresh: boolean): void;
+  onPublishError?(error: unknown): void;
+}
+
+/** 文件端口：发布端与文档端共用的读取、版本与变更接口。 */
+export interface DesignFilesPort {
+  readonly canWrite: boolean;
+  readonly narrowed: boolean;
+  readonly mayWrite: boolean;
+  forgetBootListing(): void;
+  listUnlessNarrowed(): Promise<DesignFilesListing>;
+  version(): PortVersion;
+  list(): Promise<DesignFilesListing>;
+  readBytes(filePath: string): Promise<PortBytes>;
+  peekBytes(filePath: string): Promise<PortPeekedBytes | undefined>;
+  peekRows(): DesignFilesListing | undefined;
+  readText(filePath: string): Promise<PortReadText>;
+  readTextUnchecked(filePath: string): Promise<PortReadText>;
+  publish(files: PortFileMap, options?: PublishOptions): Promise<PublishResult>;
+  onRemoteChange(listener: RemoteChangeListener): () => void;
+  liveSha(filePath: string): string | null | undefined;
+  heldSha(filePath: string): string | null | undefined;
+  olderThanMyWrite(versionId: string, filePath: string): boolean;
+  wroteSinceAdopt(filePath: string): boolean;
+  knownListing(): Map<string, string | undefined>;
+  primeRead(filePath: string, cachedFile: PortReadFile): void;
+  noteIncoming(changes: RemoteFileChange[]): void;
+  noteAdopted(version: PortVersion): void;
+  noteRemote(remoteChange: RemoteChangeSet): void;
+}
+
+const ARTIFACT_FILE_LIST_PATH = "_files.json";
+var publishCapabilityName: CapabilityGuard<"publish">;
+const PUBLISH_ACCESS_ERROR_CODES = new Set([
+  "not_writer",
+  "not_declared",
+  "capability_disabled",
+]);
+const PUBLISH_ERROR_CODE_ALIASES: Record<string, string> = {
+  conflict: "conflict",
+  rate_limited: "rate_limited",
+  too_large: "too_large",
+  not_writer: "not_writer",
+  not_declared: "not_declared",
+  invalid_content: "invalid_content",
+  read_only_path: "read_only_path",
+  capability_disabled: "capability_disabled",
+  upstream_error: "upstream_error",
+  not_granted: "capability_disabled",
+  consent_required: "capability_disabled",
+  capability_removed: "capability_disabled",
+  transform_error: "invalid_content",
+};
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
+const normalizeSha256 = (candidate?: unknown): string | null | undefined =>
+  candidate === null
+    ? null
+    : typeof candidate == "string" && SHA256_PATTERN.test(candidate)
+      ? candidate
+      : undefined;
+const VERSIONED_ARTIFACT_PATH_PATTERN = /\/_f\/([^/]+)\//;
+const FILE_PORT_REQUEST_TIMEOUT_MS = 1e4;
+var filePortTextDecoder: TextDecoder;
+async function resolvePublishCapability(): Promise<PortPublisher | null> {
   return (
     (await resolveHostCapability(
       "artifact",
       publishCapabilityName,
     )) ??
     (await resolveHostCapability("self", publishCapabilityName))
-  );
+  ) as /* 运行时保证：上面传入的 guard 已校验 publish 是函数，协议由宿主声明 */ PortPublisher | null;
 }
-function parsePublishedFileHashes(rawHashes?: Dynamic): Dynamic {
+interface RawPublishedFileHash {
+  path?: unknown;
+  sha256?: unknown;
+}
+interface RawPublishConflictHash {
+  path?: unknown;
+  liveSha?: unknown;
+  actual?: unknown;
+  expected?: unknown;
+}
+function parsePublishedFileHashes(
+  rawHashes?: unknown,
+): PublishedFileHash[] | undefined {
   if (!Array.isArray(rawHashes)) return;
-  let entries: Dynamic = [];
-  for (let fileHash of rawHashes as Dynamic) {
-    let fileSha: Dynamic = normalizeSha256(fileHash?.sha256);
+  let entries: PublishedFileHash[] = [];
+  /** 运行时保证：isArray 已排除非数组，条目形状由 normalizeSha256 收窄。 */
+  for (let fileHash of rawHashes as RawPublishedFileHash[]) {
+    let fileSha = normalizeSha256(fileHash?.sha256);
     if (typeof fileHash?.path != "string" || fileSha === undefined) return;
     entries.push({
       path: fileHash.path,
@@ -37,15 +251,18 @@ function parsePublishedFileHashes(rawHashes?: Dynamic): Dynamic {
   }
   return entries;
 }
-function parsePublishConflictHashes(rawConflicts?: Dynamic): Dynamic {
+function parsePublishConflictHashes(
+  rawConflicts?: unknown,
+): PublishConflictHash[] | undefined {
   if (!Array.isArray(rawConflicts)) return;
-  let entries: Dynamic = [];
-  for (let conflict of rawConflicts as Dynamic) {
-    let liveSha: Dynamic = normalizeSha256(
+  let entries: PublishConflictHash[] = [];
+  /** 运行时保证：isArray 已排除非数组，字段在下方逐个做 typeof 判断。 */
+  for (let conflict of rawConflicts as RawPublishConflictHash[]) {
+    let liveSha = normalizeSha256(
       "actual" in (conflict ?? {}) ? conflict.actual : conflict?.liveSha,
     );
     if (typeof conflict?.path != "string" || liveSha === undefined) return;
-    let expectedSha: Dynamic = normalizeSha256(conflict.expected);
+    let expectedSha = normalizeSha256(conflict.expected);
     entries.push({
       path: conflict.path,
       liveSha: liveSha,
@@ -58,21 +275,24 @@ function parsePublishConflictHashes(rawConflicts?: Dynamic): Dynamic {
   }
   return entries;
 }
-function normalizePublishFailure(error?: Dynamic): Dynamic {
-  let record: Dynamic =
-      typeof error == "object" && error !== null ? error : {},
-    code: Dynamic =
+function normalizePublishFailure(error?: unknown): PublishFailure {
+  /** 运行时保证：typeof 判断后才按记录读取，其他输入用空记录兜底。 */
+  let record: Record<string, unknown> =
+      typeof error == "object" && error !== null
+        ? (error as Record<string, unknown>)
+        : {},
+    code: string =
       (typeof record.code == "string"
         ? PUBLISH_ERROR_CODE_ALIASES[record.code]
         : undefined) ?? "upstream_error",
-    value: Dynamic =
+    value: number | undefined =
       typeof record.retryAfterMs == "number"
         ? record.retryAfterMs
         : typeof record.retry_after_ms == "number"
           ? record.retry_after_ms
           : undefined,
-    conflictPaths: Dynamic = parsePublishConflictHashes(record.paths),
-    changedFiles: Dynamic = parsePublishedFileHashes(record.changed);
+    conflictPaths: PublishConflictHash[] | undefined = parsePublishConflictHashes(record.paths),
+    changedFiles: PublishedFileHash[] | undefined = parsePublishedFileHashes(record.changed);
   return {
     ok: false,
     code: code,
@@ -98,64 +318,69 @@ function normalizePublishFailure(error?: Dynamic): Dynamic {
       : {}),
   };
 }
-function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
-  let fetchFile: Dynamic =
+function createDesignFilesPort(
+  portOptions: DesignFilesPortOptions = {},
+): DesignFilesPort {
+  let fetchFile: (url: string) => Promise<Response> =
       portOptions.fetch ??
-      ((url?: Dynamic): Dynamic => (globalThis as Dynamic).fetch(url)),
-    fetchFresh: Dynamic = portOptions.fetchFresh ?? fetchFile,
-    useFreshReads: Dynamic = false,
-    now: Dynamic = (): Dynamic =>
-      (globalThis as Dynamic).performance?.now() ?? Date.now(),
-    readResponse: Dynamic = async (filePath?: Dynamic): Promise<Dynamic> => {
-      let shouldFetchFresh: Dynamic = useFreshReads,
-        readStartedAt: Dynamic = now();
+      ((url: string): Promise<Response> => globalThis.fetch(url)),
+    fetchFresh: (url: string) => Promise<Response> = portOptions.fetchFresh ?? fetchFile,
+    useFreshReads: boolean = false,
+    now: () => number = (): number =>
+      globalThis.performance?.now() ?? Date.now(),
+    readResponse: (filePath: string) => Promise<Response> = async (filePath: string): Promise<Response> => {
+      let shouldFetchFresh: boolean = useFreshReads,
+        readStartedAt: number = now();
       try {
-        let response: Dynamic = await (shouldFetchFresh ? fetchFresh : fetchFile)(filePath);
+        let response: Response = await (shouldFetchFresh ? fetchFresh : fetchFile)(filePath);
         try {
           portOptions.onRead?.(filePath, now() - readStartedAt, response.status, shouldFetchFresh);
         } catch {}
         return response;
-      } catch (readError: Dynamic) {
+      } catch (readError: unknown) {
         try {
           portOptions.onRead?.(filePath, now() - readStartedAt, 0, shouldFetchFresh);
         } catch {}
         throw readError;
       }
     },
-    resolvePublisher: Dynamic = portOptions.resolveNs ?? resolvePublishCapability,
-    pageLocation: Dynamic = portOptions.location ?? (globalThis as Dynamic).location,
-    version: Dynamic = portOptions.bootVersion ?? {
+    resolvePublisher: () => Promise<PortPublisher | null> = portOptions.resolveNs ?? resolvePublishCapability,
+    pageLocation: { pathname?: string } = portOptions.location ?? globalThis.location,
+    version: PortVersion = portOptions.bootVersion ?? {
       version:
         VERSIONED_ARTIFACT_PATH_PATTERN.exec(
           pageLocation?.pathname ?? "",
         )?.[1] ?? "",
     },
-    canWrite: Dynamic = portOptions.canWrite ?? true,
-    bootFiles: Dynamic = portOptions.bootFiles,
-    bootNarrowed: Dynamic = portOptions.bootNarrowed === true,
-    listingNarrowed: Dynamic = false,
-    listing: Dynamic,
-    readHashes: Dynamic = new Map(),
-    localFiles: Dynamic = new Map(),
-    changeListeners: Dynamic = new Set(),
-    listenerSequence: Dynamic = 0,
-    maxReadCacheEntries: Dynamic = 64,
-    readCache: Dynamic = new Map(),
-    pendingReads: Dynamic = new Map(),
-    publishedBytes: Dynamic = new Map(),
-    dirtyPaths: Dynamic = new Set(),
-    isChangedLocalFile: Dynamic = (change?: Dynamic): Dynamic => {
-      let entry: Dynamic = localFiles.get(change.path);
+    canWrite: boolean = portOptions.canWrite ?? true,
+    bootFiles: BootFileList | undefined = portOptions.bootFiles,
+    bootNarrowed: boolean = portOptions.bootNarrowed === true,
+    listingNarrowed: boolean = false,
+    listing: PortListingMap | undefined,
+    readHashes: Map<string, string | null> = new Map(),
+    localFiles: Map<string, PortLocalFile | null> = new Map(),
+    changeListeners: Set<string> = new Set(),
+    listenerSequence: number = 0,
+    maxReadCacheEntries: number = 64,
+    readCache: Map<string, number> = new Map(),
+    pendingReads: Map<string, number> = new Map(),
+    publishedBytes: Map<string, PortReadFile> = new Map(),
+    dirtyPaths: Set<RemoteChangeListener> = new Set(),
+    isChangedLocalFile: (change: RemoteFileChange) => boolean = (change: RemoteFileChange): boolean => {
+      let entry: PortLocalFile | null | undefined = localFiles.get(change.path);
       return (
         entry !== undefined &&
         !publishingPaths.has(change.path) &&
         (entry === null ? null : entry.sha256) !== change.sha256
       );
     },
-    normalizeFileMetadata: Dynamic = (
-      filePath?: Dynamic,
-      metadata?: Dynamic,
-    ): Dynamic =>
+    normalizeFileMetadata: (
+      filePath: string,
+      metadata?: PortFileMetadataInput,
+    ) => PortFileMetadata | undefined = (
+      filePath: string,
+      metadata?: PortFileMetadataInput,
+    ): PortFileMetadata | undefined =>
       typeof metadata?.sha256 == "string"
         ? {
             sha256: metadata.sha256,
@@ -167,15 +392,15 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
                   "application/octet-stream"),
           }
         : undefined;
-  async function readListing(): Promise<Dynamic> {
-    let entries: Dynamic = new Map();
+  async function readListing(): Promise<PortListingData> {
+    let entries: Map<string, PortFileMetadata> = new Map();
     if (bootFiles !== undefined) {
-      let isNarrowed: Dynamic = bootNarrowed,
-        bootEntries: Dynamic = Array.isArray(bootFiles)
-          ? bootFiles.map((file?: Dynamic): Dynamic => [file.path, file])
+      let isNarrowed: boolean = bootNarrowed,
+        bootEntries: [string, PortFileMetadataInput][] = Array.isArray(bootFiles)
+          ? bootFiles.map((file): [string, PortFileMetadataInput] => [file.path, file])
           : Object.entries(bootFiles);
-      for (let [filePath, metadata] of bootEntries as Dynamic) {
-        let fileMetadata: Dynamic = normalizeFileMetadata(filePath, metadata);
+      for (let [filePath, metadata] of bootEntries) {
+        let fileMetadata: PortFileMetadata | undefined = normalizeFileMetadata(filePath, metadata);
         fileMetadata && entries.set(filePath, fileMetadata);
       }
       return {
@@ -183,14 +408,14 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
         narrowed: isNarrowed,
       };
     }
-    let value: Dynamic = await readResponse(ARTIFACT_FILE_LIST_PATH);
+    let value: Response = await readResponse(ARTIFACT_FILE_LIST_PATH);
     if (!value.ok)
       throw {
         code: value.status === 404 ? "not_found" : "http",
         status: value.status,
         message: ARTIFACT_FILE_LIST_PATH + ": HTTP " + String(value.status),
       };
-    let listingDocument: Dynamic = await value.json();
+    let listingDocument: { files: Record<string, PortFileMetadataInput>; ver?: unknown; narrowed?: boolean } = await value.json();
     if (
       listingDocument === null ||
       typeof listingDocument != "object" ||
@@ -209,9 +434,9 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
       (version = {
         version: listingDocument.ver,
       });
-    let files: Dynamic = listingDocument.files;
-    for (let [filePath, metadata] of Object.entries(files) as Dynamic) {
-      let fileMetadata: Dynamic = normalizeFileMetadata(filePath, metadata);
+    let files: Record<string, PortFileMetadataInput> = listingDocument.files;
+    for (let [filePath, metadata] of Object.entries(files)) {
+      let fileMetadata: PortFileMetadata | undefined = normalizeFileMetadata(filePath, metadata);
       fileMetadata && entries.set(filePath, fileMetadata);
     }
     return {
@@ -219,8 +444,8 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
       narrowed: listingDocument.narrowed === true,
     };
   }
-  function overlayLocalFileMetadata(fileListing?: Dynamic): Dynamic {
-    for (let [value, localFile] of localFiles as Dynamic)
+  function overlayLocalFileMetadata(fileListing: PortListingMap): void {
+    for (let [value, localFile] of localFiles)
       localFile === null
         ? fileListing.delete(value)
         : fileListing.set(value, {
@@ -229,13 +454,13 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
             contentType: localFile.contentType,
           });
   }
-  async function refreshListing(shouldRefresh: Dynamic = false): Promise<Dynamic> {
-    let value: Dynamic = listingGeneration;
+  async function refreshListing(shouldRefresh: boolean = false): Promise<PortListingMap> {
+    let value: number = listingGeneration;
     shouldRefresh &&
       canWrite &&
       bootNarrowed &&
       ((bootFiles = undefined), (bootNarrowed = false));
-    let fetchedListing: Dynamic = await readListing();
+    let fetchedListing: PortListingData = await readListing();
     if (shouldRefresh && canWrite && fetchedListing.narrowed)
       throw {
         code: "http",
@@ -243,7 +468,7 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
         narrowed: true,
         message: ARTIFACT_FILE_LIST_PATH + ": marked as narrowed",
       };
-    let updatedListing: Dynamic = Object.defineProperty(fetchedListing.files, "narrowed", {
+    let updatedListing: PortListingMap = Object.defineProperty(fetchedListing.files, "narrowed", {
       value: fetchedListing.narrowed,
     });
     overlayLocalFileMetadata(updatedListing);
@@ -259,36 +484,37 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
       (cachedListingGeneration = listingGeneration));
     return updatedListing;
   }
-  let listingRequest: Dynamic,
-    deniedListingGeneration: Dynamic = -1;
-  function getListing(): Dynamic {
-    let value: Dynamic = listingGeneration;
+  let listingRequest: { at: number; p: Promise<PortListingMap | undefined> } | undefined,
+    deniedListingGeneration: number = -1;
+  function getListing(): Promise<PortListingMap | undefined> {
+    let value: number = listingGeneration;
     if (!canWrite && deniedListingGeneration === value)
       return Promise.resolve(undefined);
     if (listingRequest?.at === value) return listingRequest.p;
-    let state: Dynamic = {
+    let state: { at: number; p: Promise<PortListingMap | undefined> } = {
       at: value,
       p: refreshListing()
-        .catch((listingError?: Dynamic): Dynamic => {
-          let status: Dynamic = listingError?.status;
+        .catch((listingError?: { status?: number }): void => {
+          let status: number | undefined = listingError?.status;
           !canWrite &&
             (status === 401 || status === 403) &&
             (deniedListingGeneration = value);
         })
-        .finally((): Dynamic => {
+        .finally((): void => {
           listingRequest === state && (listingRequest = undefined);
-        }),
+        }) as /* 运行时保证：catch 分支不返回值，Promise 以 undefined 完成 */ Promise<PortListingMap | undefined>,
     };
     listingRequest = state;
-    return state.p;
+    /** 运行时保证：catch 分支只置标记不返回值，Promise 以 undefined 完成。 */
+    return state.p as Promise<PortListingMap | undefined>;
   }
-  let addressedVersion: Dynamic = (): Dynamic =>
+  let addressedVersion: () => string | undefined = (): string | undefined =>
     VERSIONED_ARTIFACT_PATH_PATTERN.exec(pageLocation?.pathname ?? "")?.[1];
   function rejectWrongVersionRedirect(
-    response?: Dynamic,
-    filePath?: Dynamic,
-    expectedVersion?: Dynamic,
-  ): Dynamic {
+    response: Response,
+    filePath: string,
+    expectedVersion: string | undefined,
+  ): void {
     if (
       response.redirected !== true ||
       !useFreshReads ||
@@ -296,7 +522,7 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
       expectedVersion === undefined
     )
       return;
-    let redirectedVersion: Dynamic;
+    let redirectedVersion: string | undefined;
     try {
       redirectedVersion = VERSIONED_ARTIFACT_PATH_PATTERN.exec(
         new URL(response.url ?? "", "https://page.invalid").pathname,
@@ -319,10 +545,10 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
       };
   }
   async function readFileBytes(
-    filePath?: Dynamic,
-    shouldAllowRedirect: Dynamic = false,
-  ): Promise<Dynamic> {
-    let entry: Dynamic = localFiles.get(filePath);
+    filePath: string,
+    shouldAllowRedirect: boolean = false,
+  ): Promise<PortReadFile> {
+    let entry: PortLocalFile | null | undefined = localFiles.get(filePath);
     if (entry === null)
       throw {
         code: "not_found",
@@ -338,7 +564,7 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
         raw: false,
       };
     }
-    let cachedPublishedFile: Dynamic = publishedBytes.get(filePath);
+    let cachedPublishedFile: PortReadFile | undefined = publishedBytes.get(filePath);
     if (
       cachedPublishedFile !== undefined &&
       (listing?.get(filePath)?.sha256 ?? cachedPublishedFile.sha256) === cachedPublishedFile.sha256
@@ -347,8 +573,8 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
         ...cachedPublishedFile,
         raw: true,
       };
-    let value: Dynamic = addressedVersion(),
-      [response, currentListing]: Dynamic = await Promise.all([
+    let value: string | undefined = addressedVersion(),
+      [response, currentListing]: [Response, PortListingMap | undefined] = await Promise.all([
         readResponse(encodePathSegments(filePath)),
         listing !== undefined ? Promise.resolve(listing) : getListing(),
       ]);
@@ -359,10 +585,10 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
         status: response.status,
         message: filePath + ": HTTP " + String(response.status),
       };
-    let fileBytes: Dynamic = new Uint8Array(await response.arrayBuffer()),
-      metadata: Dynamic = currentListing?.get(filePath),
-      fileSha: Dynamic = metadata?.sha256 ?? "",
-      contentType: Dynamic =
+    let fileBytes: Uint8Array<ArrayBuffer> = new Uint8Array(await response.arrayBuffer()),
+      metadata: PortFileMetadata | undefined = currentListing?.get(filePath),
+      fileSha: string = metadata?.sha256 ?? "",
+      contentType: string =
         metadata?.contentType ??
         response.headers?.get("content-type")?.split(";")[0]?.trim() ??
         getMimeTypeForPath(filePath) ??
@@ -374,31 +600,31 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
       raw: true,
     };
   }
-  let closed: Dynamic = false,
-    publishingPaths: Dynamic = new Set(),
-    publishQueue: Dynamic = Promise.resolve(),
-    listingGeneration: Dynamic = 0,
-    cachedListingGeneration: Dynamic = 0,
-    publishGeneration: Dynamic = 0,
-    versionGeneration: Dynamic = 0;
-  function enqueuePublish(files?: Dynamic, publishOptions?: Dynamic): Dynamic {
-    let value: Dynamic = publishGeneration,
-      queuedPublish: Dynamic = publishQueue.then(
-        (): Dynamic => publishFiles(files, publishOptions, value),
+  let closed: boolean = false,
+    publishingPaths: Set<string> = new Set(),
+    publishQueue: Promise<PublishResult | void> = Promise.resolve(),
+    listingGeneration: number = 0,
+    cachedListingGeneration: number = 0,
+    publishGeneration: number = 0,
+    versionGeneration: number = 0;
+  function enqueuePublish(files: PortFileMap, publishOptions?: PublishOptions): Promise<PublishResult> {
+    let value: number = publishGeneration,
+      queuedPublish: Promise<PublishResult> = publishQueue.then(
+        (): Promise<PublishResult> => publishFiles(files, publishOptions, value),
       );
-    publishQueue = queuedPublish.catch((): Dynamic => {});
+    publishQueue = queuedPublish.catch((): void => {});
     return queuedPublish;
   }
   async function publishFiles(
-    requestedFiles?: Dynamic,
-    publishOptions?: Dynamic,
-    requestedGeneration?: Dynamic,
-  ): Promise<Dynamic> {
+    requestedFiles: PortFileMap,
+    publishOptions?: PublishOptions,
+    requestedGeneration?: number,
+  ): Promise<PublishResult> {
     canWrite &&
       (listing === undefined || listingNarrowed) &&
       (await Promise.race([
-        refreshListing().catch((): Dynamic => {}),
-        new Promise((resolve?: Dynamic): Dynamic => {
+        refreshListing().catch((): void => {}),
+        new Promise<void>((resolve: () => void): void => {
           setTimeout(resolve, FILE_PORT_REQUEST_TIMEOUT_MS);
         }),
       ]));
@@ -407,7 +633,7 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
         ok: false,
         code: "not_writer",
       };
-    let value: Dynamic = validatePublishFileMap(requestedFiles);
+    let value: PublishResult | undefined = validatePublishFileMap(requestedFiles);
     if (value) return value;
     if (requestedGeneration !== publishGeneration && publishOptions?.ifMatch !== undefined)
       return {
@@ -415,7 +641,7 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
         code: "conflict",
         live: version.version,
       };
-    let publisher: Dynamic = await resolvePublisher();
+    let publisher: PortPublisher | null = await resolvePublisher();
     if (publisher === null) {
       canWrite = false;
       return {
@@ -423,15 +649,15 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
         code: "capability_disabled",
       };
     }
-    let conflicts: Dynamic = Object.keys(requestedFiles).flatMap(
-      (filePath?: Dynamic): Dynamic => {
-        let entry: Dynamic = localFiles.get(filePath),
-          expectedSha: Dynamic =
+    let conflicts: PublishConflictHash[] = Object.keys(requestedFiles).flatMap(
+      (filePath: string): PublishConflictHash[] => {
+        let entry: PortLocalFile | null | undefined = localFiles.get(filePath),
+          expectedSha: string | null | undefined =
             publishOptions?.ifMatch !== undefined &&
             Object.hasOwn(publishOptions.ifMatch, filePath)
               ? publishOptions.ifMatch[filePath]
               : undefined,
-          liveSha: Dynamic =
+          liveSha: string | null | undefined =
             entry === undefined
               ? undefined
               : entry === null
@@ -458,12 +684,13 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
         live: version.version,
         paths: conflicts,
       };
-    let state: Dynamic = {};
-    for (let [filePath, file] of Object.entries(requestedFiles) as Dynamic)
-      state[filePath] = normalizeFileEntry(filePath, file);
-    let publishEntries: Dynamic = {},
-      items: Dynamic = [],
-      preconditionSupport: Dynamic =
+    let state: PortFileMap = {};
+    for (let [filePath, file] of Object.entries(requestedFiles))
+      // 上方 validatePublishFileMap 已拒绝无效条目，这里只会得到规范化结果或 null
+      state[filePath] = normalizeFileEntry(filePath, file) as PortFileValue;
+    let publishEntries: PortPublishFileMap = {},
+      items: string[] = [],
+      preconditionSupport: { writes?: boolean; deletes?: boolean } =
         portOptions.preconditions === undefined
           ? {
               writes: true,
@@ -472,15 +699,15 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
           : portOptions.preconditions === false
             ? {}
             : portOptions.preconditions,
-      supportsWritePreconditions: Dynamic = preconditionSupport.writes === true,
-      supportsDeletePreconditions: Dynamic = supportsWritePreconditions && preconditionSupport.deletes === true;
-    for (let [filePath, file] of Object.entries(state) as Dynamic) {
-      let requestedSha: Dynamic =
+      supportsWritePreconditions: boolean = preconditionSupport.writes === true,
+      supportsDeletePreconditions: boolean = supportsWritePreconditions && preconditionSupport.deletes === true;
+    for (let [filePath, file] of Object.entries(state)) {
+      let requestedSha: string | null | undefined =
           publishOptions?.ifMatch !== undefined &&
           Object.hasOwn(publishOptions.ifMatch, filePath)
             ? publishOptions.ifMatch[filePath]
             : undefined,
-        preconditionSha: Dynamic = requestedSha;
+        preconditionSha: string | null | undefined = requestedSha;
       typeof preconditionSha == "string" &&
         publishingPaths.has(filePath) &&
         localFiles.get(filePath)?.sha256 === preconditionSha &&
@@ -503,15 +730,15 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
                   ifMatch: preconditionSha,
                 }
               : null);
-      let publishEntry: Dynamic = publishEntries[filePath];
+      let publishEntry: PortPublishValue = publishEntries[filePath];
       requestedSha !== undefined &&
         (publishEntry == null || !("ifMatch" in publishEntry)) &&
         items.push(filePath);
     }
-    let entries: Dynamic = new Map();
-    for (let [filePath, file] of Object.entries(state) as Dynamic)
+    let entries: Map<string, { bytes: Uint8Array<ArrayBuffer>; hash: string }> = new Map();
+    for (let [filePath, file] of Object.entries(state))
       if (file !== null) {
-        let fileBytes: Dynamic = await fileContentToBytes(
+        let fileBytes: Uint8Array<ArrayBuffer> = await fileContentToBytes(
           file.content,
         );
         entries.set(filePath, {
@@ -525,23 +752,23 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
         code: "conflict",
         live: version.version,
       };
-    let previousVersion: Dynamic = version.version,
-      publishVersionGeneration: Dynamic = versionGeneration,
-      publishResult: Dynamic;
+    let previousVersion: string = version.version,
+      publishVersionGeneration: number = versionGeneration,
+      publishResult: PortRawPublishResult;
     try {
       publishResult = await publisher.publish(publishEntries);
-    } catch (publishError: Dynamic) {
+    } catch (publishError: unknown) {
       try {
         portOptions.onPublishError?.(publishError);
       } catch {}
-      let normalizedError: Dynamic = normalizePublishFailure(publishError);
+      let normalizedError: PublishFailure = normalizePublishFailure(publishError);
       PUBLISH_ACCESS_ERROR_CODES.has(normalizedError.code) && (canWrite = false);
       return normalizedError;
     }
-    let publishedHashes: Dynamic = {},
-      didVersionEpochChange: Dynamic = versionGeneration !== publishVersionGeneration,
-      locallyHashedPaths: Dynamic = [];
-    for (let [filePath, file] of Object.entries(state) as Dynamic) {
+    let publishedHashes: Record<string, string | null> = {},
+      didVersionEpochChange: boolean = versionGeneration !== publishVersionGeneration,
+      locallyHashedPaths: string[] = [];
+    for (let [filePath, file] of Object.entries(state)) {
       if (file === null) {
         readHashes.set(filePath, null);
         didVersionEpochChange ||
@@ -550,9 +777,10 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
           publishingPaths.delete(filePath));
         continue;
       }
-      let { bytes: entry, hash: computedSha }: Dynamic = entries.get(filePath),
-        reportedSha: Dynamic = publishResult.shas?.[filePath],
-        publishedSha: Dynamic = reportedSha ?? computedSha;
+      /** 运行时保证：上面刚为每个非 null 文件写入了 entries 条目。 */
+      let { bytes: entry, hash: computedSha }: { bytes: Uint8Array<ArrayBuffer>; hash: string } = entries.get(filePath) as { bytes: Uint8Array<ArrayBuffer>; hash: string },
+        reportedSha: string | null | undefined = publishResult.shas?.[filePath],
+        publishedSha: string = reportedSha ?? computedSha;
       reportedSha === undefined && locallyHashedPaths.push(filePath);
       publishedHashes[filePath] = publishedSha;
       readHashes.set(filePath, publishedSha);
@@ -581,13 +809,13 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
             }
           : {}),
       });
-    let didReturnHashes: Dynamic =
+    let didReturnHashes: boolean =
       publishResult.shas !== undefined &&
       publishResult.shas !== null &&
       typeof publishResult.shas == "object" &&
       !Array.isArray(publishResult.shas);
     didReturnHashes && (closed = true);
-    let changedFiles: Dynamic = parsePublishedFileHashes(publishResult.changed);
+    let changedFiles: PublishedFileHash[] | undefined = parsePublishedFileHashes(publishResult.changed);
     !(changedFiles !== undefined
       ? changedFiles.length > 0
       : didReturnHashes && items.length === 0) &&
@@ -600,8 +828,8 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
       publishResult.version !== previousVersion &&
       (readCache.set(publishResult.version, listenerSequence),
       readCache.size > maxReadCacheEntries &&
-        readCache.delete(readCache.keys().next().value));
-    for (let filePath of Object.keys(state) as Dynamic)
+        readCache.delete(readCache.keys().next().value as /* 运行时保证：size 超过上限说明至少有一个键 */ string));
+    for (let filePath of Object.keys(state))
       pendingReads.set(filePath, listenerSequence);
     return {
       ok: true,
@@ -640,15 +868,15 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
     };
   }
   async function readFileText(
-    filePath?: Dynamic,
-    shouldAllowRedirect?: Dynamic,
-  ): Promise<Dynamic> {
-    let value: Dynamic = await readFileBytes(filePath, shouldAllowRedirect),
-      fileText: Dynamic = filePortTextDecoder.decode(value.bytes);
+    filePath: string,
+    shouldAllowRedirect?: boolean,
+  ): Promise<PortReadText> {
+    let value: PortReadFile = await readFileBytes(filePath, shouldAllowRedirect),
+      fileText: string = filePortTextDecoder.decode(value.bytes);
     value.raw &&
       isHtmlPath(filePath) &&
       (fileText = stripFrameRuntime(fileText));
-    let fileSha: Dynamic =
+    let fileSha: string =
       value.sha256 !== "" ? value.sha256 : await sha256(fileText);
     readHashes.set(filePath, fileSha);
     return {
@@ -656,14 +884,14 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
       sha256: fileSha,
     };
   }
-  let callback: Dynamic = (listingEntries?: Dynamic): Dynamic => {
-    let value: Dynamic = [...listingEntries]
+  let callback: (listingEntries: PortListingMap) => DesignFilesListing = (listingEntries: PortListingMap): DesignFilesListing => {
+    let value: PortListedFile[] = [...listingEntries]
       .sort(
-        ([earlierPath]: Dynamic, [laterPath]: Dynamic): Dynamic =>
+        ([earlierPath]: [string, PortFileMetadata], [laterPath]: [string, PortFileMetadata]): number =>
           earlierPath < laterPath ? -1 : 1,
       )
       .map(
-        ([filePath, metadata]: Dynamic): Dynamic => ({
+        ([filePath, metadata]: [string, PortFileMetadata]): PortListedFile => ({
           path: filePath,
           ...metadata,
           ...(publishingPaths.has(filePath) &&
@@ -679,29 +907,29 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
     });
   };
   return {
-    get canWrite(): Dynamic {
+    get canWrite(): boolean {
       return canWrite && !listingNarrowed;
     },
-    get narrowed(): Dynamic {
+    get narrowed(): boolean {
       return listingNarrowed;
     },
-    get mayWrite(): Dynamic {
+    get mayWrite(): boolean {
       return canWrite;
     },
-    forgetBootListing(): Dynamic {
+    forgetBootListing(): void {
       bootFiles = undefined;
       bootNarrowed = false;
     },
-    async listUnlessNarrowed(): Promise<Dynamic> {
+    async listUnlessNarrowed(): Promise<DesignFilesListing> {
       return callback(await refreshListing(true));
     },
-    version: (): Dynamic => version,
-    async list(): Promise<Dynamic> {
+    version: (): PortVersion => version,
+    async list(): Promise<DesignFilesListing> {
       return callback(await refreshListing());
     },
-    async readBytes(filePath: Dynamic): Promise<Dynamic> {
-      let value: Dynamic = await readFileBytes(filePath),
-        fileSha: Dynamic =
+    async readBytes(filePath: string): Promise<PortBytes> {
+      let value: PortReadFile = await readFileBytes(filePath),
+        fileSha: string =
           value.sha256 !== ""
             ? value.sha256
             : await sha256(value.bytes);
@@ -712,9 +940,9 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
         contentType: value.contentType,
       };
     },
-    async peekBytes(filePath: Dynamic): Promise<Dynamic> {
-      let peekLocalFile: Dynamic = (): Dynamic => {
-          let pendingLocalFile: Dynamic = localFiles.get(filePath);
+    async peekBytes(filePath: string): Promise<PortPeekedBytes | undefined> {
+      let peekLocalFile: () => PortPeekedBytes | undefined = (): PortPeekedBytes | undefined => {
+          let pendingLocalFile: PortLocalFile | null | undefined = localFiles.get(filePath);
           if (pendingLocalFile === null)
             throw {
               code: "not_found",
@@ -733,9 +961,9 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
                 contentType: pendingLocalFile.contentType,
               };
         },
-        value: Dynamic = peekLocalFile();
+        value: PortPeekedBytes | undefined = peekLocalFile();
       if (value !== undefined) return value;
-      let entry: Dynamic = publishedBytes.get(filePath);
+      let entry: PortReadFile | undefined = publishedBytes.get(filePath);
       if (
         entry !== undefined &&
         (listing?.get(filePath)?.sha256 ?? entry.sha256) === entry.sha256
@@ -745,10 +973,10 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
           sha256: entry.sha256,
           contentType: entry.contentType,
         };
-      let peekGeneration: Dynamic = listingGeneration,
-        expectedSha: Dynamic = listing?.get(filePath)?.sha256,
-        expectedVersion: Dynamic = addressedVersion(),
-        response: Dynamic = await readResponse(
+      let peekGeneration: number = listingGeneration,
+        expectedSha: string | undefined = listing?.get(filePath)?.sha256,
+        expectedVersion: string | undefined = addressedVersion(),
+        response: Response = await readResponse(
           encodePathSegments(filePath),
         );
       rejectWrongVersionRedirect(response, filePath, expectedVersion);
@@ -758,11 +986,11 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
           status: response.status,
           message: filePath + ": HTTP " + String(response.status),
         };
-      let fileBytes: Dynamic = new Uint8Array(await response.arrayBuffer()),
-        localFile: Dynamic = peekLocalFile();
+      let fileBytes: Uint8Array<ArrayBuffer> = new Uint8Array(await response.arrayBuffer()),
+        localFile: PortPeekedBytes | undefined = peekLocalFile();
       if (localFile !== undefined) return localFile;
-      let metadata: Dynamic = listing?.get(filePath),
-        fileSha: Dynamic =
+      let metadata: PortFileMetadata | undefined = listing?.get(filePath),
+        fileSha: string | undefined =
           peekGeneration === listingGeneration &&
           cachedListingGeneration === listingGeneration &&
           metadata?.sha256 === expectedSha &&
@@ -783,40 +1011,40 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
           "application/octet-stream",
       };
     },
-    peekRows: (): Dynamic =>
+    peekRows: (): DesignFilesListing | undefined =>
       listing === undefined ? undefined : callback(listing),
-    readText: (filePath?: Dynamic): Dynamic => readFileText(filePath, false),
-    readTextUnchecked: (filePath?: Dynamic): Dynamic =>
+    readText: (filePath: string): Promise<PortReadText> => readFileText(filePath, false),
+    readTextUnchecked: (filePath: string): Promise<PortReadText> =>
       readFileText(filePath, true),
     publish: enqueuePublish,
-    onRemoteChange(listener: Dynamic): Dynamic {
+    onRemoteChange(listener: RemoteChangeListener): () => void {
       dirtyPaths.add(listener);
-      return (): Dynamic => {
+      return (): void => {
         dirtyPaths.delete(listener);
       };
     },
-    liveSha: (filePath?: Dynamic): Dynamic => {
+    liveSha: (filePath: string): string | null | undefined => {
       if (listing === undefined) return localFiles.get(filePath)?.sha256;
-      let value: Dynamic = listing.get(filePath)?.sha256;
+      let value: string | undefined = listing.get(filePath)?.sha256;
       return value === ""
         ? undefined
         : (value ?? (listingNarrowed ? undefined : null));
     },
-    heldSha: (filePath?: Dynamic): Dynamic => readHashes.get(filePath),
-    olderThanMyWrite: (versionId?: Dynamic, filePath?: Dynamic): Dynamic => {
-      let entry: Dynamic = readCache.get(versionId),
-        writeSequence: Dynamic = pendingReads.get(filePath);
+    heldSha: (filePath: string): string | null | undefined => readHashes.get(filePath),
+    olderThanMyWrite: (versionId: string, filePath: string): boolean => {
+      let entry: number | undefined = readCache.get(versionId),
+        writeSequence: number | undefined = pendingReads.get(filePath);
       return entry !== undefined && writeSequence !== undefined && writeSequence > entry;
     },
-    wroteSinceAdopt: (filePath?: Dynamic): Dynamic =>
+    wroteSinceAdopt: (filePath: string): boolean =>
       localFiles.get(filePath) !== undefined && localFiles.get(filePath) !== null,
-    knownListing: (): Dynamic =>
+    knownListing: (): Map<string, string | undefined> =>
       new Map(
         [...(listing ?? [])].map(
-          ([filePath, metadata]: Dynamic): Dynamic => [filePath, metadata.sha256],
+          ([filePath, metadata]: [string, PortFileMetadata]): [string, string] => [filePath, metadata.sha256],
         ),
       ),
-    primeRead(filePath: Dynamic, cachedFile: Dynamic): Dynamic {
+    primeRead(filePath: string, cachedFile: PortReadFile): void {
       localFiles.has(filePath) ||
         (publishedBytes.set(filePath, cachedFile),
         listing !== undefined &&
@@ -827,8 +1055,8 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
             contentType: cachedFile.contentType,
           }));
     },
-    noteIncoming(changes: Dynamic): Dynamic {
-      for (let value of changes as Dynamic)
+    noteIncoming(changes: RemoteFileChange[]): void {
+      for (let value of changes)
         if (!isChangedLocalFile(value)) {
           if (value.sha256 === null) {
             readHashes.delete(value.path);
@@ -837,7 +1065,7 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
             continue;
           }
           if (listing !== undefined) {
-            let entry: Dynamic = listing.get(value.path);
+            let entry: PortFileMetadata | undefined = listing.get(value.path);
             entry?.sha256 !== value.sha256 &&
               listing.set(value.path, {
                 sha256: value.sha256,
@@ -851,7 +1079,7 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
         }
       cachedListingGeneration = listingGeneration;
     },
-    noteAdopted(adoptedVersion: Dynamic): Dynamic {
+    noteAdopted(adoptedVersion: PortVersion): void {
       useFreshReads = true;
       listingGeneration += 1;
       changeListeners.has(adoptedVersion.version) &&
@@ -860,8 +1088,8 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
       publishedBytes.clear();
       bootFiles = undefined;
       if (!changeListeners.has(adoptedVersion.version)) {
-        let entry: Dynamic = readCache.get(adoptedVersion.version);
-        for (let [value, localFile] of [...localFiles] as Dynamic)
+        let entry: number | undefined = readCache.get(adoptedVersion.version);
+        for (let [value, localFile] of [...localFiles])
           (entry !== undefined && (pendingReads.get(value) ?? 0) > entry) ||
             (listing !== undefined &&
               localFile !== null &&
@@ -876,7 +1104,7 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
             localFiles.delete(value),
             publishingPaths.delete(value));
         if (entry !== undefined && listing !== undefined)
-          for (let [value, writeSequence] of pendingReads as Dynamic)
+          for (let [value, writeSequence] of pendingReads)
             writeSequence >= entry &&
               !localFiles.has(value) &&
               listing.has(value) &&
@@ -888,7 +1116,7 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
                   getMimeTypeForPath(value) ??
                   "application/octet-stream",
               });
-        for (let value of [...changeListeners] as Dynamic)
+        for (let value of [...changeListeners])
           (entry === undefined || (readCache.get(value) ?? 0) <= entry) &&
             changeListeners.delete(value);
         publishGeneration += 1;
@@ -896,15 +1124,15 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
       }
       version = adoptedVersion;
     },
-    noteRemote(remoteChange: Dynamic): Dynamic {
-      let value: Dynamic = remoteChange.changed.filter(
-        (fileChange?: Dynamic): Dynamic => isChangedLocalFile(fileChange) === false,
+    noteRemote(remoteChange: RemoteChangeSet): void {
+      let value: RemoteFileChange[] = remoteChange.changed.filter(
+        (fileChange: RemoteFileChange): boolean => isChangedLocalFile(fileChange) === false,
       );
-      for (let fileChange of value as Dynamic)
+      for (let fileChange of value)
         if (listing !== undefined)
           if (fileChange.sha256 === null) listing.delete(fileChange.path);
           else {
-            let entry: Dynamic = listing.get(fileChange.path);
+            let entry: PortFileMetadata | undefined = listing.get(fileChange.path);
             listing.set(fileChange.path, {
               sha256: fileChange.sha256,
               size: entry?.sha256 === fileChange.sha256 ? entry.size : 0,
@@ -914,14 +1142,14 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
                 "application/octet-stream",
             });
           }
-      let filteredChange: Dynamic =
+      let filteredChange: RemoteChangeSet =
         value.length === remoteChange.changed.length
           ? remoteChange
           : {
               ...remoteChange,
               changed: value,
             };
-      for (let listener of [...dirtyPaths] as Dynamic)
+      for (let listener of [...dirtyPaths])
         try {
           listener(filteredChange);
         } catch {}
@@ -944,39 +1172,11 @@ export {
   SHA256_PATTERN,
   VERSIONED_ARTIFACT_PATH_PATTERN,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：调用 hasCapabilityMethod；并创建宿主 API TextDecoder）
 export function installPlatformDesignFilesPort(): () => void {
   return () => {
-    ARTIFACT_FILE_LIST_PATH = "_files.json";
     publishCapabilityName = hasCapabilityMethod("publish");
-    PUBLISH_ACCESS_ERROR_CODES = new Set([
-      "not_writer",
-      "not_declared",
-      "capability_disabled",
-    ]);
-    PUBLISH_ERROR_CODE_ALIASES = {
-      conflict: "conflict",
-      rate_limited: "rate_limited",
-      too_large: "too_large",
-      not_writer: "not_writer",
-      not_declared: "not_declared",
-      invalid_content: "invalid_content",
-      read_only_path: "read_only_path",
-      capability_disabled: "capability_disabled",
-      upstream_error: "upstream_error",
-      not_granted: "capability_disabled",
-      consent_required: "capability_disabled",
-      capability_removed: "capability_disabled",
-      transform_error: "invalid_content",
-    };
-    SHA256_PATTERN = /^[0-9a-f]{64}$/;
-    normalizeSha256 = (candidate?: Dynamic): Dynamic =>
-      candidate === null
-        ? null
-        : typeof candidate == "string" && SHA256_PATTERN.test(candidate)
-          ? candidate
-          : undefined;
-    VERSIONED_ARTIFACT_PATH_PATTERN = /\/_f\/([^/]+)\//;
-    FILE_PORT_REQUEST_TIMEOUT_MS = 1e4;
+    // TextEncoder/TextDecoder 是宿主 API，保持在启动时创建，不在模块求值时访问
     filePortTextDecoder = new TextDecoder();
   };
 }

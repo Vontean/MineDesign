@@ -9,6 +9,8 @@ export interface ElementSelectionEntry {
   /** 选中元素在画板里的外框（由画板脚本给出）；未知时为 null。 */
   rect: unknown;
   count: number;
+  /** 预览回报的元素位于文字内；未回报时没有该字段。 */
+  part?: string;
 }
 
 /**
