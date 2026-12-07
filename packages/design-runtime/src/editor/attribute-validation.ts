@@ -1,19 +1,31 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { initializeOnce } from "../module-helpers";
 
-var allowedLinkProtocols: Dynamic;
-var mediaSourceTags: Dynamic;
-var initializeEditorAttributeValidation: Dynamic;
-function normalizeExternalUrl(url?: Dynamic, allowedProtocols?: Dynamic): Dynamic {
+/** 受保护属性的种类；null 表示可直接编辑。 */
+export type ProtectedAttributeKind =
+  | "keyframe-track"
+  | "handler"
+  | "srcdoc"
+  | "script-src"
+  | "href"
+  | "action"
+  | "embed-src";
+/** 属性校验结果；失败时带可展示的提示。 */
+export type AttributeEditValidation =
+  | { ok: false; readonly message: string }
+  | { ok: true; value: string };
+type TagNameList = ReadonlyArray<string | null | undefined>;
+
+var allowedLinkProtocols: string[];
+var mediaSourceTags: Set<string>;
+var initializeEditorAttributeValidation: () => void;
+function normalizeExternalUrl(url: string, allowedProtocols: readonly string[]): string | null {
   try {
     if (allowedProtocols.includes(new URL(url).protocol)) return url;
     if (!/^[^:/?#]+:\d+(?:[/?#]|$)/.test(url)) return null;
   } catch {}
-  let httpsUrl: Dynamic = url.startsWith("//")
+  let httpsUrl = url.startsWith("//")
     ? "https:" + url
     : "https://" + url;
   try {
@@ -21,31 +33,31 @@ function normalizeExternalUrl(url?: Dynamic, allowedProtocols?: Dynamic): Dynami
   } catch {}
   return null;
 }
-function normalizeLinkInput(linkText?: Dynamic): Dynamic {
-  let cleanedLink: Dynamic = linkText.replace(/[\t\n\r]/g, "").trim();
+function normalizeLinkInput(linkText: string): string | null {
+  let cleanedLink = linkText.replace(/[\t\n\r]/g, "").trim();
   return cleanedLink
     ? cleanedLink.startsWith("#")
       ? cleanedLink
       : normalizeExternalUrl(cleanedLink, allowedLinkProtocols)
     : null;
 }
-function sanitizeEditableLink(linkText?: Dynamic): Dynamic {
-  let cleanedLink: Dynamic = linkText.replace(/[\t\n\r]/g, "").trim();
+function sanitizeEditableLink(linkText: string): string | null {
+  let cleanedLink = linkText.replace(/[\t\n\r]/g, "").trim();
   if (!cleanedLink) return null;
   if (cleanedLink.startsWith("#")) return cleanedLink;
   try {
-    let protocol: Dynamic = new URL(cleanedLink, "https://dc-editor-base.invalid/")
+    let protocol = new URL(cleanedLink, "https://dc-editor-base.invalid/")
       .protocol;
     return allowedLinkProtocols.includes(protocol) ? cleanedLink : null;
   } catch {
     return null;
   }
 }
-function sanitizeMediaSource(sourceText?: Dynamic): Dynamic {
-  let cleanedSource: Dynamic = sourceText.replace(/[\t\n\r]/g, "").trim();
+function sanitizeMediaSource(sourceText: string): string | null {
+  let cleanedSource = sourceText.replace(/[\t\n\r]/g, "").trim();
   if (!cleanedSource || cleanedSource.startsWith("#")) return null;
   try {
-    let resolvedUrl: Dynamic = new URL(cleanedSource, "https://dc-editor-base.invalid/");
+    let resolvedUrl = new URL(cleanedSource, "https://dc-editor-base.invalid/");
     return resolvedUrl.protocol === "http:" || resolvedUrl.protocol === "https:"
       ? cleanedSource
       : null;
@@ -54,14 +66,14 @@ function sanitizeMediaSource(sourceText?: Dynamic): Dynamic {
   }
 }
 function classifyProtectedAttribute(
-  attributeKey?: Dynamic,
-  tagNames?: Dynamic,
-): Dynamic {
-  let lowerKey: Dynamic = attributeKey.toLowerCase(),
-    lowerTags: Dynamic = tagNames.map(
-      (tagName?: Dynamic): Dynamic => (tagName ?? "").toLowerCase(),
+  attributeKey: string,
+  tagNames: TagNameList,
+): ProtectedAttributeKind | null {
+  let lowerKey = attributeKey.toLowerCase(),
+    lowerTags = tagNames.map(
+      (tagName): string => (tagName ?? "").toLowerCase(),
     ),
-    keyframeMatch: Dynamic = /^@data-keyframes-attr-(.+)$/.exec(lowerKey);
+    keyframeMatch = /^@data-keyframes-attr-(.+)$/.exec(lowerKey);
   return keyframeMatch
     ? classifyProtectedAttribute("@" + keyframeMatch[1], tagNames) == null
       ? null
@@ -80,32 +92,32 @@ function classifyProtectedAttribute(
             : (lowerKey === "@action" && lowerTags.includes("form")) ||
                 (lowerKey === "@formaction" &&
                   lowerTags.some(
-                    (tagName?: Dynamic): Dynamic =>
+                    (tagName): boolean =>
                       tagName === "button" || tagName === "input",
                   ))
               ? "action"
               : (lowerKey === "@src" &&
                     lowerTags.some(
-                      (tagName?: Dynamic): Dynamic =>
+                      (tagName): boolean =>
                         mediaSourceTags.has(tagName),
                     )) ||
                   (lowerKey === "@data" &&
                     lowerTags.some(
-                      (tagName?: Dynamic): Dynamic =>
+                      (tagName): boolean =>
                         tagName === "object" || tagName === "embed",
                     ))
                 ? "embed-src"
                 : null;
 }
-function isProtectedAttribute(attributeKey?: Dynamic, tagNames?: Dynamic): Dynamic {
+function isProtectedAttribute(attributeKey: string, tagNames: TagNameList): boolean {
   return classifyProtectedAttribute(attributeKey, tagNames) != null;
 }
 function validateAttributeEdit(
-  attributeKey?: Dynamic,
-  newValue?: Dynamic,
-  tagNames?: Dynamic,
-): Dynamic {
-  let protectionKind: Dynamic = classifyProtectedAttribute(attributeKey, tagNames);
+  attributeKey: string,
+  newValue: string,
+  tagNames: TagNameList,
+): AttributeEditValidation {
+  let protectionKind = classifyProtectedAttribute(attributeKey, tagNames);
   if (protectionKind === "handler")
     return {
       ok: false,
@@ -122,7 +134,7 @@ function validateAttributeEdit(
       get message() { return uiMessage("inspector.attributeValidation.aScriptSSourceIsCodeAndCanTBeEditedHereAskInChatToChangeTheScriptInstead"); },
     };
   if (protectionKind === "keyframe-track") {
-    let keyframeMatch: Dynamic = /^@data-keyframes-attr-(.+)$/.exec(
+    let keyframeMatch = /^@data-keyframes-attr-(.+)$/.exec(
       attributeKey.toLowerCase(),
     );
     return validateKeyframeAttributeEdit(
@@ -131,7 +143,7 @@ function validateAttributeEdit(
     );
   }
   if (protectionKind === "href") {
-    let sanitizedLink: Dynamic = sanitizeEditableLink(newValue);
+    let sanitizedLink = sanitizeEditableLink(newValue);
     return sanitizedLink == null
       ? {
           ok: false,
@@ -143,7 +155,7 @@ function validateAttributeEdit(
         };
   }
   if (protectionKind === "action") {
-    let sanitizedAction: Dynamic = sanitizeEditableLink(newValue);
+    let sanitizedAction = sanitizeEditableLink(newValue);
     return sanitizedAction == null
       ? {
           ok: false,
@@ -155,7 +167,7 @@ function validateAttributeEdit(
         };
   }
   if (protectionKind === "embed-src") {
-    let sanitizedSource: Dynamic = sanitizeMediaSource(newValue);
+    let sanitizedSource = sanitizeMediaSource(newValue);
     return sanitizedSource == null
       ? {
           ok: false,
@@ -172,9 +184,9 @@ function validateAttributeEdit(
   };
 }
 function validateKeyframeAttributeEdit(
-  protectionKind?: Dynamic,
-  keyframesJson?: Dynamic,
-): Dynamic {
+  protectionKind: ProtectedAttributeKind | null,
+  keyframesJson: string,
+): AttributeEditValidation {
   if (
     protectionKind === "handler" ||
     protectionKind === "srcdoc" ||
@@ -185,7 +197,7 @@ function validateKeyframeAttributeEdit(
       ok: false,
       get message() { return uiMessage("inspector.attributeValidation.thisKeyframeTrackTargetsAnAttributeThatCanTBeEditedHereAskInChatInstead"); },
     };
-  let keyframes: Dynamic;
+  let keyframes: unknown;
   try {
     keyframes = JSON.parse(keyframesJson);
   } catch {
@@ -194,8 +206,9 @@ function validateKeyframeAttributeEdit(
       get message() { return uiMessage("inspector.attributeValidation.keyframesMustBeAJSONArrayOfObjects"); },
     };
   }
-  for (let keyframe of (Array.isArray(keyframes) ? keyframes : []) as Dynamic) {
-    let keyframeValue: Dynamic = keyframe?.v;
+  // JSON.parse 的数组元素只经 ?.v 读取，并在下一行做 typeof 判断
+  for (let keyframe of (Array.isArray(keyframes) ? keyframes : []) as ReadonlyArray<{ v?: unknown } | null | undefined>) {
+    let keyframeValue = keyframe?.v;
     if (typeof keyframeValue != "string" || keyframeValue.includes("{{")) continue;
     if (
       (protectionKind === "embed-src"
@@ -228,7 +241,7 @@ export {
 export function installEditorAttributeValidation(): () => void {
   return () => {
     initializeEditorAttributeValidation = initializeOnce(
-      (): Dynamic => {
+      (): void => {
         "use strict";
 
         allowedLinkProtocols = ["http:", "https:", "mailto:", "tel:"];

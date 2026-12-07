@@ -1,25 +1,22 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { isDesktopMac as InspectorColorPickIsMac } from "./inspector/color-pick";
 
 var primaryModifierKey: string;
 let primaryModifierHeld = false;
-const primaryModifierSubscribers = new Set();
+const primaryModifierSubscribers = new Set<(held: boolean) => void>();
 let primaryModifierListenersInstalled = false;
 var pendingPrimaryModifierState: boolean | null | undefined;
 let primaryModifierAnimationFrame = 0;
-function publishPrimaryModifierState(held?: Dynamic): Dynamic {
+function publishPrimaryModifierState(held: boolean): void {
   primaryModifierHeld = held;
   pendingPrimaryModifierState = null;
-  for (let value of primaryModifierSubscribers as Dynamic) value(held);
+  for (let value of primaryModifierSubscribers) value(held);
 }
 function installPrimaryModifierListeners() {
   if (primaryModifierListenersInstalled || typeof window === "undefined")
     return;
   primaryModifierListenersInstalled = true;
-  let callback: Dynamic = (event?: Dynamic) => {
+  let callback = (event: KeyboardEvent) => {
     event.key === primaryModifierKey &&
       !event.repeat &&
       publishPrimaryModifierState(event.type === "keydown");
@@ -36,7 +33,7 @@ function getPrimaryModifierHeld() {
   installPrimaryModifierListeners();
   return primaryModifierHeld;
 }
-function setPrimaryModifierHeld(held?: Dynamic) {
+function setPrimaryModifierHeld(held: boolean) {
   installPrimaryModifierListeners();
   pendingPrimaryModifierState = null;
   primaryModifierHeld !== held && publishPrimaryModifierState(held);
@@ -53,7 +50,7 @@ function schedulePrimaryModifierHeld(held?: boolean) {
       primaryModifierHeld !== value && publishPrimaryModifierState(value);
     }));
 }
-function subscribePrimaryModifierHeld(listener?: Dynamic) {
+function subscribePrimaryModifierHeld(listener: (held: boolean) => void) {
   installPrimaryModifierListeners();
   primaryModifierSubscribers.add(listener);
   return () => {
