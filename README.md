@@ -1,6 +1,6 @@
 # MineDesign
 
-面向 Codex 的设计插件：在聊天中生成设计稿，在侧栏查看、编辑和批注，并复用已有设计系统。当前生产版是 **0.1.2**，通过 [npm](https://www.npmjs.com/package/@vontean/minedesign) 分发。
+面向 Codex 的设计插件：在聊天中生成设计稿，在侧栏查看、编辑和批注，并复用已有设计系统。生产版通过 [npm](https://www.npmjs.com/package/@vontean/minedesign) 的 `latest` 标签分发。
 
 ## 可以做什么
 
