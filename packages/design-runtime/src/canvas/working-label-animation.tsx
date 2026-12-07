@@ -32,19 +32,36 @@ interface WorkingLabelWander {
 }
 var reactCanvasWorkingLabelAnimation: ModuleNamespace<typeof import("react")>;
 var reactForClaudeWorkingLabel: ModuleNamespace<typeof import("react")>;
-var CanvasWorkingLabelAnimationHandler: (t: number) => number;
-var CanvasWorkingLabelAnimationPow: (t: number) => number;
-var pulseEnvelope: (t: number) => number;
-var CanvasWorkingLabelAnimationReduce: (strokeList: WorkingLabelStroke[]) => number;
+const CanvasWorkingLabelAnimationHandler: (t: number) => number = (t: number): number =>
+  t < 0 ? 0 : t > 1 ? 1 : t;
+const CanvasWorkingLabelAnimationPow: (t: number) => number = (t: number): number => {
+  let smoothed: number = Math.pow(
+    CanvasWorkingLabelAnimationHandler(t),
+    0.86,
+  );
+  return smoothed * smoothed * smoothed * (10 + smoothed * (6 * smoothed - 15));
+};
+const pulseEnvelope: (t: number) => number = (t: number): number => {
+  let parabola: number =
+    CanvasWorkingLabelAnimationHandler(t) *
+    (1 - CanvasWorkingLabelAnimationHandler(t));
+  return 16 * parabola * parabola;
+};
+const CanvasWorkingLabelAnimationReduce: (strokeList: WorkingLabelStroke[]) => number = (strokeList: WorkingLabelStroke[]): number =>
+  strokeList.reduce(
+    (latestEnd: number, stroke: WorkingLabelStroke): number =>
+      Math.max(latestEnd, stroke.t0 + stroke.T),
+    0,
+  );
 var jsxCanvasWorkingLabelAnimation: ModuleNamespace<typeof import("react/jsx-runtime")>;
 const CanvasWorkingLabelAnimationLabel = (): string => uiMessage("canvas.workingLabelAnimation.theAgentIsWorking");
-var labelBoxWidth: number;
-var labelBoxHeight: number;
-var edgePadding: number;
-var springStiffness: number;
-var springDamping: number;
-var wanderDelayMin: number;
-var wanderDelayJitter: number;
+const labelBoxWidth: number = 176;
+const labelBoxHeight: number = 56;
+const edgePadding: number = 8;
+const springStiffness: number = 1600;
+const springDamping: number = 76;
+const wanderDelayMin: number = 12;
+const wanderDelayJitter: number = 14;
 function createSeededRandom(seed: number): () => number {
   let state: number = seed >>> 0;
   return (): number => {
@@ -431,38 +448,9 @@ export function installCanvasWorkingLabelAnimation(): () => void {
       load_react(),
       1,
     );
-    CanvasWorkingLabelAnimationHandler = (t: number): number =>
-      t < 0 ? 0 : t > 1 ? 1 : t;
-    CanvasWorkingLabelAnimationPow = (t: number): number => {
-      let smoothed: number = Math.pow(
-        CanvasWorkingLabelAnimationHandler(t),
-        0.86,
-      );
-      return smoothed * smoothed * smoothed * (10 + smoothed * (6 * smoothed - 15));
-    };
-    pulseEnvelope = (t: number): number => {
-      let parabola: number =
-        CanvasWorkingLabelAnimationHandler(t) *
-        (1 - CanvasWorkingLabelAnimationHandler(t));
-      return 16 * parabola * parabola;
-    };
-    CanvasWorkingLabelAnimationReduce = (strokeList: WorkingLabelStroke[]): number =>
-      strokeList.reduce(
-        (latestEnd: number, stroke: WorkingLabelStroke): number =>
-          Math.max(latestEnd, stroke.t0 + stroke.T),
-        0,
-      );
     jsxCanvasWorkingLabelAnimation = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
-    // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-    labelBoxWidth = 176;
-    labelBoxHeight = 56;
-    edgePadding = 8;
-    springStiffness = 1600;
-    springDamping = 76;
-    wanderDelayMin = 12;
-    wanderDelayJitter = 14;
   };
 }

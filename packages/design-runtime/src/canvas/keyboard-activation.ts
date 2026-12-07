@@ -1,7 +1,7 @@
 /** Restored application module; prepare first, initialize in original order. */
 import type { FocusEvent, KeyboardEvent } from "react";
 
-var spaceActivatedElements: WeakSet<EventTarget>;
+const spaceActivatedElements: WeakSet<EventTarget> = new WeakSet();
 function buttonKeyboardActivation<Target extends Element>(onActivate: (event: KeyboardEvent<Target>) => void): {
   onKeyDown(event: KeyboardEvent<Target>): void;
   onKeyUp(event: KeyboardEvent<Target>): void;
@@ -36,8 +36,3 @@ export {
   buttonKeyboardActivation,
   spaceActivatedElements,
 };
-export function installCanvasKeyboardActivation(): () => void {
-  return () => {
-    spaceActivatedElements = new WeakSet();
-  };
-}

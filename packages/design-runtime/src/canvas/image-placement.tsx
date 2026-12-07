@@ -9,9 +9,9 @@ interface CanvasImagePlacementErrorConstructor {
   new (message?: string): Error;
 }
 var jsx_Gn: typeof import("react/jsx-runtime");
-var maxAnimatedGifPlacementBytes: number;
+const maxAnimatedGifPlacementBytes: number = 2 * 1024 * 1024;
 var maxCanvasImagePlacementBytes: number;
-var CanvasImagePlacementError: CanvasImagePlacementErrorConstructor;
+const CanvasImagePlacementError: CanvasImagePlacementErrorConstructor = class extends Error {};
 function imagePlacementRejectionReason(file: File): string | null {
   return file.type === "image/gif" && file.size > maxAnimatedGifPlacementBytes
     ? `animated GIFs over ${maxAnimatedGifPlacementBytes >> 20} MB can't be placed`
@@ -48,9 +48,7 @@ export function installAssetsImagePlacement(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    maxAnimatedGifPlacementBytes = 2 * 1024 * 1024;
     maxCanvasImagePlacementBytes =
       maxClipboardImageBytes;
-    CanvasImagePlacementError = class extends Error {};
   };
 }

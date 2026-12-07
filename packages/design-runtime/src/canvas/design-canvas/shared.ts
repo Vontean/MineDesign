@@ -7,26 +7,21 @@ import { TokenBucket } from "../../platform/rate-limiter";
  * 这些是 `export let`：由入口的 installCanvasDesignCanvas 在启动时调用 installCanvasShared() 赋值
  * （赋值依赖其他安装步骤先就绪，所以不在导入时求值），使用方在调用时读取（ESM live binding）。
  */
-export let noopCanvasSubscription: () => () => void;
-export let zeroCanvasRevision: () => number;
+export const noopCanvasSubscription: () => () => void = (): (() => void) => () => {};
+export const zeroCanvasRevision: () => number = (): number => 0;
 export let artboardRevealSettleTimeoutMs: number;
 /** emptyCanvasSelectionFiles 与 emptyCanvasFileSet 是同一个共享的空集合实例。 */
-export let emptyCanvasFileSet: Set<string>;
-export let emptyCanvasSelectionFiles: Set<string>;
+export const emptyCanvasFileSet: Set<string> = new Set();
+export const emptyCanvasSelectionFiles: Set<string> = emptyCanvasFileSet;
 export let singleCanvasCaptureSemaphore: InstanceType<typeof TokenBucket>;
 export let parallelCanvasCaptureSemaphore: InstanceType<typeof TokenBucket>;
-export let hasActiveUserGesture: () => boolean;
+export const hasActiveUserGesture: () => boolean = (): boolean =>
+  navigator.userActivation?.isActive === true;
 
 export function installCanvasShared(): void {
-  noopCanvasSubscription = (): (() => void) => () => {};
-  zeroCanvasRevision = (): number => 0;
   artboardRevealSettleTimeoutMs = 2 * pickerInspectTimeoutMs + 2e3;
-  emptyCanvasFileSet = new Set();
-  emptyCanvasSelectionFiles = emptyCanvasFileSet;
   singleCanvasCaptureSemaphore = new TokenBucket(1, 1);
   parallelCanvasCaptureSemaphore = new TokenBucket(6, 6);
-  hasActiveUserGesture = (): boolean =>
-    navigator.userActivation?.isActive === true;
 }
 
 export async function readCanvasClipboardText(): Promise<string> {

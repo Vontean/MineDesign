@@ -54,21 +54,127 @@ interface SelectionStyle {
   webkitUserSelect?: string;
 }
 
-var CanvasPanZoomLimit: number;
-var wheelAfterGestureMs: number;
-var CanvasPanZoomGesturestartGesturechangeGestureendValues: string[];
-var CanvasPanZoomTouchstartTouchendTouchcancelValues: string[];
-var CanvasPanZoomCache: Map<Element, GestureHandlers>;
-var CanvasPanZoomResolvedValue: number;
-var canvasGestureActive: boolean;
-var CanvasPanZoomTouches: (touchEvent: Event) => void;
-var CanvasPanZoomKeys: (clientX?: number, clientY?: number) => Element | undefined;
-var CanvasPanZoomCtrlKey: (event: WheelEvent) => void;
-var CanvasPanZoomDefaultPrevented: (event: Event) => void;
-var CanvasPanZoomSet: (element: Element, handlers: GestureHandlers) => () => void;
+const CanvasPanZoomLimit: number = 1e4;
+const wheelAfterGestureMs: number = 1e3;
+const CanvasPanZoomGesturestartGesturechangeGestureendValues: string[] = [
+  "gesturestart",
+  "gesturechange",
+  "gestureend",
+];
+const CanvasPanZoomTouchstartTouchendTouchcancelValues: string[] = [
+  "touchstart",
+  "touchend",
+  "touchcancel",
+];
+const CanvasPanZoomCache: Map<Element, GestureHandlers> = new Map();
+let CanvasPanZoomResolvedValue: number = 0;
+let canvasGestureActive: boolean = false;
+const CanvasPanZoomTouches: (touchEvent: Event) => void = (touchEvent: Event): void => {
+  // touchstart/touchend/touchcancel 的事件是 TouchEvent。
+  CanvasPanZoomResolvedValue = (touchEvent as TouchEvent).touches?.length ?? 0;
+};
+const CanvasPanZoomKeys: (clientX?: number, clientY?: number) => Element | undefined = (clientX?: number, clientY?: number): Element | undefined => {
+  let hitElement: Element | undefined;
+  if (clientX === undefined || clientY === undefined) return hitElement;
+  for (let candidate of CanvasPanZoomCache.keys()) {
+    if (candidate.closest("[inert]") || candidate.checkVisibility?.() === false)
+      continue;
+    let bounds: DOMRect = candidate.getBoundingClientRect();
+    clientX >= bounds.left &&
+      clientX < bounds.right &&
+      clientY >= bounds.top &&
+      clientY < bounds.bottom &&
+      (hitElement = candidate);
+  }
+  return hitElement;
+};
+const CanvasPanZoomCtrlKey: (event: WheelEvent) => void = (event: WheelEvent): void => {
+  if (
+    !event.ctrlKey ||
+    !event.cancelable ||
+    event.defaultPrevented ||
+    canvasGestureActive
+  )
+    return;
+  let hitElement: Element | undefined = CanvasPanZoomKeys(event.clientX, event.clientY);
+  if (!hitElement) return;
+  event.preventDefault();
+  let forwardedWheelEvent: WheelEvent = new WheelEvent("wheel", {
+    bubbles: true,
+    cancelable: true,
+    clientX: event.clientX,
+    clientY: event.clientY,
+    deltaX: event.deltaX,
+    deltaY: event.deltaY,
+    deltaMode: event.deltaMode,
+    ctrlKey: event.ctrlKey,
+    metaKey: event.metaKey,
+    shiftKey: event.shiftKey,
+    altKey: event.altKey,
+  });
+  canvasGestureActive = true;
+  try {
+    hitElement.dispatchEvent(forwardedWheelEvent);
+  } finally {
+    canvasGestureActive = false;
+  }
+};
+const CanvasPanZoomDefaultPrevented: (event: Event) => void = (event: Event): void => {
+  if (event.defaultPrevented || CanvasPanZoomResolvedValue > 0) return;
+  // 这条路径只由 wheel 与手势事件触发，坐标从事件上读取。
+  let gestureEvent = event as WheelEvent,
+    hitElement: Element | undefined = CanvasPanZoomKeys(gestureEvent.clientX, gestureEvent.clientY);
+  hitElement &&
+    (event.preventDefault(),
+    CanvasPanZoomCache.get(hitElement)?.[event.type](gestureEvent));
+};
+const CanvasPanZoomSet: (element: Element, handlers: GestureHandlers) => () => void = (element: Element, handlers: GestureHandlers): () => void => {
+  CanvasPanZoomCache.set(element, handlers);
+  window.addEventListener("wheel", CanvasPanZoomCtrlKey, {
+    passive: false,
+  });
+  for (let eventName of CanvasPanZoomGesturestartGesturechangeGestureendValues)
+    window.addEventListener(
+      eventName,
+      CanvasPanZoomDefaultPrevented,
+      {
+        passive: false,
+      },
+    );
+  for (let eventName of CanvasPanZoomTouchstartTouchendTouchcancelValues)
+    window.addEventListener(eventName, CanvasPanZoomTouches, {
+      capture: true,
+      passive: true,
+    });
+  return (): void => {
+    CanvasPanZoomCache.get(element) === handlers &&
+      CanvasPanZoomCache.delete(element);
+    if (!(CanvasPanZoomCache.size > 0)) {
+      window.removeEventListener(
+        "wheel",
+        CanvasPanZoomCtrlKey,
+      );
+      for (let eventName of CanvasPanZoomGesturestartGesturechangeGestureendValues)
+        window.removeEventListener(
+          eventName,
+          CanvasPanZoomDefaultPrevented,
+        );
+      for (let eventName of CanvasPanZoomTouchstartTouchendTouchcancelValues)
+        window.removeEventListener(
+          eventName,
+          CanvasPanZoomTouches,
+          true,
+        );
+    }
+  };
+};
 var reactCanvasPanZoom: typeof import("react") & { default: typeof import("react") };
-var CanvasPanZoomRound: (fontSize: number) => number;
-var CanvasPanZoomScrollTop: (scroller: HTMLElement) => { above: boolean; below: boolean };
+const CanvasPanZoomRound: (fontSize: number) => number = (fontSize: number): number =>
+  Math.round(fontSize * PlatformFileContentMin(fontSize).lh * 1.25);
+const CanvasPanZoomScrollTop: (scroller: HTMLElement) => { above: boolean; below: boolean } = (scroller: HTMLElement): { above: boolean; below: boolean } => ({
+  above: scroller.scrollTop > 1,
+  below: scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1,
+});
 function zoomViewportAtPoint(
   viewport: Viewport,
   anchorX: number,
@@ -739,130 +845,10 @@ export {
 };
 export function installCanvasPanZoom(): () => void {
   return () => {
-    CanvasPanZoomLimit = 1e4;
-    wheelAfterGestureMs = 1e3;
-    CanvasPanZoomGesturestartGesturechangeGestureendValues = [
-      "gesturestart",
-      "gesturechange",
-      "gestureend",
-    ];
-    CanvasPanZoomTouchstartTouchendTouchcancelValues = [
-      "touchstart",
-      "touchend",
-      "touchcancel",
-    ];
-    CanvasPanZoomCache = new Map();
-    CanvasPanZoomResolvedValue = 0;
-    canvasGestureActive = false;
-    CanvasPanZoomTouches = (touchEvent: Event): void => {
-      // touchstart/touchend/touchcancel 的事件是 TouchEvent。
-      CanvasPanZoomResolvedValue = (touchEvent as TouchEvent).touches?.length ?? 0;
-    };
-    CanvasPanZoomKeys = (clientX?: number, clientY?: number): Element | undefined => {
-      let hitElement: Element | undefined;
-      if (clientX === undefined || clientY === undefined) return hitElement;
-      for (let candidate of CanvasPanZoomCache.keys()) {
-        if (candidate.closest("[inert]") || candidate.checkVisibility?.() === false)
-          continue;
-        let bounds: DOMRect = candidate.getBoundingClientRect();
-        clientX >= bounds.left &&
-          clientX < bounds.right &&
-          clientY >= bounds.top &&
-          clientY < bounds.bottom &&
-          (hitElement = candidate);
-      }
-      return hitElement;
-    };
-    CanvasPanZoomCtrlKey = (event: WheelEvent): void => {
-      if (
-        !event.ctrlKey ||
-        !event.cancelable ||
-        event.defaultPrevented ||
-        canvasGestureActive
-      )
-        return;
-      let hitElement: Element | undefined = CanvasPanZoomKeys(event.clientX, event.clientY);
-      if (!hitElement) return;
-      event.preventDefault();
-      let forwardedWheelEvent: WheelEvent = new WheelEvent("wheel", {
-        bubbles: true,
-        cancelable: true,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        deltaX: event.deltaX,
-        deltaY: event.deltaY,
-        deltaMode: event.deltaMode,
-        ctrlKey: event.ctrlKey,
-        metaKey: event.metaKey,
-        shiftKey: event.shiftKey,
-        altKey: event.altKey,
-      });
-      canvasGestureActive = true;
-      try {
-        hitElement.dispatchEvent(forwardedWheelEvent);
-      } finally {
-        canvasGestureActive = false;
-      }
-    };
-    CanvasPanZoomDefaultPrevented = (event: Event): void => {
-      if (event.defaultPrevented || CanvasPanZoomResolvedValue > 0) return;
-      // 这条路径只由 wheel 与手势事件触发，坐标从事件上读取。
-      let gestureEvent = event as WheelEvent,
-        hitElement: Element | undefined = CanvasPanZoomKeys(gestureEvent.clientX, gestureEvent.clientY);
-      hitElement &&
-        (event.preventDefault(),
-        CanvasPanZoomCache.get(hitElement)?.[event.type](gestureEvent));
-    };
-    CanvasPanZoomSet = (element: Element, handlers: GestureHandlers): () => void => {
-      CanvasPanZoomCache.set(element, handlers);
-      window.addEventListener("wheel", CanvasPanZoomCtrlKey, {
-        passive: false,
-      });
-      for (let eventName of CanvasPanZoomGesturestartGesturechangeGestureendValues)
-        window.addEventListener(
-          eventName,
-          CanvasPanZoomDefaultPrevented,
-          {
-            passive: false,
-          },
-        );
-      for (let eventName of CanvasPanZoomTouchstartTouchendTouchcancelValues)
-        window.addEventListener(eventName, CanvasPanZoomTouches, {
-          capture: true,
-          passive: true,
-        });
-      return (): void => {
-        CanvasPanZoomCache.get(element) === handlers &&
-          CanvasPanZoomCache.delete(element);
-        if (!(CanvasPanZoomCache.size > 0)) {
-          window.removeEventListener(
-            "wheel",
-            CanvasPanZoomCtrlKey,
-          );
-          for (let eventName of CanvasPanZoomGesturestartGesturechangeGestureendValues)
-            window.removeEventListener(
-              eventName,
-              CanvasPanZoomDefaultPrevented,
-            );
-          for (let eventName of CanvasPanZoomTouchstartTouchendTouchcancelValues)
-            window.removeEventListener(
-              eventName,
-              CanvasPanZoomTouches,
-              true,
-            );
-        }
-      };
-    };
     reactCanvasPanZoom = toModuleNamespace(
       load_react(),
       1,
     );
-    CanvasPanZoomRound = (fontSize: number): number =>
-      Math.round(fontSize * PlatformFileContentMin(fontSize).lh * 1.25);
-    CanvasPanZoomScrollTop = (scroller: HTMLElement): { above: boolean; below: boolean } => ({
-      above: scroller.scrollTop > 1,
-      below: scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1,
-    });
     initializeCdsIndex();
   };
 }

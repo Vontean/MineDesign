@@ -11,8 +11,12 @@ interface ViewportMemory {
   recall(expectedPage: string | undefined): CanvasView | undefined;
   remember(page: string, view: CanvasView): void;
 }
-var isFiniteNumber: (candidate?: unknown) => boolean;
-var viewportScaleLimits: ViewportScaleLimits;
+const isFiniteNumber: (candidate?: unknown) => boolean = (candidate?: unknown): boolean =>
+  typeof candidate == "number" && Number.isFinite(candidate);
+const viewportScaleLimits: ViewportScaleLimits = {
+  minScale: 0.05,
+  maxScale: 8,
+};
 var createViewportMemoryValue: ViewportMemory;
 var recallCanvasView: (expectedPage: string | undefined) => CanvasView | undefined;
 var rememberCanvasView: (page: string, view: CanvasView) => void;
@@ -97,12 +101,6 @@ export {
 };
 export function installCanvasViewportMemory(): () => void {
   return () => {
-    isFiniteNumber = (candidate?: unknown): boolean =>
-      typeof candidate == "number" && Number.isFinite(candidate);
-    viewportScaleLimits = {
-      minScale: 0.05,
-      maxScale: 8,
-    };
     createViewportMemoryValue = createViewportMemory(
       (): string => "design-view/" + getViewportMemoryScope(),
       viewportScaleLimits,

@@ -30,8 +30,13 @@ interface ArtboardTitleState {
 }
 
 var jsxCanvasPendingArtboards: typeof import("react/jsx-runtime");
-var CanvasPendingArtboardsActiveWaitingArrivedConfig: Record<PendingTitleTone, string>;
-var CanvasPendingArtboardsElementCache: WeakMap<readonly Artboard[], Map<string, number>>;
+const CanvasPendingArtboardsActiveWaitingArrivedConfig: Record<PendingTitleTone, string> = {
+  active: "text-primary",
+  waiting: "text-muted",
+  arrived: "text-secondary",
+  component: "text-pro",
+};
+const CanvasPendingArtboardsElementCache: WeakMap<readonly Artboard[], Map<string, number>> = new WeakMap();
 function PendingArtboardTitle({
   spec: spec,
   tone: tone,
@@ -196,12 +201,5 @@ export function installCanvasPendingArtboards(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    CanvasPendingArtboardsActiveWaitingArrivedConfig = {
-      active: "text-primary",
-      waiting: "text-muted",
-      arrived: "text-secondary",
-      component: "text-pro",
-    };
-    CanvasPendingArtboardsElementCache = new WeakMap();
   };
 }

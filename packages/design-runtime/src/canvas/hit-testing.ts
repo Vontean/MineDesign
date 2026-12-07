@@ -62,11 +62,35 @@ interface MarqueeLine {
   x2: number;
   y2: number;
 }
-var canvasContextMenuTargetFromElement: (element: EventTarget) => CanvasContextMenuTarget;
-var artboardOverlayIdPrefixes: Record<string, string>;
-var inclusiveRectIntersects: (rectA: Rectangle, rectB: Rectangle) => boolean;
-var expandHitTestRect: (rect: Rectangle, margin: number) => Rectangle;
-var penHitTestPointsCache: WeakMap<CanvasAnnotation, PenPoint[]>;
+const canvasContextMenuTargetFromElement: (element: EventTarget) => CanvasContextMenuTarget = (element: EventTarget): CanvasContextMenuTarget => {
+  let readAttribute: (attributeName: string) => string | null | undefined = (attributeName: string): string | null | undefined =>
+    element instanceof Element
+      ? element.closest("[" + attributeName + "]")?.getAttribute(attributeName)
+      : null;
+  return canvasContextMenuTarget({
+    object: readAttribute("data-mega-annotation"),
+    chrome: readAttribute("data-mega-chrome"),
+    file: readAttribute("data-mega-artboard"),
+    blanket: readAttribute("data-mega-pan-blanket") != null,
+  });
+};
+const artboardOverlayIdPrefixes: Record<string, string> = {
+  "face-overlay": "mega-artboard-face-",
+  "set-overlay": "mega-artboard-set-",
+  "focus-overlay": "mega-artboard-overlay-",
+};
+const inclusiveRectIntersects: (rectA: Rectangle, rectB: Rectangle) => boolean = (rectA: Rectangle, rectB: Rectangle): boolean =>
+  rectA.x <= rectB.x + rectB.w &&
+  rectB.x <= rectA.x + rectA.w &&
+  rectA.y <= rectB.y + rectB.h &&
+  rectB.y <= rectA.y + rectA.h;
+const expandHitTestRect: (rect: Rectangle, margin: number) => Rectangle = (rect: Rectangle, margin: number): Rectangle => ({
+  x: rect.x - margin,
+  y: rect.y - margin,
+  w: rect.w + 2 * margin,
+  h: rect.h + 2 * margin,
+});
+const penHitTestPointsCache: WeakMap<CanvasAnnotation, PenPoint[]> = new WeakMap();
 function selectionPointerDownDecision(
   selection: BoardSelection,
   target: BoardItem,
@@ -288,36 +312,3 @@ export {
   shouldBeginCanvasMarquee,
   shouldPassFileDropThroughOverlay,
 };
-export function installCanvasHitTesting(): () => void {
-  return () => {
-    canvasContextMenuTargetFromElement = (element: EventTarget): CanvasContextMenuTarget => {
-      let readAttribute: (attributeName: string) => string | null | undefined = (attributeName: string): string | null | undefined =>
-        element instanceof Element
-          ? element.closest("[" + attributeName + "]")?.getAttribute(attributeName)
-          : null;
-      return canvasContextMenuTarget({
-        object: readAttribute("data-mega-annotation"),
-        chrome: readAttribute("data-mega-chrome"),
-        file: readAttribute("data-mega-artboard"),
-        blanket: readAttribute("data-mega-pan-blanket") != null,
-      });
-    };
-    artboardOverlayIdPrefixes = {
-      "face-overlay": "mega-artboard-face-",
-      "set-overlay": "mega-artboard-set-",
-      "focus-overlay": "mega-artboard-overlay-",
-    };
-    inclusiveRectIntersects = (rectA: Rectangle, rectB: Rectangle): boolean =>
-      rectA.x <= rectB.x + rectB.w &&
-      rectB.x <= rectA.x + rectA.w &&
-      rectA.y <= rectB.y + rectB.h &&
-      rectB.y <= rectA.y + rectA.h;
-    expandHitTestRect = (rect: Rectangle, margin: number): Rectangle => ({
-      x: rect.x - margin,
-      y: rect.y - margin,
-      w: rect.w + 2 * margin,
-      h: rect.h + 2 * margin,
-    });
-    penHitTestPointsCache = new WeakMap();
-  };
-}

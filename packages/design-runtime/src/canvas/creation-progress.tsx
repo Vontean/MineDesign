@@ -150,27 +150,84 @@ interface CreationCamera {
 type StateSetter<Value> = (next: Value | ((previous: Value) => Value)) => void;
 
 var jsx_U1e: typeof import("react/jsx-runtime");
-var creationCursorContentInset: number;
-var creationCursorHeaderOffset: number;
+const creationCursorContentInset: number = 18;
+const creationCursorHeaderOffset: number = 72;
 var react_Gu: typeof import("react") & { default: typeof import("react") };
 var emptyCreationProgress: CreationProgress;
-var supportsListedArtboards: (doc: CreationDocument) => boolean;
-var getListedArtboards: (doc: CreationDocument) => ListedArtboards;
-var emptyListedArtboards: ListedArtboards;
-var creationProgressStateKey: (progressState: CreationProgressState) => string;
-var listedArtboardNames: (doc: CreationDocument) => Set<string>;
-var emptyPendingArtboards: PendingCreationBoard[];
-var emptyCreationBoxes: Artboard[];
-var emptyCreationCoverFiles: Set<string>;
-var emptyCreationProgressUi: CreationProgressUi;
-var creationProgressRetryMs: number;
-var creationProgressOptions: { retryMs?: number };
-var fitArtboardPadding: number;
-var fitArtboardHeaderHeight: number;
-var firstArtboardInReadingOrder: (artboards: readonly CreationBoardShape[]) => CreationBoardShape | undefined;
-var creationSequenceFeatureFlagName: string;
+const supportsListedArtboards: (doc: CreationDocument) => boolean = (doc: CreationDocument): boolean =>
+  typeof doc.listedBoards == "function";
+const getListedArtboards: (doc: CreationDocument) => ListedArtboards = (doc: CreationDocument): ListedArtboards =>
+  doc.listedBoards?.() ?? emptyListedArtboards;
+const emptyListedArtboards: ListedArtboards = {
+  listed: new Set(),
+  awaited: [],
+};
+const creationProgressStateKey: (progressState: CreationProgressState) => string = (progressState: CreationProgressState): string =>
+  [
+    [...progressState.boxed.values()]
+      .map(
+        (box: Artboard): string =>
+          [
+            box.file,
+            box.x,
+            box.y,
+            box.w,
+            box.h,
+            box.title,
+            box.page,
+          ].join(),
+      )
+      .join(";"),
+    [...progressState.awaitedNow].join(),
+    [...progressState.cover].join(),
+    String(progressState.lastProgressAt),
+    String(progressState.arrivedThisTurn),
+  ].join("|");
+const listedArtboardNames: (doc: CreationDocument) => Set<string> = (doc: CreationDocument): Set<string> =>
+  new Set(
+    Object.keys(doc.content().files).filter(
+      (file: string): boolean =>
+        isArtboardFile(file) &&
+        !isDesignSystemFile(file),
+    ),
+  );
+const emptyPendingArtboards: PendingCreationBoard[] = [];
+const emptyCreationBoxes: Artboard[] = [];
+const emptyCreationCoverFiles: Set<string> = new Set();
+const emptyCreationProgressUi: CreationProgressUi = {
+  creating: false,
+  pendingBoards: emptyPendingArtboards,
+  boxesHere: emptyCreationBoxes,
+  coverFiles: emptyCreationCoverFiles,
+  cursor: {
+    at: "none",
+  },
+  workingLabel: false,
+  tip: -1,
+  onArtboardReady(): void {},
+};
+const creationProgressRetryMs: number = 1500;
+const creationProgressOptions: { retryMs?: number } = {};
+const fitArtboardPadding: number = 48;
+const fitArtboardHeaderHeight: number = 40;
+const firstArtboardInReadingOrder: (artboards: readonly CreationBoardShape[]) => CreationBoardShape | undefined = (artboards: readonly CreationBoardShape[]): CreationBoardShape | undefined =>
+  artboards.reduce(
+    (best: CreationBoardShape | undefined, candidate: CreationBoardShape): CreationBoardShape =>
+      best === undefined ||
+      candidate.x + candidate.y < best.x + best.y ||
+      (candidate.x + candidate.y === best.x + best.y &&
+        candidate.y < best.y)
+        ? candidate
+        : best,
+    undefined,
+  );
+const creationSequenceFeatureFlagName: string = "appifact_creation_sequence";
 var creationSequenceFeatureFlag: boolean | undefined;
-var creationSequenceEnabled: () => boolean;
+const creationSequenceEnabled: () => boolean = (): boolean =>
+  (creationSequenceFeatureFlag ??= getFeatureFlag(
+    creationSequenceFeatureFlagName,
+    false,
+  ));
 function DesignCreationCursor({
   cursor: cursor,
   boards: boards,
@@ -692,8 +749,6 @@ export function installCanvasCreationProgress(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    creationCursorContentInset = 18;
-    creationCursorHeaderOffset = 72;
     react_Gu = toModuleNamespace(load_react(), 1);
     emptyCreationProgress = Object.freeze({
       boxes: Object.freeze([]),
@@ -703,78 +758,5 @@ export function installCanvasCreationProgress(): () => void {
       toCome: 0,
       wakeAt: undefined,
     });
-    supportsListedArtboards = (doc: CreationDocument): boolean =>
-      typeof doc.listedBoards == "function";
-    getListedArtboards = (doc: CreationDocument): ListedArtboards =>
-      doc.listedBoards?.() ?? emptyListedArtboards;
-    emptyListedArtboards = {
-      listed: new Set(),
-      awaited: [],
-    };
-    creationProgressStateKey = (progressState: CreationProgressState): string =>
-      [
-        [...progressState.boxed.values()]
-          .map(
-            (box: Artboard): string =>
-              [
-                box.file,
-                box.x,
-                box.y,
-                box.w,
-                box.h,
-                box.title,
-                box.page,
-              ].join(),
-          )
-          .join(";"),
-        [...progressState.awaitedNow].join(),
-        [...progressState.cover].join(),
-        String(progressState.lastProgressAt),
-        String(progressState.arrivedThisTurn),
-      ].join("|");
-    listedArtboardNames = (doc: CreationDocument): Set<string> =>
-      new Set(
-        Object.keys(doc.content().files).filter(
-          (file: string): boolean =>
-            isArtboardFile(file) &&
-            !isDesignSystemFile(file),
-        ),
-      );
-    emptyPendingArtboards = [];
-    emptyCreationBoxes = [];
-    emptyCreationCoverFiles = new Set();
-    emptyCreationProgressUi = {
-      creating: false,
-      pendingBoards: emptyPendingArtboards,
-      boxesHere: emptyCreationBoxes,
-      coverFiles: emptyCreationCoverFiles,
-      cursor: {
-        at: "none",
-      },
-      workingLabel: false,
-      tip: -1,
-      onArtboardReady(): void {},
-    };
-    creationProgressRetryMs = 1500;
-    creationProgressOptions = {};
-    fitArtboardPadding = 48;
-    fitArtboardHeaderHeight = 40;
-    firstArtboardInReadingOrder = (artboards: readonly CreationBoardShape[]): CreationBoardShape | undefined =>
-      artboards.reduce(
-        (best: CreationBoardShape | undefined, candidate: CreationBoardShape): CreationBoardShape =>
-          best === undefined ||
-          candidate.x + candidate.y < best.x + best.y ||
-          (candidate.x + candidate.y === best.x + best.y &&
-            candidate.y < best.y)
-            ? candidate
-            : best,
-        undefined,
-      );
-    creationSequenceFeatureFlagName = "appifact_creation_sequence";
-    creationSequenceEnabled = (): boolean =>
-      (creationSequenceFeatureFlag ??= getFeatureFlag(
-        creationSequenceFeatureFlagName,
-        false,
-      ));
   };
 }

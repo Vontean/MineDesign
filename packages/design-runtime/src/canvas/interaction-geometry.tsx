@@ -33,16 +33,20 @@ interface ReservedShortcutEvent {
   altKey: boolean;
 }
 var jsx_Nn: ModuleNamespace<typeof import("react/jsx-runtime")>;
-var freehandSimplifyTolerance: number;
-var bothTransformAxes: { x: boolean; y: boolean };
-var isPrimaryModifierEvent: (event: PrimaryModifierEvent) => boolean;
+const freehandSimplifyTolerance: number = 1.25;
+const bothTransformAxes: { x: boolean; y: boolean } = {
+  x: true,
+  y: true,
+};
+const isPrimaryModifierEvent: (event: PrimaryModifierEvent) => boolean = (event: PrimaryModifierEvent): boolean =>
+  isMetaPrimaryKey ? event.metaKey : event.ctrlKey;
 var minimumArtboardSize: { w: number; h: number };
 var maximumArtboardSize: { w: number; h: number };
-var canvasDragActivationDelayMs: number;
-var canvasTouchDragActivationDelayMs: number;
-var canvasLongPressDelayMs: number;
-var canvasDragThresholdPixels: number;
-var canvasTouchDragThresholdPixels: number;
+const canvasDragActivationDelayMs: number = 200;
+const canvasTouchDragActivationDelayMs: number = 600;
+const canvasLongPressDelayMs: number = 2e3;
+const canvasDragThresholdPixels: number = 4;
+const canvasTouchDragThresholdPixels: number = 8;
 function freehandDrawingAnnotation(
   points: ReadonlyArray<{ x: number; y: number }>,
   initialTolerance: number,
@@ -192,13 +196,6 @@ export function installCanvasInteractionGeometry(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    freehandSimplifyTolerance = 1.25;
-    bothTransformAxes = {
-      x: true,
-      y: true,
-    };
-    isPrimaryModifierEvent = (event: PrimaryModifierEvent): boolean =>
-      isMetaPrimaryKey ? event.metaKey : event.ctrlKey;
     minimumArtboardSize = {
       w: minArtboardEdge,
       h: minArtboardEdge,
@@ -207,10 +204,5 @@ export function installCanvasInteractionGeometry(): () => void {
       w: maxArtboardEdge,
       h: maxArtboardEdge,
     };
-    canvasDragActivationDelayMs = 200;
-    canvasTouchDragActivationDelayMs = 600;
-    canvasLongPressDelayMs = 2e3;
-    canvasDragThresholdPixels = 4;
-    canvasTouchDragThresholdPixels = 8;
   };
 }

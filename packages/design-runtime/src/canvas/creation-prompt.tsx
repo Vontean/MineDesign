@@ -24,8 +24,31 @@ const designCreationTips: Array<() => string> = [
   () => uiMessage("canvas.creationPrompt.selectAnyElementToComment"),
 ];
 var jsx_xu: typeof import("react/jsx-runtime");
-var AddArtboardPromptButton: (onAddClick?: () => void, isTucked?: boolean) => ReactElement;
-var CreationWorkingAnnouncement: () => ReactElement;
+const AddArtboardPromptButton: (onAddClick?: () => void, isTucked?: boolean) => ReactElement = (
+  onAddClick?: () => void,
+  isTucked: boolean = false,
+): ReactElement => (
+  <span
+    data-tucked={isTucked || undefined}
+    className={
+      isTucked ? "sr-only has-[:focus-visible]:not-sr-only" : "contents"
+    }
+  >
+    <Button
+      variant={"secondary"}
+      className={"pointer-events-auto"}
+      data-testid={"dc-empty-page-add"}
+      onClick={onAddClick}
+    >
+      {uiMessage("canvas.creationPrompt.addAnArtboard")}
+    </Button>
+  </span>
+);
+const CreationWorkingAnnouncement: () => ReactElement = (): ReactElement => (
+  <span className={"sr-only"} data-testid={"dc-creation-working"}>
+    {CanvasWorkingLabelAnimationLabel()}
+  </span>
+);
 function designCreationTipIndex(elapsedMs: number): number {
   return elapsedMs < 3e3
     ? -1
@@ -204,31 +227,6 @@ export function installCanvasCreationPrompt(): () => void {
     jsx_xu = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
-    );
-    AddArtboardPromptButton = (
-      onAddClick?: () => void,
-      isTucked: boolean = false,
-    ): ReactElement => (
-      <span
-        data-tucked={isTucked || undefined}
-        className={
-          isTucked ? "sr-only has-[:focus-visible]:not-sr-only" : "contents"
-        }
-      >
-        <Button
-          variant={"secondary"}
-          className={"pointer-events-auto"}
-          data-testid={"dc-empty-page-add"}
-          onClick={onAddClick}
-        >
-          {uiMessage("canvas.creationPrompt.addAnArtboard")}
-        </Button>
-      </span>
-    );
-    CreationWorkingAnnouncement = (): ReactElement => (
-      <span className={"sr-only"} data-testid={"dc-creation-working"}>
-        {CanvasWorkingLabelAnimationLabel()}
-      </span>
     );
   };
 }

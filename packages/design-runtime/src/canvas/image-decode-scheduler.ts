@@ -1,8 +1,9 @@
 /** Restored application module; prepare first, initialize in original order. */
 
-var CanvasImageDecodeSchedulerSubscribers: Set<string>;
-var CanvasImageDecodeSchedulerCache: Map<string, () => void>;
-var isImageDecodeQueued: (requester: string) => boolean;
+const CanvasImageDecodeSchedulerSubscribers: Set<string> = new Set();
+const CanvasImageDecodeSchedulerCache: Map<string, () => void> = new Map();
+const isImageDecodeQueued: (requester: string) => boolean = (requester: string): boolean =>
+  CanvasImageDecodeSchedulerCache.has(requester);
 function scheduleImageDecode(requester: string, startDecode: () => void): () => void {
   CanvasImageDecodeSchedulerSubscribers.has(requester) ||
   CanvasImageDecodeSchedulerSubscribers.size < 4
@@ -90,11 +91,3 @@ export {
   scheduleImageDecode,
   watchPointerRelease,
 };
-export function installCanvasImageDecodeScheduler(): () => void {
-  return () => {
-    CanvasImageDecodeSchedulerSubscribers = new Set();
-    CanvasImageDecodeSchedulerCache = new Map();
-    isImageDecodeQueued = (requester: string): boolean =>
-      CanvasImageDecodeSchedulerCache.has(requester);
-  };
-}

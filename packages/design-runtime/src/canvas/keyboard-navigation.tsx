@@ -25,10 +25,10 @@ interface OutlineCursorPoint {
 }
 
 var react_ta: ModuleNamespace<typeof import("react")>;
-var canvasFocusAnnouncementDelayMs: number;
-var canvasFocusAnnouncementRepeatCount: number;
-var keyboardNavigationMode: string;
-var canvasKeyboardRepeatIntervalMs: number;
+const canvasFocusAnnouncementDelayMs: number = 1500;
+const canvasFocusAnnouncementRepeatCount: number = 3;
+const keyboardNavigationMode: string = "kb";
+const canvasKeyboardRepeatIntervalMs: number = 300;
 function useCanvasKeyboardNavigation(
   host: CanvasKeyboardHost,
   outlineTrees: OutlineTrees,
@@ -768,9 +768,5 @@ export {
 export function installCanvasKeyboardNavigation(): () => void {
   return () => {
     react_ta = toModuleNamespace(load_react(), 1);
-    canvasFocusAnnouncementDelayMs = 1500;
-    canvasFocusAnnouncementRepeatCount = 3;
-    keyboardNavigationMode = "kb";
-    canvasKeyboardRepeatIntervalMs = 300;
   };
 }

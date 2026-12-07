@@ -44,10 +44,16 @@ interface CanvasZoomControlProps {
 }
 var react_F_: ModuleNamespace<typeof import("react")>;
 var jsx_Wl: ModuleNamespace<typeof import("react/jsx-runtime")>;
-var zoomScalePresets: number[];
-var zoomLimitMessages: { below: string; above: string };
+const zoomScalePresets: number[] = [0.25, 0.5, 0.75, 1, 1.5, 2];
+const zoomLimitMessages: { below: string; above: string } = {
+  below: "Below the zoom limit \u2014 that's as far out as it goes",
+  above: "Past the zoom limit \u2014 that's as far in as it goes",
+};
 var zoomControlGlyph: ReactNode;
-var zoomScalePercent: (scale: number) => number;
+const zoomScalePercent: (scale: number) => number = (scale: number): number =>
+  Number.isFinite(scale) && scale > 0
+    ? Math.max(1, Math.round(scale * 100))
+    : 100;
 function CanvasZoomControl({
   getScale: getScale,
   onPickScale: onPickScale,
@@ -264,15 +270,6 @@ export function installCanvasZoom(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    zoomScalePresets = [0.25, 0.5, 0.75, 1, 1.5, 2];
-    zoomLimitMessages = {
-      below: "Below the zoom limit \u2014 that's as far out as it goes",
-      above: "Past the zoom limit \u2014 that's as far in as it goes",
-    };
     zoomControlGlyph = <ZoomToolIcon />;
-    zoomScalePercent = (scale: number): number =>
-      Number.isFinite(scale) && scale > 0
-        ? Math.max(1, Math.round(scale * 100))
-        : 100;
   };
 }

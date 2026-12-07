@@ -7,9 +7,23 @@ interface VideoSourceModel {
   element(tid: number): Element | null;
   elementsByAttr(attributeName: string, attributeValue: string): Element[];
 }
-var textExtractionExcludedTags: Set<string>;
-var artboardTextSnapshotLimit: number;
-var videoElementsWithSource: (model: VideoSourceModel, videoSrc: string) => Element[];
+const textExtractionExcludedTags: Set<string> = new Set([
+  "style",
+  "script",
+  "link",
+  "meta",
+  "template",
+  "sc-helmet",
+  "helmet",
+]);
+const artboardTextSnapshotLimit: number = 1e3;
+const videoElementsWithSource: (model: VideoSourceModel, videoSrc: string) => Element[] = (model: VideoSourceModel, videoSrc: string): Element[] =>
+  model
+    .elementsByAttr("src", videoSrc)
+    .filter(
+      (element: Element): boolean =>
+        element.tagName.toLowerCase() === "video",
+    );
 function extractVisibleElementText(
   element: Element,
   { enough: maxTextLength = 600, visits: maxVisits = 1 / 0 }: { enough?: number; visits?: number } = {},
@@ -96,24 +110,3 @@ export {
   textExtractionExcludedTags,
   videoElementsWithSource,
 };
-export function installCanvasContentSnapshots(): () => void {
-  return () => {
-    textExtractionExcludedTags = new Set([
-      "style",
-      "script",
-      "link",
-      "meta",
-      "template",
-      "sc-helmet",
-      "helmet",
-    ]);
-    artboardTextSnapshotLimit = 1e3;
-    videoElementsWithSource = (model: VideoSourceModel, videoSrc: string): Element[] =>
-      model
-        .elementsByAttr("src", videoSrc)
-        .filter(
-          (element: Element): boolean =>
-            element.tagName.toLowerCase() === "video",
-        );
-  };
-}

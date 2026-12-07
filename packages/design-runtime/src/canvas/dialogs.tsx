@@ -44,8 +44,8 @@ type CanvasDialog = CanvasConfirmDialog | CanvasPromptDialog;
 var react_M6: ModuleNamespace<typeof import("react")>;
 var jsx_Af: ModuleNamespace<typeof import("react/jsx-runtime")>;
 var activeCanvasDialog: CanvasDialog | null;
-var nextCanvasDialogId: number;
-var canvasDialogSubscribers: Set<(dialog: CanvasDialog | null) => void>;
+let nextCanvasDialogId: number = 1;
+const canvasDialogSubscribers: Set<(dialog: CanvasDialog | null) => void> = new Set();
 function publishCanvasDialog(): void {
   for (let subscriber of canvasDialogSubscribers)
     subscriber(activeCanvasDialog);
@@ -280,7 +280,5 @@ export function installCanvasDialogs(): () => void {
       1,
     );
     activeCanvasDialog = null;
-    nextCanvasDialogId = 1;
-    canvasDialogSubscribers = new Set();
   };
 }

@@ -72,7 +72,12 @@ interface SelectionResizePoint {
   x: "left" | "right" | null;
   y: "top" | "bottom" | null;
 }
-var CanvasShapeX: (rect: Rectangle) => Rectangle;
+const CanvasShapeX: (rect: Rectangle) => Rectangle = (rect: Rectangle): Rectangle => ({
+  x: Math.round(rect.x),
+  y: Math.round(rect.y),
+  w: Math.round(rect.w),
+  h: Math.round(rect.h),
+});
 var reactCanvasShape: ModuleNamespace<typeof import("react")>;
 var reactDomCanvasShape: ModuleNamespace<typeof import("react-dom")>;
 var React: ModuleNamespace<typeof import("react")>;
@@ -863,12 +868,6 @@ export {
 };
 export function installCanvasShape(): () => void {
   return () => {
-    CanvasShapeX = (rect: Rectangle): Rectangle => ({
-      x: Math.round(rect.x),
-      y: Math.round(rect.y),
-      w: Math.round(rect.w),
-      h: Math.round(rect.h),
-    });
     reactCanvasShape = toModuleNamespace(
       load_react(),
       1,

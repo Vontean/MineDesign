@@ -42,22 +42,38 @@ var react_sm: typeof import("react") & { default: typeof import("react") };
 var react_dae: typeof import("react") & { default: typeof import("react") };
 var reactDOM_mhn: typeof import("react-dom") & { default: typeof import("react-dom") };
 var jsx_vCt: typeof import("react/jsx-runtime");
-var unsafeDesignDataLabelPattern: RegExp;
-var maxDesignDataLabelLength: number;
-var sendToClaudeSessionMethod: "sendToClaudeSession";
-var canSendToClaudeSessionMethod: "canSendToClaudeSession";
-var maxClaudeSelectionTextLength: number;
-var maxClaudeSelectionLabelLength: number;
-var maxClaudeRequestBytes: number;
-var maxClaudePayloadBytes: number;
-var maxClaudeFallbackPromptBytes: number;
-var ClaudeSendTimeoutError: new (message?: string) => Error;
-var unsafeClaudeSelectionCharacters: RegExp;
-var sanitizeClaudeSelectionText: (text: string, maxLength: number) => string;
-var claudeSelectionTruncationSuffix: (length: number) => string;
-var claudeSelectionTruncationPattern: RegExp;
+const unsafeDesignDataLabelPattern: RegExp = new RegExp(
+  `[<>"\r
+\x85\u2028\u2029]`,
+  "g",
+);
+const maxDesignDataLabelLength: number = 120;
+const sendToClaudeSessionMethod: "sendToClaudeSession" = "sendToClaudeSession";
+const canSendToClaudeSessionMethod: "canSendToClaudeSession" = "canSendToClaudeSession";
+const maxClaudeSelectionTextLength: number = 1800;
+const maxClaudeSelectionLabelLength: number = 120;
+const maxClaudeRequestBytes: number = 2e3;
+const maxClaudePayloadBytes: number = 4e3;
+const maxClaudeFallbackPromptBytes: number = 4e3;
+const ClaudeSendTimeoutError: new (message?: string) => Error = class extends Error {};
+const unsafeClaudeSelectionCharacters: RegExp = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFEFF\uFFA0\uFFF0-\uFFF8\uFFFD\u{16FE4}\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0000}-\u{E00FF}\u{E01F0}-\u{E0FFF}]|(?![\u200C\u200D])\p{Cf}|\p{Co}|\p{Noncharacter_Code_Point}|[\uD800-\uDFFF]/gu;
+const sanitizeClaudeSelectionText: (text: string, maxLength: number) => string = (
+  text: string,
+  maxLength: number,
+): string =>
+  truncateUtf16Safely(
+    text.replace(unsafeClaudeSelectionCharacters, ""),
+    maxLength,
+  );
+const claudeSelectionTruncationSuffix: (length: number) => string = (length: number): string =>
+  `
+[selection truncated here at ` +
+  String(length) +
+  " characters]";
+const claudeSelectionTruncationPattern: RegExp = /\n\[selection truncated here at \d+ characters\]$/;
 var maxClaudeSelectionTruncationSuffixLength: number;
-var claudePayloadByteLength: (payload: unknown) => number;
+const claudePayloadByteLength: (payload: unknown) => number = (payload: unknown): number =>
+  new TextEncoder().encode(JSON.stringify(payload)).length;
 var jsx_aOe: typeof import("react/jsx-runtime");
 function wrapUntrustedDesignData(kind: string, text: string): string {
   let delimiterId: string = crypto.randomUUID().slice(0, 6),
@@ -404,41 +420,8 @@ export function installCanvasClaudeHandoff(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    unsafeDesignDataLabelPattern = new RegExp(
-      `[<>"\r
-\x85\u2028\u2029]`,
-      "g",
-    );
-    maxDesignDataLabelLength = 120;
-    sendToClaudeSessionMethod = "sendToClaudeSession";
-    canSendToClaudeSessionMethod = "canSendToClaudeSession";
-    maxClaudeSelectionTextLength = 1800;
-    maxClaudeSelectionLabelLength = 120;
-    maxClaudeRequestBytes = 2e3;
-    maxClaudePayloadBytes = 4e3;
-    maxClaudeFallbackPromptBytes = 4e3;
-    ClaudeSendTimeoutError = class extends Error {};
-    unsafeClaudeSelectionCharacters =
-      /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFEFF\uFFA0\uFFF0-\uFFF8\uFFFD\u{16FE4}\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0000}-\u{E00FF}\u{E01F0}-\u{E0FFF}]|(?![\u200C\u200D])\p{Cf}|\p{Co}|\p{Noncharacter_Code_Point}|[\uD800-\uDFFF]/gu;
-    sanitizeClaudeSelectionText = (
-      text: string,
-      maxLength: number,
-    ): string =>
-      truncateUtf16Safely(
-        text.replace(unsafeClaudeSelectionCharacters, ""),
-        maxLength,
-      );
-    claudeSelectionTruncationSuffix = (length: number): string =>
-      `
-[selection truncated here at ` +
-      String(length) +
-      " characters]";
-    claudeSelectionTruncationPattern =
-      /\n\[selection truncated here at \d+ characters\]$/;
     maxClaudeSelectionTruncationSuffixLength =
       claudeSelectionTruncationSuffix(99999).length;
-    claudePayloadByteLength = (payload: unknown): number =>
-      new TextEncoder().encode(JSON.stringify(payload)).length;
     jsx_aOe = toModuleNamespace(
       load_react_jsx_runtime(),
       1,

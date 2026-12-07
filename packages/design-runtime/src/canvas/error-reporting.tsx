@@ -21,8 +21,14 @@ interface ArtboardErrorReporter {
   shown(shouldShow: boolean): void;
 }
 var react_MCt: ModuleNamespace<typeof import("react")>;
-var artboardErrorReportDelayMs: number;
-var scheduleArtboardErrorReport: (delayMs: number, onTimeout: () => void) => () => void;
+const artboardErrorReportDelayMs: number = 5e3;
+const scheduleArtboardErrorReport: (delayMs: number, onTimeout: () => void) => () => void = (
+  delayMs: number,
+  onTimeout: () => void,
+): (() => void) => {
+  let timerId: ReturnType<typeof setTimeout> = setTimeout(onTimeout, delayMs);
+  return (): void => clearTimeout(timerId);
+};
 var artboardErrorReporter: ArtboardErrorReporter;
 function createArtboardErrorReporter(reporterOptions: ArtboardErrorReporterOptions): ArtboardErrorReporter {
   if (reporterOptions.hosted)
@@ -95,13 +101,5 @@ export {
 export function installCanvasErrorReporting(): () => void {
   return () => {
     react_MCt = toModuleNamespace(load_react(), 1);
-    artboardErrorReportDelayMs = 5e3;
-    scheduleArtboardErrorReport = (
-      delayMs: number,
-      onTimeout: () => void,
-    ): (() => void) => {
-      let timerId: ReturnType<typeof setTimeout> = setTimeout(onTimeout, delayMs);
-      return (): void => clearTimeout(timerId);
-    };
   };
 }

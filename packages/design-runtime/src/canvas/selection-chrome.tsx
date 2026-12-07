@@ -48,10 +48,20 @@ interface SelectionChromeOverlayProps {
 }
 
 var jsx__b: typeof import("react/jsx-runtime");
-var resizeGripCursorOverrides: Record<"n" | "w" | "nw" | "ne" | "sw", string>;
-var noopResizeGrip: () => void;
+const resizeGripCursorOverrides: Record<"n" | "w" | "nw" | "ne" | "sw", string> = {
+  get n() { return ThePageLayoutPlacesTheTopMessage(); },
+  get w() { return ThePageLayoutPlacesTheTopMessage(); },
+  get nw() { return ThePageLayoutPlacesTheTopMessage(); },
+  get ne() { return ThePageLayoutPlacesTheTopMessage(); },
+  get sw() { return ThePageLayoutPlacesTheTopMessage(); },
+};
+const noopResizeGrip: () => void = (): void => {};
 const selectionResizeDisabledMessage = (): string => uiMessage("canvas.selectionChrome.nothingInThisSelectionCan");
-var selectionRotateDisabledMessages: Record<"none" | "layout", string>;
+const selectionRotateDisabledMessages: Record<"none" | "layout", string> = {
+  none: "Nothing in this selection can be rotated.",
+  layout:
+    "Rotate works on freely placed elements. Drag these out of their layout first.",
+};
 function resizeGripCompassDirection(grip: ResizeHandle): string {
   return (
     (grip.y === "top" ? "n" : grip.y === "bottom" ? "s" : "") +
@@ -366,18 +376,5 @@ export function installCanvasSelectionChrome(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    resizeGripCursorOverrides = {
-      get n() { return ThePageLayoutPlacesTheTopMessage(); },
-      get w() { return ThePageLayoutPlacesTheTopMessage(); },
-      get nw() { return ThePageLayoutPlacesTheTopMessage(); },
-      get ne() { return ThePageLayoutPlacesTheTopMessage(); },
-      get sw() { return ThePageLayoutPlacesTheTopMessage(); },
-    };
-    noopResizeGrip = (): void => {};
-    selectionRotateDisabledMessages = {
-      none: "Nothing in this selection can be rotated.",
-      layout:
-        "Rotate works on freely placed elements. Drag these out of their layout first.",
-    };
   };
 }

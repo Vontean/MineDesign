@@ -26,16 +26,29 @@ export interface PlaceLinkClassification {
   why: "here" | "known" | "new";
 }
 
-var defaultPlaceLinkReportingEnabled: boolean;
-var placeLinkReportDebounceMs: number;
-var placeLinkReportRetryDelays: number[];
-var placeFragmentPattern: RegExp;
-var reservedPlaceFragments: Set<string>;
-var getPlaceLinkStorage: () => Storage | null;
-var placeLinkStorageFields: string[];
-var schedulePlaceLinkReport: (task: () => void, delayMs: number) => ReturnType<typeof setTimeout>;
-var cancelPlaceLinkReport: (timerId: ReturnType<typeof setTimeout>) => void;
-var placeLinkReportingEnabled: boolean;
+const defaultPlaceLinkReportingEnabled: boolean = true;
+const placeLinkReportDebounceMs: number = 250;
+const placeLinkReportRetryDelays: number[] = [1500, 6e3];
+const placeFragmentPattern: RegExp = /^[A-Za-z0-9._~-]{1,128}$/;
+const reservedPlaceFragments: Set<string> = new Set([
+  "sidebar",
+  "settings",
+  "customize",
+  "upgrade",
+  "downloads",
+]);
+const getPlaceLinkStorage: () => Storage | null = (): Storage | null => {
+  try {
+    return sessionStorage;
+  } catch {
+    return null;
+  }
+};
+const placeLinkStorageFields: string[] = ["link", "goto", "sent", "at"];
+const schedulePlaceLinkReport: (task: () => void, delayMs: number) => ReturnType<typeof setTimeout> = (task: () => void, delayMs: number): ReturnType<typeof setTimeout> =>
+  setTimeout(task, delayMs);
+const cancelPlaceLinkReport: (timerId: ReturnType<typeof setTimeout>) => void = (timerId: ReturnType<typeof setTimeout>): void => clearTimeout(timerId);
+const placeLinkReportingEnabled: boolean = defaultPlaceLinkReportingEnabled;
 function isValidPlaceFragment(fragment?: unknown): fragment is string {
   return (
     typeof fragment == "string" &&
@@ -225,30 +238,3 @@ export {
   reservedPlaceFragments,
   schedulePlaceLinkReport,
 };
-export function installCanvasPlaceLink(): () => void {
-  return () => {
-    defaultPlaceLinkReportingEnabled = true;
-    placeLinkReportDebounceMs = 250;
-    placeLinkReportRetryDelays = [1500, 6e3];
-    placeFragmentPattern = /^[A-Za-z0-9._~-]{1,128}$/;
-    reservedPlaceFragments = new Set([
-      "sidebar",
-      "settings",
-      "customize",
-      "upgrade",
-      "downloads",
-    ]);
-    getPlaceLinkStorage = (): Storage | null => {
-      try {
-        return sessionStorage;
-      } catch {
-        return null;
-      }
-    };
-    placeLinkStorageFields = ["link", "goto", "sent", "at"];
-    schedulePlaceLinkReport = (task: () => void, delayMs: number): ReturnType<typeof setTimeout> =>
-      setTimeout(task, delayMs);
-    cancelPlaceLinkReport = (timerId: ReturnType<typeof setTimeout>): void => clearTimeout(timerId);
-    placeLinkReportingEnabled = defaultPlaceLinkReportingEnabled;
-  };
-}

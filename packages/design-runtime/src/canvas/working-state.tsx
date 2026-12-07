@@ -120,48 +120,177 @@ interface WorkingCommitRecord {
   redoableBeforePush: number;
 }
 
-var internalKeyPrefix: string;
-var CanvasWorkingStateConstant: number;
-var announcementCooldownMs: number;
-var CanvasWorkingStateRegistry: { graceMs?: number };
-var CanvasWorkingStateFloorValue: number;
-var CanvasWorkingStateLimit: number;
-var CanvasWorkingStatePxPtPcConfig: Record<string, number>;
-var CanvasWorkingStateItems: CanvasDropGhostState[];
-var CanvasWorkingStateCache: Map<string, number>;
-var CanvasWorkingStateSubscribers: Set<() => void>;
-var CanvasWorkingStateMapValue: Array<Record<string, unknown>>;
-var dropGhostCounter: number;
-var CanvasWorkingStateHtml: string;
+const internalKeyPrefix: string = "\0";
+const CanvasWorkingStateConstant: number = 2e3;
+const announcementCooldownMs: number = 500;
+const CanvasWorkingStateRegistry: { graceMs?: number } = {};
+const CanvasWorkingStateFloorValue: number = Math.floor(1572864);
+const CanvasWorkingStateLimit: number = 65535;
+const CanvasWorkingStatePxPtPcConfig: Record<string, number> = {
+  "": 1,
+  px: 1,
+  pt: 96 / 72,
+  pc: 16,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+  q: 96 / 101.6,
+};
+const CanvasWorkingStateItems: CanvasDropGhostState[] = [];
+const CanvasWorkingStateCache: Map<string, number> = new Map();
+const CanvasWorkingStateSubscribers: Set<() => void> = new Set();
+let CanvasWorkingStateMapValue: Array<Record<string, unknown>> = [];
+let dropGhostCounter: number = 0;
+const CanvasWorkingStateHtml: string = `self.onmessage = async function (e) {
+  var d = e.data, bm = null;
+  try {
+bm = await createImageBitmap(d.file, d.width > 0 ? { resizeWidth: d.width, resizeQuality: 'medium' } : undefined);
+var k = Math.max(1, Math.ceil(Math.max(bm.width, bm.height) / d.edge));
+var w = Math.max(1, Math.round(bm.width / k)), h = Math.max(1, Math.round(bm.height / k));
+var encode = async function (cw, ch, q) {
+  var c = new OffscreenCanvas(cw, ch);
+  c.getContext('2d').drawImage(bm, 0, 0, cw, ch);
+  var b = await c.convertToBlob({ type: 'image/webp', quality: q });
+  return b.type === 'image/webp' ? new FileReaderSync().readAsDataURL(b) : null;
+};
+var url = null;
+for (var q = 0.8; q > 0.25 && url === null; q -= 0.1) {
+  var u = await encode(w, h, q);
+  if (u === null) { self.postMessage({ unavailable: true }); return; }
+  if (u.length <= d.maxChars) url = u;
+}
+if (url === null) { var s = await encode(w >> 1 || 1, h >> 1 || 1, 0.3); if (s !== null && s.length <= d.maxChars) url = s; }
+self.postMessage({ url: url, width: bm.width, height: bm.height });
+  } catch (err) {
+self.postMessage({ threw: true });
+  } finally {
+if (bm) bm.close();
+  }
+};`;
 var imagePreviewWorker: Worker | null;
-var imagePreviewWorkerUnavailable: boolean;
-var imagePreviewQueue: PreviewJob[];
+let imagePreviewWorkerUnavailable: boolean = false;
+const imagePreviewQueue: PreviewJob[] = [];
 var CanvasWorkingStateJobState: PreviewJob | null;
-var CanvasWorkingStateDelayMs: number;
+const CanvasWorkingStateDelayMs: number = 12e3;
 var imagePreviewWorkerDeadline: ReturnType<typeof setTimeout> | undefined;
-var maxPreviewEdge: number;
-var maxPreviewChars: number;
-var CanvasWorkingStateOnload: (blob: Blob) => Promise<string>;
-var CanvasWorkingStateResolvedValue: number;
-var CanvasWorkingStateWidth: (targetWidth: number, imageSize: ImageDimensions | null | undefined, fallback: number, minHeight: number, maxHeight: number) => number;
-var CanvasWorkingStateReplace: (message: string) => string;
-var CanvasWorkingStateHandler: (surface: string) => string;
-var maxVideosPerDrop: number;
-var CanvasWorkingStateJoin: (file: File) => string;
-var CanvasWorkingStatePrint: (current: { print?: string; src?: string; video?: string } | undefined, printKey: string | undefined, next: { src?: string; video?: string }) => boolean;
-var BoxcancelValue: string;
-var pressStaleMs: number;
+const maxPreviewEdge: number = 1600;
+const maxPreviewChars: number = 4e5;
+const CanvasWorkingStateOnload: (blob: Blob) => Promise<string> = (blob: Blob): Promise<string> =>
+  new Promise((resolve: (value: string) => void, reject: (reason?: unknown) => void): void => {
+    let reader: FileReader = new FileReader();
+    reader.onload = (): void => resolve(String(reader.result));
+    reader.onerror = (): void =>
+      reject(reader.error ?? new Error("could not read the preview"));
+    reader.readAsDataURL(blob);
+  });
+const CanvasWorkingStateResolvedValue: number = 512 * 1024;
+const CanvasWorkingStateWidth: (targetWidth: number, imageSize: ImageDimensions | null | undefined, fallback: number, minHeight: number, maxHeight: number) => number = (
+  targetWidth: number,
+  imageSize: { width: number; height: number } | null | undefined,
+  fallback: number,
+  minHeight: number,
+  maxHeight: number,
+): number =>
+  imageSize && imageSize.width > 0 && imageSize.height > 0
+    ? Math.min(
+        maxHeight,
+        Math.max(
+          minHeight,
+          Math.round((targetWidth * imageSize.height) / imageSize.width),
+        ),
+      )
+    : fallback;
+const CanvasWorkingStateReplace: (message: string) => string = (message: string): string =>
+  message
+    .replace(uiMessage("canvas.workingState.soVideosCanTBe"), uiMessage("canvas.workingState.soTheVideoCanT"))
+    .replace(uiMessage("canvas.workingState.soItWasnTAdded"), uiMessage("canvas.workingState.soTheVideoWasnT"))
+    .replace(uiMessage("canvas.workingState.videosCanBeAdded"), uiMessage("canvas.workingState.videosCanBeUsed"))
+    .replace(
+      uiMessage("canvas.workingState.noMoreUploadsCanBe"),
+      uiMessage("canvas.workingState.noMoreFilesCanBe"),
+    )
+    .replace(uiMessage("canvas.workingState.canTBeAdded"), uiMessage("canvas.workingState.canTBeUsed"));
+const CanvasWorkingStateHandler: (surface: string) => string = (surface: string): string =>
+  `A slide deck can't take videos yet. Add the video to another ${surface}.`;
+const maxVideosPerDrop: number = 4;
+const CanvasWorkingStateJoin: (file: File) => string = (file: File): string =>
+  [file.name, file.size, file.lastModified].join("|");
+const CanvasWorkingStatePrint: (current: { print?: string; src?: string; video?: string } | undefined, printKey: string | undefined, next: { src?: string; video?: string }) => boolean = (
+  current: { print?: string; src?: string; video?: string } | undefined,
+  printKey: string | undefined,
+  next: { src?: string; video?: string },
+): boolean =>
+  current !== undefined &&
+  current.print === printKey &&
+  current.src === next.src &&
+  current.video === next.video;
+const BoxcancelValue: string = "boxcancel:";
+const pressStaleMs: number = 1e4;
 var reactCanvasWorkingState: ModuleNamespace<typeof import("react")>;
-var keptFilesMax: number;
-var writeSettleMs: number;
-var loadLimitMs: number;
-var CanvasWorkingStateKEEPFILESMAXWaitsConfig: { KEEP_FILES_MAX: number; waits: { writeSettleMs: number; loadLimitMs: number } };
-var CanvasWorkingStateChangedStaleUnsavedSet: Set<string>;
-var CanvasWorkingStateHas: (reason: string) => boolean;
+const keptFilesMax: number = 24;
+const writeSettleMs: number = 3e3;
+const loadLimitMs: number = 5e3;
+const CanvasWorkingStateKEEPFILESMAXWaitsConfig: { KEEP_FILES_MAX: number; waits: { writeSettleMs: number; loadLimitMs: number } } = {
+  KEEP_FILES_MAX: keptFilesMax,
+  waits: {
+    writeSettleMs: writeSettleMs,
+    loadLimitMs: loadLimitMs,
+  },
+};
+const CanvasWorkingStateChangedStaleUnsavedSet: Set<string> = new Set([
+  "changed",
+  "stale",
+  "unsaved",
+  "merged",
+  "load",
+  "cap",
+]);
+const CanvasWorkingStateHas: (reason: string) => boolean = (reason: string): boolean =>
+  CanvasWorkingStateChangedStaleUnsavedSet.has(reason);
 var CanvasWorkingStateContext: Context<ModelHistoryKeeper | null>;
-var createWorkingCommitRecord: (commit: () => Promise<boolean>, counts?: boolean) => WorkingCommitRecord;
-var CanvasWorkingStateAddDeletePageAddConfig: Record<string, boolean>;
-var isTextEditHistoryKind: (action: string) => boolean;
+const createWorkingCommitRecord: (commit: () => Promise<boolean>, counts?: boolean) => WorkingCommitRecord = (
+  commit: () => Promise<boolean>,
+  counts: boolean = true,
+): WorkingCommitRecord => ({
+  commit: commit,
+  counts: counts,
+  applied: 0,
+  redoable: 0,
+  redoableBeforePush: 0,
+});
+const CanvasWorkingStateAddDeletePageAddConfig: Record<string, boolean> = {
+  add: false,
+  delete: false,
+  "page-add": false,
+  move: true,
+  order: true,
+  rename: true,
+  print: true,
+  paper: true,
+  cover: true,
+  guides: true,
+  radius: true,
+  resize: true,
+  transform: true,
+  tweak: true,
+  "page-rename": true,
+  "ann-add": true,
+  "ann-delete": true,
+  "ann-move": true,
+  "ann-resize": true,
+  "ann-text": true,
+  "ann-spec": true,
+  "ann-style": true,
+  "ann-box": true,
+  "ann-path": true,
+  "ann-color": true,
+  "ann-css": true,
+  "ann-src": true,
+  "ann-crop": true,
+  "ann-heads": true,
+};
+const isTextEditHistoryKind: (action: string) => boolean = (action: string): boolean =>
+  CanvasWorkingStateAddDeletePageAddConfig[action];
 function createCanvasWorkingState(deps: WorkingStateDeps): WorkingStateController {
   let isWorking: boolean = false,
     isSessionActive: boolean = false,
@@ -3037,181 +3166,15 @@ export {
 };
 export function installCanvasWorkingState(): () => void {
   return () => {
-    internalKeyPrefix = "\0";
-    CanvasWorkingStateConstant = 2e3;
-    announcementCooldownMs = 500;
-    CanvasWorkingStateRegistry = {};
-    CanvasWorkingStateFloorValue = Math.floor(1572864);
-    CanvasWorkingStateLimit = 65535;
-    CanvasWorkingStatePxPtPcConfig = {
-      "": 1,
-      px: 1,
-      pt: 96 / 72,
-      pc: 16,
-      in: 96,
-      cm: 96 / 2.54,
-      mm: 96 / 25.4,
-      q: 96 / 101.6,
-    };
-    CanvasWorkingStateItems = [];
-    CanvasWorkingStateCache = new Map();
-    CanvasWorkingStateSubscribers = new Set();
-    CanvasWorkingStateMapValue = [];
-    dropGhostCounter = 0;
-    CanvasWorkingStateHtml = `self.onmessage = async function (e) {
-  var d = e.data, bm = null;
-  try {
-    bm = await createImageBitmap(d.file, d.width > 0 ? { resizeWidth: d.width, resizeQuality: 'medium' } : undefined);
-    var k = Math.max(1, Math.ceil(Math.max(bm.width, bm.height) / d.edge));
-    var w = Math.max(1, Math.round(bm.width / k)), h = Math.max(1, Math.round(bm.height / k));
-    var encode = async function (cw, ch, q) {
-      var c = new OffscreenCanvas(cw, ch);
-      c.getContext('2d').drawImage(bm, 0, 0, cw, ch);
-      var b = await c.convertToBlob({ type: 'image/webp', quality: q });
-      return b.type === 'image/webp' ? new FileReaderSync().readAsDataURL(b) : null;
-    };
-    var url = null;
-    for (var q = 0.8; q > 0.25 && url === null; q -= 0.1) {
-      var u = await encode(w, h, q);
-      if (u === null) { self.postMessage({ unavailable: true }); return; }
-      if (u.length <= d.maxChars) url = u;
-    }
-    if (url === null) { var s = await encode(w >> 1 || 1, h >> 1 || 1, 0.3); if (s !== null && s.length <= d.maxChars) url = s; }
-    self.postMessage({ url: url, width: bm.width, height: bm.height });
-  } catch (err) {
-    self.postMessage({ threw: true });
-  } finally {
-    if (bm) bm.close();
-  }
-};`;
     imagePreviewWorker = null;
-    imagePreviewWorkerUnavailable = false;
-    imagePreviewQueue = [];
     CanvasWorkingStateJobState = null;
-    CanvasWorkingStateDelayMs = 12e3;
-    maxPreviewEdge = 1600;
-    maxPreviewChars = 4e5;
-    CanvasWorkingStateOnload = (blob: Blob): Promise<string> =>
-      new Promise((resolve: (value: string) => void, reject: (reason?: unknown) => void): void => {
-        let reader: FileReader = new FileReader();
-        reader.onload = (): void => resolve(String(reader.result));
-        reader.onerror = (): void =>
-          reject(reader.error ?? new Error("could not read the preview"));
-        reader.readAsDataURL(blob);
-      });
     resetCanvasFileUploads();
-    CanvasWorkingStateResolvedValue = 512 * 1024;
-    CanvasWorkingStateWidth = (
-      targetWidth: number,
-      imageSize: { width: number; height: number } | null | undefined,
-      fallback: number,
-      minHeight: number,
-      maxHeight: number,
-    ): number =>
-      imageSize && imageSize.width > 0 && imageSize.height > 0
-        ? Math.min(
-            maxHeight,
-            Math.max(
-              minHeight,
-              Math.round((targetWidth * imageSize.height) / imageSize.width),
-            ),
-          )
-        : fallback;
-    CanvasWorkingStateReplace = (message: string): string =>
-      message
-        .replace(uiMessage("canvas.workingState.soVideosCanTBe"), uiMessage("canvas.workingState.soTheVideoCanT"))
-        .replace(uiMessage("canvas.workingState.soItWasnTAdded"), uiMessage("canvas.workingState.soTheVideoWasnT"))
-        .replace(uiMessage("canvas.workingState.videosCanBeAdded"), uiMessage("canvas.workingState.videosCanBeUsed"))
-        .replace(
-          uiMessage("canvas.workingState.noMoreUploadsCanBe"),
-          uiMessage("canvas.workingState.noMoreFilesCanBe"),
-        )
-        .replace(uiMessage("canvas.workingState.canTBeAdded"), uiMessage("canvas.workingState.canTBeUsed"));
-    CanvasWorkingStateHandler = (surface: string): string =>
-      `A slide deck can't take videos yet. Add the video to another ${surface}.`;
-    maxVideosPerDrop = 4;
-    CanvasWorkingStateJoin = (file: File): string =>
-      [file.name, file.size, file.lastModified].join("|");
-    CanvasWorkingStatePrint = (
-      current: { print?: string; src?: string; video?: string } | undefined,
-      printKey: string | undefined,
-      next: { src?: string; video?: string },
-    ): boolean =>
-      current !== undefined &&
-      current.print === printKey &&
-      current.src === next.src &&
-      current.video === next.video;
-    BoxcancelValue = "boxcancel:";
-    pressStaleMs = 1e4;
     reactCanvasWorkingState = toModuleNamespace(
       load_react(),
       1,
     );
-    keptFilesMax = 24;
-    writeSettleMs = 3e3;
-    loadLimitMs = 5e3;
-    CanvasWorkingStateKEEPFILESMAXWaitsConfig = {
-      KEEP_FILES_MAX: keptFilesMax,
-      waits: {
-        writeSettleMs: writeSettleMs,
-        loadLimitMs: loadLimitMs,
-      },
-    };
-    CanvasWorkingStateChangedStaleUnsavedSet = new Set([
-      "changed",
-      "stale",
-      "unsaved",
-      "merged",
-      "load",
-      "cap",
-    ]);
-    CanvasWorkingStateHas = (reason: string): boolean =>
-      CanvasWorkingStateChangedStaleUnsavedSet.has(reason);
     CanvasWorkingStateContext = (0, reactCanvasWorkingState.createContext)<ModelHistoryKeeper | null>(
       null,
     );
-    createWorkingCommitRecord = (
-      commit: () => Promise<boolean>,
-      counts: boolean = true,
-    ): WorkingCommitRecord => ({
-      commit: commit,
-      counts: counts,
-      applied: 0,
-      redoable: 0,
-      redoableBeforePush: 0,
-    });
-    CanvasWorkingStateAddDeletePageAddConfig = {
-      add: false,
-      delete: false,
-      "page-add": false,
-      move: true,
-      order: true,
-      rename: true,
-      print: true,
-      paper: true,
-      cover: true,
-      guides: true,
-      radius: true,
-      resize: true,
-      transform: true,
-      tweak: true,
-      "page-rename": true,
-      "ann-add": true,
-      "ann-delete": true,
-      "ann-move": true,
-      "ann-resize": true,
-      "ann-text": true,
-      "ann-spec": true,
-      "ann-style": true,
-      "ann-box": true,
-      "ann-path": true,
-      "ann-color": true,
-      "ann-css": true,
-      "ann-src": true,
-      "ann-crop": true,
-      "ann-heads": true,
-    };
-    isTextEditHistoryKind = (action: string): boolean =>
-      CanvasWorkingStateAddDeletePageAddConfig[action];
   };
 }

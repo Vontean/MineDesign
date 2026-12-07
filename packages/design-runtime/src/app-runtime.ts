@@ -79,7 +79,6 @@ import { installCanvasPendingArtboards } from "./canvas/pending-artboards";
 import { installEditorHooksLatestCallback } from "./editor/hooks/latest-callback";
 import { installEditorVectorPathEditor } from "./editor/vector/path-editor";
 import { installEditorMediaVideoPlayback } from "./editor/media/video-playback";
-import { installCanvasImageDecodeScheduler } from "./canvas/image-decode-scheduler";
 import { installCanvasAnnotationShapeStyle } from "./canvas/annotation-shape-style";
 import { installCanvasShape } from "./canvas/shape";
 import { installEditorHooksAlternateCursor } from "./editor/hooks/alternate-cursor";
@@ -126,15 +125,12 @@ import { installEditorTools } from "./editor/tools";
 import { installCanvasSelectionChrome } from "./canvas/selection-chrome";
 import { installPropertiesQuickPanels } from "./properties/quick-panels";
 import { installEditorPrimaryModifier } from "./editor/primary-modifier";
-import { installCanvasContentSnapshots } from "./canvas/content-snapshots";
 import { installCanvasArtboardFrame } from "./canvas/artboard-frame";
 import { installCanvasLayoutGuides } from "./canvas/layout-guides";
 import { installCanvasSpacePan } from "./canvas/space-pan";
-import { installCanvasKeyboardActivation } from "./canvas/keyboard-activation";
 import { installPropertiesAnnotationQuickActions } from "./properties/annotation-quick-actions";
 import { installExportArtboardMenu } from "./export/artboard-menu";
 import { installCanvasInteractionGeometry } from "./canvas/interaction-geometry";
-import { installCanvasHitTesting } from "./canvas/hit-testing";
 import { installCanvasInteractionLayer } from "./canvas/interaction-layer";
 import { installCanvasChrome } from "./canvas/chrome";
 import { installCanvasCreationPrompt } from "./canvas/creation-prompt";
@@ -146,7 +142,6 @@ import { installCanvasErrorNotices } from "./canvas/error-notices";
 import { installCanvasErrorReporting } from "./canvas/error-reporting";
 import { installFindBar } from "./find/bar";
 import { installFindController } from "./find/controller";
-import { installCanvasPlaceLink } from "./canvas/place-link";
 import { installCanvasDialogs } from "./canvas/dialogs";
 import { installCanvasZoom } from "./canvas/zoom";
 import { installExportPicker } from "./export/picker";
@@ -271,7 +266,6 @@ export function createDesignRuntime(
     installEditorHooksLatestCallback(),
     installEditorVectorPathEditor(),
     installEditorMediaVideoPlayback(),
-    installCanvasImageDecodeScheduler(),
     installCanvasAnnotationShapeStyle(),
     installCanvasShape(),
     installEditorHooksAlternateCursor(),
@@ -318,15 +312,12 @@ export function createDesignRuntime(
     installCanvasSelectionChrome(),
     installPropertiesQuickPanels(),
     installEditorPrimaryModifier(),
-    installCanvasContentSnapshots(),
     installCanvasArtboardFrame(),
     installCanvasLayoutGuides(),
     installCanvasSpacePan(),
-    installCanvasKeyboardActivation(),
     installPropertiesAnnotationQuickActions(),
     installExportArtboardMenu(),
     installCanvasInteractionGeometry(),
-    installCanvasHitTesting(),
     installCanvasInteractionLayer(),
     installCanvasChrome(),
     installCanvasCreationPrompt(),
@@ -338,7 +329,6 @@ export function createDesignRuntime(
     installCanvasErrorReporting(),
     installFindBar(),
     installFindController(),
-    installCanvasPlaceLink(),
     installCanvasDialogs(),
     installCanvasZoom(),
     installExportPicker(),

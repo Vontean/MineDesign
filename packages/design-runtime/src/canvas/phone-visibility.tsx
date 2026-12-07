@@ -9,11 +9,22 @@ type PhoneCanvasWindow = Window & { [key: string]: unknown };
 var react_uPt: typeof import("react") & { default: typeof import("react") };
 // 会话存储里的状态标记，是协议值而不是界面文案，不随语言变化
 const phoneCanvasShowingPrefix = "showing ";
-var phoneCanvasKilledMarker: string;
-var phoneCanvasDocumentMarker: string;
+const phoneCanvasKilledMarker: string = "killed";
+const phoneCanvasDocumentMarker: string = "__designPhoneCanvasDocument";
 var phoneCanvasDocumentId: string;
-var getPhoneCanvasStorage: () => Storage | undefined;
-var phoneCanvasStorageKey: () => string;
+const getPhoneCanvasStorage: () => Storage | undefined = (): Storage | undefined => {
+  try {
+    return (
+      (typeof sessionStorage === "undefined"
+        ? undefined
+        : sessionStorage) ?? undefined
+    );
+  } catch {
+    return;
+  }
+};
+const phoneCanvasStorageKey: () => string = (): string =>
+  "design-phone-canvas/" + getViewportMemoryScope();
 function isPhoneCanvasDocumentAlive(
   documentId: string,
   rootWindow?: Window | null,
@@ -125,26 +136,11 @@ export function installCanvasPhoneVisibility(): () => void {
   return () => {
     initializeNpm_usehooks_ts_p0();
     react_uPt = toModuleNamespace(load_react(), 1);
-    phoneCanvasKilledMarker = "killed";
-    phoneCanvasDocumentMarker = "__designPhoneCanvasDocument";
     phoneCanvasDocumentId =
       Math.random().toString(36).slice(2) + Date.now().toString(36);
     typeof window !== "undefined" &&
       Object.assign(window, {
         [phoneCanvasDocumentMarker]: phoneCanvasDocumentId,
       });
-    getPhoneCanvasStorage = (): Storage | undefined => {
-      try {
-        return (
-          (typeof sessionStorage === "undefined"
-            ? undefined
-            : sessionStorage) ?? undefined
-        );
-      } catch {
-        return;
-      }
-    };
-    phoneCanvasStorageKey = (): string =>
-      "design-phone-canvas/" + getViewportMemoryScope();
   };
 }

@@ -72,14 +72,17 @@ interface ArtboardFaceOverlayState {
   fullWindow: boolean;
 }
 
-var canvasHandleLabelSize: Size;
-var maxCanvasOverlayZIndex: number;
+const canvasHandleLabelSize: Size = {
+  w: 92,
+  h: 28,
+};
+const maxCanvasOverlayZIndex: number = 1e5;
 var PositionedSelectionQuickActions: ComponentType<SelectionQuickActionsProps>;
-var artboardHeaderTextClass: string;
-var artboardHeaderButtonClass: string;
-var hideProblemAtNarrowHeaderClass: string;
-var hideTweaksAtNarrowHeaderClass: string;
-var hideDownloadAtNarrowHeaderClass: string;
+const artboardHeaderTextClass: string = "text-inherit";
+const artboardHeaderButtonClass: string = "shrink-0 " + artboardHeaderTextClass;
+const hideProblemAtNarrowHeaderClass: string = "@max-[12.125rem]/hdr:hidden";
+const hideTweaksAtNarrowHeaderClass: string = "@max-[10.5rem]/hdr:hidden";
+const hideDownloadAtNarrowHeaderClass: string = "@max-[8.75rem]/hdr:hidden";
 var ArtboardHeaderActions: ComponentType<ArtboardHeaderActionsProps>;
 function ConditionalPortal({
   on: on,
@@ -496,21 +499,11 @@ export {
 };
 export function installCanvasChrome(): () => void {
   return () => {
-    canvasHandleLabelSize = {
-      w: 92,
-      h: 28,
-    };
-    maxCanvasOverlayZIndex = 1e5;
     PositionedSelectionQuickActions = (0, React.memo)(
       function ({ at: at, ...props }: SelectionQuickActionsProps): ReactElement {
         return <SelectionQuickActions {...props} />;
       },
     );
-    artboardHeaderTextClass = "text-inherit";
-    artboardHeaderButtonClass = "shrink-0 " + artboardHeaderTextClass;
-    hideProblemAtNarrowHeaderClass = "@max-[12.125rem]/hdr:hidden";
-    hideTweaksAtNarrowHeaderClass = "@max-[10.5rem]/hdr:hidden";
-    hideDownloadAtNarrowHeaderClass = "@max-[8.75rem]/hdr:hidden";
     ArtboardHeaderActions = (0, React.memo)(function (
       props: ArtboardHeaderActionsProps,
     ): ReactElement {

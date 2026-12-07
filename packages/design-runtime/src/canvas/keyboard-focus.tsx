@@ -43,7 +43,7 @@ interface FocusScopeBounds {
   bottom: number;
 }
 var react_LB: ModuleNamespace<typeof import("react")>;
-var canvasFocusableSelector: string;
+const canvasFocusableSelector: string = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 function isRenderedFocusableTarget(
   element: Element,
   { rendered: rendered, topmostAt: topmostAt }: CanvasFocusState,
@@ -293,7 +293,5 @@ export function installCanvasKeyboardFocus(): () => void {
   return () => {
     initializeInspectorContext();
     react_LB = toModuleNamespace(load_react(), 1);
-    canvasFocusableSelector =
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
   };
 }

@@ -72,16 +72,47 @@ interface FallbackPromptState {
   prompt: string;
 }
 var jsx_sp: ModuleNamespace<typeof import("react/jsx-runtime")>;
-var artboardErrorsUiLabels: ArtboardErrorsUiLabels;
-var claudeSendSessionRefreshIntervalMs: number;
+const artboardErrorsUiLabels: ArtboardErrorsUiLabels = {
+  pill: (count: number): string =>
+    count === 1 ? "1 error" : String(count) + " errors",
+  pillTip: (count: number): string =>
+    count === 1
+      ? uiMessage("canvas.errorNotices.showErrorsOn1Artboard")
+      : uiMessage("canvas.errorNotices.showErrorsOn") + String(count) + " artboards",
+  get title() { return uiMessage("canvas.errorNotices.artboardsWithErrors"); },
+  // MineDesign: user-facing copy calls the agent "the agent", not Claude.
+  ask: "Ask the agent to fix",
+  viewOnly: "Someone who can edit this canvas can ask the agent to fix them.",
+  paste: "Copy this and paste it to the agent:",
+};
+const claudeSendSessionRefreshIntervalMs: number = 1e4;
 var react_Xd: ModuleNamespace<typeof import("react")>;
 var jsx_Ww: ModuleNamespace<typeof import("react/jsx-runtime")>;
-var artboardErrorNoticeLabels: ArtboardErrorNoticeLabels;
-var stopErrorNoticePropagation: (event: { stopPropagation(): void }) => void;
+const artboardErrorNoticeLabels: ArtboardErrorNoticeLabels = {
+  group: (artboardName: string): string => uiMessage("canvas.errorNotices.errorsOnArtboard") + artboardName,
+  list: "Show all artboards with errors",
+  dismiss: (artboardName: string): string =>
+    uiMessage("canvas.errorNotices.dismissErrorNoticeOnArtboard") + artboardName,
+  dismissTip: "Dismiss",
+  get refused() { return uiMessage("canvas.errorNotices.couldnTCopyThePrompt", { action: String(artboardErrorsUiLabels.ask), menu: String(artboardErrorsUiLabels.title) }); },
+};
+const stopErrorNoticePropagation: (event: { stopPropagation(): void }) => void = (event: { stopPropagation(): void }): void =>
+  event.stopPropagation();
 var ArtboardErrorNotice: MemoExoticComponent<(props: ArtboardErrorNoticeProps) => ReactElement>;
-var artboardErrorChipElement: (file: string) => Element | null | undefined;
-var artboardErrorNoticeElement: (file: string) => Element | undefined;
-var elementContainsKeyboardFocus: (element: Element | null | undefined) => boolean;
+const artboardErrorChipElement: (file: string) => Element | null | undefined = (file: string): Element | null | undefined =>
+  [...document.querySelectorAll("[data-mega-artboard]")]
+    .find(
+      (element: Element): boolean =>
+        element.getAttribute("data-mega-artboard") === file,
+    )
+    ?.querySelector('[data-mega-chrome="problem"]');
+const artboardErrorNoticeElement: (file: string) => Element | undefined = (file: string): Element | undefined =>
+  [...document.querySelectorAll("[data-mega-notice]")].find(
+    (element: Element): boolean =>
+      element.getAttribute("data-mega-notice") === file,
+  );
+const elementContainsKeyboardFocus: (element: Element | null | undefined) => boolean = (element: Element | null | undefined): boolean =>
+  element?.contains(document.activeElement) === true;
 function ArtboardErrorsPopover({
   problems: problems,
   canvasTitle: canvasTitle,
@@ -428,20 +459,6 @@ export function installCanvasErrorNotices(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    artboardErrorsUiLabels = {
-      pill: (count: number): string =>
-        count === 1 ? "1 error" : String(count) + " errors",
-      pillTip: (count: number): string =>
-        count === 1
-          ? uiMessage("canvas.errorNotices.showErrorsOn1Artboard")
-          : uiMessage("canvas.errorNotices.showErrorsOn") + String(count) + " artboards",
-      get title() { return uiMessage("canvas.errorNotices.artboardsWithErrors"); },
-      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      ask: "Ask the agent to fix",
-      viewOnly: "Someone who can edit this canvas can ask the agent to fix them.",
-      paste: "Copy this and paste it to the agent:",
-    };
-    claudeSendSessionRefreshIntervalMs = 1e4;
     react_Xd = toModuleNamespace(load_react(), 1);
     initializeCdsIndex();
     initializePlatformCdsIsland();
@@ -449,16 +466,6 @@ export function installCanvasErrorNotices(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    artboardErrorNoticeLabels = {
-      group: (artboardName: string): string => uiMessage("canvas.errorNotices.errorsOnArtboard") + artboardName,
-      list: "Show all artboards with errors",
-      dismiss: (artboardName: string): string =>
-        uiMessage("canvas.errorNotices.dismissErrorNoticeOnArtboard") + artboardName,
-      dismissTip: "Dismiss",
-      get refused() { return uiMessage("canvas.errorNotices.couldnTCopyThePrompt", { action: String(artboardErrorsUiLabels.ask), menu: String(artboardErrorsUiLabels.title) }); },
-    };
-    stopErrorNoticePropagation = (event: { stopPropagation(): void }): void =>
-      event.stopPropagation();
     ArtboardErrorNotice = (0, react_Xd.memo)(function ({
       file: file,
       path: path,
@@ -597,19 +604,5 @@ export function installCanvasErrorNotices(): () => void {
         </div>
       );
     });
-    artboardErrorChipElement = (file: string): Element | null | undefined =>
-      [...document.querySelectorAll("[data-mega-artboard]")]
-        .find(
-          (element: Element): boolean =>
-            element.getAttribute("data-mega-artboard") === file,
-        )
-        ?.querySelector('[data-mega-chrome="problem"]');
-    artboardErrorNoticeElement = (file: string): Element | undefined =>
-      [...document.querySelectorAll("[data-mega-notice]")].find(
-        (element: Element): boolean =>
-          element.getAttribute("data-mega-notice") === file,
-      );
-    elementContainsKeyboardFocus = (element: Element | null | undefined): boolean =>
-      element?.contains(document.activeElement) === true;
   };
 }

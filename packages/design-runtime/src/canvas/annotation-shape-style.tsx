@@ -9,17 +9,54 @@ import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
 import type { AnnotationCss } from "../contracts/canvas";
 
 var jsxCanvasAnnotationShapeStyle: ModuleNamespace<typeof import("react/jsx-runtime")>;
-var annotationStrokeWidth: (css: AnnotationCss | undefined, defaultWidth: number) => number;
-var CanvasAnnotationShapeStyleLineArrowPenConfig: Record<string, number>;
-var getAnnotationStrokeWidth: (source: { css?: AnnotationCss; kind?: string }) => number;
-var CanvasAnnotationShapeStyleReplace: (cssName: string) => string;
-var CanvasAnnotationShapeStyleBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues: string[];
-var CanvasAnnotationShapeStyleBorderTopWidthBorderRightWidthBorderBottomWidthValues: string[];
-var annotationColor: (shapeKind?: string, colorName?: string) => string;
-var CanvasAnnotationShapeStyleConstant: number;
-var defaultArrowStrokeWidth: number;
-var svgOverflowPadding: number;
-var CanvasAnnotationShapeStyleMatches: () => boolean;
+const annotationStrokeWidth: (css: AnnotationCss | undefined, defaultWidth: number) => number = (css: AnnotationCss | undefined, defaultWidth: number): number => {
+  let strokeWidth: number = parseFloat(css?.["stroke-width"] ?? "");
+  return Number.isFinite(strokeWidth) && strokeWidth >= 0 ? strokeWidth : defaultWidth;
+};
+const CanvasAnnotationShapeStyleLineArrowPenConfig: Record<string, number> = {
+  line: 4,
+  arrow: 4,
+  pen: 2,
+};
+const getAnnotationStrokeWidth: (source: { css?: AnnotationCss; kind?: string }) => number = (source: { css?: AnnotationCss; kind?: string }): number =>
+  annotationStrokeWidth(
+    source.css,
+    // kind 缺省时与原实现一样按 "undefined" 键读取，结果为 undefined。
+    CanvasAnnotationShapeStyleLineArrowPenConfig[source.kind as string],
+  );
+const CanvasAnnotationShapeStyleReplace: (cssName: string) => string = (cssName: string): string =>
+  cssName.replace(
+    /-([a-z])/g,
+    (_match: string, letter: string): string => letter.toUpperCase(),
+  );
+const CanvasAnnotationShapeStyleBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues: string[] = [
+    "border-top-left-radius",
+    "border-top-right-radius",
+    "border-bottom-right-radius",
+    "border-bottom-left-radius",
+  ];
+const CanvasAnnotationShapeStyleBorderTopWidthBorderRightWidthBorderBottomWidthValues: string[] = [
+    "border-top-width",
+    "border-right-width",
+    "border-bottom-width",
+    "border-left-width",
+  ];
+const annotationColor: (shapeKind?: string, colorName?: string) => string = (shapeKind?: string, colorName?: string): string =>
+  shapeKind === "rect" || shapeKind === "oval"
+    ? colorName === "default"
+      ? B6b0a7Value
+      // colorName 缺省时与原实现一样按 "undefined" 键读取，结果为 undefined。
+      : shapeFillColors[colorName as string]
+    : colorName === "default"
+      ? defaultAnnotationStrokeColor
+      // 同上：colorName 缺省时读取结果为 undefined。
+      : NotesLinkEditingGrayRedOrangeConfig[colorName as string];
+const CanvasAnnotationShapeStyleConstant: number = 2;
+const defaultArrowStrokeWidth: number = 4;
+const svgOverflowPadding: number = 16;
+const CanvasAnnotationShapeStyleMatches: () => boolean = (): boolean =>
+  typeof matchMedia == "function" &&
+  matchMedia("(prefers-reduced-motion: reduce)").matches;
 function annotationEffectsCss(css?: AnnotationCss): CSSProperties {
   let effects: Record<string, string> = {};
   for (let effectProperty of [
@@ -176,55 +213,5 @@ export function installCanvasAnnotationShapeStyle(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    annotationStrokeWidth = (css: AnnotationCss | undefined, defaultWidth: number): number => {
-      let strokeWidth: number = parseFloat(css?.["stroke-width"] ?? "");
-      return Number.isFinite(strokeWidth) && strokeWidth >= 0 ? strokeWidth : defaultWidth;
-    };
-    CanvasAnnotationShapeStyleLineArrowPenConfig = {
-      line: 4,
-      arrow: 4,
-      pen: 2,
-    };
-    getAnnotationStrokeWidth = (source: { css?: AnnotationCss; kind?: string }): number =>
-      annotationStrokeWidth(
-        source.css,
-        // kind 缺省时与原实现一样按 "undefined" 键读取，结果为 undefined。
-        CanvasAnnotationShapeStyleLineArrowPenConfig[source.kind as string],
-      );
-    CanvasAnnotationShapeStyleReplace = (cssName: string): string =>
-      cssName.replace(
-        /-([a-z])/g,
-        (_match: string, letter: string): string => letter.toUpperCase(),
-      );
-    CanvasAnnotationShapeStyleBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues =
-      [
-        "border-top-left-radius",
-        "border-top-right-radius",
-        "border-bottom-right-radius",
-        "border-bottom-left-radius",
-      ];
-    CanvasAnnotationShapeStyleBorderTopWidthBorderRightWidthBorderBottomWidthValues =
-      [
-        "border-top-width",
-        "border-right-width",
-        "border-bottom-width",
-        "border-left-width",
-      ];
-    annotationColor = (shapeKind?: string, colorName?: string): string =>
-      shapeKind === "rect" || shapeKind === "oval"
-        ? colorName === "default"
-          ? B6b0a7Value
-          // colorName 缺省时与原实现一样按 "undefined" 键读取，结果为 undefined。
-          : shapeFillColors[colorName as string]
-        : colorName === "default"
-          ? defaultAnnotationStrokeColor
-          // 同上：colorName 缺省时读取结果为 undefined。
-          : NotesLinkEditingGrayRedOrangeConfig[colorName as string];
-    CanvasAnnotationShapeStyleConstant = 2;
-    defaultArrowStrokeWidth = 4;
-    svgOverflowPadding = 16;
-    CanvasAnnotationShapeStyleMatches = (): boolean =>
-      typeof matchMedia == "function" &&
-      matchMedia("(prefers-reduced-motion: reduce)").matches;
   };
 }
