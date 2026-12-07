@@ -6,7 +6,7 @@ import {
 const PlatformCssSanitizationExpressionImagePattern: Dynamic =
   /[;{}\\@<>]|\/\*|url\s*\(|expression\s*\(|image(-set)?\s*\(|element\s*\(|cross-fade\s*\(|paint\s*\(|[\r\n]/i;
 function sanitizeCssDisplayValue(
-  cssValue?: Dynamic,
+  cssValue?: string,
   propertyName?: Dynamic,
 ): Dynamic {
   if (typeof cssValue != "string") return "transparent";
@@ -20,10 +20,10 @@ function sanitizeCssDisplayValue(
     ? "transparent"
     : trimmedValue;
 }
-function sanitizeCssColor(cssColor?: Dynamic): Dynamic {
+function sanitizeCssColor(cssColor?: string): Dynamic {
   return sanitizeCssDisplayValue(cssColor, "color");
 }
-function sanitizeCssBackground(cssBackground?: Dynamic): Dynamic {
+function sanitizeCssBackground(cssBackground?: string): Dynamic {
   return sanitizeCssDisplayValue(cssBackground, "background");
 }
 export {

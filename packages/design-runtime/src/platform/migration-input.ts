@@ -4,7 +4,7 @@ import {
 } from "../runtime-types";
 import { PlatformMigrationStateAlias } from "./migration-state";
 
-const PlatformMigrationInputTest = (key?: Dynamic): Dynamic =>
+const PlatformMigrationInputTest = (key?: string): Dynamic =>
   key === "Escape" || key === "Tab" || /^F\d{1,2}$/.test(key ?? "");
 const PlatformMigrationInputKeydownKeypressKeyupValues = [
   "keydown",
@@ -50,7 +50,7 @@ function clearMigrationInputBlocker(): Dynamic {
 function isMovedToFiles(): Dynamic {
   return PlatformMigrationStateAlias;
 }
-function setCanvasLoadFailure(failure?: Dynamic): Dynamic {
+function setCanvasLoadFailure(failure?: string): Dynamic {
   if (PlatformMigrationInputAlias !== failure) {
     PlatformMigrationInputAlias = failure;
     for (let listener of [...PlatformMigrationInputSubscribers] as Dynamic)

@@ -50,9 +50,9 @@ function registerLiveDocumentFlusher(flush?: Dynamic): Dynamic {
 }
 function createLiveDocumentTimers(): Dynamic {
   return {
-    setTimeout: (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
+    setTimeout: (run?: Dynamic, delayMs?: number | undefined): Dynamic =>
       setTimeout(run, delayMs),
-    clearTimeout: (timer?: Dynamic): Dynamic => clearTimeout(timer),
+    clearTimeout: (timer?: ReturnType<typeof setTimeout>): Dynamic => clearTimeout(timer),
     now: (): Dynamic => Date.now(),
     random: (): Dynamic => Math.random(),
     frame:
@@ -78,7 +78,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       return fallbackContent;
     }
   }
-  function normalizeTitle(title?: Dynamic, fallbackTitle?: Dynamic): Dynamic {
+  function normalizeTitle(title?: string, fallbackTitle?: string): Dynamic {
     return (
       normalizeDocumentTitle(
         typeof title == "string" ? title.trim() : title,
@@ -171,7 +171,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
   }
   function collectionContentSize(
     collectionPath?: Dynamic,
-    excludePath?: Dynamic,
+    excludePath?: string | undefined,
   ): Dynamic {
     return effective.collectionContentSize(collectionPath, excludePath);
   }
@@ -220,7 +220,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
   function notifySaveState(): Dynamic {
     saveReporter.notify();
   }
-  function notifyContent(isRemote?: Dynamic): Dynamic {
+  function notifyContent(isRemote?: boolean): Dynamic {
     for (let listener of [...contentListeners] as Dynamic)
       listener(
         isRemote
@@ -231,14 +231,14 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
       );
     notifySaveState();
   }
-  function setLoadState(nextLoadState?: Dynamic): Dynamic {
+  function setLoadState(nextLoadState?: string): Dynamic {
     if (loadState !== nextLoadState) {
       loadState = nextLoadState;
       for (let listener of [...loadListeners] as Dynamic) listener();
       notifySaveState();
     }
   }
-  function composeDocument(isRemote?: Dynamic): Dynamic {
+  function composeDocument(isRemote?: boolean): Dynamic {
     needsDecompose && decomposeChanges();
     let composition: Dynamic;
     try {
@@ -396,7 +396,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
   function touchPendingState(
     pathState?: Dynamic,
     queuedAt?: Dynamic,
-    isFirstPendingWrite?: Dynamic,
+    isFirstPendingWrite?: boolean,
   ): Dynamic {
     isFirstPendingWrite &&
       ((pathState.firstAt = queuedAt),
@@ -828,7 +828,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
   function discardInvalidPending(
     path?: Dynamic,
     pathState?: Dynamic,
-    discardReplacement?: Dynamic,
+    discardReplacement?: boolean,
   ): Dynamic {
     return pathState.pending === undefined ||
       pathState.pending.patch === DELETE_DOCUMENT ||
@@ -1230,7 +1230,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
           structurallyEqual(left.patch, right.patch);
   }
   function handleCollectionSnapshot(
-    collectionPath?: Dynamic,
+    collectionPath?: string,
     changes?: Dynamic,
     snapshotInfo?: Dynamic,
   ): Dynamic {
@@ -1828,7 +1828,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     notifySaveState();
     scheduleWriteFlush();
   }
-  function scheduleReconnectTimeout(timeoutMs?: Dynamic): Dynamic {
+  function scheduleReconnectTimeout(timeoutMs?: number): Dynamic {
     resubscribeTimer !== undefined && timers.clearTimeout(resubscribeTimer);
     resubscribeTimer = timers.setTimeout((): Dynamic => {
       resubscribeTimer = undefined;
@@ -1841,7 +1841,7 @@ function createLiveDocument(liveOptions?: Dynamic): Dynamic {
     }, timeoutMs);
   }
   function reconcileRemovedDocuments(
-    collectionPath?: Dynamic,
+    collectionPath?: string,
     refreshedPaths?: Dynamic,
   ): Dynamic {
     refreshPathsByCollection.delete(collectionPath);

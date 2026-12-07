@@ -68,7 +68,7 @@ function encodeDownsampledImage(
   image?: Dynamic,
   maxEdge?: Dynamic,
   quality?: Dynamic,
-  mimeType?: Dynamic,
+  mimeType?: string,
 ): Dynamic {
   let scale: Dynamic = Math.min(
       1,
@@ -127,7 +127,7 @@ async function encodeDownsampledBlob(
   image?: Dynamic,
   maxEdge?: Dynamic,
   quality?: Dynamic,
-  mimeType?: Dynamic,
+  mimeType?: string,
 ): Promise<Dynamic> {
   let scale: Dynamic = Math.min(
       1,

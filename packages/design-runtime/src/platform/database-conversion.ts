@@ -12,7 +12,7 @@ import { CreatedOnFilesValue } from "./storage-migration";
 const DESIGN_CONVERSION_TIMEOUT_MS = 5e3;
 const NONCOPYABLE_PUBLISH_ERRORS = new Set(["too_large", "read_only_path"]);
 const noDesignConversion = (
-  reason?: Dynamic,
+  reason?: string,
   isPastMetadata: Dynamic = false,
 ): Dynamic => ({
   did: "nothing",

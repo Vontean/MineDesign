@@ -48,13 +48,13 @@ const PERMANENT_PUBLISH_ERROR_CODES = new Set([
   "index_newer_build",
   "index_damaged",
 ]);
-const isIndexPublishFailure = (errorCode?: Dynamic): Dynamic =>
+const isIndexPublishFailure = (errorCode?: string): Dynamic =>
   errorCode === "index_newer_build" || errorCode === "index_damaged";
 function createPublishTimers(): Dynamic {
   return {
-    setTimeout: (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
+    setTimeout: (run?: Dynamic, delayMs?: number | undefined): Dynamic =>
       setTimeout(run, delayMs),
-    clearTimeout: (timer?: Dynamic): Dynamic => clearTimeout(timer),
+    clearTimeout: (timer?: ReturnType<typeof setTimeout>): Dynamic => clearTimeout(timer),
     now: (): Dynamic => Date.now(),
     random: (): Dynamic => Math.random(),
   };
@@ -135,7 +135,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     getRetryBudget: Dynamic = (): Dynamic =>
       publisherOptions.retryBudgetMs ?? FILE_PUBLISH_RETRY_BUDGET_MS;
   function interruptibleDelay(
-    delayMs?: Dynamic,
+    delayMs?: number,
     canInterrupt: Dynamic = false,
   ): Dynamic {
     return new Promise((resolve?: Dynamic): Dynamic => {
@@ -902,8 +902,8 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     surfaceStuckState(failure.code, false);
   }
   async function backoffAndRetry(
-    errorCode?: Dynamic,
-    canRetryWithoutRemoteChange?: Dynamic,
+    errorCode?: string,
+    canRetryWithoutRemoteChange?: boolean,
   ): Promise<Dynamic> {
     let retry: Dynamic = retryWindow,
       elapsedMs: Dynamic = timers.now() - retry.since;
@@ -944,8 +944,8 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
   }
   function surfaceStuckState(
     errorCode?: Dynamic,
-    waitForRemoteChange?: Dynamic,
-    delayOverrideMs?: Dynamic,
+    waitForRemoteChange?: boolean,
+    delayOverrideMs?: number | undefined,
     filePath?: Dynamic,
     nextRetryBudgetMs: Dynamic = 0,
   ): Dynamic {

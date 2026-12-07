@@ -15,7 +15,7 @@ const isPlainDesignIndexObject = (candidate?: Dynamic): Dynamic =>
   typeof candidate == "object" && candidate !== null && !Array.isArray(candidate);
 const isPrototypeProperty = (property?: Dynamic): Dynamic =>
   property in Object.prototype;
-const equalDesignIndexJson = (left?: Dynamic, right?: Dynamic): Dynamic =>
+const equalDesignIndexJson = (left?: Dynamic, right?: boolean): Dynamic =>
   left === right || JSON.stringify(left) === JSON.stringify(right);
 const createEmptyDesignIndex = (title: Dynamic = ""): Dynamic =>
   normalizeDesignIndex({
@@ -213,7 +213,7 @@ function buildSelectedBoardsDocument(
 function updateIndexProperty(
   object?: Dynamic,
   key?: Dynamic,
-  newValue?: Dynamic,
+  newValue?: boolean | undefined,
 ): Dynamic {
   newValue === undefined
     ? key in object && delete object[key]
@@ -271,7 +271,7 @@ function updateIndexAnnotation(target?: Dynamic, source?: Dynamic): Dynamic {
       updateIndexProperty(targetCrop, cropProperty, noteCrop[cropProperty]);
   }
 }
-function parseIndexDeletionSets(manifestText?: Dynamic): Dynamic {
+function parseIndexDeletionSets(manifestText?: string | undefined): Dynamic {
   let deleted: Dynamic = {
     boards: new Set(),
     notes: new Set(),
@@ -513,7 +513,7 @@ function mergeDesignPages(
 }
 function createDesignIndexFromFiles(
   title?: Dynamic,
-  manifestText?: Dynamic,
+  manifestText?: string | null | undefined,
   files?: Dynamic,
 ): Dynamic {
   let index: Dynamic = createEmptyDesignIndex(title);

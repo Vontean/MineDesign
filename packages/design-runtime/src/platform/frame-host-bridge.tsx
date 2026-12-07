@@ -13,7 +13,7 @@ var cachedFrameHostBridge: Dynamic;
 const PanelValue = "panel";
 const PopoverValue = "popover";
 var reactPlatformFrameHostBridge: Dynamic;
-function hostSaveStatus(status?: Dynamic): Dynamic {
+function hostSaveStatus(status?: string | undefined): Dynamic {
   switch (status) {
     case "loading":
       return null;
@@ -550,10 +550,10 @@ function setFrameExports(formats?: Dynamic): Dynamic {
 function setFrameExportHandler(handler?: Dynamic): Dynamic {
   getFrameHostBridge().setExportHandler(handler);
 }
-function declineFrameExport(requestId?: Dynamic, cancelled?: Dynamic): Dynamic {
+function declineFrameExport(requestId?: string, cancelled?: boolean | undefined): Dynamic {
   getFrameHostBridge().declineExport(requestId, cancelled);
 }
-function useFrameSaveState(status?: Dynamic, onSaveNow?: Dynamic): Dynamic {
+function useFrameSaveState(status?: string | null, onSaveNow?: (() => void) | undefined): Dynamic {
   let lastWasError: Dynamic = (0, React.useRef)(false),
     isRetrying: Dynamic = status === "loading" && lastWasError.current;
   status !== "loading" && (lastWasError.current = status === "error");

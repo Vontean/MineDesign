@@ -22,7 +22,7 @@ const documentPathBasename = (documentPath?: Dynamic): Dynamic =>
   documentPath.slice(documentPath.indexOf("/") + 1);
 const isDirectCollectionDocument = (documentPath?: Dynamic, collectionPath?: Dynamic): Dynamic =>
   documentPath.startsWith(collectionPath + "/") && documentPath.indexOf("/", collectionPath.length + 1) < 0;
-const isReservedConversionFile = (filePath?: Dynamic): Dynamic =>
+const isReservedConversionFile = (filePath?: string): Dynamic =>
   typeof filePath == "string" &&
   filePath !== canvasMetadataFile &&
   isReservedProjectPath(

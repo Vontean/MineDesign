@@ -8,7 +8,7 @@ const readOnlyDocumentMessage: Dynamic =
   "You can view this artifact but not edit it. Saving needs write access from an owner.";
 const documentStashStoragePrefix: Dynamic = "appifact-stash/";
 const readOnlyStashStoragePrefix: Dynamic = "appifact-ro/";
-function getDocumentStashKey(artifactPath?: Dynamic): Dynamic {
+function getDocumentStashKey(artifactPath?: string): Dynamic {
   return (
     documentStashStoragePrefix + normalizeArtifactPath(artifactPath)
   );

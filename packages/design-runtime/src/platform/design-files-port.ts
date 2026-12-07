@@ -15,7 +15,7 @@ const PUBLISH_ACCESS_ERROR_CODES = new Set([
 ]);
 var PUBLISH_ERROR_CODE_ALIASES: Dynamic;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
-const normalizeSha256 = (candidate?: Dynamic): Dynamic =>
+const normalizeSha256 = (candidate?: string | null): Dynamic =>
   candidate === null
     ? null
     : typeof candidate == "string" && SHA256_PATTERN.test(candidate)
@@ -295,8 +295,8 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
     VERSIONED_ARTIFACT_PATH_PATTERN.exec(pageLocation?.pathname ?? "")?.[1];
   function rejectWrongVersionRedirect(
     response?: Dynamic,
-    filePath?: Dynamic,
-    expectedVersion?: Dynamic,
+    filePath?: string,
+    expectedVersion?: string | undefined,
   ): Dynamic {
     if (
       response.redirected !== true ||
@@ -328,7 +328,7 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
       };
   }
   async function readFileBytes(
-    filePath?: Dynamic,
+    filePath?: string,
     shouldAllowRedirect: Dynamic = false,
   ): Promise<Dynamic> {
     let entry: Dynamic = localFiles.get(filePath);
@@ -649,8 +649,8 @@ function createDesignFilesPort(portOptions: Dynamic = {}): Dynamic {
     };
   }
   async function readFileText(
-    filePath?: Dynamic,
-    shouldAllowRedirect?: Dynamic,
+    filePath?: string | undefined,
+    shouldAllowRedirect?: boolean,
   ): Promise<Dynamic> {
     let value: Dynamic = await readFileBytes(filePath, shouldAllowRedirect),
       fileText: Dynamic = filePortTextDecoder.decode(value.bytes);

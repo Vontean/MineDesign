@@ -28,7 +28,7 @@ const unavailableFilesCache: Dynamic = {
 const SHARED_RUNTIME_SAVE_REASON: Dynamic =
   "This canvas is served from the shared Design runtime. Saving from the page isn\u2019t available yet; it opens here for viewing only.";
 function createCanvasErrorState(
-  failureReason?: Dynamic,
+  failureReason?: string,
   messagePrefix: Dynamic = "The canvas could not be opened",
 ): Dynamic {
   return createErrorDocumentState(
@@ -38,7 +38,7 @@ function createCanvasErrorState(
 }
 function createErrorDocumentState(
   title?: Dynamic,
-  message?: Dynamic,
+  message?: string,
 ): Dynamic {
   let html: Dynamic =
     `<!doctype html>

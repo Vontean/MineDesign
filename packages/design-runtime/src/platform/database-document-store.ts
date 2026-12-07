@@ -107,7 +107,7 @@ function createDatabaseDocumentStore(storeOptions?: Dynamic): Dynamic {
     storeOptions.serializeContent !== undefined
       ? storeOptions.serializeContent(content, documentState.title)
       : content;
-  function saveField(key?: Dynamic, fieldValue?: Dynamic): Dynamic {
+  function saveField(key?: string, fieldValue?: Dynamic): Dynamic {
     databaseRuntime.doc.set(key, fieldValue).catch((): Dynamic => {
       saveErrorMessage = "Autosave failed \u2014 the change may not be stored.";
       notifyListeners();

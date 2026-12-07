@@ -55,7 +55,7 @@ function extractPortFileText(portFile?: Dynamic): Dynamic {
 function createCrashStash(
   store?: Dynamic,
   artifactId?: Dynamic,
-  viewerId?: Dynamic,
+  viewerId?: string,
   tabId?: Dynamic,
   now?: Dynamic,
   getActiveTabs?: Dynamic,

@@ -28,32 +28,32 @@ import { CANVAS_READ_ERROR_REASON } from "./write-access";
 const hasUnstashedUnsendableEdits = (saveState?: Dynamic): Dynamic =>
   saveState.unsendable !== undefined && saveState.unsendableStashed !== true;
 const filesDocumentTimers = {
-  setTimeout: (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
+  setTimeout: (run?: Dynamic, delayMs?: number | undefined): Dynamic =>
     setTimeout(run, delayMs),
-  clearTimeout: (timer?: Dynamic): Dynamic => clearTimeout(timer),
+  clearTimeout: (timer?: ReturnType<typeof setTimeout>): Dynamic => clearTimeout(timer),
   now: (): Dynamic => Date.now(),
 };
 var DESIGN_FILE_MIME_TYPES: Dynamic;
 const canSaveDesignFile = (filePath?: Dynamic): Dynamic =>
   getDesignFileContentType(filePath) !== null;
-const describeUnsupportedDesignFile = (filePath?: Dynamic): Dynamic =>
+const describeUnsupportedDesignFile = (filePath?: string): Dynamic =>
   "\u201C" +
   filePath +
   "\u201D can\u2019t be saved with this canvas. Add it as a PNG, JPEG, WebP or SVG instead.";
-const isMissingRequiredDesignFile = (filePath?: Dynamic): Dynamic =>
+const isMissingRequiredDesignFile = (filePath?: string | undefined): Dynamic =>
   isReservedProjectPath(
     "design",
     projectPathPrefix + filePath,
   );
-const describeReservedDesignFilename = (filePath?: Dynamic): Dynamic =>
+const describeReservedDesignFilename = (filePath?: string): Dynamic =>
   "\u201C" +
   filePath +
   "\u201D won\u2019t be saved under that name. Give the file another name.";
-const describeMissingDesignFile = (filePath?: Dynamic): Dynamic =>
+const describeMissingDesignFile = (filePath?: string): Dynamic =>
   "\u201C" +
   filePath +
   "\u201D is missing from this canvas. Add it again under another name.";
-const describeUnsavableDesignFile = (filePath?: Dynamic): Dynamic =>
+const describeUnsavableDesignFile = (filePath?: string): Dynamic =>
   isMissingRequiredDesignFile(filePath)
     ? describeMissingDesignFile(filePath)
     : describeUnsupportedDesignFile(filePath);
@@ -138,7 +138,7 @@ function countPortContentBytes(files?: Dynamic): Dynamic {
   return bytes;
 }
 function describeSamePropertyConflict(
-  conflict: Dynamic,
+  conflict: string,
   details: Dynamic,
   describeField: BoardMerge["describeField"],
 ): Dynamic {
@@ -1701,7 +1701,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
     scheduleLocalSave();
     publisher.stashRestored();
   }
-  function releaseHeldFocusedFiles(focusedPath?: Dynamic): Dynamic {
+  function releaseHeldFocusedFiles(focusedPath?: string): Dynamic {
     for (let relativePath of clashes.heldPaths() as Dynamic)
       (artboardStorePath(relativePath) !== focusedPath &&
         relativePath !== focusedPath) ||

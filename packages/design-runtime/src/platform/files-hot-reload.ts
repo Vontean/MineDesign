@@ -87,9 +87,9 @@ function awaitHotRestartReady(
   holdOptions: Dynamic = {},
 ): Dynamic {
   let timers: Dynamic = holdOptions.timers ?? {
-      setTimeout: (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
+      setTimeout: (run?: Dynamic, delayMs?: number | undefined): Dynamic =>
         setTimeout(run, delayMs),
-      clearTimeout: (timer?: Dynamic): Dynamic => clearTimeout(timer),
+      clearTimeout: (timer?: ReturnType<typeof setTimeout>): Dynamic => clearTimeout(timer),
     },
     now: Dynamic = (): Dynamic => timers.now?.() ?? Date.now(),
     holdStartedAt: Dynamic = now();
@@ -149,9 +149,9 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
     isCodePath: Dynamic = controllerOptions.isCode ?? isApplicationCodeFile,
     retryDelaysMs: Dynamic = controllerOptions.retryMs ?? DEFAULT_FILE_READ_RETRY_DELAYS_MS,
     timers: Dynamic = controllerOptions.timers ?? {
-      setTimeout: (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
+      setTimeout: (run?: Dynamic, delayMs?: number | undefined): Dynamic =>
         setTimeout(run, delayMs),
-      clearTimeout: (timer?: Dynamic): Dynamic => clearTimeout(timer),
+      clearTimeout: (timer?: ReturnType<typeof setTimeout>): Dynamic => clearTimeout(timer),
       now: (): Dynamic => Date.now(),
     },
     now: Dynamic = (): Dynamic => timers.now?.() ?? Date.now(),
@@ -188,7 +188,7 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
       controllerOptions.onBeforeRestart?.(reason);
     } catch {}
   };
-  function scheduleRestart(restartReason?: Dynamic, delayMs: Dynamic = 0): Dynamic {
+  function scheduleRestart(restartReason?: string, delayMs: Dynamic = 0): Dynamic {
     queuedRestartReason ??= restartReason;
     if (restartTimer !== undefined || disposed) return;
     let restartWhenIdle: Dynamic = (): Dynamic => {
@@ -429,7 +429,7 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
     previousVersion?: Dynamic,
     nextVersion?: Dynamic,
     adoptedAt?: Dynamic,
-    isEarlyUpdate?: Dynamic,
+    isEarlyUpdate?: boolean,
   ): Promise<Dynamic> {
     let fetchRetryCount: Dynamic = 0,
       reportedPendingFetch: Dynamic = false,

@@ -27,7 +27,7 @@ function getStorageMigrationMarker(metadata?: Dynamic): Dynamic {
 function getStorageModeFromMetadata(metadata?: Dynamic): Dynamic {
   return getStorageMigrationMarker(metadata) === null ? "store" : "files";
 }
-function getStorageModeFromJson(metadataJson?: Dynamic): Dynamic {
+function getStorageModeFromJson(metadataJson?: string): Dynamic {
   if (typeof metadataJson != "string") return "store";
   try {
     return getStorageModeFromMetadata(JSON.parse(metadataJson));

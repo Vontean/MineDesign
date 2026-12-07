@@ -12,7 +12,7 @@ export function formatSyncTime(timestamp?: Dynamic): Dynamic {
   }
 }
 
-export function pluralizeSyncCount(count?: Dynamic, noun?: Dynamic): Dynamic {
+export function pluralizeSyncCount(count?: string | number, noun?: string): Dynamic {
   return count + ' ' + noun + (count === 1 ? '' : 's');
 }
 

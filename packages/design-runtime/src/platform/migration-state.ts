@@ -105,9 +105,9 @@ function installMigrationRestartHandler(restartOptions: Dynamic = {}): Dynamic {
   )
     return showReloadFallback();
   let timers: Dynamic = restartOptions.timers ?? {
-      setTimeout: (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
+      setTimeout: (run?: Dynamic, delayMs?: number | undefined): Dynamic =>
         setTimeout(run, delayMs),
-      clearTimeout: (timer?: Dynamic): Dynamic => clearTimeout(timer),
+      clearTimeout: (timer?: ReturnType<typeof setTimeout>): Dynamic => clearTimeout(timer),
       now: (): Dynamic => Date.now(),
     },
     restart: Dynamic = (): Dynamic => {

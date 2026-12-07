@@ -35,7 +35,7 @@ async function retryAccessFailure(
   items: Dynamic = PlatformAccessRetryItems,
 ): Promise<Dynamic> {
   let value: Dynamic = retryOptions ?? {
-    setTimeout: (resolve?: Dynamic, delay?: Dynamic): Dynamic =>
+    setTimeout: (resolve?: Dynamic, delay?: number | undefined): Dynamic =>
       setTimeout(resolve, delay),
   };
   for (let index: Dynamic = 0; ; index++)

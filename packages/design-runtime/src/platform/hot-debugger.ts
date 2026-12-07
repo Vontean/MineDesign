@@ -186,7 +186,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
   writeStoredValue("crumb", null);
   writeStoredValue("seen", true);
   let toggles: Dynamic = new Map();
-  function registerToggle(key?: Dynamic, label?: Dynamic): Dynamic {
+  function registerToggle(key?: string, label?: Dynamic): Dynamic {
     toggles.has(key) ||
       toggles.set(key, {
         label: label,
@@ -205,7 +205,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
             writeStoredValue("log", eventLog.slice(-MAX_PERSISTED_EVENTS));
         }, 250));
     };
-  function recordEvent(eventType?: Dynamic, data?: Dynamic): Dynamic {
+  function recordEvent(eventType?: string, data?: Dynamic): Dynamic {
     eventLog.push({
       t: Date.now(),
       type: eventType,
@@ -220,7 +220,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     scheduleLogPersistence();
     scheduleRender("events");
   }
-  function recordTiming(label?: Dynamic, durationMs?: Dynamic): Dynamic {
+  function recordTiming(label?: string, durationMs?: Dynamic): Dynamic {
     if (!Number.isFinite(durationMs)) return;
     let samples: Dynamic = timingSamples.get(label) ?? [];
     samples.push(Math.round(durationMs));
@@ -482,7 +482,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     scheduleRender("header");
     refreshStatus();
   }
-  function recordVisibleUpdate(version?: Dynamic, updateMethod?: Dynamic): Dynamic {
+  function recordVisibleUpdate(version?: Dynamic, updateMethod?: string): Dynamic {
     let visibleAt: Dynamic = Date.now(),
       wasHidden: Dynamic = hiddenSince !== undefined,
       matchingSavedPingIndex: Dynamic = peerPings.findIndex(
@@ -588,7 +588,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     keepEventLog && writeStoredValue("log", eventLog.slice(-MAX_PERSISTED_EVENTS));
   }
   let bootPhases: Dynamic = [];
-  function recordBootPhase(phase?: Dynamic): Dynamic {
+  function recordBootPhase(phase?: string): Dynamic {
     let elapsedMs: Dynamic = Math.round(monotonicNow() - bootStartedAt);
     bootPhases.push({
       name: phase,
@@ -673,7 +673,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       statusChip && (statusChip.dataset.status = status),
       scheduleRender("header"));
   }
-  function scheduleRender(section?: Dynamic): Dynamic {
+  function scheduleRender(section?: string): Dynamic {
     !panelState.open ||
       shadowRoot === null ||
       (dirtySections.add(section),
@@ -1042,7 +1042,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
   function createTable(
     headings?: Dynamic,
     rows?: Dynamic,
-    className?: Dynamic,
+    className?: string | undefined,
   ): Dynamic {
     let table: Dynamic = createElement("table", className);
     if (headings.some((heading?: Dynamic): Dynamic => heading !== "")) {
@@ -1462,7 +1462,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
           ),
       );
   }
-  function setPanelOpen(isOpen?: Dynamic): Dynamic {
+  function setPanelOpen(isOpen?: boolean): Dynamic {
     panelState.open = isOpen;
     keepEventLog = isOpen;
     isOpen ? scheduleLogPersistence() : writeStoredValue("log", null);
@@ -1741,7 +1741,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
         true,
       );
   }
-  function mountPanel(mode?: Dynamic): Dynamic {
+  function mountPanel(mode?: string): Dynamic {
     if (
       mode !== "files" ||
       typeof document === "undefined" ||

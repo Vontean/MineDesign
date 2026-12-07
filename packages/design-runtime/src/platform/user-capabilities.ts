@@ -14,7 +14,7 @@ async function getUserCapabilityMethod(methodName?: Dynamic): Promise<Dynamic> {
   return value === null ? undefined : value[methodName].bind(value);
 }
 async function readUserCapability(
-  methodName?: Dynamic,
+  methodName?: string,
   isValid?: Dynamic,
 ): Promise<Dynamic> {
   let value: Dynamic = await getUserCapabilityMethod(methodName);
@@ -39,7 +39,7 @@ async function getCurrentUserCanEdit(): Promise<Dynamic> {
     return null;
   }
 }
-async function getCurrentUserPermission(permission?: Dynamic): Promise<Dynamic> {
+async function getCurrentUserPermission(permission?: string): Promise<Dynamic> {
   let value: Dynamic = await getUserCapabilityMethod("can");
   if (!value) return null;
   try {

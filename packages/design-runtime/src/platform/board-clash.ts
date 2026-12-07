@@ -188,7 +188,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
   async function handleBoardClash(
     absolutePath?: Dynamic,
     remoteSha?: Dynamic,
-    trigger?: Dynamic,
+    trigger?: string,
   ): Promise<Dynamic> {
     let relativePath: Dynamic = fromProjectContentPath(
       absolutePath,
@@ -653,8 +653,8 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
     relativePath?: Dynamic,
     absolutePath?: Dynamic,
     remoteSha?: Dynamic,
-    remoteContent?: Dynamic,
-    reason?: Dynamic,
+    remoteContent?: string | undefined,
+    reason?: string,
     merged?: { mine: string; theirs: string },
   ): Dynamic {
     let localContent: Dynamic = context.state.content.files[relativePath];

@@ -111,7 +111,7 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
   function deferRestart(
     update?: Dynamic,
     updateEvent?: Dynamic,
-    reason?: Dynamic,
+    reason?: string,
     previousVersion?: Dynamic,
     nextVersion?: Dynamic,
   ): Dynamic {

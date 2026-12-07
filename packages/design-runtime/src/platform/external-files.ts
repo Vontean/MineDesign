@@ -95,7 +95,7 @@ function parseFontFileReferences(publishedFiles?: Dynamic): Dynamic {
 function setExternalFileReferences(
   referencesByPath?: Dynamic,
   fetchFile?: Dynamic,
-  existingStorePathSegments?: Dynamic,
+  existingStorePathSegments?: Iterable<unknown> | null | undefined,
 ): Dynamic {
   fetchFile ??= sameOriginFileFetcher();
   usedStorePathSegments = new Set(existingStorePathSegments);
@@ -135,9 +135,9 @@ function setFileReferenceStore(store?: Dynamic): Dynamic {
 }
 async function saveExternalFileReference(
   filePath?: Dynamic,
-  dataRef?: Dynamic,
-  dataBytes?: Dynamic,
-  contentType?: Dynamic,
+  dataRef?: string,
+  dataBytes?: number,
+  contentType?: string,
   isPathTaken?: Dynamic,
 ): Promise<Dynamic> {
   if (referenceStore === undefined) return "no-store";

@@ -8,7 +8,7 @@ var FILES_SYNC_FAILURE_CODE_CATEGORIES: Dynamic;
 var INDEX_USER_ERROR_CATEGORIES: Dynamic;
 const UNSAVED_SYNC_STATUSES = new Set(["dirty", "saving", "error"]);
 const ACTIVE_SYNC_STATUSES = new Set(["ready", "dirty", "saving"]);
-function classifySyncFailure(code?: Dynamic): Dynamic {
+function classifySyncFailure(code?: PropertyKey | undefined): Dynamic {
   return code === undefined
     ? "unknown"
     : Object.hasOwn(SYNC_FAILURE_CODE_CATEGORIES, code)
@@ -18,8 +18,8 @@ function classifySyncFailure(code?: Dynamic): Dynamic {
         : "unknown";
 }
 function classifyRenderOutcome(
-  loadState?: Dynamic,
-  errorCode?: Dynamic,
+  loadState?: string,
+  errorCode?: string,
 ): Dynamic {
   return loadState === "live"
     ? ["render", "success"]

@@ -27,7 +27,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
       readOptions.waits ?? PlatformFilesHotReloadItems,
     wantsFile: Dynamic = readOptions.wants ?? ((): Dynamic => false),
     timers: Dynamic = readOptions.timers ?? {
-      setTimeout: (resolve?: Dynamic, delay?: Dynamic): Dynamic =>
+      setTimeout: (resolve?: Dynamic, delay?: number | undefined): Dynamic =>
         setTimeout(resolve, delay),
     },
     earlyUpdates: Dynamic =
@@ -93,7 +93,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
       }
   }
   async function readWithRetry(
-    filePath?: Dynamic,
+    filePath?: string,
     readAttempt?: Dynamic,
     onNotFound?: Dynamic,
     onRetry?: Dynamic,
