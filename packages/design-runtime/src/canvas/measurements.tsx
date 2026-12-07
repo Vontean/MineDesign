@@ -1,14 +1,14 @@
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { ReactElement } from "react";
+import type { Dynamic } from "../runtime-types";
 import type { ChromeMeasure } from "./frame-payloads";
 import { jsxCanvasNote } from "./note";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
+// 保持 dynamic：此命名空间被 editor/toolbar 的 typed 文件当 React 用，收紧后那些 useState/useRef 的标注会暴露不兼容（不在本批范围）。
 var reactCanvasMeasurements: Dynamic;
 /**
  * 测距叠层：在画板坐标里画线段与数值标注，线宽和字号按画布缩放反向补偿。
@@ -19,7 +19,7 @@ function MeasurementOverlay({ m: m, scale: scale, labelProps: labelExtra, hidden
   scale: number;
   labelProps?: (index: number) => (Record<string, unknown> & { style?: Record<string, unknown> }) | null;
   hiddenLabel?: number;
-}): Dynamic {
+}): ReactElement {
   useUiLocale();
   return (
     <jsxCanvasNote.Fragment>
@@ -37,7 +37,7 @@ function MeasurementOverlay({ m: m, scale: scale, labelProps: labelExtra, hidden
         height={1}
       >
         {m.lines.map(
-          (line?: Dynamic, lineIndex?: Dynamic): Dynamic =>
+          (line: ChromeMeasure["lines"][number], lineIndex: number): ReactElement =>
             (() => {
               const _Component = "line";
               const _props = {
@@ -60,7 +60,7 @@ function MeasurementOverlay({ m: m, scale: scale, labelProps: labelExtra, hidden
         )}
       </svg>
       {m.labels.map(
-        (label?: Dynamic, labelIndex?: Dynamic): Dynamic =>
+        (label: ChromeMeasure["labels"][number], labelIndex: number): ReactElement | null =>
           labelIndex === hiddenLabel ? null : (() => {
             const extra = labelExtra?.(labelIndex) ?? null;
             const LabelElement = "div";

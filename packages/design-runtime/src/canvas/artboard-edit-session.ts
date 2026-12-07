@@ -1,12 +1,17 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import type { Dynamic } from "../runtime-types";
 import { artboardComponentName } from "../editor/html/dc-document";
+import type { DcEditorModelInstance } from "../contracts/editor-model";
 import { adoptModelAndRelocateSelection } from "../editor/model/adoption";
 import { resetModelBaselines } from "../editor/model/model-state";
 import { useDcModel } from "../editor/model/use-dc-model";
 import { fileCapFailureMessage } from "../platform/file-content";
 import { reactCanvasShape } from "./shape";
 import { CanvasWorkingStateContext } from "./working-state";
+
+/** 选区跟随函数：把旧模板序号映射到新模型。 */
+type SelectionRelocation = (ids: number[]) => (number | null)[];
+/** 把选区跟随函数交给宿主，并可在首次就绪时校验。 */
+type SelectionArm = (ids: number[], armOptions?: (ready: () => boolean) => void) => void;
 
 interface ArtboardEditSessionOptions {
   file: string;
@@ -17,13 +22,13 @@ interface ArtboardEditSessionOptions {
   sessionEpoch?: number;
   onLocalEdit?(file: string): void;
   onHistoryPush?(file: string): void;
-  onModelReparsed?(file: string, relocate: Dynamic, arm: Dynamic): void;
+  onModelReparsed?(file: string, relocate: SelectionRelocation | null, arm: SelectionArm | null): void;
   showToast(message: string, type: "error"): void;
 }
 
 interface PendingAdoption {
   notify(stillValid: () => boolean): void;
-  stillValid(model: Dynamic): boolean;
+  stillValid(model: DcEditorModelInstance): boolean;
 }
 
 /** Keep the preview and editor session aligned when a model changes or is written. */
@@ -37,14 +42,16 @@ export function useArtboardEditSession({
   const historyKeeper = (0, reactCanvasShape.useContext)(CanvasWorkingStateContext);
   const modelEpoch = (0, reactCanvasShape.useRef)(historyKeeper?.peekEpoch(file));
 
-  function adopt(name: string, previousModel: Dynamic, install: () => void) {
+  function adopt(name: string, previousModel: DcEditorModelInstance | null, install: () => void) {
+    // 保持原实现：prev 为空时 adoption 跳过选区迁移，与原来一样。
     adoptModelAndRelocateSelection({
       adopt: install,
       own() {
         const state = componentSessionRef.current.state(name);
         return name === artboardComponentName(file) && state?.path === file ? state.model : undefined;
       },
-      prev: previousModel,
+      // adoption 内部先判空；类型声明 prev 非空，这里按原实现传入可能为空的值。
+      prev: previousModel as DcEditorModelInstance,
       heldElsewhere() {
         const held = frameHoldRef.current.heldComponent?.();
         return held != null && held !== name;
@@ -53,11 +60,11 @@ export function useArtboardEditSession({
         drop() {
           pendingAdoptions.current.delete(name);
         },
-        arm(notify: PendingAdoption["notify"], stillValid: PendingAdoption["stillValid"]) {
+        arm(notify: (ready: () => boolean) => void, stillValid: (model: DcEditorModelInstance) => boolean) {
           pendingAdoptions.current.set(name, { notify, stillValid });
         },
       },
-      tellHost: (relocate: Dynamic, arm: Dynamic) => onModelReparsed?.(file, relocate, arm),
+      tellHost: (relocate: SelectionRelocation | null, arm: SelectionArm | null) => onModelReparsed?.(file, relocate, arm),
       log: (message: string, details: unknown) =>
         console.error("[artboard] adopting an outside edit: " + message + ":", details),
     });
@@ -86,19 +93,20 @@ export function useArtboardEditSession({
       pendingAdoptions.current.delete(name);
       pending?.notify(() => pending.stillValid(componentSessionRef.current.state(name)?.model));
     },
-    onBeforeMutate(name: string, options: Dynamic, context: Dynamic, held: string | undefined) {
+    onBeforeMutate(name, options, context, held) {
       onHistoryPush?.(file);
-      if (held) pendingAdoptions.current.delete(name);
+      // 保持原实现：名为 undefined 时仍按原实现删除空键。
+      if (held) pendingAdoptions.current.delete(name!);
       frameHoldRef.current.onBeforeMutate?.(name, options, context, held);
     },
-    onExternalReparse(name: string, previous: Dynamic) {
+    onExternalReparse(name: string, previous: DcEditorModelInstance | null) {
       frameUpdateCountRef.current++;
       adopt(name, previous, () => frameHoldRef.current.onExternalReparse?.(name, previous));
     },
-    onPendingPropsDropped: (name: string, props: Dynamic) => frameHoldRef.current.onPendingPropsDropped?.(name, props),
-    onPendingPropsSettled: (name: string, props: Dynamic) => frameHoldRef.current.onPendingPropsSettled?.(name, props),
+    onPendingPropsDropped: (name: string, props: string[]) => frameHoldRef.current.onPendingPropsDropped?.(name, props),
+    onPendingPropsSettled: (name: string, props: Record<string, string>) => frameHoldRef.current.onPendingPropsSettled?.(name, props),
     writes: {
-      onSavedAdopted(name: string, options: Dynamic) {
+      onSavedAdopted(name: string, options: string) {
         frameUpdateCountRef.current++;
         adopt(name, componentSessionRef.current.state(name)?.model ?? null, () =>
           frameHoldRef.current.onSavedAdopted?.(name, options),

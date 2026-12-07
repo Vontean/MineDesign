@@ -15,7 +15,7 @@ import { bothTransformAxes, canvasDragThresholdPixels, freehandDrawingAnnotation
 import { CanvasNote } from "./note";
 import { installCanvasPanZoom_binding } from "./pan-zoom";
 import { clampPointToRect, insertionPointerMatchesContent, pointerCoordinates, resolveInsertionPointer, visibleArtboardCenter } from "./paste-placement";
-import { artboardAboveDistances, PendingArtboards, shouldHideArtboardTitle } from "./pending-artboards";
+import { artboardAboveDistances, PendingArtboards, shouldHideArtboardTitle, type PendingBoard } from "./pending-artboards";
 import { PictureDropGhosts, UploadingOverlay } from "./picture-drop-ghost";
 import { PlacementGhostFrame } from "./placement-ghost";
 import { isPreviewHighlighted, limitMountedPreviewPixels, maxInteractivePreviews, maxMountedPreviews, shouldDelayPreviewMount } from "./preview-mounting";
@@ -308,7 +308,7 @@ interface CanvasInteractionLayerProps {
   onPageScroll?: ((file: string, x: number, y: number) => void) | undefined;
   pageId?: unknown;
   pastePointRef?: { current: unknown } | null;
-  pendingBoards?: unknown[] | null;
+  pendingBoards?: PendingBoard[] | null;
   pendingPictures?: { x: number; y: number; w: number; h: number; url: string; key: string }[] | null;
   phoneCanvasRunsNothing?: boolean;
   scale?: unknown;
@@ -658,7 +658,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
                 pageFillColor,
               );
               setArtboardHeaderThemes(
-                (themes: Map<string, { bg?: string }>) =>
+                (themes: Map<string, { bg?: string } | null>) =>
                   themes.has(file) && themes.get(file)?.bg === headerTheme?.bg
                     ? themes
                     : new Map(themes).set(file, headerTheme),

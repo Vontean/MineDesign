@@ -1,34 +1,35 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { getViewportMemoryScope } from "./viewport-memory";
 import { initializeNpm_usehooks_ts_p0, load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var react_uPt: Dynamic;
+/** 窗口上挂的文档标记：字符串索引读取，值类型未知。 */
+type PhoneCanvasWindow = Window & { [key: string]: unknown };
+
+var react_uPt: typeof import("react") & { default: typeof import("react") };
 // 会话存储里的状态标记，是协议值而不是界面文案，不随语言变化
 const phoneCanvasShowingPrefix = "showing ";
-var phoneCanvasKilledMarker: Dynamic;
-var phoneCanvasDocumentMarker: Dynamic;
-var phoneCanvasDocumentId: Dynamic;
-var getPhoneCanvasStorage: Dynamic;
-var phoneCanvasStorageKey: Dynamic;
+var phoneCanvasKilledMarker: string;
+var phoneCanvasDocumentMarker: string;
+var phoneCanvasDocumentId: string;
+var getPhoneCanvasStorage: () => Storage | undefined;
+var phoneCanvasStorageKey: () => string;
 function isPhoneCanvasDocumentAlive(
-  documentId?: Dynamic,
-  rootWindow?: Dynamic,
-): Dynamic {
-  let remainingBudget: Dynamic = 2e3,
-    containsDocument: Dynamic = (frameWindow?: Dynamic, depth?: Dynamic): Dynamic => {
+  documentId: string,
+  rootWindow?: Window | null,
+): boolean {
+  let remainingBudget: number = 2e3,
+    containsDocument: (frameWindow: Window, depth: number) => boolean = (frameWindow: Window, depth: number): boolean => {
       if (remainingBudget-- <= 0) return false;
       try {
-        if (frameWindow[phoneCanvasDocumentMarker] === documentId) return true;
+        // 画板窗口可能带手机画布标记字段；跨源访问会抛错并被 catch。
+        if ((frameWindow as PhoneCanvasWindow)[phoneCanvasDocumentMarker] === documentId) return true;
       } catch {}
       if (depth === 5) return false;
       try {
         for (
-          let index: Dynamic = 0,
-            childCount: Dynamic = Math.min(frameWindow.length, 100);
+          let index: number = 0,
+            childCount: number = Math.min(frameWindow.length, 100);
           index < childCount;
           index++
         )
@@ -37,22 +38,22 @@ function isPhoneCanvasDocumentAlive(
       return false;
     };
   try {
-    return containsDocument(rootWindow ?? (window as Dynamic).top ?? window, 0);
+    return containsDocument(rootWindow ?? window.top ?? window, 0);
   } catch {
     return false;
   }
 }
 function wasPhoneCanvasKilled(
-  storage?: Dynamic,
-  storageKey?: Dynamic,
-  isDocumentAlive: Dynamic = isPhoneCanvasDocumentAlive,
-): Dynamic {
+  storage: Storage | undefined,
+  storageKey: string,
+  isDocumentAlive: (documentId: string) => boolean = isPhoneCanvasDocumentAlive,
+): boolean {
   try {
-    let storedValue: Dynamic = storage?.getItem(storageKey) ?? null;
+    let storedValue: string | null = storage?.getItem(storageKey) ?? null;
     if (storedValue === phoneCanvasKilledMarker) return true;
     if (storedValue === null || !storedValue.startsWith(phoneCanvasShowingPrefix))
       return false;
-    let storedDocumentId: Dynamic = storedValue.slice(phoneCanvasShowingPrefix.length);
+    let storedDocumentId: string = storedValue.slice(phoneCanvasShowingPrefix.length);
     return storedDocumentId === phoneCanvasDocumentId || isDocumentAlive(storedDocumentId)
       ? false
       : (storage?.setItem(storageKey, phoneCanvasKilledMarker), true);
@@ -61,12 +62,12 @@ function wasPhoneCanvasKilled(
   }
 }
 function markPhoneCanvasVisibility(
-  storage?: Dynamic,
-  storageKey?: Dynamic,
-  isVisible?: Dynamic,
-): Dynamic {
+  storage: Storage | undefined,
+  storageKey: string,
+  isVisible?: boolean,
+): void {
   try {
-    let storedValue: Dynamic = storage?.getItem(storageKey) ?? null;
+    let storedValue: string | null = storage?.getItem(storageKey) ?? null;
     if (storage == null || storedValue === phoneCanvasKilledMarker) return;
     isVisible
       ? storage.setItem(
@@ -77,32 +78,32 @@ function markPhoneCanvasVisibility(
         storage.removeItem(storageKey);
   } catch {}
 }
-function usePhoneCanvasVisibility(isEnabled?: Dynamic): Dynamic {
-  (0, react_uPt.useLayoutEffect)((): Dynamic => {
+function usePhoneCanvasVisibility(isEnabled?: boolean): void {
+  (0, react_uPt.useLayoutEffect)((): (() => void) | undefined => {
     if (!isEnabled) return;
-    let storage: Dynamic = getPhoneCanvasStorage(),
-      storageKey: Dynamic = phoneCanvasStorageKey(),
-      markVisibilityFromDocument: Dynamic = (): Dynamic =>
+    let storage = getPhoneCanvasStorage(),
+      storageKey = phoneCanvasStorageKey(),
+      markVisibilityFromDocument: () => void = (): void =>
         markPhoneCanvasVisibility(
           storage,
           storageKey,
-          (document as Dynamic).visibilityState !== "hidden",
+          document.visibilityState !== "hidden",
         ),
-      markHidden: Dynamic = (): Dynamic =>
+      markHidden: () => void = (): void =>
         markPhoneCanvasVisibility(storage, storageKey, false),
-      handleStorageEvent: Dynamic = (storageEvent?: Dynamic): Dynamic => {
+      handleStorageEvent: (storageEvent: StorageEvent) => void = (storageEvent: StorageEvent): void => {
         storageEvent.key === storageKey && storageEvent.newValue === null && markVisibilityFromDocument();
       };
     markVisibilityFromDocument();
-    (document as Dynamic).addEventListener("visibilitychange", markVisibilityFromDocument);
-    (window as Dynamic).addEventListener("pageshow", markVisibilityFromDocument);
-    (window as Dynamic).addEventListener("pagehide", markHidden);
-    (window as Dynamic).addEventListener("storage", handleStorageEvent);
-    return (): Dynamic => {
-      (document as Dynamic).removeEventListener("visibilitychange", markVisibilityFromDocument);
-      (window as Dynamic).removeEventListener("pageshow", markVisibilityFromDocument);
-      (window as Dynamic).removeEventListener("pagehide", markHidden);
-      (window as Dynamic).removeEventListener("storage", handleStorageEvent);
+    document.addEventListener("visibilitychange", markVisibilityFromDocument);
+    window.addEventListener("pageshow", markVisibilityFromDocument);
+    window.addEventListener("pagehide", markHidden);
+    window.addEventListener("storage", handleStorageEvent);
+    return (): void => {
+      document.removeEventListener("visibilitychange", markVisibilityFromDocument);
+      window.removeEventListener("pageshow", markVisibilityFromDocument);
+      window.removeEventListener("pagehide", markHidden);
+      window.removeEventListener("storage", handleStorageEvent);
       markHidden();
     };
   }, [isEnabled]);
@@ -132,7 +133,7 @@ export function installCanvasPhoneVisibility(): () => void {
       Object.assign(window, {
         [phoneCanvasDocumentMarker]: phoneCanvasDocumentId,
       });
-    getPhoneCanvasStorage = (): Dynamic => {
+    getPhoneCanvasStorage = (): Storage | undefined => {
       try {
         return (
           (typeof sessionStorage === "undefined"
@@ -143,7 +144,7 @@ export function installCanvasPhoneVisibility(): () => void {
         return;
       }
     };
-    phoneCanvasStorageKey = (): Dynamic =>
+    phoneCanvasStorageKey = (): string =>
       "design-phone-canvas/" + getViewportMemoryScope();
   };
 }

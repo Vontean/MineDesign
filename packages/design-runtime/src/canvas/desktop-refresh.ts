@@ -1,35 +1,35 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-
-function beforeExport(beforeExportHook?: Dynamic, restoreAfterExport?: Dynamic): Dynamic {
-  return async (): Promise<Dynamic> => {
+/** 导出前要结算的会话句柄；没有进行中的会话时为 null。 */
+interface SettleSessionRef {
+  current: (() => Promise<unknown>) | null;
+}
+function beforeExport(beforeExportHook: SettleSessionRef, restoreAfterExport: () => Promise<unknown> | void): () => Promise<void> {
+  return async (): Promise<void> => {
     await beforeExportHook.current?.();
     await restoreAfterExport();
   };
 }
-function refreshDesktopRendering(headerElement?: Dynamic): Dynamic {
-  let documentElement: Dynamic = (document as Dynamic).documentElement;
+function refreshDesktopRendering(headerElement?: HTMLElement | null): void {
+  let documentElement: HTMLElement = document.documentElement;
   documentElement.style.outline = "1px solid rgba(0,0,0,0.02)";
-  let previousBorderBottom: Dynamic = headerElement ? headerElement.style.borderBottom : "";
+  let previousBorderBottom: string = headerElement ? headerElement.style.borderBottom : "";
   headerElement && (headerElement.style.borderBottom = "0.5px solid transparent");
-  requestAnimationFrame((): Dynamic => {
+  requestAnimationFrame((): void => {
     documentElement.style.outline = "";
     headerElement && (headerElement.style.borderBottom = previousBorderBottom);
   });
 }
-function scheduleDesktopRenderingRefresh(getHeaderElement?: Dynamic): Dynamic {
-  let timerIds: Dynamic = [150, 700, 2e3, 5e3].map(
-    (delayMs: number): Dynamic =>
-      (window as Dynamic).setTimeout(
-        (): Dynamic => refreshDesktopRendering(getHeaderElement()),
+function scheduleDesktopRenderingRefresh(getHeaderElement: () => HTMLElement | null): () => void {
+  let timerIds: number[] = [150, 700, 2e3, 5e3].map(
+    (delayMs: number): number =>
+      window.setTimeout(
+        (): void => refreshDesktopRendering(getHeaderElement()),
         delayMs,
       ),
   );
-  return (): Dynamic =>
+  return (): void =>
     timerIds.forEach(
-      (timerId?: Dynamic): Dynamic => (window as Dynamic).clearTimeout(timerId),
+      (timerId: number): void => window.clearTimeout(timerId),
     );
 }
 export {

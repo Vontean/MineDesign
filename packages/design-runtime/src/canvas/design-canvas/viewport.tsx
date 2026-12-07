@@ -71,7 +71,7 @@ export function useCanvasViewport(manifest: { artboards: (Box & { file: string; 
 interface ViewportControlsOptions {
   manifest: CanvasManifest;
   page: { artboards: Box[]; annotations?: CanvasAnnotation[] };
-  creationBoxes: Box[];
+  creationBoxes: readonly Box[];
   creating: boolean;
   animateWhenContentArrives: boolean;
   measure(): CanvasScreen;

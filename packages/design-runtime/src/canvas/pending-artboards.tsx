@@ -1,9 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { ReactElement } from "react";
 import { useViewportStore } from "./viewport-store";
 import { load_react_jsx_runtime } from "../dependencies";
 import { joinClassNames } from "../editor/chrome/overlay-state";
@@ -11,16 +9,40 @@ import { toModuleNamespace } from "../module-helpers";
 import { artboardRadiusCss } from "../platform/file-content";
 import type { Artboard } from "../contracts/canvas";
 
-var jsxCanvasPendingArtboards: Dynamic;
-var CanvasPendingArtboardsActiveWaitingArrivedConfig: Dynamic;
-var CanvasPendingArtboardsElementCache: Dynamic;
+/** 生成中的画板：规格与是否正在生成。 */
+export interface PendingBoard {
+  spec: Artboard;
+  active: boolean;
+}
+
+/** 标题配色：按画板阶段取类名。 */
+type PendingTitleTone = "active" | "waiting" | "arrived" | "component";
+
+/** 标题是否该隐藏的状态。 */
+interface ArtboardTitleState {
+  phoneCanvas: boolean;
+  selected: boolean;
+  renaming: boolean;
+  playing: boolean;
+  tweaksOpen: boolean;
+  armedByTouch: boolean;
+  hovered: boolean;
+}
+
+var jsxCanvasPendingArtboards: typeof import("react/jsx-runtime");
+var CanvasPendingArtboardsActiveWaitingArrivedConfig: Record<PendingTitleTone, string>;
+var CanvasPendingArtboardsElementCache: WeakMap<readonly Artboard[], Map<string, number>>;
 function PendingArtboardTitle({
   spec: spec,
   tone: tone,
   className: className,
-}: Dynamic): Dynamic {
+}: {
+  spec: Artboard;
+  tone: PendingTitleTone;
+  className?: string;
+}): ReactElement {
   useUiLocale();
-  let viewportStore: Dynamic = useViewportStore();
+  let viewportStore = useViewportStore();
   return (
     <div
       ref={viewportStore.stamp}
@@ -49,7 +71,11 @@ function PendingArtboardFace({
   spec: spec,
   sheen: sheen,
   className: className,
-}: Dynamic): Dynamic {
+}: {
+  spec: Artboard;
+  sheen?: boolean;
+  className?: string;
+}): ReactElement {
   useUiLocale();
   return (
     <div
@@ -69,10 +95,13 @@ function PendingArtboardFace({
 function PendingArtboards({
   boards: boards,
   sheen: sheen,
-}: Dynamic): Dynamic {
+}: {
+  boards: readonly PendingBoard[];
+  sheen?: boolean;
+}): ReactElement[] {
   useUiLocale();
   return boards.map(
-    (pending?: Dynamic): Dynamic =>
+    (pending: PendingBoard): ReactElement =>
       (() => {
         const _Component = "div";
         const _props = {
@@ -101,21 +130,21 @@ function PendingArtboards({
       })(),
   );
 }
-function artboardAboveDistances(artboards: Artboard[]): Dynamic {
-  let cachedDistances: Dynamic = CanvasPendingArtboardsElementCache.get(artboards);
+function artboardAboveDistances(artboards: Artboard[]): Map<string, number> {
+  let cachedDistances = CanvasPendingArtboardsElementCache.get(artboards);
   if (cachedDistances) return cachedDistances;
-  let distances: Dynamic = new Map();
-  for (let artboard of artboards as Dynamic) {
+  let distances: Map<string, number> = new Map();
+  for (let artboard of artboards) {
     if (artboard.frameless) continue;
-    let minDistance: Dynamic = 1 / 0;
-    for (let otherArtboard of artboards as Dynamic) {
+    let minDistance: number = 1 / 0;
+    for (let otherArtboard of artboards) {
       if (
         otherArtboard === artboard ||
         otherArtboard.x >= artboard.x + artboard.w ||
         otherArtboard.x + otherArtboard.w <= artboard.x
       )
         continue;
-      let gap: Dynamic = artboard.y - (otherArtboard.y + otherArtboard.h);
+      let gap: number = artboard.y - (otherArtboard.y + otherArtboard.h);
       gap >= 0 && gap < minDistance && (minDistance = gap);
     }
     minDistance !== 1 / 0 && distances.set(artboard.file, minDistance);
@@ -123,10 +152,10 @@ function artboardAboveDistances(artboards: Artboard[]): Dynamic {
   CanvasPendingArtboardsElementCache.set(artboards, distances);
   return distances;
 }
-function artboardTitleHeight(zoomScale?: Dynamic): Dynamic {
+function artboardTitleHeight(zoomScale: number): number {
   return 28 / zoomScale;
 }
-function shouldHideArtboardTitle(titleState?: Dynamic): Dynamic {
+function shouldHideArtboardTitle(titleState: ArtboardTitleState): boolean {
   return !(
     titleState.phoneCanvas ||
     titleState.selected ||
@@ -138,10 +167,10 @@ function shouldHideArtboardTitle(titleState?: Dynamic): Dynamic {
   );
 }
 function isAboveTitleRect(
-  pointerX?: Dynamic,
-  pointerY?: Dynamic,
-  titleRect?: Dynamic,
-): Dynamic {
+  pointerX: number,
+  pointerY: number,
+  titleRect: { left: number; right: number; top: number },
+): boolean {
   return (
     pointerX >= titleRect.left &&
     pointerX <= titleRect.right &&

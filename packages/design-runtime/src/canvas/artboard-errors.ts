@@ -1,42 +1,41 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { maxDesignContextBytes, sanitizeDesignContextText } from "./context-publisher";
 
-const emptyArtboardErrors: Dynamic = [];
-const maxArtboardErrorMessages: Dynamic = 10;
-const maxArtboardErrorFields: Dynamic = 32;
-const serializeErrorMessages: Dynamic = (messages?: Dynamic): Dynamic =>
+const emptyArtboardErrors: string[] = [];
+const maxArtboardErrorMessages: number = 10;
+const maxArtboardErrorFields: number = 32;
+const serializeErrorMessages: (messages: string[]) => string = (messages: string[]): string =>
   JSON.stringify(messages);
-function sanitizeArtboardErrorContext(errorContext?: Dynamic): Dynamic {
+function sanitizeArtboardErrorContext(errorContext?: unknown): unknown {
   return Array.isArray(errorContext)
     ? errorContext.map(
-        (contextItem?: Dynamic): Dynamic =>
+        // 断言前的条件先确认 contextItem 是非空对象、label 是字符串。
+        (contextItem: unknown): unknown =>
           typeof contextItem == "object" &&
           contextItem !== null &&
-          typeof contextItem.label == "string"
+          typeof (contextItem as { label?: unknown }).label == "string"
             ? {
                 ...contextItem,
-                label: sanitizeDesignContextText(contextItem.label),
+                label: sanitizeDesignContextText((contextItem as { label: string }).label),
               }
             : contextItem,
       )
     : typeof errorContext == "object" && errorContext !== null
-      ? sanitizeDesignContextText(errorContext.text)
+      // 条件已确认 errorContext 是非空对象。
+      ? sanitizeDesignContextText((errorContext as { text?: unknown }).text)
       : errorContext;
 }
 function serializeArtboardErrorContext(
-  errors?: Dynamic,
-  firstError?: Dynamic,
-  baseContext?: Dynamic,
-): Dynamic {
+  errors: string[],
+  firstError: unknown,
+  baseContext: Record<string, unknown>,
+): string[] {
   if (errors.length === 0) return [];
-  let state: Dynamic = {
+  let state = {
       ...Object.fromEntries(
         Object.entries(baseContext).map(
-          ([contextKey, contextValue]: Dynamic): Dynamic => [
+          ([contextKey, contextValue]: [string, unknown]): [string, unknown] => [
             contextKey,
             sanitizeArtboardErrorContext(contextValue),
           ],
@@ -45,11 +44,11 @@ function serializeArtboardErrorContext(
       erroredArtboards: [],
       firstError: sanitizeDesignContextText(firstError),
     },
-    usedBytes: Dynamic =
+    usedBytes: number =
       new TextEncoder().encode(JSON.stringify(state)).length +
       maxArtboardErrorFields,
-    items: Dynamic = [];
-  for (let message of errors.slice(0, maxArtboardErrorMessages) as Dynamic) {
+    items: string[] = [];
+  for (let message of errors.slice(0, maxArtboardErrorMessages)) {
     usedBytes += message.length + 3;
     if (usedBytes > maxDesignContextBytes) break;
     items.push(message);
@@ -57,9 +56,9 @@ function serializeArtboardErrorContext(
   return items;
 }
 function artboardLoadErrorMessage(
-  loadError?: Dynamic,
-  previewError?: Dynamic,
-): Dynamic {
+  loadError?: unknown,
+  previewError?: unknown,
+): string | null {
   return loadError != null
     ? uiMessage("canvas.artboardErrors.couldnTLoadThisArtboard", { error: String(loadError) })
     : previewError != null
@@ -67,42 +66,43 @@ function artboardLoadErrorMessage(
       : null;
 }
 function artboardLoadErrorMessages(
-  loadError?: Dynamic,
-  previewError?: Dynamic,
-  messages?: Dynamic,
-): Dynamic {
-  let loadMessage: Dynamic = artboardLoadErrorMessage(loadError, previewError);
+  loadError: unknown,
+  previewError: unknown,
+  messages: string[],
+): string[] {
+  let loadMessage: string | null = artboardLoadErrorMessage(loadError, previewError);
   if (loadMessage === null) return messages;
-  let sanitizedMessage: Dynamic = sanitizeDesignContextText(loadMessage, 300);
+  let sanitizedMessage: string = sanitizeDesignContextText(loadMessage, 300);
   return sanitizedMessage === "" ? emptyArtboardErrors : [sanitizedMessage];
 }
-function normalizeArtboardErrorMessages(errors?: Dynamic): Dynamic {
+function normalizeArtboardErrorMessages(errors?: unknown): string[] {
   if (!Array.isArray(errors)) return [];
-  let items: Dynamic = [];
-  for (let errorEntry of errors.slice(0, 10) as Dynamic) {
-    let rawMessage: Dynamic =
-      typeof errorEntry == "object" && errorEntry !== null ? errorEntry.message : undefined;
+  let items: string[] = [];
+  for (let errorEntry of errors.slice(0, 10)) {
+    let rawMessage: unknown =
+      // errorEntry 已确认是非空对象，按可选字段读取 message。
+      typeof errorEntry == "object" && errorEntry !== null ? (errorEntry as { message?: unknown }).message : undefined;
     if (typeof rawMessage != "string") continue;
-    let sanitizedMessage: Dynamic = sanitizeDesignContextText(rawMessage, 300);
+    let sanitizedMessage: string = sanitizeDesignContextText(rawMessage, 300);
     sanitizedMessage !== "" && !items.includes(sanitizedMessage) && items.push(sanitizedMessage);
   }
   return items;
 }
-function reuseEqualStringArray(previous?: Dynamic, next?: Dynamic): Dynamic {
+function reuseEqualStringArray(previous: string[], next: string[]): string[] {
   return previous.length === next.length &&
     previous.every(
-      (previousMessage?: Dynamic, messageIndex?: Dynamic): Dynamic =>
+      (previousMessage: string, messageIndex: number): boolean =>
         previousMessage === next[messageIndex],
     )
     ? previous
     : next;
 }
 function updateArtboardErrorMap(
-  errorMap?: Dynamic,
-  file?: string,
-  messages?: Dynamic,
-): Dynamic {
-  let entry: Dynamic = errorMap.get(file);
+  errorMap: Map<string, string[]>,
+  file: string,
+  messages: string[],
+): Map<string, string[]> {
+  let entry = errorMap.get(file);
   if (
     messages.length === 0
       ? entry === undefined
@@ -110,42 +110,45 @@ function updateArtboardErrorMap(
         reuseEqualStringArray(entry, messages) === entry
   )
     return errorMap;
-  let entries: Dynamic = new Map(errorMap);
+  let entries: Map<string, string[]> = new Map(errorMap);
   messages.length === 0 ? entries.delete(file) : entries.set(file, messages);
   return entries;
 }
 function errorMessagesMatch(
-  dismissedMap?: Dynamic,
-  file?: string,
-  messages?: Dynamic,
-): Dynamic {
-  return dismissedMap.get(file) === serializeErrorMessages(messages);
+  dismissedMap: Map<string, string>,
+  file: string | undefined,
+  messages: string[],
+): boolean {
+  // 保持原实现：文件缺失时与原来一样以 undefined 为键。
+  return dismissedMap.get(file!) === serializeErrorMessages(messages);
 }
 function setDismissedArtboardErrors(
-  dismissedMap?: Dynamic,
-  file?: string,
-  messages?: Dynamic,
-): Dynamic {
+  dismissedMap: Map<string, string>,
+  file: string | undefined,
+  messages: string[],
+): Map<string, string> {
+  // 保持原实现：文件缺失时与原来一样以 undefined 为键。
   return errorMessagesMatch(dismissedMap, file, messages)
     ? dismissedMap
-    : new Map(dismissedMap).set(file, serializeErrorMessages(messages));
+    : new Map(dismissedMap).set(file!, serializeErrorMessages(messages));
 }
 function clearDismissedArtboardErrors(
-  dismissedMap?: Dynamic,
-  file?: Dynamic,
-): Dynamic {
-  if (!dismissedMap.has(file)) return dismissedMap;
-  let entries: Dynamic = new Map(dismissedMap);
-  entries.delete(file);
+  dismissedMap: Map<string, string>,
+  file: string | undefined,
+): Map<string, string> {
+  // 保持原实现：文件缺失时与原来一样以 undefined 为键。
+  if (!dismissedMap.has(file!)) return dismissedMap;
+  let entries: Map<string, string> = new Map(dismissedMap);
+  entries.delete(file!);
   return entries;
 }
 function retainMatchingDismissedErrors(
-  errors?: Dynamic,
-  dismissedMap?: Dynamic,
-): Dynamic {
+  errors: Map<string, string[]>,
+  dismissedMap: Map<string, string>,
+): Map<string, string[]> {
   return new Map(
     [...errors].filter(
-      ([file, messages]: Dynamic): Dynamic =>
+      ([file, messages]: [string, string[]]): boolean =>
         errorMessagesMatch(dismissedMap, file, messages),
     ),
   );

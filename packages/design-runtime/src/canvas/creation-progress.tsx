@@ -1,8 +1,6 @@
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { ReactElement } from "react";
 import { designCreationTipIndex, timeUntilNextDesignCreationTip } from "./creation-prompt";
 import { viewportScaleLimits } from "./viewport-memory";
 import { CanvasWorkingStateConstant, CanvasWorkingStateRegistry, subscribeRemoteDocumentUpdates } from "./working-state";
@@ -16,41 +14,181 @@ import { getFeatureFlag } from "../platform/feature-flags";
 import { designPageId, isArtboardFile, isDesignSystemFile, defaultArtboardWidth as defaultArtboardWidth, defaultArtboardHeight as defaultArtboardHeight } from "../platform/file-content";
 import type { Artboard } from "../contracts/canvas";
 
-var jsx_U1e: Dynamic;
-var creationCursorContentInset: Dynamic;
-var creationCursorHeaderOffset: Dynamic;
-var react_Gu: Dynamic;
-var emptyCreationProgress: Dynamic;
-var supportsListedArtboards: Dynamic;
-var getListedArtboards: Dynamic;
-var emptyListedArtboards: Dynamic;
-var creationProgressStateKey: Dynamic;
-var listedArtboardNames: Dynamic;
-var emptyPendingArtboards: Dynamic;
-var emptyCreationBoxes: Dynamic;
-var emptyCreationCoverFiles: Dynamic;
-var emptyCreationProgressUi: Dynamic;
-var creationProgressRetryMs: Dynamic;
-var creationProgressOptions: Dynamic;
-var fitArtboardPadding: Dynamic;
-var fitArtboardHeaderHeight: Dynamic;
-var firstArtboardInReadingOrder: Dynamic;
-var creationSequenceFeatureFlagName: Dynamic;
-var creationSequenceFeatureFlag: Dynamic;
-var creationSequenceEnabled: Dynamic;
+/** 创建动画的游标位置。 */
+type CreationCursor =
+  | { at: "none" }
+  | { at: "box"; file: string }
+  | { at: "tips"; rotate?: boolean }
+  | { at: "rest"; file: string };
+
+/** 即将出现的画板：规格与是否正在生成。 */
+interface PendingCreationBoard {
+  spec: Artboard;
+  active: boolean;
+}
+
+/** 创建进度的界面状态。 */
+interface CreationProgressUi {
+  creating: boolean;
+  pendingBoards: PendingCreationBoard[];
+  boxesHere: readonly Artboard[];
+  coverFiles: Set<string>;
+  cursor: CreationCursor;
+  workingLabel: boolean;
+  tip: number;
+  onArtboardReady(file: string): void;
+}
+
+/** 清单里等待中的画板与已有画板名。 */
+interface ListedArtboards {
+  listed: Set<string>;
+  awaited: Artboard[];
+}
+
+/** 一次生成中的画板框：规格、页面与是否已到达。 */
+interface CreationPendingBox {
+  spec: Artboard;
+  page: string;
+  arriving: boolean;
+}
+
+/** 计算创建进度的输入。 */
+interface CreationProgressInput {
+  on: boolean;
+  now: number;
+  working: boolean;
+  heard: boolean;
+  lastProgressAt: number | undefined;
+  boxedThisTurn: boolean;
+  arrivedThisTurn: boolean;
+  boxed: CreationPendingBox[];
+  page: string;
+  pageEmpty: boolean;
+  lastHere: string | undefined;
+  editing: boolean;
+}
+
+/** 创建进度：待到位画板、游标、剩余数量与下次唤醒时间。 */
+interface CreationProgress {
+  boxes: readonly Artboard[];
+  cursor: CreationCursor;
+  toCome: number;
+  wakeAt: number | undefined;
+}
+
+/** 一次创建序列里跨渲染保留的状态。 */
+interface CreationProgressState {
+  creating: boolean;
+  names: Set<string>;
+  listed: Set<string>;
+  needsProgress: Set<string>;
+  awaitedKey: string;
+  boxed: Map<string, Artboard>;
+  awaitedNow: Set<string>;
+  sawProgress: boolean;
+  boxedThisTurn: boolean;
+  arrivedThisTurn: boolean;
+  lastProgressAt: number | undefined;
+  cover: Set<string>;
+}
+
+/** 创建序列读取的作品文档。 */
+interface CreationDocument {
+  content(): { files: Record<string, string> };
+  listedBoards?(): ListedArtboards;
+}
+
+/** 创建序列选项。 */
+interface CreationProgressOptions {
+  doc: CreationDocument;
+  creationSequenceEnabled: boolean;
+  artboards: Artboard[];
+  pages?: readonly { id: string }[];
+  artboardsHere: Artboard[];
+  pageId: string;
+  editing: boolean;
+  pageEmpty: boolean;
+}
+
+/** 智能体活动状态：是否在工作、是否已经听到。 */
+interface CreationWorkingState {
+  working: boolean;
+  heard: boolean;
+}
+
+/** 只读画板外框：视口适配与阅读顺序只用到这些字段。 */
+interface CreationBoardShape {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 适配视口用的包围盒。 */
+interface CreationBounds {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+/** 画布可视区域。 */
+interface CreationViewport {
+  w: number;
+  h: number;
+  top: number;
+}
+
+/** 画布镜头。 */
+interface CreationCamera {
+  x: number;
+  y: number;
+  scale: number;
+}
+
+/** useState 的设置函数。 */
+type StateSetter<Value> = (next: Value | ((previous: Value) => Value)) => void;
+
+var jsx_U1e: typeof import("react/jsx-runtime");
+var creationCursorContentInset: number;
+var creationCursorHeaderOffset: number;
+var react_Gu: typeof import("react") & { default: typeof import("react") };
+var emptyCreationProgress: CreationProgress;
+var supportsListedArtboards: (doc: CreationDocument) => boolean;
+var getListedArtboards: (doc: CreationDocument) => ListedArtboards;
+var emptyListedArtboards: ListedArtboards;
+var creationProgressStateKey: (progressState: CreationProgressState) => string;
+var listedArtboardNames: (doc: CreationDocument) => Set<string>;
+var emptyPendingArtboards: PendingCreationBoard[];
+var emptyCreationBoxes: Artboard[];
+var emptyCreationCoverFiles: Set<string>;
+var emptyCreationProgressUi: CreationProgressUi;
+var creationProgressRetryMs: number;
+var creationProgressOptions: { retryMs?: number };
+var fitArtboardPadding: number;
+var fitArtboardHeaderHeight: number;
+var firstArtboardInReadingOrder: (artboards: readonly CreationBoardShape[]) => CreationBoardShape | undefined;
+var creationSequenceFeatureFlagName: string;
+var creationSequenceFeatureFlag: boolean | undefined;
+var creationSequenceEnabled: () => boolean;
 function DesignCreationCursor({
   cursor: cursor,
   boards: boards,
   artboards: artboards,
   scale: scale,
-}: Dynamic): Dynamic {
+}: {
+  cursor: CreationCursor;
+  boards: readonly Artboard[];
+  artboards: Artboard[];
+  scale: number;
+}): ReactElement | null {
   useUiLocale();
   if (cursor.at !== "box" && cursor.at !== "rest") return null;
-  let targetBoard: Dynamic = (cursor.at === "box" ? boards : artboards).find(
-    (board?: Dynamic): Dynamic => board.file === cursor.file,
+  let targetBoard = (cursor.at === "box" ? boards : artboards).find(
+    (board: Artboard): boolean => board.file === cursor.file,
   );
   if (targetBoard === undefined) return null;
-  let cursorPosition: Dynamic =
+  let cursorPosition =
     cursor.at === "box"
       ? {
           left: targetBoard.x + creationCursorContentInset / scale,
@@ -79,33 +217,33 @@ function DesignCreationCursor({
     </div>
   );
 }
-function computeDesignCreationProgress(progressInput?: Dynamic): Dynamic {
+function computeDesignCreationProgress(progressInput: CreationProgressInput): CreationProgress {
   if (!progressInput.on) return emptyCreationProgress;
-  let progressWindowEnd: Dynamic =
+  let progressWindowEnd: number | undefined =
       progressInput.lastProgressAt === undefined
         ? undefined
         : progressInput.lastProgressAt + 6e5,
-    isAgentActive: Dynamic = progressInput.heard || progressInput.working,
-    isInTurn: Dynamic = isAgentActive
+    isAgentActive: boolean = progressInput.heard || progressInput.working,
+    isInTurn: boolean = isAgentActive
       ? progressInput.working
       : progressWindowEnd !== undefined && progressInput.now < progressWindowEnd,
-    pageBoxes: Dynamic = isInTurn
+    pageBoxes: CreationPendingBox[] = isInTurn
       ? progressInput.boxed.filter(
-          (box?: Dynamic): Dynamic => box.page === progressInput.page,
+          (box: CreationPendingBox): boolean => box.page === progressInput.page,
         )
       : [],
-    boxSpecs: Dynamic = pageBoxes.map((box?: Dynamic): Dynamic => box.spec),
-    settledBox: Dynamic = pageBoxes.find(
-      (box?: Dynamic): Dynamic => box.arriving !== true,
+    boxSpecs: Artboard[] = pageBoxes.map((box: CreationPendingBox): Artboard => box.spec),
+    settledBox: CreationPendingBox | undefined = pageBoxes.find(
+      (box: CreationPendingBox): boolean => box.arriving !== true,
     ),
-    hasBoxed: Dynamic = progressInput.boxedThisTurn || progressInput.boxed.length > 0,
-    graceUntil: Dynamic =
+    hasBoxed: boolean = progressInput.boxedThisTurn || progressInput.boxed.length > 0,
+    graceUntil: number | undefined =
       progressInput.lastProgressAt === undefined
         ? undefined
         : progressInput.lastProgressAt + 9e4,
-    isInGrace: Dynamic =
+    isInGrace: boolean =
       !isAgentActive && isInTurn && graceUntil !== undefined && progressInput.now < graceUntil,
-    cursor: Dynamic = {
+    cursor: CreationCursor = {
       at: "none",
     };
   (progressInput.working || isInGrace) &&
@@ -147,32 +285,33 @@ function computeDesignCreationProgress(progressInput?: Dynamic): Dynamic {
           : progressWindowEnd,
   };
 }
-function useMemoByKey(key?: Dynamic, compute?: Dynamic): Dynamic {
-  let cacheRef: Dynamic = (0, react_Gu.useRef)(undefined);
+function useMemoByKey<Value>(key: unknown, compute: () => Value): Value {
+  let cacheRef: { current: { key: unknown; value: Value } | undefined } = (0, react_Gu.useRef)(undefined);
   cacheRef.current?.key !== key &&
     (cacheRef.current = {
       key: key,
       value: compute(),
     });
-  return cacheRef.current.value;
+  // 首次调用先写入缓存，这里必然已赋值。
+  return cacheRef.current!.value;
 }
-function useDesignCreationWorkingState(enabled?: Dynamic): Dynamic {
-  let [activity, setActivity]: Dynamic = (0, react_Gu.useState)((): Dynamic => {
-    let isWorking: Dynamic =
+function useDesignCreationWorkingState(enabled: boolean): CreationWorkingState {
+  let [activity, setActivity]: [CreationWorkingState, StateSetter<CreationWorkingState>] = (0, react_Gu.useState)((): CreationWorkingState => {
+    let isWorking: boolean =
       enabled && claudeActivityStore.get() === "working";
     return {
       working: isWorking,
       heard: isWorking,
     };
   });
-  (0, react_Gu.useEffect)((): Dynamic => {
+  (0, react_Gu.useEffect)((): (() => void) | undefined => {
     if (!enabled) return;
-    let graceTimer: Dynamic,
-      syncActivity: Dynamic = (): Dynamic => {
+    let graceTimer: ReturnType<typeof setTimeout> | undefined,
+      syncActivity: () => void = (): void => {
         clearTimeout(graceTimer);
         claudeActivityStore.get() === "working"
           ? setActivity(
-              (previous?: Dynamic): Dynamic =>
+              (previous: CreationWorkingState): CreationWorkingState =>
                 previous.working && previous.heard
                   ? previous
                   : {
@@ -181,9 +320,9 @@ function useDesignCreationWorkingState(enabled?: Dynamic): Dynamic {
                     },
             )
           : (graceTimer = setTimeout(
-              (): Dynamic =>
+              (): void =>
                 setActivity(
-                  (previous?: Dynamic): Dynamic =>
+                  (previous: CreationWorkingState): CreationWorkingState =>
                     previous.working
                       ? {
                           ...previous,
@@ -195,23 +334,23 @@ function useDesignCreationWorkingState(enabled?: Dynamic): Dynamic {
                 CanvasWorkingStateConstant,
             ));
       },
-      unsubscribe: Dynamic = claudeActivityStore.subscribe(syncActivity);
+      unsubscribe: () => void = claudeActivityStore.subscribe(syncActivity);
     syncActivity();
-    return (): Dynamic => {
+    return (): void => {
       unsubscribe();
       clearTimeout(graceTimer);
     };
   }, [enabled]);
   return activity;
 }
-function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
-  let { doc: doc }: Dynamic = progressOptions,
-    [, forceUpdate]: Dynamic = (0, react_Gu.useReducer)(
-      (previousCount?: Dynamic): Dynamic => previousCount + 1,
+function useDesignCreationProgress(progressOptions: CreationProgressOptions): CreationProgressUi {
+  let { doc: doc } = progressOptions,
+    [, forceUpdate]: [number, () => void] = (0, react_Gu.useReducer)(
+      (previousCount: number): number => previousCount + 1,
       0,
     ),
-    [progressState]: Dynamic = (0, react_Gu.useState)((): Dynamic => {
-      let listedInfo: Dynamic = progressOptions.creationSequenceEnabled
+    [progressState]: [CreationProgressState, StateSetter<CreationProgressState>] = (0, react_Gu.useState)((): CreationProgressState => {
+      let listedInfo: ListedArtboards = progressOptions.creationSequenceEnabled
         ? getListedArtboards(doc)
         : emptyListedArtboards;
       return {
@@ -222,10 +361,10 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
         names: progressOptions.creationSequenceEnabled ? listedArtboardNames(doc) : new Set(),
         listed: listedInfo.listed,
         needsProgress: new Set(
-          listedInfo.awaited.map((board?: Dynamic): Dynamic => board.file),
+          listedInfo.awaited.map((board: Artboard): string => board.file),
         ),
         awaitedKey: listedInfo.awaited.map(
-          (board?: Dynamic): Dynamic => board.file,
+          (board: Artboard): string => board.file,
         ).join(`
 `),
         boxed: new Map(),
@@ -237,27 +376,26 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
         cover: new Set(),
       };
     }),
-    creating: Dynamic = progressState.creating,
-    workingState: Dynamic = useDesignCreationWorkingState(creating),
-    isWorkingRef: Dynamic = (0, react_Gu.useRef)(workingState.working);
+    creating: boolean = progressState.creating,
+    workingState: CreationWorkingState = useDesignCreationWorkingState(creating),
+    isWorkingRef: { current: boolean } = (0, react_Gu.useRef)(workingState.working);
   isWorkingRef.current = workingState.working;
-  let isShowingTipsRef: Dynamic = (0, react_Gu.useRef)(false);
-  (0, react_Gu.useEffect)((): Dynamic => {
+  let isShowingTipsRef: { current: boolean } = (0, react_Gu.useRef)(false);
+  (0, react_Gu.useEffect)((): (() => void) | undefined => {
     if (creating)
       return subscribeRemoteDocumentUpdates(
         doc,
-        (isRemoteUpdate?: Dynamic): Dynamic => {
-          let currentNames: Dynamic = listedArtboardNames(doc),
-            newNames: Dynamic = [...currentNames].filter(
-              (name: string): Dynamic => !progressState.names.has(name),
+        (isRemoteUpdate: boolean): void => {
+          let currentNames: Set<string> = listedArtboardNames(doc),
+            newNames: string[] = [...currentNames].filter(
+              (name: string): boolean => !progressState.names.has(name),
             );
           progressState.names = currentNames;
-          let stateKeyBefore: Dynamic = creationProgressStateKey(progressState),
-            hadBoxed: Dynamic = progressState.boxed.size > 0,
-            { listed: listed, awaited: awaited }: Dynamic =
-              getListedArtboards(doc),
-            awaitedKey: Dynamic = awaited.map(
-              (board?: Dynamic): Dynamic => board.file,
+          let stateKeyBefore: string = creationProgressStateKey(progressState),
+            hadBoxed: boolean = progressState.boxed.size > 0,
+            { listed: listed, awaited: awaited } = getListedArtboards(doc),
+            awaitedKey: string = awaited.map(
+              (board: Artboard): string => board.file,
             ).join(`
 `);
           isRemoteUpdate &&
@@ -266,15 +404,15 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
             (progressState.lastProgressAt = Date.now()));
           progressState.awaitedKey = awaitedKey;
           progressState.listed = listed;
-          let entries: Dynamic = new Map();
-          for (let board of awaited as Dynamic)
+          let entries: Map<string, Artboard> = new Map();
+          for (let board of awaited)
             (progressState.boxed.has(board.file) ||
               (isRemoteUpdate &&
                 (progressState.sawProgress ||
                   !progressState.needsProgress.has(board.file)))) &&
               entries.set(board.file, board);
           progressState.awaitedNow = new Set(entries.keys());
-          for (let [file, board] of progressState.boxed as Dynamic)
+          for (let [file, board] of progressState.boxed)
             !entries.has(file) &&
               progressState.listed.has(file) &&
               !currentNames.has(file) &&
@@ -287,8 +425,8 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
             newNames.length > 0 &&
             (progressState.arrivedThisTurn = true);
           if (isRemoteUpdate && (hadBoxed || entries.size > 0 || isShowingTipsRef.current))
-            for (let name of newNames as Dynamic) progressState.cover.add(name);
-          for (let name of progressState.cover as Dynamic)
+            for (let name of newNames) progressState.cover.add(name);
+          for (let name of progressState.cover)
             currentNames.has(name) || progressState.cover.delete(name);
           stateKeyBefore !== creationProgressStateKey(progressState) && forceUpdate();
         },
@@ -297,17 +435,17 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
   workingState.working || (progressState.arrivedThisTurn = false);
   if (workingState.working) progressState.boxed.size > 0 && (progressState.boxedThisTurn = true);
   else if (progressState.boxedThisTurn || (workingState.heard && progressState.boxed.size > 0)) {
-    for (let file of progressState.boxed.keys() as Dynamic)
+    for (let file of progressState.boxed.keys())
       progressState.needsProgress.add(file);
     progressState.boxed = new Map();
     progressState.awaitedNow = new Set();
     progressState.sawProgress = false;
     progressState.boxedThisTurn = false;
   }
-  let lastArtboardFile: Dynamic = progressOptions.artboardsHere
-      .filter((board?: Dynamic): Dynamic => board.frameless !== true)
+  let lastArtboardFile: string | undefined = progressOptions.artboardsHere
+      .filter((board: Artboard): boolean => board.frameless !== true)
       .at(-1)?.file,
-    progress: Dynamic = computeDesignCreationProgress({
+    progress: CreationProgress = computeDesignCreationProgress({
       on: creating,
       now: Date.now(),
       working: workingState.working,
@@ -316,7 +454,7 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
       boxedThisTurn: progressState.boxedThisTurn,
       arrivedThisTurn: progressState.arrivedThisTurn,
       boxed: [...progressState.boxed.values()].map(
-        (board?: Dynamic): Dynamic => ({
+        (board: Artboard): CreationPendingBox => ({
           spec: board,
           page: designPageId(board, progressOptions.pages),
           arriving: !progressState.awaitedNow.has(board.file),
@@ -327,28 +465,28 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
       lastHere: lastArtboardFile,
       editing: progressOptions.editing,
     }),
-    wakeAt: Dynamic = progress.wakeAt;
-  (0, react_Gu.useEffect)((): Dynamic => {
+    wakeAt: number | undefined = progress.wakeAt;
+  (0, react_Gu.useEffect)((): (() => void) | undefined => {
     if (wakeAt === undefined) return;
-    let wakeTimer: Dynamic,
-      scheduleWake: Dynamic = (): Dynamic => {
-        let remainingMs: Dynamic = wakeAt - Date.now();
+    let wakeTimer: ReturnType<typeof setTimeout> | undefined,
+      scheduleWake: () => void = (): void => {
+        let remainingMs: number = wakeAt - Date.now();
         remainingMs <= 0 ? forceUpdate() : (wakeTimer = setTimeout(scheduleWake, remainingMs));
       };
     scheduleWake();
-    return (): Dynamic => clearTimeout(wakeTimer);
+    return (): void => clearTimeout(wakeTimer);
   }, [wakeAt]);
-  let isShowingTips: Dynamic = progress.cursor.at === "tips";
+  let isShowingTips: boolean = progress.cursor.at === "tips";
   isShowingTipsRef.current = isShowingTips;
-  let shouldRotateTips: Dynamic = progress.cursor.at === "tips" && progress.cursor.rotate,
-    [tipIndex, setTipIndex]: Dynamic = (0, react_Gu.useState)(-1);
-  (0, react_Gu.useEffect)((): Dynamic => {
+  let shouldRotateTips: boolean | undefined = progress.cursor.at === "tips" && progress.cursor.rotate,
+    [tipIndex, setTipIndex]: [number, StateSetter<number>] = (0, react_Gu.useState)(-1);
+  (0, react_Gu.useEffect)((): (() => void) | undefined => {
     setTipIndex(-1);
     if (!isShowingTips || !shouldRotateTips) return;
-    let startedAt: Dynamic = Date.now(),
-      tipTimer: Dynamic,
-      showNextTip: Dynamic = (): Dynamic => {
-        let elapsedMs: Dynamic = Date.now() - startedAt;
+    let startedAt: number = Date.now(),
+      tipTimer: ReturnType<typeof setTimeout> | undefined,
+      showNextTip: () => void = (): void => {
+        let elapsedMs: number = Date.now() - startedAt;
         setTipIndex(designCreationTipIndex(elapsedMs));
         tipTimer = setTimeout(
           showNextTip,
@@ -359,15 +497,15 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
       showNextTip,
       timeUntilNextDesignCreationTip(0),
     );
-    return (): Dynamic => clearTimeout(tipTimer);
+    return (): void => clearTimeout(tipTimer);
   }, [isShowingTips, shouldRotateTips]);
-  let toComeRef: Dynamic = (0, react_Gu.useRef)(progress.toCome);
+  let toComeRef: { current: number } = (0, react_Gu.useRef)(progress.toCome);
   toComeRef.current = progress.toCome;
-  let hasAnnouncedRef: Dynamic = (0, react_Gu.useRef)(false),
-    wasHeardRef: Dynamic = (0, react_Gu.useRef)(workingState.heard),
-    hasPendingBoards: Dynamic = progress.toCome > 0;
-  (0, react_Gu.useEffect)((): Dynamic => {
-    let justHeard: Dynamic = workingState.heard && !wasHeardRef.current;
+  let hasAnnouncedRef: { current: boolean } = (0, react_Gu.useRef)(false),
+    wasHeardRef: { current: boolean } = (0, react_Gu.useRef)(workingState.heard),
+    hasPendingBoards: boolean = progress.toCome > 0;
+  (0, react_Gu.useEffect)((): (() => void) | undefined => {
+    let justHeard: boolean = workingState.heard && !wasHeardRef.current;
     wasHeardRef.current = workingState.heard;
     if (!hasPendingBoards) {
       workingState.heard &&
@@ -376,12 +514,12 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
       return;
     }
     if (hasAnnouncedRef.current) return;
-    let isActive: Dynamic = true,
-      retryTimer: Dynamic,
-      tryAnnounce: Dynamic = (): Dynamic => {
+    let isActive: boolean = true,
+      retryTimer: ReturnType<typeof setTimeout> | undefined,
+      tryAnnounce: () => void = (): void => {
         hasAnnouncedRef.current ||
           (announce(
-            (): Dynamic =>
+            (): string | null =>
               !isActive || hasAnnouncedRef.current || toComeRef.current === 0
                 ? null
                 : ((hasAnnouncedRef.current = true),
@@ -396,16 +534,16 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
           )));
       };
     tryAnnounce();
-    return (): Dynamic => {
+    return (): void => {
       isActive = false;
       clearTimeout(retryTimer);
     };
   }, [hasPendingBoards, workingState.working, workingState.heard]);
-  let activeFile: Dynamic =
+  let activeFile: string | null =
       progress.cursor.at === "box" ? progress.cursor.file : null,
-    boxesHere: Dynamic = useMemoByKey(
+    boxesHere: readonly Artboard[] = useMemoByKey(
       progress.boxes.map(
-        (box?: Dynamic): Dynamic =>
+        (box: Artboard): string =>
           [
             box.file,
             box.x,
@@ -418,30 +556,30 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
           ].join("	"),
       ).join(`
 `),
-      (): Dynamic =>
+      (): readonly Artboard[] =>
         progress.boxes.length === 0 ? emptyCreationBoxes : progress.boxes,
     ),
-    pendingBoards: Dynamic = (0, react_Gu.useMemo)(
-      (): Dynamic =>
+    pendingBoards: PendingCreationBoard[] = (0, react_Gu.useMemo)(
+      (): PendingCreationBoard[] =>
         boxesHere.length === 0
           ? emptyPendingArtboards
           : boxesHere.map(
-              (box?: Dynamic): Dynamic => ({
+              (box: Artboard): PendingCreationBoard => ({
                 spec: box,
                 active: box.file === activeFile,
               }),
             ),
       [boxesHere, activeFile],
     ),
-    coverFiles: Dynamic = useMemoByKey(
+    coverFiles: Set<string> = useMemoByKey(
       [...progressState.cover].join(`
 `),
-      (): Dynamic =>
+      (): Set<string> =>
         progressState.cover.size === 0
           ? emptyCreationCoverFiles
           : new Set(progressState.cover),
     ),
-    onArtboardReady: Dynamic = (0, react_Gu.useRef)((file: string): Dynamic => {
+    onArtboardReady: (file: string) => void = (0, react_Gu.useRef)((file: string): void => {
       progressState.cover.delete(file) && forceUpdate();
     }).current;
   return creating
@@ -457,10 +595,10 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
       }
     : emptyCreationProgressUi;
 }
-function fitBoundsCamera(bounds?: Dynamic, viewport?: Dynamic): Dynamic {
-  let boundsWidth: Dynamic = bounds.maxX - bounds.minX,
-    boundsHeight: Dynamic = bounds.maxY - bounds.minY,
-    scale: Dynamic = Math.min(
+function fitBoundsCamera(bounds: CreationBounds, viewport: CreationViewport): CreationCamera {
+  let boundsWidth: number = bounds.maxX - bounds.minX,
+    boundsHeight: number = bounds.maxY - bounds.minY,
+    scale: number = Math.min(
       2,
       Math.max(
         viewportScaleLimits.minScale,
@@ -480,13 +618,13 @@ function fitBoundsCamera(bounds?: Dynamic, viewport?: Dynamic): Dynamic {
   };
 }
 function creationFocusedCamera(
-  artboards?: Dynamic,
-  camera?: Dynamic,
-  viewport?: Dynamic,
-): Dynamic {
-  let firstBoard: Dynamic = firstArtboardInReadingOrder(artboards);
+  artboards: readonly CreationBoardShape[],
+  camera: CreationCamera,
+  viewport: CreationViewport,
+): CreationCamera | undefined {
+  let firstBoard: CreationBoardShape | undefined = firstArtboardInReadingOrder(artboards);
   if (firstBoard === undefined) return;
-  let fitCamera: Dynamic = fitBoundsCamera(
+  let fitCamera: CreationCamera = fitBoundsCamera(
       {
         minX: 0,
         minY: -fitArtboardHeaderHeight,
@@ -495,7 +633,7 @@ function creationFocusedCamera(
       },
       viewport,
     ),
-    targetScale: Dynamic = Math.min(
+    targetScale: number = Math.min(
       2,
       Math.max(
         viewportScaleLimits.minScale,
@@ -507,9 +645,9 @@ function creationFocusedCamera(
       ),
     );
   if (!(camera.scale < targetScale)) return;
-  let offsetX: Dynamic =
+  let offsetX: number =
       (defaultArtboardWidth / 2 - fitCamera.x) * fitCamera.scale,
-    offsetY: Dynamic =
+    offsetY: number =
       (defaultArtboardHeight / 2 - fitCamera.y) * fitCamera.scale;
   return {
     x: firstBoard.x + firstBoard.w / 2 - offsetX / targetScale,
@@ -565,19 +703,19 @@ export function installCanvasCreationProgress(): () => void {
       toCome: 0,
       wakeAt: undefined,
     });
-    supportsListedArtboards = (doc?: Dynamic): Dynamic =>
+    supportsListedArtboards = (doc: CreationDocument): boolean =>
       typeof doc.listedBoards == "function";
-    getListedArtboards = (doc?: Dynamic): Dynamic =>
+    getListedArtboards = (doc: CreationDocument): ListedArtboards =>
       doc.listedBoards?.() ?? emptyListedArtboards;
     emptyListedArtboards = {
       listed: new Set(),
       awaited: [],
     };
-    creationProgressStateKey = (progressState?: Dynamic): Dynamic =>
+    creationProgressStateKey = (progressState: CreationProgressState): string =>
       [
         [...progressState.boxed.values()]
           .map(
-            (box?: Dynamic): Dynamic =>
+            (box: Artboard): string =>
               [
                 box.file,
                 box.x,
@@ -594,10 +732,10 @@ export function installCanvasCreationProgress(): () => void {
         String(progressState.lastProgressAt),
         String(progressState.arrivedThisTurn),
       ].join("|");
-    listedArtboardNames = (doc?: Dynamic): Dynamic =>
+    listedArtboardNames = (doc: CreationDocument): Set<string> =>
       new Set(
         Object.keys(doc.content().files).filter(
-          (file: string): Dynamic =>
+          (file: string): boolean =>
             isArtboardFile(file) &&
             !isDesignSystemFile(file),
         ),
@@ -615,15 +753,15 @@ export function installCanvasCreationProgress(): () => void {
       },
       workingLabel: false,
       tip: -1,
-      onArtboardReady(): Dynamic {},
+      onArtboardReady(): void {},
     };
     creationProgressRetryMs = 1500;
     creationProgressOptions = {};
     fitArtboardPadding = 48;
     fitArtboardHeaderHeight = 40;
-    firstArtboardInReadingOrder = (artboards: Artboard[]): Dynamic =>
+    firstArtboardInReadingOrder = (artboards: readonly CreationBoardShape[]): CreationBoardShape | undefined =>
       artboards.reduce(
-        (best?: Dynamic, candidate?: Dynamic): Dynamic =>
+        (best: CreationBoardShape | undefined, candidate: CreationBoardShape): CreationBoardShape =>
           best === undefined ||
           candidate.x + candidate.y < best.x + best.y ||
           (candidate.x + candidate.y === best.x + best.y &&
@@ -633,7 +771,7 @@ export function installCanvasCreationProgress(): () => void {
         undefined,
       );
     creationSequenceFeatureFlagName = "appifact_creation_sequence";
-    creationSequenceEnabled = (): Dynamic =>
+    creationSequenceEnabled = (): boolean =>
       (creationSequenceFeatureFlag ??= getFeatureFlag(
         creationSequenceFeatureFlagName,
         false,

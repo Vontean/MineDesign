@@ -1,9 +1,7 @@
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { ReactElement } from "react";
 import { CanvasWorkingLabelAnimationLabel, ClaudeWorkingLabel } from "./working-label-animation";
 import { Button } from "@minedesign/cds/button/button";
 import { initializeCdsIndex } from "@minedesign/cds/index";
@@ -25,21 +23,25 @@ const designCreationTips: Array<() => string> = [
   () => uiMessage("canvas.creationPrompt.dragAnArtboardByIts"),
   () => uiMessage("canvas.creationPrompt.selectAnyElementToComment"),
 ];
-var jsx_xu: Dynamic;
-var AddArtboardPromptButton: Dynamic;
-var CreationWorkingAnnouncement: Dynamic;
-function designCreationTipIndex(elapsedMs?: Dynamic): Dynamic {
+var jsx_xu: typeof import("react/jsx-runtime");
+var AddArtboardPromptButton: (onAddClick?: () => void, isTucked?: boolean) => ReactElement;
+var CreationWorkingAnnouncement: () => ReactElement;
+function designCreationTipIndex(elapsedMs: number): number {
   return elapsedMs < 3e3
     ? -1
     : Math.floor((elapsedMs - 3e3) / 5e3) % designCreationTips.length;
 }
-function timeUntilNextDesignCreationTip(elapsedMs?: Dynamic): Dynamic {
+function timeUntilNextDesignCreationTip(elapsedMs: number): number {
   return elapsedMs < 3e3 ? 3e3 - elapsedMs : 5e3 - ((elapsedMs - 3e3) % 5e3);
+}
+interface EmptyCanvasPromptProps {
+  sentence: string;
+  onAdd: () => void;
 }
 function EmptyCanvasPrompt({
   sentence: sentence,
   onAdd: onAdd,
-}: Dynamic): Dynamic {
+}: EmptyCanvasPromptProps): ReactElement {
   useUiLocale();
   return (
     <jsx_xu.Fragment>
@@ -48,15 +50,22 @@ function EmptyCanvasPrompt({
     </jsx_xu.Fragment>
   );
 }
+interface BusyCanvasPromptProps {
+  prompt: boolean;
+  tucked?: boolean;
+  sentence: string;
+  busy: boolean;
+  onAdd: () => void;
+}
 function BusyCanvasPrompt({
   prompt: prompt,
   tucked = false,
   sentence: sentence,
   busy: busy,
   onAdd: onAdd,
-}: Dynamic): Dynamic {
+}: BusyCanvasPromptProps): ReactElement {
   useUiLocale();
-  let value: Dynamic = useClaudeActivity() === "working";
+  let value: boolean = useClaudeActivity() === "working";
   return (
     <ClaudeWorkingLabel
       working={value}
@@ -76,6 +85,15 @@ function BusyCanvasPrompt({
     />
   );
 }
+interface DesignCreationPromptProps {
+  tip: number;
+  card?: boolean;
+  prompt: boolean;
+  tucked?: boolean;
+  sentence: string;
+  busy: boolean;
+  onAdd: () => void;
+}
 function DesignCreationPrompt({
   tip: tip,
   card = false,
@@ -84,10 +102,10 @@ function DesignCreationPrompt({
   sentence: sentence,
   busy: busy,
   onAdd: onAdd,
-}: Dynamic): Dynamic {
+}: DesignCreationPromptProps): ReactElement {
   useUiLocale();
-  let value: Dynamic = useHostDrawsClaudeTips(),
-    peerBadge: Dynamic = (
+  let value: boolean = useHostDrawsClaudeTips(),
+    peerBadge = (
       <PeerBadge
         tint={"violet"}
         label={
@@ -188,9 +206,9 @@ export function installCanvasCreationPrompt(): () => void {
       1,
     );
     AddArtboardPromptButton = (
-      onAddClick?: Dynamic,
-      isTucked: Dynamic = false,
-    ): Dynamic => (
+      onAddClick?: () => void,
+      isTucked: boolean = false,
+    ): ReactElement => (
       <span
         data-tucked={isTucked || undefined}
         className={
@@ -207,7 +225,7 @@ export function installCanvasCreationPrompt(): () => void {
         </Button>
       </span>
     );
-    CreationWorkingAnnouncement = (): Dynamic => (
+    CreationWorkingAnnouncement = (): ReactElement => (
       <span className={"sr-only"} data-testid={"dc-creation-working"}>
         {CanvasWorkingLabelAnimationLabel()}
       </span>

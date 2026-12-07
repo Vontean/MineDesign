@@ -1,30 +1,55 @@
-import type { Dynamic } from "../runtime-types";
 import { positionPastedHtml, unpositionPastedHtml } from "../editor/clipboard/html-placement";
 import { ClipboardTemplateFlatteningTrueFalseNullSet, flattenSelectionTemplates, flattenTemplateValues, getLoopTemplateVariables } from "../editor/clipboard/template-flattening";
 import { getDcPropsJson } from "../editor/html/dc-props";
 import { inspectPickerProps } from "../editor/picker/inspection";
+import type { SelectionModel } from "../editor/selection/selection-model";
 import { SelectionActionsHelmetScHelmetPattern } from "../editor/selection/actions";
 import { copySelectedElementsHtml, promoteSvgShapeToRoot } from "../editor/selection/element-order";
 import { createPreviewHandle } from "../preview/evaluation";
 import { reactCanvasShape } from "./shape";
 
+/** 画板会话状态：复制需要的模型、源文件与待定属性。 */
+interface ClipboardComponentState {
+  model: SelectionModel;
+  src: string;
+  path: string;
+  pendingProps?: Record<string, string>;
+}
+
+/** 画板会话：按组件名取模型条目。 */
+interface ClipboardComponentSession {
+  ensureModel(name: string): Promise<ClipboardComponentState | null>;
+}
+
 interface SelectionClipboardOptions {
   artboardComponentId: string;
   previewFile: string;
   iframeRef: { current: HTMLIFrameElement | null };
-  componentSessionRef: { current: Dynamic };
-  resolveComponentState(component: string): Dynamic;
+  componentSessionRef: { current: ClipboardComponentSession };
+  resolveComponentState(component: string): ClipboardComponentState | null | undefined;
   tweakPropertiesRef: { current: { values: Record<string, unknown> } };
   isCanvasReady(): boolean;
 }
 
+/** 复制时的落点偏移：与 positionPastedHtml 的放置参数一致。 */
+interface CopyLift {
+  ew?: number | null;
+  ox: number;
+  oy: number;
+}
+
 interface CopyOptions {
-  lift?: Dynamic;
+  lift?: CopyLift;
   bakeProps?: boolean;
   vals?: Record<string, unknown>;
 }
 
-function readPropDefinitions(source: string): Record<string, Dynamic> {
+/** dc-props 里的属性定义；复制时只读取 default。 */
+interface PropDefinition {
+  default?: unknown;
+}
+
+function readPropDefinitions(source: string): Record<string, PropDefinition> {
   try {
     const props = JSON.parse(getDcPropsJson(source) ?? "{}");
     if (props && typeof props === "object" && !Array.isArray(props)) return props;
@@ -34,7 +59,7 @@ function readPropDefinitions(source: string): Record<string, Dynamic> {
 
 function bakeCopiedProperties(
   html: string,
-  definitions: Record<string, Dynamic>,
+  definitions: Record<string, PropDefinition>,
   tweaks: Record<string, unknown>,
   pending: Record<string, unknown>,
   fromPreview?: Record<string, unknown>,
@@ -63,7 +88,7 @@ export function useArtboardSelectionClipboard({
   tweakPropertiesRef,
   isCanvasReady,
 }: SelectionClipboardOptions) {
-  const copySelectionHtml = (0, reactCanvasShape.useCallback)(
+  const copySelectionHtml: (tids: number[], options?: CopyOptions) => string | null = (0, reactCanvasShape.useCallback)(
     (tids: number[], options?: CopyOptions) => {
       const state = resolveComponentState(artboardComponentId);
       if (!state) return null;
@@ -80,7 +105,7 @@ export function useArtboardSelectionClipboard({
     [resolveComponentState, artboardComponentId],
   );
 
-  const readPickerProperties = (0, reactCanvasShape.useCallback)(async () => {
+  const readPickerProperties: () => Promise<Record<string, unknown>> = (0, reactCanvasShape.useCallback)(async () => {
     const preview = createPreviewHandle(iframeRef.current);
     const state = resolveComponentState(artboardComponentId);
     if (!preview || !state || !isCanvasReady()) return {};
@@ -94,7 +119,7 @@ export function useArtboardSelectionClipboard({
     return inspectPickerProps(preview, values);
   }, [isCanvasReady, resolveComponentState, artboardComponentId]);
 
-  const copyAllEditableElements = (0, reactCanvasShape.useCallback)(async () => {
+  const copyAllEditableElements: () => Promise<string | null> = (0, reactCanvasShape.useCallback)(async () => {
     const state = (await componentSessionRef.current.ensureModel(artboardComponentId).catch(() => null)) ??
       resolveComponentState(artboardComponentId);
     if (!state || state.path !== previewFile) return null;
@@ -109,7 +134,7 @@ export function useArtboardSelectionClipboard({
     return html ? unpositionPastedHtml(html) : null;
   }, [resolveComponentState, artboardComponentId, copySelectionHtml, readPickerProperties]);
 
-  const canCopyElement = (0, reactCanvasShape.useCallback)(async (tid: number) => {
+  const canCopyElement: (tid: number) => Promise<string | null> = (0, reactCanvasShape.useCallback)(async (tid: number) => {
     const model = resolveComponentState(artboardComponentId)?.model;
     if (
       !model || !model.element(tid) || model.isUneditable(tid) || model.isLoopDriven(tid) ||
