@@ -214,6 +214,7 @@ export const en = {
   "canvas.chrome.edit2": "Edit ",
   "canvas.chrome.stopPlaying2": "Stop playing ",
   "canvas.designCanvas.copy": "Copy{countSuffix}",
+  "canvas.designCanvas.duplicateObjects": "Duplicate {count} objects",
   "canvas.designCanvas.playOnCanvas": "Play on canvas",
   "canvas.designCanvas.playFullScreen": "Play full screen",
   "canvas.designCanvas.openFullWindow": "Open full window",

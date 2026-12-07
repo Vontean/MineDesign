@@ -1,6 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import type { Dynamic } from "../runtime-types";
 import { stableAnchorHash } from "../comments/anchor-codec";
 import { designPageId } from "../platform/file-content";
 import type { Artboard, CanvasLaunch } from "../contracts/canvas";
@@ -39,7 +38,7 @@ interface PlaceActionState {
 }
 
 /** 位置片段对应的导航动作。 */
-type CanvasPlaceAction =
+export type CanvasPlaceAction =
   | { do: "play"; file: string; page: string; lands: string }
   | { do: "artboard"; file: string; page: string; focus: boolean; camera: boolean; lands: string }
   | { do: "nothing"; lands: string }
@@ -237,12 +236,11 @@ function currentCanvasPlaceFragment(
     ? artboardPlaceFragment(singleFile)
     : canvasPagePlaceFragment(pageId);
 }
-// 保留动态类型（spec 例外，经用户确认）：place-navigation.ts 在函数声明 applyPlaceAction 里使用结果，TypeScript 不在函数声明中保留 do 的收窄；改成箭头函数会改变编译产物。
 function resolveCanvasPlaceAction(
   fragment: string,
   manifest: NavigationManifest<NavigationBoardRef>,
   state: PlaceActionState,
-): Dynamic {
+): CanvasPlaceAction | null {
   let parsed: ParsedPlaceFragment | undefined = parseCanvasPlaceFragment(fragment, manifest);
   if (parsed === undefined) return null;
   let artboard: NavigationBoardRef | undefined =

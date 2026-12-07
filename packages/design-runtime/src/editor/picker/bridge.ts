@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import type { PreviewHandle, Point, Rectangle } from "../../contracts/geometry";
 import type { CommentArea } from "../../contracts/comment-anchor";
 import type { ChromeMeasure } from "../../canvas/frame-payloads";
@@ -333,8 +330,7 @@ function cancelPickerMove(webContents: PreviewHandle, moveId: string): void {
 }
 function pickerMoveHold(
   webContents: PreviewHandle,
-  // 保留动态类型（spec 例外，缺陷 #95）：artboard-picker-move.ts 把 SessionSelection 对象当作 moveId 传入，与 string 无法同时成立。
-  moveId: Dynamic,
+  moveId: string,
   action?: string,
 ): Promise<boolean> {
   return !PickerBridgePattern.test(moveId) ||
@@ -380,8 +376,7 @@ function touchPickerMove(webContents: PreviewHandle, moveId: string): void {
 }
 async function planPickerDrop(
   webContents: PreviewHandle,
-  // 保留动态类型（spec 例外，缺陷 #95）：artboard-picker-move.ts 把 SessionSelection 对象当作 moveId 传入，与 string 无法同时成立。
-  moveId: Dynamic,
+  moveId: string,
   clientX: number,
   clientY: number,
   dragItems: PickerDropItem[],

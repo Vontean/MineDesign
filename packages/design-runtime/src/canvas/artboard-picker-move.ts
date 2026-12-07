@@ -8,7 +8,6 @@ import { beginPickerMove, cancelPickerMove, clearPickerDropPlan, exitPickerMove,
 import { createPreviewHandle } from "../preview/evaluation";
 import { modelHasEmptyStage } from "./artboard-picker-selection";
 import { canDropHtml, type ArtboardMoveOptions } from "./artboard-element-moves";
-import type { SessionSelection } from "../contracts/canvas";
 
 interface PickerPoint {
   x: number;
@@ -144,13 +143,13 @@ export function useArtboardPickerMoves({
     },
     [artboardComponentId],
   ),
-  moveHost: (selection?: SessionSelection, point?: string) => Promise<boolean> = (0, reactCanvasShape.useCallback)(
-    async (selection?: SessionSelection, point?: string): Promise<boolean> => {
+  moveHost: (moveId: string, action?: "open" | "close") => Promise<boolean> = (0, reactCanvasShape.useCallback)(
+    async (moveId: string, action?: "open" | "close"): Promise<boolean> => {
       let previewHandle = createPreviewHandle(
         iframeRef.current,
       );
       return previewHandle
-        ? pickerMoveHold(previewHandle, selection, point)
+        ? pickerMoveHold(previewHandle, moveId, action)
         : false;
     },
     [],
@@ -182,9 +181,9 @@ export function useArtboardPickerMoves({
     },
     [],
   ),
-  dropPlanAt: (selection: SessionSelection | undefined, point: PickerPoint, movingMembers: PickerDropItem[], dropContext?: string) => Promise<{ container: number | null; landing: unknown[]; refused: number[] } | null> = (0, reactCanvasShape.useCallback)(
+  dropPlanAt: (moveId: string, point: PickerPoint, movingMembers: PickerDropItem[], dropContext?: string) => Promise<{ container: number | null; landing: unknown[]; refused: number[] } | null> = (0, reactCanvasShape.useCallback)(
     async (
-      selection: SessionSelection | undefined,
+      moveId: string,
       point: PickerPoint,
       movingMembers: PickerDropItem[],
       dropContext?: string,
@@ -195,7 +194,7 @@ export function useArtboardPickerMoves({
       if (!previewHandle || movingMembers.length > 500) return null;
       let dropPlan = await planPickerDrop(
           previewHandle,
-          selection,
+          moveId,
           point.x,
           point.y,
           movingMembers,

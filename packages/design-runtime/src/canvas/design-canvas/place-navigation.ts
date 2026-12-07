@@ -49,6 +49,7 @@ function navigateToCanvasPlace(options: CanvasPlaceOptions, pending: Ref<AbortCo
   if (action === null) return null;
   pending.current?.abort();
   if (action.do === "nothing") return action.lands;
+  const resolved = action;
 
   function restoreView(page: string) {
     const savedView = recallCanvasView(page);
@@ -62,41 +63,46 @@ function navigateToCanvasPlace(options: CanvasPlaceOptions, pending: Ref<AbortCo
     options.setPendingFocus(false);
     options.resetSelectionGesture();
     options.prepareFramePick();
-    switch (action.do) {
+    switch (resolved.do) {
       case "play":
-        options.playArtboard(action.file);
+        options.playArtboard(resolved.file);
         return;
       case "page":
-        if (action.id === options.activePageRef.current) {
+        if (resolved.id === options.activePageRef.current) {
           options.setSelection(emptyCanvasSelection);
         } else {
-          options.openPage(action.id);
-          if (!action.camera) restoreView(action.id);
+          options.openPage(resolved.id);
+          if (!resolved.camera) restoreView(resolved.id);
         }
         return;
       case "window":
-        if (action.page !== options.activePageRef.current) {
-          options.openPage(action.page, action.file);
+        if (resolved.page !== options.activePageRef.current) {
+          options.openPage(resolved.page, resolved.file);
         } else {
           options.setSelection(emptyCanvasSelection);
-          options.showArtboard(action.file);
-          options.focusArtboard(action.file);
+          options.showArtboard(resolved.file);
+          options.focusArtboard(resolved.file);
         }
         return;
-      default:
-        if (action.page !== options.activePageRef.current) {
-          options.openPage(action.page, action.focus ? action.file : undefined);
-          if (!action.camera) restoreView(action.page);
+      case "artboard":
+        if (resolved.page !== options.activePageRef.current) {
+          options.openPage(resolved.page, resolved.focus ? resolved.file : undefined);
+          if (!resolved.camera) restoreView(resolved.page);
         } else {
-          if (action.focus) options.focusArtboard(action.file);
-          if (action.camera) options.showArtboard(action.file);
+          if (resolved.focus) options.focusArtboard(resolved.file);
+          if (resolved.camera) options.showArtboard(resolved.file);
         }
-        options.setSelection(selectionFromArtboards(new Set([action.file])));
+        options.setSelection(selectionFromArtboards(new Set([resolved.file])));
+        return;
+      default: {
+        const exhaustive: never = resolved;
+        return exhaustive;
+      }
     }
   }
 
-  const targetPage = action.do === "page" ? action.id : action.page;
-  const needsPageChange = action.do === "window" || action.do === "play" || targetPage !== options.activePageRef.current;
+  const targetPage = resolved.do === "page" ? resolved.id : resolved.page;
+  const needsPageChange = resolved.do === "window" || resolved.do === "play" || targetPage !== options.activePageRef.current;
   if (needsPageChange) initializeDesignKeyboardBindings();
   const controller = new AbortController();
   pending.current = controller;

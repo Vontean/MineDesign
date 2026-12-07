@@ -126,14 +126,6 @@ A 先做（量小，B 补 cds 类型时就不必绕开这些缺陷）。B 的批
 用户确认（T3 收尾时）：
 
 - **fast-edit 整体锁定**：`fast-edit/` 功能开关关闭，补类型成本高于收益，整个目录保留 `Dynamic` 与 install，不做 T5。每个含 `Dynamic` 的文件开头、每个 install 上方都有一行注释说明。`scripts/` 中的 fast-edit 探针脚本属于 T6，照常补类型。
-- **缺陷导致的位置**：调用方传入的值与真实类型冲突，不改代码就写不出类型。保留 `Dynamic`，在代码旁注明，缺陷修复后再补类型。
+- **类型定义本身**：`runtime-types.ts` 的 `Dynamic = any` 仍供 fast-edit 使用。
 
-| 位置 | 原因（缺陷见 #95） |
-| --- | --- |
-| `editor/keyboard/edit-actions.tsx` 的 `label` | `context-menus.ts` 用 `label + objectCount > 1` 把标签与数字拼接后比较 |
-| `editor/picker/bridge.ts` 的 `moveId`（2 处） | `artboard-picker-move.ts` 传入 `SessionSelection` 对象 |
-| `editor/notes/formatting.ts` 的 `messages` | 调用方传入字符串，默认值是提示对象 |
-| `editor/session-strip/popups.tsx` 的 `SessionActionsPopover` | `face` 收到 React 元素，却被当作 `CustomIconData` 交给 CDS `Icon` |
-
-- **TypeScript 收窄限制**：`canvas/navigation.ts` 中 `resolveCanvasPlaceAction` 的返回值。调用方在函数声明 `applyPlaceAction` 里使用结果，TypeScript 不在函数声明中保留收窄；改成箭头函数会改变编译产物，所以保留动态类型。
-- **类型定义本身**：`runtime-types.ts` 的 `Dynamic = any` 仍供 fast-edit 和上面这些例外使用，所以保留。`worker/types.ts` 中无人引用的同名别名已删除，显式 any 由 57 降到 56。
+快捷操作菜单、画板选择器移动、便签格式化、会话操作弹层和画布放置导航的例外已在 [#98](https://github.com/Vontean/MineDesign/issues/98) 处理。

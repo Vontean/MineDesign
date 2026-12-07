@@ -17,6 +17,7 @@ import { useBackgroundEditor } from "../editor/properties/background-editor";
 import { mergeDesignSystemSwatches } from "../editor/properties/color-swatches";
 import { fontFamilyPickerOptions, normalizedFontFamilyOption } from "../editor/properties/font-family-row";
 import { SessionActionsPopover, SessionTypographyPopup } from "../editor/session-strip/popups";
+import type { SessionActionsPopoverProps } from "../contracts/session-strip-popups";
 import type { SessionTypographyPopupProps } from "../contracts/session-strip-popups";
 import { SessionStripButton, SessionStripDivider, SessionStripGroup } from "../editor/session-strip/session-strip";
 import { TextSessionStrip } from "../editor/session-strip/text";
@@ -982,7 +983,7 @@ function SelectionQuickActions({
           },
         },
       },
-      textColorPopupProps: Record<string, unknown> = {
+      textColorPopupProps: SessionActionsPopoverProps = {
         get title() { return uiMessage("inspector.selectionQuickActions.textColor"); },
         editsAreUndoSteps: editsAreUndoable,
         paint: gradientPaint ?? textPaintAndSeed.paint,

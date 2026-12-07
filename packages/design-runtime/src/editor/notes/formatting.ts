@@ -1,6 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import { type Dynamic } from "../../runtime-types";
 
 /** 格式化面板读取的已知状态。 */
 export interface NoteFormattingKnownState {
@@ -19,16 +18,30 @@ interface NoteFormattingState {
   ol: boolean;
 }
 /** 拒绝格式化时给用户的提示。 */
-interface NoteFormattingMessages {
+export interface NoteFormattingMessages {
   styled(formatLabel: string): string;
   nests: string;
 }
+/** 拒绝格式化提示的共享输入：可传结构化文案表，或直接传自定义提示字符串。 */
+export type NoteFormattingRefusalInput = NoteFormattingMessages | string;
 
 const NotesFormattingStyledNestsConfig: NoteFormattingMessages = {
   styled: (formatLabel: string): string =>
     uiMessage("inspector.formatting.theWholeNoteIsAlready") + formatLabel + " (its style)",
   nests: "Bold and italic do not combine in a note",
 };
+function resolveNoteFormattingMessages(
+  input?: NoteFormattingRefusalInput,
+): NoteFormattingMessages {
+  if (input === undefined || input === "") return NotesFormattingStyledNestsConfig;
+  if (typeof input === "string") {
+    return {
+      styled: (): string => input,
+      nests: input,
+    };
+  }
+  return input;
+}
 let noteFormattingExecuting = false;
 const NotesFormattingHandler = () => noteFormattingExecuting;
 const NotesFormattingExecCommand = (
@@ -149,16 +162,16 @@ function noteFormattingRefusal(
   format: string,
   knownState?: NoteFormattingKnownState,
   ownerDocument = document,
-  // 保留动态类型（spec 例外，缺陷 #95）：调用方传入字符串，未传时取这里的默认提示对象，两者无法同时成立。
-  messages: Dynamic = NotesFormattingStyledNestsConfig,
+  messages: NoteFormattingRefusalInput = NotesFormattingStyledNestsConfig,
 ): string {
+  let resolvedMessages: NoteFormattingMessages = resolveNoteFormattingMessages(messages);
   // 调用方只以 "bold" 或 "italic" 调用；保持原实现，knownState 缺失时与原来一样抛错。
-  if (knownState![format as keyof NoteFormattingKnownState]) return messages.styled(format);
+  if (knownState![format as keyof NoteFormattingKnownState]) return resolvedMessages.styled(format);
   let formatState = getNoteFormattingState(ownerDocument, knownState);
   return (format === "bold" ? formatState.inBold : formatState.inItalic)
     ? ""
     : (format === "bold" ? formatState.italic : formatState.bold)
-      ? messages.nests
+      ? resolvedMessages.nests
       : "";
 }
 function toggleNoteFormatting(

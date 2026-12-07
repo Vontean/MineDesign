@@ -8,7 +8,7 @@ import { keyboardShortcutLabel } from "../keyboard/shortcuts";
 import { EditorIcon } from "../properties/primitives";
 import { TextAlignCenterValue, TextAlignJustifyValue, TextAlignLeftValue, TextAlignRightValue } from "../properties/tooltip";
 import { SessionActionsPopover, SessionChoicePopup, SessionTypographyPopup } from "./popups";
-import type { SessionTypographyPopupProps } from "../../contracts/session-strip-popups";
+import type { SessionActionsPopoverProps, SessionTypographyPopupProps } from "../../contracts/session-strip-popups";
 import { SelectionSessionActions } from "./selection-actions";
 import { SessionStripButton, SessionStripDivider, SessionStripGroup } from "./session-strip";
 import { toModuleNamespace } from "../../module-helpers";
@@ -53,7 +53,7 @@ export interface TextSessionStripProps {
     onChange(value: string): void;
   };
   style?: SessionTypographyPopupProps;
-  color?: Record<string, unknown>;
+  color?: SessionActionsPopoverProps;
   bold?: SessionTextButtonConfig;
   italic?: SessionTextButtonConfig;
   underline?: SessionTextButtonConfig;
