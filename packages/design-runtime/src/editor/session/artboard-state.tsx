@@ -1,17 +1,16 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 import { artboardStorePath } from "../../platform/file-content";
 
 const SessionArtboardStateConstant = 3e4;
-var SessionArtboardStateAlias: Dynamic;
-var writableCheck: Dynamic;
-var reactSessionArtboardState: Dynamic;
-var jsxSessionArtboardState: Dynamic;
+/** 可写性检查：回调，或无法判断时记录的原因字符串。 */
+type ArtboardWritableCheck = ((file: string) => boolean) | "cannot tell" | null | undefined;
+var SessionArtboardStateAlias: string | null;
+var writableCheck: ArtboardWritableCheck;
+var reactSessionArtboardState: typeof import("react");
+var jsxSessionArtboardState: typeof import("react/jsx-runtime");
 const SessionArtboardStatePausedCurrentTimeDurationConfig = {
   paused: true,
   currentTime: 0,
@@ -20,31 +19,33 @@ const SessionArtboardStatePausedCurrentTimeDurationConfig = {
   seekable: false,
   failed: false,
 };
-const SessionArtboardStateEscape = (annotationId?: Dynamic): Dynamic =>
+const SessionArtboardStateEscape = (annotationId: string): string =>
   '[data-mega-annotation="' + CSS.escape(annotationId) + '"] video';
 const SessionArtboardStateHandler = (
-  attribute?: Dynamic,
-  attributeValue?: Dynamic,
-): Dynamic => "video[" + attribute + '="' + String(attributeValue) + '"]';
-function setArtboardWritableCheck(check?: Dynamic): Dynamic {
-  writableCheck = check;
+  attribute: string,
+  attributeValue: unknown,
+): string => "video[" + attribute + '="' + String(attributeValue) + '"]';
+function setArtboardWritableCheck(check?: ((file: string) => boolean) | string | null): void {
+  // 调用方只在无法判断时传入 "cannot tell" 文案；按哨兵值收窄（本地化差异见汇报）。
+  writableCheck = check as ArtboardWritableCheck;
 }
-function isArtboardWritable(file: string): Dynamic {
+function isArtboardWritable(file: string): boolean {
   return writableCheck === "cannot tell"
     ? SessionArtboardStateAlias === file
     : writableCheck?.(file) === true;
 }
-function currentEditingArtboardPath(): Dynamic {
+function currentEditingArtboardPath(): string | null {
   return SessionArtboardStateAlias === null
     ? null
     : artboardStorePath(SessionArtboardStateAlias);
 }
-function currentEditingArtboard(): Dynamic {
-  return SessionArtboardStateAlias;
+function currentEditingArtboard(): string | undefined {
+  // 实际返回 null 或文件名；调用处先做非 null 判断后填入可选聚焦字段，这里按可选值表达。
+  return SessionArtboardStateAlias as string | undefined;
 }
-function setCurrentEditingArtboard(file?: Dynamic): Dynamic {
+function setCurrentEditingArtboard(file: string | null): string | null {
   if (file === SessionArtboardStateAlias) return null;
-  let previousPath: Dynamic = currentEditingArtboardPath();
+  let previousPath = currentEditingArtboardPath();
   SessionArtboardStateAlias = file;
   return previousPath;
 }

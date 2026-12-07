@@ -3,43 +3,51 @@ import { modifierOnlyKeys } from "../inspector/editor";
 import { isOutlineKeyboardFocus } from "../inspector/modes";
 import { consumeOutlineRefocus } from "../outline/rename";
 import { focusProModeButton } from "../tools";
-import type { Dynamic } from "../../runtime-types";
 import type { SessionSelection } from "../../contracts/canvas";
 
 /** 管理检查器标签、输入方式和图层选区变化后的焦点恢复。 */
+/** 检查器面板当前的布局姿态。 */
+type InspectorPosture = "wide" | "sheet";
+
+interface InspectorFocusContext {
+  posture: InspectorPosture;
+  panelAside: HTMLElement | null | undefined;
+}
+
+/** 管理检查器标签、输入方式和图层选区变化后的焦点恢复。 */
 export function useInspectorFocus(
-  layoutPosture: Dynamic,
-  inspectorHost: Dynamic,
-  isInspectorOpen: Dynamic,
-  outlineArtboards: Dynamic,
-  selection: SessionSelection,
+  layoutPosture: InspectorPosture,
+  inspectorHost: HTMLElement | null | undefined,
+  isInspectorOpen: boolean,
+  outlineArtboards: Record<string, unknown> | undefined,
+  selection: SessionSelection | null,
 ) {
-  let [inspectorSheetTab, setInspectorSheetTab]: Dynamic = (0,
+  let [inspectorSheetTab, setInspectorSheetTab]: [string, (value: string) => void] = (0,
     React.useState)("edit"),
-    lastInputWasPointerRef: Dynamic = (0, React.useRef)(false);
-  (0, React.useEffect)((): Dynamic => {
+    lastInputWasPointerRef = (0, React.useRef)(false);
+  (0, React.useEffect)((): void | (() => void) => {
     if (layoutPosture === "wide") return;
-    let recordPointerInput: Dynamic = (): Dynamic => {
+    let recordPointerInput = (): void => {
         lastInputWasPointerRef.current = true;
       },
-      recordKeyboardInput: Dynamic = (keyEvent?: Dynamic): Dynamic => {
+      recordKeyboardInput = (keyEvent: KeyboardEvent): void => {
         keyEvent.repeat ||
           keyEvent.key === "AltGraph" ||
           modifierOnlyKeys.has(keyEvent.key) ||
           (lastInputWasPointerRef.current = false);
       };
-    (document as Dynamic).addEventListener("pointerdown", recordPointerInput, true);
-    (document as Dynamic).addEventListener("keydown", recordKeyboardInput, true);
-    return (): Dynamic => {
-      (document as Dynamic).removeEventListener(
+    document.addEventListener("pointerdown", recordPointerInput, true);
+    document.addEventListener("keydown", recordKeyboardInput, true);
+    return (): void => {
+      document.removeEventListener(
         "pointerdown",
         recordPointerInput,
         true,
       );
-      (document as Dynamic).removeEventListener("keydown", recordKeyboardInput, true);
+      document.removeEventListener("keydown", recordKeyboardInput, true);
     };
   }, [layoutPosture]);
-  let inspectorFocusContextRef: Dynamic = (0, React.useRef)({
+  let inspectorFocusContextRef = (0, React.useRef)({
     posture: layoutPosture,
     panelAside: inspectorHost,
   });
@@ -47,34 +55,36 @@ export function useInspectorFocus(
     posture: layoutPosture,
     panelAside: inspectorHost,
   };
-  let lastInspectorSelectionKeyRef: Dynamic = (0, React.useRef)(null);
-  (0, React.useEffect)((): Dynamic => {
-    let nextSelectionKey: Dynamic =
+  let lastInspectorSelectionKeyRef = (0, React.useRef)(null);
+  (0, React.useEffect)((): void => {
+    let nextSelectionKey: string | null =
         selection == null
           ? null
           : selection.name +
             ":" +
             [...selection.tids]
               .sort(
-                (earlierTid?: Dynamic, laterTid?: Dynamic): Dynamic =>
+                (earlierTid: number, laterTid: number): number =>
                   earlierTid - laterTid,
               )
               .join(","),
-      didSelectionChange: Dynamic = nextSelectionKey !== lastInspectorSelectionKeyRef.current;
+      didSelectionChange = nextSelectionKey !== lastInspectorSelectionKeyRef.current;
     lastInspectorSelectionKeyRef.current = nextSelectionKey;
     if (selection == null || !didSelectionChange) return;
-    let focusContext: Dynamic = inspectorFocusContextRef.current;
+    let focusContext: InspectorFocusContext = inspectorFocusContextRef.current;
     focusContext.posture !== "wide" &&
+      // isOutlineKeyboardFocus 用可选链处理 null/undefined，二者等价。
       isOutlineKeyboardFocus(
-        (document as Dynamic).activeElement,
+        // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+        document.activeElement as Element | undefined,
         lastInputWasPointerRef.current,
       ) &&
       focusProModeButton(focusContext.panelAside);
     setInspectorSheetTab("edit");
   }, [selection]);
-  let didCheckOutlineRefocusRef: Dynamic = (0, React.useRef)(false);
-  (0, React.useEffect)((): Dynamic => {
-    let outlineCursor: Dynamic = outlineArtboards?.cursor;
+  let didCheckOutlineRefocusRef = (0, React.useRef)(false);
+  (0, React.useEffect)((): void => {
+    let outlineCursor: unknown = outlineArtboards?.cursor;
     didCheckOutlineRefocusRef.current ||
       layoutPosture === "wide" ||
       inspectorHost == null ||
@@ -82,10 +92,10 @@ export function useInspectorFocus(
       outlineCursor == null ||
       ((didCheckOutlineRefocusRef.current = true),
       consumeOutlineRefocus(outlineCursor) &&
-        requestAnimationFrame((): Dynamic => {
-          ((document as Dynamic).activeElement == null ||
-            (document as Dynamic).activeElement ===
-              (document as Dynamic).body) &&
+        requestAnimationFrame((): void => {
+          (document.activeElement == null ||
+            document.activeElement ===
+              document.body) &&
             !lastInputWasPointerRef.current &&
             focusProModeButton(inspectorHost);
         }));

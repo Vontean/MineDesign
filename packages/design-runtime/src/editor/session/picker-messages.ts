@@ -23,12 +23,12 @@ import { hasBlockingEditorOverlay } from "../text/typing-target";
 import { passiveEditorEvents, runtimeDesignTool } from "../tools";
 import { isPreviewMessage } from "../../platform/file-content";
 import { isImageFile } from "../../platform/image-processing";
-import { type Dynamic } from "../../runtime-types";
 import type { PreviewFrame, Ref } from "./selection-state";
 import type { SessionSelection } from "../../contracts/canvas";
+import type { PickerPayload, TemplateState } from "../../contracts/session-editor";
+import type { ComponentDocumentView } from "../components/inferred-metadata";
+import type { ClipboardPastedVectorInput } from "../clipboard/layout-snapshots";
 
-/** 预览帧发来的编辑器事件载荷；字段由事件类型决定，使用前逐项校验。 */
-type PickerPayload = { readonly type?: string } & Record<string, Dynamic>;
 /** 文字编辑的列表状态（normalizeTextEditListState 的结果）；tid 为 null 表示没有定位到元素。 */
 export interface TextEditState {
   readonly tid: number | null;
@@ -49,7 +49,15 @@ export interface TypingQuietScheduler {
   beat(): void;
 }
 /** 模板状态里的撤销栈、模型等结构由编辑模型定义，此处仅作不透明传递。 */
-type TemplateState = Dynamic;
+interface TemplateModel {
+  tagName(node: number): string | null;
+  attributes(node: number): Record<string, string | undefined>;
+  isTextEditable(node: number): boolean;
+  /** 实际模型提供；入口的 SessionModel 声明里未列出。 */
+  rootText?(): string;
+  wrapTextRuns?(node: number, wholeOnly: boolean): Element[];
+}
+
 
 interface PickerMessageDependencies {
   readonly frame: {
@@ -79,7 +87,7 @@ interface PickerMessageDependencies {
     readonly finishOpenTextEditRef: Ref<(shouldClassifyEdit?: boolean) => Promise<string | undefined>>;
     readonly finishOpenTextEdit: () => Promise<unknown>;
     readonly finishTextEdit: (edit: PickerPayload) => unknown;
-    readonly setPendingTextState: (update: (previous?: TextEditState | null) => TextEditState | null) => void;
+    readonly setPendingTextState: (update: (previous?: TextEditState | null) => TextEditState | null | undefined) => void;
     readonly textEditOpenStateRef: Ref<boolean>;
     readonly onTextEditEndedRef: Ref<(() => void) | undefined>;
     readonly setLinkEditor: (editor: Record<string, unknown> | null) => void;
@@ -90,7 +98,7 @@ interface PickerMessageDependencies {
     readonly rootName: string;
     readonly modelRef: Ref<{ state(templateName: string): TemplateState | null | undefined }>;
     readonly dcPropsRef: Ref<{ propsMeta?: unknown }>;
-    readonly ensureModel: (templateName: string) => Promise<TemplateState>;
+    readonly ensureModel: (templateName: string) => Promise<TemplateState | null | undefined>;
     readonly streamingTemplateNames: ReadonlySet<string>;
     readonly recoverMissingTemplate: () => unknown;
     readonly pushUndoEdit: (templateName: string, key: string, state: TemplateState) => unknown;
@@ -138,7 +146,7 @@ interface PickerMessageDependencies {
 }
 
 /** 预览帧发来编辑器事件时运行：校验来源与只读状态，再按事件类型分发到选择、文本编辑、手势、插入和样式预览等动作。 */
-export function routePickerMessage(deps: PickerMessageDependencies, previewMessage?: Dynamic): Dynamic {
+export function routePickerMessage(deps: PickerMessageDependencies, previewMessage: MessageEvent<Record<string, PickerPayload | undefined>> | undefined): void {
   const { active, readOnly, previewFrameRef, onEditInput, onPointerPresence, onPointerAt, lastCanvasFocusTimeRef, isPickerDraggingRef, isPickerBoxSelectingRef, setDirectivesByElement } = deps.frame;
   const { typingQuietScheduler, pendingTextStateRef, finishOpenTextEdit, finishTextEdit, onTextEditEndedRef, setLinkEditor } = deps.textEditing;
   const { rootName } = deps.template;
@@ -146,10 +154,12 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
   const { placeToolElementRef, routeMediaDropRef } = deps.insertion;
   if (
     !active ||
-    !isPreviewMessage(previewMessage, previewFrameRef.current)
+    // 保持原实现：缺失时与原来一样抛错。
+    !isPreviewMessage(previewMessage!, previewFrameRef.current)
   )
     return;
-  let pickerEvent: Dynamic = previewMessage.data?.[DcEditorEvtValue];
+  // 保持原实现：缺失时与原来一样抛错。
+  let pickerEvent: PickerPayload | undefined = previewMessage!.data?.[DcEditorEvtValue];
   if (
     !pickerEvent ||
     (readOnly && !passiveEditorEvents.has(pickerEvent.type))
@@ -182,8 +192,8 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
   }
   if (pickerEvent.type === "pointerAt") {
     if (!onPointerAt) return;
-    let previewFrameElement: Dynamic = previewFrameRef.current,
-      artboardPointer: Dynamic = previewFrameElement
+    let previewFrameElement = previewFrameRef.current,
+      artboardPointer = previewFrameElement
         ? clientPointToArtboard(
             pickerEvent.x,
             pickerEvent.y,
@@ -194,7 +204,8 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
     if (artboardPointer) {
       const { screenX, screenY } = pickerEvent;
       const screenPoint = Number.isFinite(screenX) && Number.isFinite(screenY)
-        ? { x: screenX, y: screenY }
+        // 坐标已用 Number.isFinite 校验，运行时是 { x, y }。
+        ? ({ x: screenX, y: screenY } as Point)
         : undefined;
       onPointerAt(artboardPointer, screenPoint);
     }
@@ -204,7 +215,7 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
     isPickerDraggingRef.current = pickerEvent.live === true;
     pickerEvent.live === true
       ? typingQuietScheduler.dragLive(true)
-      : setTimeout((): Dynamic => typingQuietScheduler.dragLive(false));
+      : setTimeout((): void => typingQuietScheduler.dragLive(false));
     return;
   }
   if (
@@ -220,9 +231,9 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
     return;
   }
   if (pickerEvent.type === "canvasPointerDown") {
-    let hasUserActivation: Dynamic = navigator.userActivation?.isActive === true;
+    let hasUserActivation: boolean = navigator.userActivation?.isActive === true;
     hasUserActivation && resetDeferredTextPointer();
-    let now: Dynamic = Date.now();
+    let now: number = Date.now();
     if (!hasUserActivation || now - lastCanvasFocusTimeRef.current < 250) return;
     lastCanvasFocusTimeRef.current = now;
     focusCanvasDocument();
@@ -242,7 +253,7 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
   if (pickerEvent.type === "foreignTextEdit") {
     setLinkEditor(null);
     previewFrameRef.current?.blur();
-    (window as Dynamic).focus();
+    window.focus();
     onTextEditEndedRef.current?.();
     return;
   }
@@ -261,13 +272,13 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
     pickerEvent.restarted !== true &&
       (pickerEvent.lost !== true &&
         (previewFrameRef.current?.blur(),
-        (document as Dynamic).hasFocus() && (window as Dynamic).focus()),
+        document.hasFocus() && window.focus()),
       onTextEditEndedRef.current?.());
     return;
   }
   if (pickerEvent.type === "textEditBlur") {
     pendingTextStateRef.current !== null &&
-      !(document as Dynamic).hasFocus() &&
+      !document.hasFocus() &&
       finishOpenTextEdit();
     return;
   }
@@ -285,7 +296,7 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
   }
   if (pickerEvent.type === "directiveState") {
     if (pickerEvent.name !== rootName) return;
-    let directiveMap: Dynamic = parseDirectiveMap(
+    let directiveMap: unknown = parseDirectiveMap(
       pickerEvent.states,
     );
     directiveMap && setDirectivesByElement(directiveMap);
@@ -304,7 +315,7 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
       markFollowers: Array.isArray(pickerEvent.markFollowers)
         ? pickerEvent.markFollowers
             .filter(
-              (followerTid?: Dynamic): Dynamic =>
+              (followerTid: number): boolean =>
                 Number.isInteger(followerTid) && followerTid >= 0,
             )
             .slice(0, 500)
@@ -337,12 +348,12 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
     return;
   }
   if (pickerEvent.type === "resize") {
-    let resizeEvent: Dynamic = validateResizeMessage(pickerEvent);
+    let resizeEvent: PickerPayload | null = validateResizeMessage(pickerEvent);
     resizeEvent && commitResizeGesture(resizeEvent);
     return;
   }
   if (pickerEvent.type === "rotate") {
-    let rotationEvent: Dynamic = validateRotateMessage(pickerEvent);
+    let rotationEvent: PickerPayload | null = validateRotateMessage(pickerEvent);
     rotationEvent && commitElementRotation(rotationEvent);
     return;
   }
@@ -352,8 +363,10 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
       typeof pickerEvent.gestureKey == "string"
         ? pickerEvent.gestureKey
         : undefined,
-      pickerEvent.name,
-      parseVectorElements(pickerEvent.members),
+      // 组变换事件总带模板名；运行时缺失会与原实现一样传 undefined。
+      pickerEvent.name!,
+      // parseVectorElements 声明 Element[]，实际读取的是预览帧发来的描述对象。
+      parseVectorElements(pickerEvent.members as ClipboardPastedVectorInput[]),
     );
     return;
   }
@@ -388,9 +401,9 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
 }
 
 /** 处理预览帧的 textEditState 事件。 */
-function routeTextEditState(deps: PickerMessageDependencies, pickerEvent: Dynamic): Dynamic {
+function routeTextEditState(deps: PickerMessageDependencies, pickerEvent: PickerPayload): void {
   const { typingQuietScheduler, pendingTextStateRef, pendingTextCommitRef, pendingTextTargetTidRef, commitOpenTextEditRef, finishOpenTextEditRef, setPendingTextState } = deps.textEditing;
-  let textEditState: Dynamic = normalizeTextEditListState(
+  let textEditState: TextEditState | null = normalizeTextEditListState(
     pickerEvent,
   );
   pendingTextStateRef.current = textEditState;
@@ -400,7 +413,7 @@ function routeTextEditState(deps: PickerMessageDependencies, pickerEvent: Dynami
     pendingTextCommitRef.current === null ||
     pendingTextCommitRef.current.tid !== textEditState.tid
   ) {
-    let commitPendingText: Dynamic = async (): Promise<Dynamic> =>
+    let commitPendingText = async (): Promise<boolean> =>
       isSuccessfulTextListEdit(
         (await finishOpenTextEditRef.current(true)) ?? "none",
         pendingTextStateRef.current !== null,
@@ -416,7 +429,7 @@ function routeTextEditState(deps: PickerMessageDependencies, pickerEvent: Dynami
   commitOpenTextEditRef &&
     (commitOpenTextEditRef.current = pendingTextCommitRef.current?.edit ?? null);
   setPendingTextState(
-    (previousTextEditState?: Dynamic): Dynamic =>
+    (previousTextEditState?: TextEditState | null): TextEditState | null | undefined =>
       sameTextEditListState(previousTextEditState, textEditState)
         ? previousTextEditState
         : textEditState,
@@ -428,15 +441,15 @@ function routeTextEditState(deps: PickerMessageDependencies, pickerEvent: Dynami
 }
 
 /** 处理预览帧的 linkEdit 事件。 */
-function openLinkEditor(deps: PickerMessageDependencies, pickerEvent: Dynamic): Dynamic {
+function openLinkEditor(deps: PickerMessageDependencies, pickerEvent: PickerPayload): void {
   const { previewFrameRef } = deps.frame;
   const { typingQuietScheduler, textEditOpenStateRef, setLinkEditor } = deps.textEditing;
-  let rect: Dynamic = pickerEvent.rect,
-    isValidLinkRect: Dynamic =
+  let rect = pickerEvent.rect,
+    isValidLinkRect: boolean =
       typeof rect == "object" &&
       rect != null &&
       ["x", "y", "w", "h"].every(
-        (rectDimension?: Dynamic): Dynamic => Number.isFinite(rect[rectDimension]),
+        (rectDimension: string): boolean => Number.isFinite(rect[rectDimension]),
       );
   if (
     typeof pickerEvent.href != "string" ||
@@ -446,24 +459,24 @@ function openLinkEditor(deps: PickerMessageDependencies, pickerEvent: Dynamic): 
   )
     return;
   previewFrameRef.current?.blur();
-  (window as Dynamic).focus();
-  let previewFrameElement: Dynamic = previewFrameRef.current,
-    frameRect: Dynamic = previewFrameElement?.getBoundingClientRect();
+  window.focus();
+  let previewFrameElement = previewFrameRef.current,
+    frameRect = previewFrameElement?.getBoundingClientRect();
   if (!previewFrameElement || !frameRect) return;
-  let frameScale: Dynamic = previewFrameElement.offsetWidth
+  let frameScale: number = previewFrameElement.offsetWidth
       ? frameRect.width / previewFrameElement.offsetWidth
       : 1,
-    canvasBounds: Dynamic = {
+    canvasBounds = {
       left: frameRect.left,
       top: frameRect.top,
       right: frameRect.right,
       bottom: frameRect.bottom,
     },
-    linkPopoverSize: Dynamic = {
+    linkPopoverSize = {
       w: 328,
       h: 160,
     },
-    linkPopoverPosition: Dynamic = clampPopoverToCanvas(
+    linkPopoverPosition = clampPopoverToCanvas(
       {
         x: pickerEvent.rect.x * frameScale + frameRect.left,
         y:
@@ -495,9 +508,9 @@ function openLinkEditor(deps: PickerMessageDependencies, pickerEvent: Dynamic): 
 }
 
 /** 处理预览帧的 penDblClick 事件。 */
-function routePenDoubleClick(deps: PickerMessageDependencies, pickerEvent: Dynamic): Dynamic {
+function routePenDoubleClick(deps: PickerMessageDependencies, pickerEvent: PickerPayload): void {
   const { getPreviewFrame, toolRef, chooseEditorTool } = deps.frame;
-  let currentRuntimeTool: Dynamic = runtimeDesignTool(
+  let currentRuntimeTool: string = runtimeDesignTool(
     toolRef.current,
   );
   if (
@@ -506,14 +519,14 @@ function routePenDoubleClick(deps: PickerMessageDependencies, pickerEvent: Dynam
   )
     chooseEditorTool("vector", false);
   else {
-    let previewFrame: Dynamic = getPreviewFrame();
+    let previewFrame = getPreviewFrame();
     previewFrame && setPickerTool(previewFrame, currentRuntimeTool);
   }
   return;
 }
 
 /** 处理预览帧的 textEditDenied 事件。 */
-function explainTextEditDenied(deps: PickerMessageDependencies, pickerEvent: Dynamic): Dynamic {
+function explainTextEditDenied(deps: PickerMessageDependencies, pickerEvent: PickerPayload): void {
   const { getPreviewFrame, sessionAliveRef } = deps.frame;
   const { showInstanceTextHint } = deps.textEditing;
   const { rootName, modelRef, dcPropsRef, ensureModel, streamingTemplateNames, recoverMissingTemplate, pushUndoEdit, revokeUndoEdit, commitStructuralEdit } = deps.template;
@@ -534,8 +547,8 @@ function explainTextEditDenied(deps: PickerMessageDependencies, pickerEvent: Dyn
     );
     return;
   }
-  let rootTemplateState: Dynamic = modelRef.current.state(rootName),
-    deniedTemplateName: Dynamic = pickerEvent.name || rootName;
+  let rootTemplateState = modelRef.current.state(rootName),
+    deniedTemplateName: string = pickerEvent.name || rootName;
   if (streamingTemplateNames.has(deniedTemplateName)) {
     showToast(
       uiMessage("inspector.session.thisComponentIsStillStreaming"),
@@ -554,20 +567,20 @@ function explainTextEditDenied(deps: PickerMessageDependencies, pickerEvent: Dyn
     return;
   }
   if (pickerEvent.rootText) {
-    let rootTextPropReferences: Dynamic =
+    let rootTextPropReferences: string[] =
         rootTemplateState && pickerEvent.bound === true
           ? templatePropReferences(
-              rootTemplateState.model.rootText(),
+              rootTemplateState.model.rootText!(),
             )
           : [],
-      editablePropNames: Dynamic = collectEditablePropNames(
+      editablePropNames: Set<string> = collectEditablePropNames(
         dcPropsRef.current.propsMeta,
         false,
       ),
-      isRootTextPropEditable: Dynamic =
+      isRootTextPropEditable: boolean =
         rootTextPropReferences.length > 0 &&
         rootTextPropReferences.every(
-          (propName?: Dynamic): Dynamic => editablePropNames.has(propName),
+          (propName: string): boolean => editablePropNames.has(propName),
         );
     showDeduplicatedToast(
       isRootTextPropEditable
@@ -578,10 +591,10 @@ function explainTextEditDenied(deps: PickerMessageDependencies, pickerEvent: Dyn
     return;
   }
   if (deniedTemplateName !== rootName) {
-    let instanceTid: Dynamic = Number(pickerEvent.tid);
-    (async (): Promise<Dynamic> => {
-      let previewFrame: Dynamic = getPreviewFrame(),
-        [componentTemplateState, componentPropsMetadata]: Dynamic =
+    let instanceTid: number = Number(pickerEvent.tid);
+    (async (): Promise<void> => {
+      let previewFrame = getPreviewFrame(),
+        [componentTemplateState, componentPropsMetadata] =
           pickerEvent.bound === true && previewFrame
             ? await Promise.all([
                 ensureModel(deniedTemplateName),
@@ -589,19 +602,21 @@ function explainTextEditDenied(deps: PickerMessageDependencies, pickerEvent: Dyn
               ])
             : [];
       if (!sessionAliveRef.current) return;
-      let editablePropNames: Dynamic = collectEditablePropNames(
+      let editablePropNames: Set<string> = collectEditablePropNames(
           componentPropsMetadata && parsePropsMetadata(componentPropsMetadata),
         ),
-        textPropReferences: Dynamic = componentTemplateState
+        textPropReferences: string[] = componentTemplateState
           ? templatePropReferences(
-              componentTemplateState.model.rootText(),
+              componentTemplateState.model.rootText!(),
             )
           : pickerEvent.bound === true
             ? [...editablePropNames]
             : [];
       rootTemplateState &&
+      // 入口的 SessionModel 把 tagName 声明为 string | null；有效 tid 运行时返回标签名。
       canEditBoundComponentProps(
-        rootTemplateState.model,
+        // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+        rootTemplateState.model as ComponentDocumentView<number>,
         instanceTid,
         deniedTemplateName,
         textPropReferences,
@@ -615,7 +630,7 @@ function explainTextEditDenied(deps: PickerMessageDependencies, pickerEvent: Dyn
     })();
     return;
   }
-  let deniedTid: Dynamic = Number(pickerEvent.tid);
+  let deniedTid: number = Number(pickerEvent.tid);
   if (!rootTemplateState) return void recoverMissingTemplate();
   if (
     !Number.isInteger(deniedTid) ||
@@ -624,13 +639,13 @@ function explainTextEditDenied(deps: PickerMessageDependencies, pickerEvent: Dyn
     showToast(editorStillLoadingMessage());
     return;
   }
-  let previousRedoEntries: Dynamic = rootTemplateState.redo,
-    didPushUndo: Dynamic = pushUndoEdit(
+  let previousRedoEntries = rootTemplateState.redo,
+    didPushUndo = pushUndoEdit(
       rootName,
       `textwrap-${Date.now()}`,
       rootTemplateState,
     ),
-    wrappedTextRuns: Dynamic = rootTemplateState.model.wrapTextRuns(
+    wrappedTextRuns = rootTemplateState.model.wrapTextRuns!(
       deniedTid,
       !pickerEvent.items,
     );
@@ -642,12 +657,12 @@ function explainTextEditDenied(deps: PickerMessageDependencies, pickerEvent: Dyn
     return;
   }
   commitStructuralEdit(rootTemplateState, wrappedTextRuns);
-  let clickX: Dynamic = Number(pickerEvent.x),
-    clickY: Dynamic = Number(pickerEvent.y);
-  setTimeout((): Dynamic => {
-    let previewFrame: Dynamic = getPreviewFrame();
+  let clickX: number = Number(pickerEvent.x),
+    clickY: number = Number(pickerEvent.y);
+  setTimeout((): void => {
+    let previewFrame = getPreviewFrame();
     if (!previewFrame) return;
-    let wrappedTextTid: Dynamic =
+    let wrappedTextTid: number =
       wrappedTextRuns.length === 1
         ? parseInt(wrappedTextRuns[0].getAttribute("data-dc-tpl") ?? "-1", 10)
         : -1;
@@ -656,7 +671,8 @@ function explainTextEditDenied(deps: PickerMessageDependencies, pickerEvent: Dyn
           previewFrame,
           clickX,
           clickY,
-          wrappedTextTid >= 0 ? wrappedTextTid : null,
+          // bridge 的类型未包含 null，运行时用 JSON.stringify 传递，null 表示没有定位到元素。
+          (wrappedTextTid >= 0 ? wrappedTextTid : null) as number,
           rootName,
         )
       : wrappedTextTid >= 0 &&
@@ -666,23 +682,23 @@ function explainTextEditDenied(deps: PickerMessageDependencies, pickerEvent: Dyn
 }
 
 /** 处理预览帧的 contextMenu 事件。 */
-function openInsertionMenu(deps: PickerMessageDependencies, pickerEvent: Dynamic): Dynamic {
+function openInsertionMenu(deps: PickerMessageDependencies, pickerEvent: PickerPayload): void {
   const { previewFrameRef, toolRef } = deps.frame;
   const { pendingTextStateRef } = deps.textEditing;
   const { setInsertionMenuPosition, lastContextMenuShortcutTimeRef, isClipboardFeatureEnabled } = deps.insertion;
-  let sanitizeCoordinate: Dynamic = (coordinate?: Dynamic): Dynamic =>
+  let sanitizeCoordinate = (coordinate?: unknown): number =>
       typeof coordinate == "number" &&
       Number.isFinite(coordinate) &&
       Math.abs(coordinate) < 1e6
         ? coordinate
         : 0,
-    previewFrameElement: Dynamic = previewFrameRef.current,
-    frameRect: Dynamic = previewFrameElement?.getBoundingClientRect();
+    previewFrameElement = previewFrameRef.current,
+    frameRect = previewFrameElement?.getBoundingClientRect();
   if (!previewFrameElement || !frameRect) return;
-  let frameScale: Dynamic = previewFrameElement.offsetWidth
+  let frameScale: number = previewFrameElement.offsetWidth
       ? frameRect.width / previewFrameElement.offsetWidth
       : 1,
-    pointInFrame: Dynamic = {
+    pointInFrame = {
       x: Math.min(
         Math.max(sanitizeCoordinate(pickerEvent.x), 0),
         previewFrameElement.offsetWidth,
@@ -712,7 +728,7 @@ function openInsertionMenu(deps: PickerMessageDependencies, pickerEvent: Dynamic
     ...(pickerEvent.key === true &&
     pendingTextStateRef.current === null &&
     toolRef.current !== "interact" &&
-    ((document as Dynamic).activeElement === previewFrameElement ||
+    (document.activeElement === previewFrameElement ||
       Date.now() - lastContextMenuShortcutTimeRef.current < 1e3)
       ? null
       : {
@@ -723,24 +739,24 @@ function openInsertionMenu(deps: PickerMessageDependencies, pickerEvent: Dynamic
 }
 
 /** 处理预览帧的 filePaste 事件。 */
-function routeFilePaste(deps: PickerMessageDependencies, pickerEvent: Dynamic): Dynamic {
+function routeFilePaste(deps: PickerMessageDependencies, pickerEvent: PickerPayload): void {
   const { isEditorActiveRef, isEditorMountedRef } = deps.frame;
   const { pasteMediaFilesRef, pasteClipboardElementsRef, routeForwardedKey } = deps.insertion;
   const { showToast } = deps.feedback;
   if (!Array.isArray(pickerEvent.files)) return;
   if (hasBlockingEditorOverlay())
     return void showToast(KeyboardPasteLabel());
-  let clipboardFiles: Dynamic = pickerEvent.files.filter(
-      (entry?: Dynamic): Dynamic => entry instanceof File,
+  let clipboardFiles: File[] = pickerEvent.files.filter(
+      (entry: File): boolean => entry instanceof File,
     ),
-    clipboardMedia: Dynamic = clipboardFiles.filter(
-      (file: string): Dynamic =>
+    clipboardMedia: File[] = clipboardFiles.filter(
+      (file: File): boolean =>
         isImageFile(file) ||
         isVideoFile(file),
     ),
-    clipboardText: Dynamic = boundedPasteText(pickerEvent),
-    clipboardStamp: Dynamic = normalizePasteStamp(pickerEvent),
-    clipboardSnapshot: Dynamic = {
+    clipboardText: string = boundedPasteText(pickerEvent),
+    clipboardStamp: string | null = normalizePasteStamp(pickerEvent),
+    clipboardSnapshot = {
       text: clipboardText,
       stamp: clipboardStamp,
       hasImage:
@@ -748,7 +764,7 @@ function routeFilePaste(deps: PickerMessageDependencies, pickerEvent: Dynamic): 
         clipboardContainsFileNames(clipboardFiles, clipboardText),
       artboards: foreignArtboardPasteContext(pickerEvent),
     };
-  afterClipboardSettled((): Dynamic => {
+  afterClipboardSettled((): void => {
     !isEditorMountedRef.current ||
       !isEditorActiveRef.current ||
       hasBlockingEditorOverlay() ||
@@ -767,7 +783,7 @@ function routeFilePaste(deps: PickerMessageDependencies, pickerEvent: Dynamic): 
 }
 
 /** 处理预览帧的 select 事件。 */
-function routeSelectionEvent(deps: PickerMessageDependencies, pickerEvent: Dynamic): Dynamic {
+function routeSelectionEvent(deps: PickerMessageDependencies, pickerEvent: PickerPayload): void {
   const { setTextEditTargetTid } = deps.textEditing;
   const { rootName } = deps.template;
   const { selectionRef, selectionSequenceRef, clearedSelectionSequenceRef, advanceSelectionSequence, clearSelectionRef, invalidateSelection, markSelectionCleared, foreignClipboardExpiryRef, setSelection, setForeignSelection, selectElements } = deps.selection;
@@ -779,12 +795,13 @@ function routeSelectionEvent(deps: PickerMessageDependencies, pickerEvent: Dynam
   ) {
     invalidateSelection();
     setSelection(null);
-    setForeignSelection(pickerEvent.foreign);
+    // foreign 事件字段在运行时是 { html } 片段对象。
+    setForeignSelection(pickerEvent.foreign as { html: string } | null);
     return;
   }
   setForeignSelection(null);
   if (pickerEvent.tids == null || pickerEvent.tids.length === 0) {
-    let wasSelectionCleared: Dynamic =
+    let wasSelectionCleared: boolean =
       clearedSelectionSequenceRef.current === selectionSequenceRef.current && selectionRef.current == null;
     advanceSelectionSequence();
     wasSelectionCleared && markSelectionCleared();

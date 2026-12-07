@@ -554,7 +554,7 @@ function relocateSelectedTextElement(
 }
 function relocateSelectionRef(
   selectionRef: { current: ModelSelectionState | null },
-  ownerName: string,
+  ownerName: string | undefined,
   previousModel: unknown,
   currentModel: unknown,
 ): ModelSelectionState | null | undefined {
@@ -576,11 +576,17 @@ function relocateSelectionRef(
       : null;
   return selectionRef.current;
 }
+interface ModelSelectionCandidate {
+  readonly name?: string;
+  readonly tids?: number[];
+  readonly seq?: number;
+}
+
 function latestSelectionSequence(
   currentSelection: ModelSelectionState | null,
-  candidateSelection: ModelSelectionState | null,
+  candidateSelection: ModelSelectionCandidate | null,
   expectedSeq: number,
-): ModelSelectionState | null {
+): ModelSelectionState | ModelSelectionCandidate | null {
   return candidateSelection?.seq === expectedSeq ? candidateSelection : currentSelection;
 }
 function isOtherSelection(

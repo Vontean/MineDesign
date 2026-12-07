@@ -1,74 +1,104 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { ReactElement, ReactNode } from "react";
 import { Icon } from "@minedesign/cds/components/icon";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { initializeInspectorContext } from "../inspector/context";
 import { toModuleNamespace } from "../../module-helpers";
 
-var jsxSessionTouchAndHistory: Dynamic;
-const SessionTouchAndHistoryJsx = (iconName?: Dynamic): Dynamic => (
+/** 长按手势只读取触点列表、变更触点并阻止默认行为。 */
+interface TouchLikeEvent {
+  readonly touches: TouchList;
+  readonly changedTouches: TouchList;
+  preventDefault(): void;
+}
+
+/** 快照历史桥：面板读取的撤销/重做入口，实际回放交给会话历史。 */
+interface SnapshotHistoryStore {
+  apply(direction: "undo" | "redo"): unknown;
+  depths(): { undo: number; redo: number };
+}
+
+interface SnapshotHistoryBridge {
+  notify(): void;
+  stack: {
+    exec(): never;
+    seed(): never;
+    undo(): unknown;
+    redo(): unknown;
+    canUndo(): boolean;
+    canRedo(): boolean;
+    redoDepth(): number;
+    clear(): void;
+    subscribe(listener: () => void): () => boolean;
+  };
+}
+
+var jsxSessionTouchAndHistory: typeof import("react/jsx-runtime");
+const SessionTouchAndHistoryJsx = (iconName: ReactNode): ReactElement => (
   <Icon name={iconName} size={"auto"} className={"shrink-0"} />
 );
-var SessionTouchAndHistoryJsxValue: Dynamic;
-var frameToolGlyph: Dynamic;
-function longTouchHandler(onLongTouch?: Dynamic): Dynamic {
-  let value: Dynamic = null;
+var SessionTouchAndHistoryJsxValue: ReactElement;
+var frameToolGlyph: ReactElement;
+function longTouchHandler(onLongTouch: () => void): {
+  onTouchStart(event: TouchLikeEvent): void;
+  onTouchEnd(event: TouchLikeEvent): void;
+  onTouchCancel(): void;
+} {
+  let value: { x: number; y: number } | null = null;
   return {
-    onTouchStart: (touchEvent?: Dynamic): Dynamic => {
+    onTouchStart: (touchEvent: TouchLikeEvent): void => {
       if (touchEvent.touches.length !== 1) {
         value = null;
         return;
       }
-      let firstTouch: Dynamic = touchEvent.touches[0];
+      let firstTouch = touchEvent.touches[0];
       value = {
         x: firstTouch.clientX,
         y: firstTouch.clientY,
       };
     },
-    onTouchEnd: (event?: Dynamic): Dynamic => {
-      let touchStart: Dynamic = value;
+    onTouchEnd: (event: TouchLikeEvent): void => {
+      let touchStart = value;
       value = null;
       if (touchStart == null) return;
-      let touchEnd: Dynamic = event.changedTouches[0];
+      let touchEnd = event.changedTouches[0];
       touchEnd != null &&
         (Math.hypot(touchEnd.clientX - touchStart.x, touchEnd.clientY - touchStart.y) >
           12 ||
           (event.preventDefault(), onLongTouch()));
     },
-    onTouchCancel: (): Dynamic => {
+    onTouchCancel: (): void => {
       value = null;
     },
   };
 }
-function createSnapshotHistoryBridge(historyStore?: Dynamic): Dynamic {
-  let values: Dynamic = new Set();
+function createSnapshotHistoryBridge(historyStore: SnapshotHistoryStore): SnapshotHistoryBridge {
+  let values: Set<() => void> = new Set();
   return {
-    notify(): Dynamic {
-      for (let value of values as Dynamic) value();
+    notify(): void {
+      for (let value of values) value();
     },
     stack: {
-      exec(): Dynamic {
+      exec(): never {
         throw new Error(
           "design-editor history is snapshot-based \u2014 record via the panel edit paths, not UndoStack.exec",
         );
       },
-      seed(): Dynamic {
+      seed(): never {
         throw new Error(
           "design-editor history is snapshot-based \u2014 record via the panel edit paths, not UndoStack.seed",
         );
       },
-      undo: (): Dynamic => historyStore.apply("undo"),
-      redo: (): Dynamic => historyStore.apply("redo"),
-      canUndo: (): Dynamic => historyStore.depths().undo > 0,
-      canRedo: (): Dynamic => historyStore.depths().redo > 0,
-      redoDepth: (): Dynamic => historyStore.depths().redo,
-      clear(): Dynamic {},
-      subscribe(listener: Dynamic): Dynamic {
+      undo: (): unknown => historyStore.apply("undo"),
+      redo: (): unknown => historyStore.apply("redo"),
+      canUndo: (): boolean => historyStore.depths().undo > 0,
+      canRedo: (): boolean => historyStore.depths().redo > 0,
+      redoDepth: (): number => historyStore.depths().redo,
+      clear(): void {},
+      subscribe(listener: () => void): () => boolean {
         values.add(listener);
-        return (): Dynamic => values.delete(listener);
+        return (): boolean => values.delete(listener);
       },
     },
   };

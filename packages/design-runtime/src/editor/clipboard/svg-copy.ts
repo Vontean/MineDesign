@@ -7,7 +7,7 @@ import { describeCaptureFailure } from "../capture/capture-warnings";
 interface SvgCapturePreview {
   executeJavaScript(code: string, timeoutMs: number): Promise<unknown>;
 }
-interface SvgCaptureReply {
+export interface SvgCaptureReply {
   ok: boolean;
   softError?: string;
   svg?: string;

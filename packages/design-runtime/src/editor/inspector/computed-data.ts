@@ -104,7 +104,7 @@ function normalizeFontWeight(fontWeightValue?: unknown): string | null {
     ? fontWeightValue
     : null;
 }
-function normalizeContrastGround(rawData?: InspectorComputedDataInput): InspectorContrastGround | null {
+function normalizeContrastGround(rawData?: InspectorComputedDataInput | null): InspectorContrastGround | null {
   let dataObject: InspectorComputedDataInput = rawData != null && typeof rawData == "object" ? rawData : {};
   if (dataObject.instances !== 1) return null;
   let ground = dataObject.ground;

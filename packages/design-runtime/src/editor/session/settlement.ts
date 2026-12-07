@@ -3,9 +3,23 @@ import { captureHistoryRebaseNow } from "../model/history-rebase";
 import { finishPickerEdit } from "../picker/bridge";
 import { classifyTextListEdit } from "../text/list-state";
 import { SessionBusyError, UnsettledEditsError } from "./errors";
-import type { Dynamic } from "../../runtime-types";
 import type { TextEditState, TypingQuietScheduler } from "./picker-messages";
 import type { PreviewFrame, Ref } from "./selection-state";
+
+/** 文字编辑收尾时读到的编辑状态，用于判断列表编辑是否需要分类。 */
+interface CapturedEditState {
+  readonly undoLength: number;
+  readonly template: string;
+  readonly pendingScript: unknown;
+  readonly pendingProps: unknown;
+  readonly pendingPropsJson: string;
+}
+
+/** picker 结束文字编辑后返回的编辑结果。 */
+interface PickerEditResult {
+  readonly tid?: number;
+  readonly foreign?: unknown;
+}
 
 interface SessionSettlementOptions {
   readonly getPreviewFrame: () => PreviewFrame | null | undefined;
@@ -25,7 +39,7 @@ interface SessionSettlementOptions {
       | undefined;
   }>;
   readonly rootName: string;
-  readonly finishTextEdit: (edit: { type: "textEdit" } & Record<string, Dynamic>) => unknown;
+  readonly finishTextEdit: (edit: { type: "textEdit" } & Record<string, unknown>) => unknown;
   readonly typingQuietScheduler: TypingQuietScheduler;
   readonly isReloadSuppressedRef: Ref<boolean>;
   readonly resolveReloadDecisionRef: Ref<unknown>;
@@ -53,18 +67,18 @@ export function useSessionSettlement({
   settleSessionRef,
   active,
 }: SessionSettlementOptions) {
-  let settlePromiseRef: Dynamic = (0, React.useRef)(null),
-    finishOpenTextEdit: Dynamic = (0, React.useCallback)(
-      async (shouldClassifyEdit?: Dynamic, onResolveEditedTid?: Dynamic): Promise<Dynamic> => {
-        let previewFrame: Dynamic = getPreviewFrame();
+  let settlePromiseRef: Ref<Promise<void> | null> = (0, React.useRef)(null),
+    finishOpenTextEdit = (0, React.useCallback)(
+      async (shouldClassifyEdit?: boolean, onResolveEditedTid?: (tid: number | null | undefined) => void): Promise<string | boolean | undefined> => {
+        let previewFrame = getPreviewFrame();
         if (!previewFrame || readOnlyRef.current) return shouldClassifyEdit && "none";
         pendingTextStateRef.current !== null &&
           captureHistoryRebaseNow();
-        let endPendingTextRequest: Dynamic = pendingTextRequestCounter.begin(
+        let endPendingTextRequest = pendingTextRequestCounter.begin(
           pendingTextStateRef.current !== null,
         );
         try {
-          let pickerEdit: Dynamic = await finishPickerEdit(
+          let pickerEdit: PickerEditResult | null = await finishPickerEdit(
             previewFrame,
           );
           onResolveEditedTid?.(
@@ -73,8 +87,8 @@ export function useSessionSettlement({
           if (shouldClassifyEdit) {
             if (!pickerEdit) return "none";
             if ("foreign" in pickerEdit) return "refused";
-            let captureEditState: Dynamic = (): Dynamic => {
-                let rootTemplateState: Dynamic = modelRef.current.state(rootName);
+            let captureEditState = (): CapturedEditState | null => {
+                let rootTemplateState = modelRef.current.state(rootName);
                 return rootTemplateState
                   ? {
                       undoLength: rootTemplateState.undo.length,
@@ -87,7 +101,7 @@ export function useSessionSettlement({
                     }
                   : null;
               },
-              editStateBeforeCommit: Dynamic = captureEditState();
+              editStateBeforeCommit = captureEditState();
             finishTextEdit({
               type: "textEdit",
               ...pickerEdit,
@@ -108,11 +122,11 @@ export function useSessionSettlement({
       },
       [getPreviewFrame, finishTextEdit, rootName, pendingTextRequestCounter, typingQuietScheduler],
     ),
-    settlePendingEdits: Dynamic = (0,
-    React.useCallback)(async (): Promise<Dynamic> => {
+    settlePendingEdits: () => Promise<void> = (0,
+    React.useCallback)(async (): Promise<void> => {
       if (isReloadSuppressedRef.current || resolveReloadDecisionRef.current !== null) return;
       if (settlePromiseRef.current) return settlePromiseRef.current;
-      let settlePromise: Dynamic = (async (): Promise<Dynamic> => {
+      let settlePromise = (async (): Promise<void> => {
         await Promise.resolve();
         await finishOpenTextEdit();
         hasUnsavedChanges() &&
@@ -127,34 +141,34 @@ export function useSessionSettlement({
         settlePromiseRef.current = null;
       }
     }, [finishOpenTextEdit, flushSessionEdits, hasUnsavedChanges]),
-    requireSettledEdits: Dynamic = (0,
-    React.useCallback)(async (): Promise<Dynamic> => {
+    requireSettledEdits: () => Promise<void> = (0,
+    React.useCallback)(async (): Promise<void> => {
       if (isReloadSuppressedRef.current || resolveReloadDecisionRef.current !== null)
         throw new SessionBusyError();
-      let wasSettling: Dynamic = settlePromiseRef.current !== null;
+      let wasSettling = settlePromiseRef.current !== null;
       await settlePendingEdits();
       wasSettling && hasUnsavedChanges() && (await settlePendingEdits());
       if (hasUnsavedChanges()) throw new UnsettledEditsError();
     }, [settlePendingEdits, hasUnsavedChanges]);
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)((): void | (() => void) => {
     if (settleSessionRef) {
       settleSessionRef.current = active ? requireSettledEdits : null;
-      return (): Dynamic => {
+      return (): void => {
         settleSessionRef.current = null;
       };
     }
   }, [settleSessionRef, active, requireSettledEdits]);
-  let exitGuardPromiseRef: Dynamic = (0, React.useRef)(null),
-    prepareSessionExit: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
+  let exitGuardPromiseRef: Ref<Promise<boolean> | null> = (0, React.useRef)(null),
+    prepareSessionExit: () => Promise<boolean> = (0,
+    React.useCallback)((): Promise<boolean> => {
       if (exitGuardPromiseRef.current) return exitGuardPromiseRef.current;
       isReloadSuppressedRef.current = true;
-      let exitGuardPromise: Dynamic = (async (): Promise<Dynamic> => {
+      let exitGuardPromise = (async (): Promise<boolean> => {
         try {
           await finishOpenTextEdit();
           !settlePromiseRef.current &&
             hasUnsavedChanges() &&
-            flushSessionEdits().catch((): Dynamic => {});
+            flushSessionEdits().catch((): void => {});
           return true;
         } finally {
           isReloadSuppressedRef.current = false;

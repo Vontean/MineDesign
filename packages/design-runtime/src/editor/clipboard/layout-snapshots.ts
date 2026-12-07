@@ -87,7 +87,7 @@ interface ClipboardGroupMovePlan {
   landing: ClipboardLandingMove[];
   refused: number[];
 }
-interface ClipboardPastedVectorInput {
+export interface ClipboardPastedVectorInput {
   tid: number;
   styles?: unknown;
   angle?: unknown;

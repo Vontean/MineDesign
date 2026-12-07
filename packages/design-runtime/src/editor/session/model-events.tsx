@@ -3,60 +3,86 @@ import { deferSelectionClear } from "../model/selection-relocation";
 import { relocateModelElementIds } from "../model/selection-relocation";
 import { relocateSelectionRef } from "../model/selection-relocation";
 import { setPickerSelection } from "../picker/bridge";
-import { type Dynamic } from "../../runtime-types";
+import type { SessionSelection } from "../../contracts/canvas";
+import type { PreviewFrame, Ref } from "./selection-state";
 import { verifyPickerSelection } from "../picker/bridge";
 
+/** 模板大纲节点：标签、tid 与子节点。 */
+interface OutlineNode {
+  readonly tag: string;
+  readonly tid: number;
+  readonly children: readonly OutlineNode[];
+}
+
+/** 画板校验返回的不一致项。 */
+interface SelectionVerification {
+  readonly parentMismatches: unknown[];
+  readonly unknownTids: unknown[];
+  readonly orderMismatches: unknown[];
+  readonly missingTids: unknown[];
+}
+
 interface LiveDomSyncContext {
-  readonly delegatedFileRef: Dynamic;
-  readonly modelRef: Dynamic;
-  readonly getPreviewFrame: Dynamic;
-  readonly liveDomCheckTimeoutRef: Dynamic;
+  readonly delegatedFileRef: Ref<string | null>;
+  readonly modelRef: Ref<{
+    state(templateName?: string): { model: { outline(): readonly OutlineNode[] } } | null | undefined;
+  }>;
+  readonly getPreviewFrame: () => PreviewFrame | null | undefined;
+  readonly liveDomCheckTimeoutRef: Ref<ReturnType<typeof setTimeout> | null>;
 }
 
 /** 每次向画板推送实时模型后运行：防抖 250ms，把模板大纲与画板中实际渲染的元素逐一比对，发现缺失、父子或顺序不一致时只在控制台告警，不改动作品。 */
-export function scheduleLiveDomSyncCheck(deps: LiveDomSyncContext, templateName?: Dynamic): Dynamic {
+export function scheduleLiveDomSyncCheck(deps: LiveDomSyncContext, templateName?: string): void {
         deps.delegatedFileRef.current ||
           (deps.liveDomCheckTimeoutRef.current && clearTimeout(deps.liveDomCheckTimeoutRef.current),
-          (deps.liveDomCheckTimeoutRef.current = setTimeout((): Dynamic => {
+          (deps.liveDomCheckTimeoutRef.current = setTimeout((): void => {
             deps.liveDomCheckTimeoutRef.current = null;
-            (async (): Promise<Dynamic> => {
-              let templateState: Dynamic = deps.modelRef.current.state(templateName),
-                previewFrame: Dynamic = deps.getPreviewFrame();
+            (async (): Promise<void> => {
+              let templateState = deps.modelRef.current.state(templateName),
+                previewFrame = deps.getPreviewFrame();
               if (!templateState || !previewFrame) return;
-              let parentByTid: Dynamic = {},
-                childTidsByTid: Dynamic = {},
-                values: Dynamic = new Set(["sc-for", "sc-if"]),
-                collectChildTids: Dynamic = (nodes?: Dynamic): Dynamic =>
+              let parentByTid: Record<number, number | null | undefined> = {},
+                childTidsByTid: Record<number, number[]> = {},
+                values = new Set(["sc-for", "sc-if"]),
+                collectChildTids = (nodes: readonly OutlineNode[]): number[] =>
                   nodes.flatMap(
-                    (node?: Dynamic): Dynamic =>
+                    (node: OutlineNode): number[] =>
                       values.has(node.tag)
                         ? collectChildTids(node.children)
                         : [node.tid],
                   ),
-                recordParents: Dynamic = (
-                  nodes?: Dynamic,
-                  parentTid?: Dynamic,
-                ): Dynamic => {
-                  for (let node of nodes as Dynamic) {
+                recordParents = (
+                  nodes: readonly OutlineNode[],
+                  parentTid: number | null,
+                ): void => {
+                  for (let node of nodes) {
                     if (values.has(node.tag)) {
                       recordParents(node.children, parentTid);
                       continue;
                     }
                     parentByTid[node.tid] = parentTid;
-                    let childTids: Dynamic = collectChildTids(node.children);
+                    let childTids = collectChildTids(node.children);
                     childTids.length > 0 && (childTidsByTid[node.tid] = childTids);
                     recordParents(node.children, node.tid);
                   }
                 };
               recordParents(templateState.model.outline(), null);
-              let verification: Dynamic = await verifyPickerSelection(previewFrame, templateName, parentByTid, childTidsByTid);
+              // 注入的 verifyPreviewStructure 实参是 (component, parents, order)；bridge 的形参名与类型有误，
+              // 运行时第二个参数就是模板名；templateName 缺失时与原实现一样抛错。
+              let verification: SelectionVerification | null = await (verifyPickerSelection as (
+                frame: PreviewFrame,
+                component: string | number[],
+                parents: Record<number, number | null | undefined>,
+                order: Record<number, number[]>,
+              // 保持原实现：缺失时与原来一样抛错。
+              ) => Promise<SelectionVerification | null>)(previewFrame, templateName!, parentByTid, childTidsByTid);
               if (!verification) return;
               let {
                 parentMismatches: parentMismatches,
                 unknownTids: unknownTids,
                 orderMismatches: orderMismatches,
                 missingTids: missingTids,
-              }: Dynamic = verification;
+              }: SelectionVerification = verification;
               missingTids.length > 0 &&
                 console.warn(
                   "[dc-editor] template tids with no rendered instance:",
@@ -77,37 +103,48 @@ export function scheduleLiveDomSyncCheck(deps: LiveDomSyncContext, templateName?
           }, 250)));
       }
 
+/** 模型替换时读取的元素模型。 */
+interface ReplacementModel {
+  element(tid: number): Element | null | undefined;
+  tagName(tid: number): string | null;
+}
+
 interface ModelReplacementContext {
-  readonly incrementSessionEpoch: Dynamic;
-  readonly modelRef: Dynamic;
-  readonly rootName: Dynamic;
-  readonly textEditRef: Dynamic;
-  readonly pendingTextTargetTidRef: Dynamic;
-  readonly setSelection: Dynamic;
-  readonly typingQuietScheduler: Dynamic;
-  readonly deferredSelectionSyncRef: Dynamic;
-  readonly setRenameCloseVersion: Dynamic;
-  readonly selectionRef: Dynamic;
-  readonly setTextEditTargetTid: Dynamic;
-  readonly selectionSequenceRef: Dynamic;
-  readonly advanceSelectionSequence: Dynamic;
-  readonly pendingSelectionRef: Dynamic;
-  readonly getPreviewFrame: Dynamic;
-  readonly selectElementsRef: Dynamic;
+  readonly incrementSessionEpoch: () => void;
+  readonly modelRef: Ref<{
+    state(templateName?: string): { model: ReplacementModel } | null | undefined;
+  }>;
+  readonly rootName: string;
+  readonly textEditRef: Ref<number | null>;
+  readonly pendingTextTargetTidRef: Ref<number | null>;
+  readonly setSelection: (selection: SessionSelection | null) => void;
+  readonly typingQuietScheduler: { shown(): unknown };
+  readonly deferredSelectionSyncRef: Ref<unknown>;
+  readonly setRenameCloseVersion: (update: (count: number) => number) => void;
+  readonly selectionRef: Ref<SessionSelection | null>;
+  readonly setTextEditTargetTid: (tid: number | null) => void;
+  readonly selectionSequenceRef: Ref<number>;
+  readonly advanceSelectionSequence: () => number;
+  readonly pendingSelectionRef: Ref<{ readonly name?: string } | null>;
+  readonly getPreviewFrame: () => PreviewFrame | null | undefined;
+  readonly selectElementsRef: Ref<
+    | ((templateName?: string, tids?: number[], tag?: string, instances?: number, select?: boolean) => unknown)
+    | null
+  >;
 }
 
 /** 画板模型被替换或外部重新解析后运行：递增会话代次，把文字编辑目标和当前选中元素的 id 迁移到新模型，选中失效时清空，否则稍后在画板里重新高亮选中。 */
-export function remapSelectionAfterModelSwap(deps: ModelReplacementContext, templateName?: Dynamic,
-      previousModel?: Dynamic,
-      shouldDelayClear?: Dynamic): Dynamic {
-      let nextModel: Dynamic = deps.modelRef.current.state(templateName)?.model;
+export function remapSelectionAfterModelSwap(deps: ModelReplacementContext, templateName?: string,
+      previousModel?: ReplacementModel,
+      shouldDelayClear?: boolean): void {
+      let nextModel = deps.modelRef.current.state(templateName)?.model;
       if (!nextModel || nextModel === previousModel) return;
       deps.incrementSessionEpoch();
-      deps.setRenameCloseVersion((count: number): Dynamic => count + 1);
+      deps.setRenameCloseVersion((count: number): number => count + 1);
       templateName === deps.rootName && (deps.pendingTextTargetTidRef.current = null);
       (deps.selectionRef.current?.name === templateName || deps.pendingSelectionRef.current?.name === templateName) &&
         deps.advanceSelectionSequence();
-      let previewFrame: Dynamic = deps.getPreviewFrame();
+      let previewFrame = deps.getPreviewFrame();
       templateName === deps.rootName &&
         deps.textEditRef.current != null &&
         ((deps.textEditRef.current =
@@ -117,13 +154,14 @@ export function remapSelectionAfterModelSwap(deps: ModelReplacementContext, temp
             ])[0]) ??
           null),
         deps.setTextEditTargetTid(deps.textEditRef.current));
-      let current: Dynamic = deps.selectionRef.current,
-        relocatedSelection: Dynamic = relocateSelectionRef(
+      let current = deps.selectionRef.current,
+        relocatedSelection: SessionSelection | null | undefined = relocateSelectionRef(
           deps.selectionRef,
           templateName,
           previousModel,
           nextModel,
-        );
+          // 重定位返回的选区带 name/tids，与原实现写回的对象一致。
+        ) as SessionSelection | null | undefined;
       if (relocatedSelection === undefined) return;
       deps.setSelection(relocatedSelection);
       deps.deferredSelectionSyncRef.current = null;
@@ -137,7 +175,7 @@ export function remapSelectionAfterModelSwap(deps: ModelReplacementContext, temp
           );
         return;
       }
-      let { tids: selectedTids }: Dynamic = relocatedSelection;
+      let { tids: selectedTids }: { readonly tids: number[] } = relocatedSelection;
       deps.typingQuietScheduler.shown() ||
         deps.selectElementsRef.current?.(templateName, selectedTids, undefined, undefined, true);
       if (
@@ -145,12 +183,12 @@ export function remapSelectionAfterModelSwap(deps: ModelReplacementContext, temp
         (templateName === deps.rootName && selectedTids.join() !== current?.tids.join())
       )
         return;
-      let highlightEpoch: Dynamic = deps.selectionSequenceRef.current;
+      let highlightEpoch = deps.selectionSequenceRef.current;
       deferSelectionClear(
         deps.deferredSelectionSyncRef,
         templateName,
-        (): Dynamic => {
-          setTimeout((): Dynamic => {
+        (): void => {
+          setTimeout((): void => {
             deps.selectionSequenceRef.current === highlightEpoch &&
               setPickerSelection(
                 previewFrame,

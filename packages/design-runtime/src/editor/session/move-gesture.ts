@@ -11,35 +11,127 @@ import { moveModelElement } from "../layout/move-elements";
 import { restoreGroupPosition } from "../insert/targets";
 import { sameParentDropGroup } from "../layout/move-elements";
 import { setPickerSelection } from "../picker/bridge";
-import { type Dynamic } from "../../runtime-types";
+import type { Ref } from "./selection-state";
+import type { SelectionModel } from "../selection/selection-model";
+
+/** 拖动消息里组内成员的最小信息。 */
+interface MoveGroupMember {
+  readonly tid: number;
+  readonly freezeStyle?: unknown;
+}
+
+/** 模型拒绝或记录上次落点用的目标描述。 */
+interface MoveGestureFlow {
+  readonly targetTid: number | null | undefined;
+  readonly position: string;
+}
+
+/** 拖动过程中保存的手势基线。 */
+interface MoveGestureBaseline {
+  gestureKey?: string;
+  baseline: string;
+  movingTid: number;
+  movingCurrentTid: number;
+  currentToBaseline: number[] | null;
+  lastFlow: MoveGestureFlow | null;
+  lastRefused: MoveGestureFlow | null;
+  epoch: number;
+  maps: Array<number[] | null | undefined>;
+  block: number[] | undefined;
+  positioned?: Set<number>;
+  followerCurrent?: Map<number, number>;
+}
+
+/** 预览帧发来的拖动事件字段。 */
+interface MoveGestureMessage {
+  readonly name?: string;
+  readonly gestureKey?: string;
+  readonly tid: number;
+  readonly targetTid?: number | null;
+  readonly epoch: number;
+  readonly position: string;
+  readonly group?: MoveGroupMember[];
+  readonly absolute?: boolean;
+  readonly alt?: boolean;
+  readonly breakout?: unknown;
+  readonly fixed?: unknown;
+  readonly absStyles?: Record<string, string>;
+  readonly parentNeedsPositioning?: boolean;
+  readonly followers?: unknown[];
+  readonly flatten: {
+    readonly parentStatic?: boolean;
+    readonly siblings: Array<{ readonly static?: boolean; readonly tid: number }>;
+  };
+  readonly freezeStyle?: unknown;
+  readonly markFollowers?: number[];
+  readonly clearPositioning?: boolean;
+}
+
+/** 拖动会用到的元素模型能力。 */
+interface MoveModel extends SelectionModel {
+  elementCount(): number;
+  serialize(): string;
+  rebuild(snapshot: string): MoveModel;
+  takeMarkerAttr(attribute: string): unknown;
+  targetParentLocked(targetTid: number | null | undefined, position: string): boolean;
+  isBlockInPlace(block: number[], targetTid: number | null | undefined, position: string): boolean;
+  isInPlace(tid: number, targetTid: number | null | undefined, position: string): boolean;
+  isRenderedInPlace(tid: number, targetTid: number | null | undefined, position: string): boolean;
+  moveBlockRelative(block: number[], targetTid: number | null | undefined, position: string): boolean;
+  moveRelative(tid: number, targetTid: number | null | undefined, position: string): boolean;
+  restamp(): void;
+}
+
+/** 拖动会读写的模板状态。 */
+interface MoveTemplateState {
+  model: MoveModel;
+  previewBaseline?: string;
+  readonly redo: unknown[];
+}
+
+/** 模型移动后的新 tid、组与需清理的冻结样式。 */
+interface MoveModelResult {
+  readonly newTid: number;
+  readonly groupTids: number[];
+  readonly pins: Array<{
+    readonly tid: number;
+    readonly el: Element;
+    readonly pinned: Map<string, string>;
+    readonly freeze?: unknown;
+  }>;
+}
 
 interface PreviewElementMoveGestureDependencies {
-  readonly baselineTemplateId: Dynamic;
-  readonly clearScheduledTextWork: Dynamic;
-  readonly maxBaselineMaps: Dynamic;
-  readonly modelRef: Dynamic;
-  readonly pushLiveModel: Dynamic;
-  readonly rootName: Dynamic;
-  readonly gestureBaselineRef: Dynamic;
-  readonly pendingMovePreviewRef: Dynamic;
+  baselineTemplateId(templateId?: number | null, requestedEpoch?: number): number | null | undefined;
+  readonly clearScheduledTextWork: () => void;
+  readonly maxBaselineMaps: number;
+  readonly modelRef: Ref<{ state(templateName: string): unknown }>;
+  pushLiveModel(templateName: string, state: unknown): void;
+  readonly rootName: string;
+  readonly gestureBaselineRef: Ref<MoveGestureBaseline | null>;
+  readonly pendingMovePreviewRef: Ref<MoveGestureBaseline | null>;
 }
 
 /** 画板内拖动元素过程中（收到 movePreview 消息）运行：以手势开始时的模型为基线，在模型里预演重排、跟随元素或绝对定位后的位置并推送实时预览，被拒绝的目标会标记出来。 */
-export function previewElementMoveGesture(deps: PreviewElementMoveGestureDependencies, message?: Dynamic): Dynamic {
-        if ((message.name || deps.rootName) !== deps.rootName) return;
+export function previewElementMoveGesture(deps: PreviewElementMoveGestureDependencies, message: unknown): void {
+        // 预览帧提供事件对象，入口按 unknown 透传；下列断言恢复其载荷形状。
+        if (((message as MoveGestureMessage).name || deps.rootName) !== deps.rootName) return;
         deps.clearScheduledTextWork();
-        let modelState: Dynamic = deps.modelRef.current.state(deps.rootName);
+        // 入口的 SessionModel 只声明了部分模型方法，实际模型具备拖动所需成员。
+        let modelState = deps.modelRef.current.state(deps.rootName) as MoveTemplateState | null | undefined;
         if (!modelState) return;
-        let gesture: Dynamic = deps.gestureBaselineRef.current;
-        if (!gesture || gesture.gestureKey !== message.gestureKey) {
-          if (!modelState.model.element(message.tid)) return;
-          for (let markerAttr of ModelModelStateDataDcDraggingDataDcDragParentDataDcDragFollowerValues as Dynamic)
+        let gesture = deps.gestureBaselineRef.current;
+        // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+        if (!gesture || gesture.gestureKey !== (message as MoveGestureMessage).gestureKey) {
+          if (!modelState.model.element((message as MoveGestureMessage).tid)) return;
+          for (let markerAttr of ModelModelStateDataDcDraggingDataDcDragParentDataDcDragFollowerValues)
             modelState.model.takeMarkerAttr(markerAttr);
           gesture = {
-            gestureKey: message.gestureKey,
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            gestureKey: (message as MoveGestureMessage).gestureKey,
             baseline: modelState.model.serialize(),
-            movingTid: message.tid,
-            movingCurrentTid: message.tid,
+            movingTid: (message as MoveGestureMessage).tid,
+            movingCurrentTid: (message as MoveGestureMessage).tid,
             currentToBaseline: null,
             lastFlow: null,
             epoch: 0,
@@ -47,25 +139,29 @@ export function previewElementMoveGesture(deps: PreviewElementMoveGestureDepende
             lastRefused: null,
             block: sameParentDropGroup(
               modelState.model,
-              message.tid,
-              message.group,
+              // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+              (message as MoveGestureMessage).tid,
+              (message as MoveGestureMessage).group,
             ),
           };
-          let savedGesture: Dynamic = deps.pendingMovePreviewRef.current;
+          let savedGesture = deps.pendingMovePreviewRef.current;
           savedGesture &&
-            savedGesture.gestureKey === message.gestureKey &&
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            savedGesture.gestureKey === (message as MoveGestureMessage).gestureKey &&
             ((gesture.epoch = savedGesture.epoch),
             (gesture.maps = savedGesture.maps),
             (gesture.positioned = savedGesture.positioned));
           deps.pendingMovePreviewRef.current = null;
           deps.gestureBaselineRef.current = gesture;
         }
-        let baselineTargetTid: Dynamic = deps.baselineTemplateId(
-            message.targetTid,
-            message.epoch,
+        let baselineTargetTid = deps.baselineTemplateId(
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            (message as MoveGestureMessage).targetTid,
+            (message as MoveGestureMessage).epoch,
           ),
-          movingTid: Dynamic = gesture.movingTid;
-        if (!message.absolute) {
+          movingTid = gesture.movingTid;
+        // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+        if (!(message as MoveGestureMessage).absolute) {
           if (
             baselineTargetTid === movingTid ||
             (baselineTargetTid != null &&
@@ -73,11 +169,12 @@ export function previewElementMoveGesture(deps: PreviewElementMoveGestureDepende
               gesture.block?.includes(baselineTargetTid))
           )
             return;
-          let lastDecision: Dynamic = gesture.lastFlow ?? gesture.lastRefused;
+          let lastDecision = gesture.lastFlow ?? gesture.lastRefused;
           if (
             lastDecision &&
             lastDecision.targetTid === baselineTargetTid &&
-            lastDecision.position === message.position
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            lastDecision.position === (message as MoveGestureMessage).position
           )
             return;
         }
@@ -99,8 +196,8 @@ export function previewElementMoveGesture(deps: PreviewElementMoveGestureDepende
           deps.pushLiveModel(deps.rootName, modelState);
           return;
         }
-        let originalParentTid: Dynamic = modelState.model.parentTid(movingTid),
-          dragParentTid: Dynamic = originalParentTid;
+        let originalParentTid = modelState.model.parentTid(movingTid),
+          dragParentTid = originalParentTid;
         for (
           ;
           dragParentTid != null &&
@@ -108,48 +205,57 @@ export function previewElementMoveGesture(deps: PreviewElementMoveGestureDepende
 
         )
           dragParentTid = modelState.model.parentTid(dragParentTid);
-        let dragBlock: Dynamic = message.absolute ? null : gesture.block,
-          isAlreadyInPlace: Dynamic = dragBlock
+        // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+        let dragBlock = (message as MoveGestureMessage).absolute ? null : gesture.block,
+          isAlreadyInPlace: boolean = dragBlock
             ? modelState.model.isBlockInPlace(
                 dragBlock,
                 baselineTargetTid,
-                message.position,
+                // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+                (message as MoveGestureMessage).position,
               )
-            : message.absolute === true
+            : (message as MoveGestureMessage).absolute === true
               ? modelState.model.isInPlace(
                   movingTid,
                   baselineTargetTid,
-                  message.position,
+                  // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+                  (message as MoveGestureMessage).position,
                 ) ||
-                (message.position === "into" &&
+                ((message as MoveGestureMessage).position === "into" &&
                   baselineTargetTid != null &&
                   originalParentTid === baselineTargetTid)
               : modelState.model.isRenderedInPlace(
                   movingTid,
                   baselineTargetTid,
-                  message.position,
+                  // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+                  (message as MoveGestureMessage).position,
                 );
         if (
           !(
-            !modelState.model.targetParentLocked(baselineTargetTid, message.position) &&
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            !modelState.model.targetParentLocked(baselineTargetTid, (message as MoveGestureMessage).position) &&
             (isAlreadyInPlace ||
               (dragBlock
                 ? modelState.model.moveBlockRelative(
                     dragBlock,
                     baselineTargetTid,
-                    message.position,
+                    // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+                    (message as MoveGestureMessage).position,
                   )
                 : modelState.model.moveRelative(
                     movingTid,
                     baselineTargetTid,
-                    message.position,
+                    // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+                    (message as MoveGestureMessage).position,
                   )))
           )
         ) {
-          message.absolute ||
+          // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+          (message as MoveGestureMessage).absolute ||
             (gesture.lastRefused = {
               targetTid: baselineTargetTid,
-              position: message.position,
+              // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+              position: (message as MoveGestureMessage).position,
             });
           gesture.epoch += 1;
           gesture.maps[gesture.epoch] = null;
@@ -177,24 +283,27 @@ export function previewElementMoveGesture(deps: PreviewElementMoveGestureDepende
           modelState.previewBaseline = gesture.baseline;
           return;
         }
-        message.absolute ||
+        // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+        (message as MoveGestureMessage).absolute ||
           (gesture.lastFlow = {
             targetTid: baselineTargetTid,
-            position: message.position,
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            position: (message as MoveGestureMessage).position,
           });
-        if (isAlreadyInPlace && !message.absolute && gesture.epoch === 0) return;
-        if (message.clearPositioning)
+        if (isAlreadyInPlace && !(message as MoveGestureMessage).absolute && gesture.epoch === 0) return;
+        if ((message as MoveGestureMessage).clearPositioning)
           for (let property of [
             "position",
             "left",
             "top",
             "right",
             "bottom",
-          ] as Dynamic)
+          ])
             modelState.model.setStyleProperty(movingTid, property, null);
-        let followerElements: Dynamic = [];
-        if (message.absolute) {
-          let positionValue: Dynamic = modelState.model.inlineStyleValue(
+        let followerElements: Element[] = [];
+        // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+        if ((message as MoveGestureMessage).absolute) {
+          let positionValue = modelState.model.inlineStyleValue(
             movingTid,
             "position",
           );
@@ -206,14 +315,16 @@ export function previewElementMoveGesture(deps: PreviewElementMoveGestureDepende
               "absolute",
             );
           for (let [property, styleValue] of Object.entries(
-            message.absStyles ?? {},
-          ) as Dynamic) {
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            (message as MoveGestureMessage).absStyles ?? {},
+          )) {
             modelState.model.setStyleProperty(movingTid, property, styleValue);
             for (let resetProperty of (LayoutMoveElementsLeftRightTopConfig[property] ??
-              []) as Dynamic)
+              []))
               modelState.model.setStyleProperty(movingTid, resetProperty, null);
           }
-          (message.parentNeedsPositioning ||
+          // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+          ((message as MoveGestureMessage).parentNeedsPositioning ||
             gesture.positioned?.has(baselineTargetTid ?? -1)) &&
             baselineTargetTid != null &&
             !modelState.model.inlineStyleValue(baselineTargetTid, "position") &&
@@ -223,50 +334,57 @@ export function previewElementMoveGesture(deps: PreviewElementMoveGestureDepende
               "relative",
             ),
             (gesture.positioned ??= new Set()).add(baselineTargetTid));
-          followerElements = message.followers?.length
+          // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+          followerElements = (message as MoveGestureMessage).followers?.length
             ? displacedDropFollowers(
                 modelState.model,
-                message.followers,
+                // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+                (message as MoveGestureMessage).followers,
                 movingTid,
                 baselineTargetTid,
                 true,
-              ).map((follower?: Dynamic): Dynamic => follower.el)
+              ).map((follower: { readonly el: Element }): Element => follower.el)
             : [];
         }
-        if (message.flatten) {
-          let staticTids: Dynamic = [
-            ...(message.flatten.parentStatic === true ? [originalParentTid] : []),
-            ...(Array.isArray(message.flatten.siblings)
-              ? message.flatten.siblings
+        // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+        if ((message as MoveGestureMessage).flatten) {
+          let staticTids: Array<number | null> = [
+            ...((message as MoveGestureMessage).flatten.parentStatic === true ? [originalParentTid] : []),
+            ...(Array.isArray((message as MoveGestureMessage).flatten.siblings)
+              ? (message as MoveGestureMessage).flatten.siblings
                   .slice(0, 200)
                   .filter(
-                    (sibling?: Dynamic): Dynamic => sibling?.static === true,
+                    (sibling: { readonly static?: boolean }): boolean => sibling?.static === true,
                   )
-                  .map((sibling?: Dynamic): Dynamic => sibling.tid)
+                  .map((sibling: { readonly tid: number }): number => sibling.tid)
               : []),
           ].filter(
-            (tid: number): Dynamic =>
+            (tid: number | null): boolean =>
               Number.isInteger(tid) &&
-              modelState.model.element(tid) != null &&
-              !modelState.model.inlineStyleValue(tid, "position"),
+              // 保持原实现：缺失时与原来一样抛错。
+              modelState.model.element(tid!) != null &&
+              !modelState.model.inlineStyleValue(tid!, "position"),
           );
           restoreGroupPosition(
             modelState.model,
-            message.flatten,
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            (message as MoveGestureMessage).flatten,
             movingTid,
             originalParentTid,
           );
-          for (let tid of staticTids as Dynamic)
-            modelState.model.inlineStyleValue(tid, "position") &&
-              (gesture.positioned ??= new Set()).add(tid);
+          for (let tid of staticTids)
+            // 保持原实现：缺失时与原来一样抛错。
+            modelState.model.inlineStyleValue(tid!, "position") &&
+              (gesture.positioned ??= new Set()).add(tid!);
         }
         if (modelState.model.parentTid(movingTid) !== originalParentTid) {
           freezeInheritedTextStyle(
             modelState.model,
             movingTid,
-            message.freezeStyle,
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            (message as MoveGestureMessage).freezeStyle,
           );
-          for (let member of (message.group ?? []) as Dynamic)
+          for (let member of ((message as MoveGestureMessage).group ?? []))
             member.tid !== movingTid &&
               dragBlock?.includes(member.tid) &&
               freezeInheritedTextStyle(
@@ -287,7 +405,8 @@ export function previewElementMoveGesture(deps: PreviewElementMoveGestureDepende
             "data-dc-drag-parent",
             String(gesture.epoch),
           );
-        for (let followerTid of (message.markFollowers ?? []) as Dynamic)
+        // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+        for (let followerTid of ((message as MoveGestureMessage).markFollowers ?? []))
           followerTid !== movingTid &&
             modelState.model.element(followerTid) &&
             !containsUneditableSelection(modelState.model, [
@@ -303,17 +422,17 @@ export function previewElementMoveGesture(deps: PreviewElementMoveGestureDepende
           gesture.block,
           movingTid,
         );
-        let elementCount: Dynamic = modelState.model.elementCount(),
-          baselineIndexByElement: Dynamic = new Map(),
-          movingElement: Dynamic = modelState.model.element(movingTid);
-        for (let index: Dynamic = 0; index < elementCount; index++) {
-          let element: Dynamic = modelState.model.element(index);
+        let elementCount = modelState.model.elementCount(),
+          baselineIndexByElement = new Map<Element, number>(),
+          movingElement = modelState.model.element(movingTid);
+        for (let index = 0; index < elementCount; index++) {
+          let element = modelState.model.element(index);
           element && baselineIndexByElement.set(element, index);
         }
         modelState.model.restamp();
-        let currentToBaseline: Dynamic = [];
-        for (let index: Dynamic = 0; index < elementCount; index++) {
-          let element: Dynamic = modelState.model.element(index);
+        let currentToBaseline: number[] = [];
+        for (let index = 0; index < elementCount; index++) {
+          let element = modelState.model.element(index);
           currentToBaseline[index] = element ? (baselineIndexByElement.get(element) ?? index) : index;
         }
         gesture.currentToBaseline = currentToBaseline;
@@ -327,9 +446,9 @@ export function previewElementMoveGesture(deps: PreviewElementMoveGestureDepende
             )
           : movingTid;
         gesture.followerCurrent = new Map();
-        for (let followerElement of followerElements as Dynamic) {
-          let baselineIndex: Dynamic = baselineIndexByElement.get(followerElement),
-            currentTid: Dynamic = parseInt(
+        for (let followerElement of followerElements) {
+          let baselineIndex = baselineIndexByElement.get(followerElement),
+            currentTid = parseInt(
               followerElement.getAttribute("data-dc-tpl") ?? "-1",
               10,
             );
@@ -342,65 +461,74 @@ export function previewElementMoveGesture(deps: PreviewElementMoveGestureDepende
       }
 
 interface CommitElementMoveGestureDependencies {
-  readonly clearScheduledTextWork: Dynamic;
-  readonly epochBaselineMapping: Dynamic;
-  readonly incrementSessionEpoch: Dynamic;
-  readonly markModelDirty: Dynamic;
-  readonly modelRef: Dynamic;
-  readonly pushLiveModel: Dynamic;
-  readonly rootName: Dynamic;
-  readonly pushUndoEdit: Dynamic;
-  readonly revokeUndoEdit: Dynamic;
-  readonly selectElements: Dynamic;
-  readonly scheduleSelectionRepaint: Dynamic;
-  readonly settleMoveAndRecoverTemplate: Dynamic;
-  readonly gestureBaselineRef: Dynamic;
-  readonly frozenStyleCache: Dynamic;
-  readonly pendingMovePreviewRef: Dynamic;
-  readonly lastEditedTemplateRef: Dynamic;
-  readonly getPreviewFrame: Dynamic;
+  clearScheduledTextWork(): void;
+  epochBaselineMapping(gesture: unknown, requestedEpoch?: number): Record<number, number> | null;
+  incrementSessionEpoch(): void;
+  markModelDirty(templateName: string): void;
+  readonly modelRef: Ref<{ state(templateName: string): unknown }>;
+  pushLiveModel(templateName: string, state: unknown): void;
+  readonly rootName: string;
+  pushUndoEdit(templateName: string, key: string, state: MoveTemplateState): unknown;
+  revokeUndoEdit(state: MoveTemplateState, didPushUndo: unknown, previousRedoEntries: unknown): unknown;
+  selectElements(templateName: string, tids: number[]): unknown;
+  scheduleSelectionRepaint(): void;
+  settleMoveAndRecoverTemplate(): void;
+  readonly gestureBaselineRef: Ref<MoveGestureBaseline | null>;
+  readonly frozenStyleCache: { forget(key: string): unknown };
+  readonly pendingMovePreviewRef: Ref<MoveGestureBaseline | null>;
+  readonly lastEditedTemplateRef: Ref<string | null>;
+  getPreviewFrame(): unknown;
 }
 
 /** 画板内拖动元素松手时（收到 move 消息）运行：把元素移动到目标位置（重排或绝对定位，含同组与跟随元素），模型拒绝时回到基线，成功则记录撤销、标脏并重新选中移动后的元素。 */
-export function commitElementMoveGesture(deps: CommitElementMoveGestureDependencies, message?: Dynamic): Dynamic {
-        if ((message.name || deps.rootName) !== deps.rootName) return;
-        let modelState: Dynamic = deps.modelRef.current.state(deps.rootName);
+export function commitElementMoveGesture(deps: CommitElementMoveGestureDependencies, message: unknown): void {
+        // 预览帧提供事件对象，入口按 unknown 透传；下列断言恢复其载荷形状。
+        if (((message as MoveGestureMessage).name || deps.rootName) !== deps.rootName) return;
+        // 入口的 SessionModel 只声明了部分模型方法，实际模型具备拖动所需成员。
+        let modelState = deps.modelRef.current.state(deps.rootName) as MoveTemplateState | null | undefined;
         if (!modelState) return void deps.settleMoveAndRecoverTemplate();
-        deps.frozenStyleCache.forget(message.gestureKey ?? "");
-        let gesture: Dynamic = deps.gestureBaselineRef.current,
-          dragBlock: Dynamic =
-            message.absolute || message.alt
+        // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+        deps.frozenStyleCache.forget((message as MoveGestureMessage).gestureKey ?? "");
+        let gesture = deps.gestureBaselineRef.current,
+          dragBlock: number[] | null | undefined =
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            (message as MoveGestureMessage).absolute || (message as MoveGestureMessage).alt
               ? null
-              : gesture !== null && gesture.gestureKey === message.gestureKey
+              : gesture !== null && gesture.gestureKey === (message as MoveGestureMessage).gestureKey
                 ? gesture.block
                 : undefined,
-          targetTid: Dynamic = message.targetTid,
-          position: Dynamic = message.position,
-          savedGesture: Dynamic = deps.pendingMovePreviewRef.current,
-          positionedSet: Dynamic =
-            gesture !== null && gesture.gestureKey === message.gestureKey
+          // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+          targetTid = (message as MoveGestureMessage).targetTid,
+          position = (message as MoveGestureMessage).position,
+          savedGesture = deps.pendingMovePreviewRef.current,
+          positionedSet: Set<number> | undefined =
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            gesture !== null && gesture.gestureKey === (message as MoveGestureMessage).gestureKey
               ? gesture.positioned
-              : savedGesture !== null && savedGesture.gestureKey === message.gestureKey
+              : savedGesture !== null && savedGesture.gestureKey === (message as MoveGestureMessage).gestureKey
                 ? savedGesture.positioned
                 : undefined;
         deps.pendingMovePreviewRef.current = null;
         if (
           !gesture &&
           savedGesture &&
-          savedGesture.gestureKey === message.gestureKey &&
+          // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+          savedGesture.gestureKey === (message as MoveGestureMessage).gestureKey &&
           targetTid != null
         ) {
-          let baselineMapping: Dynamic = deps.epochBaselineMapping(savedGesture, message.epoch);
+          // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+          let baselineMapping = deps.epochBaselineMapping(savedGesture, (message as MoveGestureMessage).epoch);
           baselineMapping && (targetTid = baselineMapping[targetTid] ?? targetTid);
         }
         if (gesture)
           if (
             ((modelState.previewBaseline = undefined),
-            !message.absolute &&
-              !message.alt &&
-              gesture.gestureKey === message.gestureKey)
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            !(message as MoveGestureMessage).absolute &&
+              !(message as MoveGestureMessage).alt &&
+              gesture.gestureKey === (message as MoveGestureMessage).gestureKey)
           ) {
-            let lastFlow: Dynamic = gesture.lastFlow;
+            let lastFlow = gesture.lastFlow;
             modelState.model = modelState.model.rebuild(gesture.baseline);
             deps.gestureBaselineRef.current = null;
             if (
@@ -425,9 +553,10 @@ export function commitElementMoveGesture(deps: CommitElementMoveGestureDependenc
             position = lastFlow.position;
           } else {
             if (targetTid != null) {
-              let baselineMapping: Dynamic = deps.epochBaselineMapping(
+              let baselineMapping = deps.epochBaselineMapping(
                 gesture,
-                message.epoch,
+                // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+                (message as MoveGestureMessage).epoch,
               );
               baselineMapping && (targetTid = baselineMapping[targetTid] ?? targetTid);
             }
@@ -437,38 +566,42 @@ export function commitElementMoveGesture(deps: CommitElementMoveGestureDependenc
         dragBlock === undefined &&
           (dragBlock = sameParentDropGroup(
             modelState.model,
-            message.tid,
-            message.group,
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            (message as MoveGestureMessage).tid,
+            (message as MoveGestureMessage).group,
           ));
-        dragBlock && dragBlock[0] !== message.tid && (dragBlock = null);
-        let restoreLivePreview: Dynamic = (): Dynamic => {
+        dragBlock && dragBlock[0] !== (message as MoveGestureMessage).tid && (dragBlock = null);
+        let restoreLivePreview = (): void => {
             gesture &&
               (deps.pushLiveModel(deps.rootName, modelState),
               gesture.epoch > 0 && deps.scheduleSelectionRepaint());
           },
-          moveRequest: Dynamic = {
-            tid: message.tid,
+          moveRequest = {
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            tid: (message as MoveGestureMessage).tid,
             targetTid: targetTid,
             position: position,
-            alt: message.alt === true,
-            absolute: message.absolute === true,
-            breakout: message.breakout,
-            fixed: message.fixed,
-            absStyles: message.absStyles,
-            parentNeedsPositioning: message.parentNeedsPositioning,
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            alt: (message as MoveGestureMessage).alt === true,
+            absolute: (message as MoveGestureMessage).absolute === true,
+            breakout: (message as MoveGestureMessage).breakout,
+            fixed: (message as MoveGestureMessage).fixed,
+            absStyles: (message as MoveGestureMessage).absStyles,
+            parentNeedsPositioning: (message as MoveGestureMessage).parentNeedsPositioning,
             previewPositioned: positionedSet,
-            flatten: message.flatten,
-            followers: message.followers,
-            group: message.group,
+            flatten: (message as MoveGestureMessage).flatten,
+            followers: (message as MoveGestureMessage).followers,
+            group: (message as MoveGestureMessage).group,
             block: dragBlock,
             previewBlock:
               gesture !== null &&
-              gesture.gestureKey === message.gestureKey &&
+              // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+              gesture.gestureKey === (message as MoveGestureMessage).gestureKey &&
               !!gesture.block,
-            clearPositioning: message.clearPositioning,
-            freezeStyle: message.freezeStyle,
+            clearPositioning: (message as MoveGestureMessage).clearPositioning,
+            freezeStyle: (message as MoveGestureMessage).freezeStyle,
           },
-          refusal: Dynamic = elementMoveRefusal(
+          refusal: string | null = elementMoveRefusal(
             modelState.model,
             moveRequest,
           );
@@ -485,58 +618,60 @@ export function commitElementMoveGesture(deps: CommitElementMoveGestureDependenc
           restoreLivePreview();
           return;
         }
-        let redo: Dynamic = modelState.redo,
-          undoMark: Dynamic = deps.pushUndoEdit(
+        let redo = modelState.redo,
+          undoMark = deps.pushUndoEdit(
             deps.rootName,
-            message.gestureKey ?? `move-${message.tid}-${Date.now()}`,
+            // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+            (message as MoveGestureMessage).gestureKey ?? `move-${(message as MoveGestureMessage).tid}-${Date.now()}`,
             modelState,
           ),
-          moveResult: Dynamic = moveModelElement(modelState, moveRequest);
+          moveResult: MoveModelResult | null = moveModelElement(modelState, moveRequest);
         if (!moveResult) {
           deps.revokeUndoEdit(modelState, undoMark, redo);
           deps.pushLiveModel(deps.rootName, modelState);
           gesture && gesture.epoch > 0 && deps.scheduleSelectionRepaint();
           return;
         }
-        let { newTid: newTid, groupTids: groupTids }: Dynamic = moveResult;
+        let { newTid: newTid, groupTids: groupTids }: MoveModelResult = moveResult;
         deps.lastEditedTemplateRef.current = deps.rootName;
         deps.clearScheduledTextWork();
         deps.pushLiveModel(deps.rootName, modelState);
         deps.markModelDirty(deps.rootName);
         deps.incrementSessionEpoch();
         if (newTid >= 0) {
-          let selectedTids: Dynamic = [
+          let selectedTids: number[] = [
               newTid,
               ...groupTids.filter(
-                (tid: number): Dynamic =>
+                (tid: number): boolean =>
                   tid !== newTid && tid >= 0,
               ),
             ],
-            pickerTarget: Dynamic = deps.getPreviewFrame();
+            pickerTarget = deps.getPreviewFrame();
           pickerTarget &&
             setTimeout(
-              (): Dynamic =>
+              (): void =>
                 setPickerSelection(pickerTarget, selectedTids, deps.rootName),
               60,
             );
           deps.selectElements(deps.rootName, selectedTids);
         }
-        let clearRedundantFrozenStyles: Dynamic = async (
-          tid?: number,
-          element?: Element,
-          pinnedStyles?: Dynamic,
-          freezeStyle?: Dynamic,
-          isAfterPaint?: Dynamic,
-        ): Promise<Dynamic> => {
-          let pickerTarget: Dynamic = deps.getPreviewFrame(),
-            currentState: Dynamic = deps.modelRef.current.state(deps.rootName);
+        let clearRedundantFrozenStyles = async (
+          tid: number,
+          element: Element,
+          pinnedStyles: Map<string, string>,
+          freezeStyle: unknown,
+          isAfterPaint?: boolean,
+        ): Promise<void> => {
+          let pickerTarget = deps.getPreviewFrame(),
+            // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+            currentState = deps.modelRef.current.state(deps.rootName) as MoveTemplateState | null | undefined;
           if (
             !pickerTarget ||
             !currentState ||
             currentState.model.element(tid) !== element
           )
             return;
-          let inspection: Dynamic = await inspectPickerSelection(
+          let inspection: { readonly computed: Record<string, unknown> } | null = await inspectPickerSelection(
             pickerTarget,
             tid,
             deps.rootName,
@@ -553,28 +688,29 @@ export function commitElementMoveGesture(deps: CommitElementMoveGestureDependenc
             return;
           if (!inspection) {
             isAfterPaint ||
-              setTimeout((): Dynamic => {
+              setTimeout((): void => {
                 clearRedundantFrozenStyles(tid, element, pinnedStyles, freezeStyle, true);
               }, 300);
             return;
           }
-          let propertiesToClear: Dynamic = frozenInheritedStyleEdits(
+          let propertiesToClear: string[] = frozenInheritedStyleEdits(
             pinnedStyles,
             inspection.computed,
             freezeStyle,
-            (property?: Dynamic): Dynamic =>
-              currentState.model.inlineStyleValue(tid, property),
+            (property: string): string =>
+              // 保持原实现：缺失时与原来一样抛错。
+              currentState.model.inlineStyleValue(tid!, property),
           );
           if (propertiesToClear.length !== 0) {
-            for (let property of propertiesToClear as Dynamic)
+            for (let property of propertiesToClear)
               currentState.model.setStyleProperty(tid, property, null);
             deps.pushLiveModel(deps.rootName, currentState);
             deps.markModelDirty(deps.rootName);
             deps.incrementSessionEpoch();
           }
         };
-        for (let pin of moveResult.pins as Dynamic)
-          setTimeout((): Dynamic => {
+        for (let pin of moveResult.pins)
+          setTimeout((): void => {
             clearRedundantFrozenStyles(
               pin.tid,
               pin.el,
