@@ -35,8 +35,26 @@ export interface InspectorComputedData {
 }
 const InspectorComputedDataPattern = /^[\p{L}\p{N}_\s"',.-]{1,200}$/u;
 const D13D16Value = "\\d{1,3}(?:\\.\\d{1,6})?";
-var rgbComputedValuePattern: RegExp;
-var opaqueRgbComputedValuePattern: RegExp;
+const rgbComputedValuePattern: RegExp = new RegExp(
+  "^rgba?\\(" +
+    D13D16Value +
+    ", " +
+    D13D16Value +
+    ", " +
+    D13D16Value +
+    "(?:, " +
+    D13D16Value +
+    ")?\\)$",
+);
+const opaqueRgbComputedValuePattern: RegExp = new RegExp(
+  "^rgb\\(" +
+    D13D16Value +
+    ", " +
+    D13D16Value +
+    ", " +
+    D13D16Value +
+    "\\)$",
+);
 const InspectorComputedDataRectCircleEllipseSet = new Set([
   "rect",
   "circle",
@@ -286,27 +304,3 @@ export {
   opaqueRgbComputedValuePattern,
   rgbComputedValuePattern,
 };
-export function installEditorInspectorComputedData(): () => void {
-  return () => {
-    rgbComputedValuePattern = new RegExp(
-      "^rgba?\\(" +
-        D13D16Value +
-        ", " +
-        D13D16Value +
-        ", " +
-        D13D16Value +
-        "(?:, " +
-        D13D16Value +
-        ")?\\)$",
-    );
-    opaqueRgbComputedValuePattern = new RegExp(
-      "^rgb\\(" +
-        D13D16Value +
-        ", " +
-        D13D16Value +
-        ", " +
-        D13D16Value +
-        "\\)$",
-    );
-  };
-}

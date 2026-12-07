@@ -18,16 +18,30 @@ const HtmlTagNormalizationSelectTableTbodyConfig = {
   th: "sc-raw-th",
   caption: "sc-raw-caption",
 };
-var HtmlTagNormalizationFromEntriesValue: { [k: string]: string; };
+const HtmlTagNormalizationFromEntriesValue: { [k: string]: string; } = Object.fromEntries(
+  Object.entries(HtmlTagNormalizationSelectTableTbodyConfig).map(
+    ([authoredTag, parserTag]) => [parserTag, authoredTag],
+  ),
+);
 const booleanAttributes: Set<string> = new Set(
   "allowFullScreen async autoFocus autoPlay checked controls default defer disabled disablePictureInPicture disableRemotePlayback formNoValidate hidden itemScope loop multiple muted noModule noValidate open playsInline readOnly required reversed scoped seamless selected".split(
     " ",
   ),
 );
 const HtmlTagNormalizationCss = `(?:[^>"']|"[^"]*"|'[^']*')*`;
-var selfClosingImportPattern: RegExp;
+const selfClosingImportPattern: RegExp = new RegExp(
+  "<(x-import|dc-import)(" + HtmlTagNormalizationCss + ")/>",
+  "gi",
+);
 const tagAttributesPattern = `(?:=\\s*"[^"]*"|=\\s*'[^']*'|=(?!\\s*["'])|[^>=])*`;
-var htmlAttributeTagPattern: RegExp;
+const htmlAttributeTagPattern: RegExp = new RegExp(
+  "(<\!---?>|<\!--[\\s\\S]*?--!?>)|(<(script|style|textarea|title)(?=[\\s/>])" +
+    tagAttributesPattern +
+    ">)([\\s\\S]*?<\\/\\3(?=[\\s/>])[^>]*>)|<[a-zA-Z][^\\s/>]*(?=[\\s/>])" +
+    tagAttributesPattern +
+    ">",
+  "gi",
+);
 const HtmlTagNormalizationAZaZPattern = /=\s*"[^"]*"|=\s*'[^']*'|(\s)([a-z]+[A-Z][A-Za-z0-9]*)(?=\s*=)/g;
 function encodeCamelCaseAttributes(html: string): string {
   let encodeTag = (tagText: string): string =>
@@ -147,24 +161,3 @@ export {
   selfClosingImportPattern,
   toParserHtml,
 };
-export function installEditorHtmlTagNormalization(): () => void {
-  return () => {
-    HtmlTagNormalizationFromEntriesValue = Object.fromEntries(
-      Object.entries(HtmlTagNormalizationSelectTableTbodyConfig).map(
-        ([authoredTag, parserTag]) => [parserTag, authoredTag],
-      ),
-    );
-    selfClosingImportPattern = new RegExp(
-      "<(x-import|dc-import)(" + HtmlTagNormalizationCss + ")/>",
-      "gi",
-    );
-    htmlAttributeTagPattern = new RegExp(
-      "(<\!---?>|<\!--[\\s\\S]*?--!?>)|(<(script|style|textarea|title)(?=[\\s/>])" +
-        tagAttributesPattern +
-        ">)([\\s\\S]*?<\\/\\3(?=[\\s/>])[^>]*>)|<[a-zA-Z][^\\s/>]*(?=[\\s/>])" +
-        tagAttributesPattern +
-        ">",
-      "gi",
-    );
-  };
-}

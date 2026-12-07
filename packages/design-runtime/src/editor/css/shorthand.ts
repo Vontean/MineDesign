@@ -29,7 +29,37 @@ const CssShorthandBorderBorderWidthBorderStyleSet = new Set([
   "border-color",
   "border-radius",
 ]);
-var CssShorthandTextDecorationLineTextDecorationStyleTextDecorationColorConfig: Record<string, string[]>;
+const CssShorthandTextDecorationLineTextDecorationStyleTextDecorationColorConfig: Record<string, string[]> = {
+    "text-decoration-line": ["text-decoration"],
+    "text-decoration-style": ["text-decoration"],
+    "text-decoration-color": ["text-decoration"],
+    "text-decoration-thickness": ["text-decoration"],
+    "border-width": ["border"],
+    "border-style": ["border"],
+    "border-color": ["border"],
+    ...Object.fromEntries(
+      ["top", "right", "bottom", "left"].flatMap(
+        (side: string): Array<[string, string[]]> =>
+          ["width", "style", "color"].map(
+            (kind: string): [string, string[]] => [
+              `border-${side}-${kind}`,
+              ["border", `border-${kind}`, `border-${side}`],
+            ],
+          ),
+      ),
+    ),
+    ...Object.fromEntries(
+      CssShorthandTopLeftTopRightBottomRightValues.map(
+        (corner: string): [string, string[]] => [
+          `border-${corner}-radius`,
+          ["border-radius"],
+        ],
+      ),
+    ),
+    "list-style-type": ["list-style"],
+    "list-style-position": ["list-style"],
+    "list-style-image": ["list-style"],
+  };
 function expandCssSides(sides: string[]): string[] | null {
   if (sides.length === 0 || sides.length > 4) return null;
   let [top, right = top, bottom = top, left = right]: string[] =
@@ -244,39 +274,3 @@ export {
   expandCssSides,
   expandShorthandForProperty,
 };
-export function installEditorCssShorthand(): () => void {
-  return () => {
-    CssShorthandTextDecorationLineTextDecorationStyleTextDecorationColorConfig =
-      {
-        "text-decoration-line": ["text-decoration"],
-        "text-decoration-style": ["text-decoration"],
-        "text-decoration-color": ["text-decoration"],
-        "text-decoration-thickness": ["text-decoration"],
-        "border-width": ["border"],
-        "border-style": ["border"],
-        "border-color": ["border"],
-        ...Object.fromEntries(
-          ["top", "right", "bottom", "left"].flatMap(
-            (side: string): Array<[string, string[]]> =>
-              ["width", "style", "color"].map(
-                (kind: string): [string, string[]] => [
-                  `border-${side}-${kind}`,
-                  ["border", `border-${kind}`, `border-${side}`],
-                ],
-              ),
-          ),
-        ),
-        ...Object.fromEntries(
-          CssShorthandTopLeftTopRightBottomRightValues.map(
-            (corner: string): [string, string[]] => [
-              `border-${corner}-radius`,
-              ["border-radius"],
-            ],
-          ),
-        ),
-        "list-style-type": ["list-style"],
-        "list-style-position": ["list-style"],
-        "list-style-image": ["list-style"],
-      };
-  };
-}

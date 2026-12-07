@@ -32,8 +32,28 @@ const arrowHeadCenterY: number = 2;
 const arrowHeadTipInset: number = 2;
 const SvgArrowsCss: string = `M0 0 L${SvgArrowsConstant} ${arrowHeadCenterY} L0 ${2 * arrowHeadCenterY} Z`;
 const openArrowHeadHalfHeight = 1.7;
-var openArrowHeadPath: string;
-var SvgArrowsFilledOpenConfig: Record<string, { d: string; refX: number }>;
+const openArrowHeadPath: string = ((): string => {
+  let value = Math.hypot(SvgArrowsConstant, openArrowHeadHalfHeight),
+    halfHeight = (openArrowHeadHalfHeight / value) * 0.5,
+    halfWidth = (SvgArrowsConstant / value) * 0.5,
+    callback = (coordinate: number): string =>
+      String(Math.round(coordinate * 1e3) / 1e3),
+    arcCommand = `A${0.5} ${0.5} 0 0 1 `,
+    tipX = callback(SvgArrowsConstant + halfHeight),
+    baseY = arrowHeadCenterY - openArrowHeadHalfHeight,
+    baseBottom = arrowHeadCenterY + openArrowHeadHalfHeight;
+  return `M${callback(halfHeight)} ${callback(baseY - halfWidth)} L${tipX} ${callback(arrowHeadCenterY - halfWidth)} ${arcCommand}${tipX} ${callback(arrowHeadCenterY + halfWidth)} L${callback(halfHeight)} ${callback(baseBottom + halfWidth)} ${arcCommand}${callback(-halfHeight)} ${callback(baseBottom - halfWidth)} L${callback(SvgArrowsConstant - (0.5 * value) / openArrowHeadHalfHeight)} ${arrowHeadCenterY} L${callback(-halfHeight)} ${callback(baseY + halfWidth)} ${arcCommand}${callback(halfHeight)} ${callback(baseY - halfWidth)} Z`;
+})();
+const SvgArrowsFilledOpenConfig: Record<string, { d: string; refX: number }> = {
+  filled: {
+    d: SvgArrowsCss,
+    refX: SvgArrowsConstant - arrowHeadTipInset,
+  },
+  open: {
+    d: openArrowHeadPath,
+    refX: SvgArrowsConstant,
+  },
+};
 const SvgArrowsRefX = (kind: string): number =>
   kind === "none"
     ? 0
@@ -562,29 +582,3 @@ export {
   SvgArrowsHandler,
   SvgArrowsRefX,
 };
-export function installEditorSvgArrows(): () => void {
-  return () => {
-    openArrowHeadPath = ((): string => {
-      let value = Math.hypot(SvgArrowsConstant, openArrowHeadHalfHeight),
-        halfHeight = (openArrowHeadHalfHeight / value) * 0.5,
-        halfWidth = (SvgArrowsConstant / value) * 0.5,
-        callback = (coordinate: number): string =>
-          String(Math.round(coordinate * 1e3) / 1e3),
-        arcCommand = `A${0.5} ${0.5} 0 0 1 `,
-        tipX = callback(SvgArrowsConstant + halfHeight),
-        baseY = arrowHeadCenterY - openArrowHeadHalfHeight,
-        baseBottom = arrowHeadCenterY + openArrowHeadHalfHeight;
-      return `M${callback(halfHeight)} ${callback(baseY - halfWidth)} L${tipX} ${callback(arrowHeadCenterY - halfWidth)} ${arcCommand}${tipX} ${callback(arrowHeadCenterY + halfWidth)} L${callback(halfHeight)} ${callback(baseBottom + halfWidth)} ${arcCommand}${callback(-halfHeight)} ${callback(baseBottom - halfWidth)} L${callback(SvgArrowsConstant - (0.5 * value) / openArrowHeadHalfHeight)} ${arrowHeadCenterY} L${callback(-halfHeight)} ${callback(baseY + halfWidth)} ${arcCommand}${callback(halfHeight)} ${callback(baseY - halfWidth)} Z`;
-    })();
-    SvgArrowsFilledOpenConfig = {
-      filled: {
-        d: SvgArrowsCss,
-        refX: SvgArrowsConstant - arrowHeadTipInset,
-      },
-      open: {
-        d: openArrowHeadPath,
-        refX: SvgArrowsConstant,
-      },
-    };
-  };
-}

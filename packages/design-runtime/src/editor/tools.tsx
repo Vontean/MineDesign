@@ -23,7 +23,14 @@ const isHostOnlyDesignTool = (tool?: string): boolean =>
 const runtimeDesignTool = (tool: string): string =>
   tool === "note" || tool === "hand" ? "select" : tool;
 const shapeDesignTools = ["rect", "oval", "arrow", "line"];
-var insertDesignTools: string[];
+const insertDesignTools: string[] = [
+  "hand",
+  "text",
+  "frame",
+  "note",
+  "draw",
+  ...shapeDesignTools,
+];
 const designToolLabels: Record<string, string> = {
   get hand() { return uiMessage("inspector.tools.hand"); },
   get text() { return uiMessage("inspector.tools.text"); },
@@ -63,7 +70,13 @@ const passiveEditorEvents = new Set([
   "contextMenu",
 ]);
 const clickPlacementTools = new Set(["text", "rect", "oval", "arrow", "line"]);
-var defaultClickPlacementSizes: Record<string, number[]>;
+const defaultClickPlacementSizes: Record<string, number[]> = {
+  text: [0, 0],
+  rect: [defaultRectangleSize, defaultRectangleSize],
+  oval: [defaultOvalSize, defaultOvalSize],
+  arrow: [defaultLineLength, 0],
+  line: [defaultLineLength, 0],
+};
 function DesignToolToolbar({
   tool: tool,
   onTool: onTool,
@@ -179,14 +192,6 @@ export {
 };
 export function installEditorTools(): () => void {
   return () => {
-    insertDesignTools = [
-      "hand",
-      "text",
-      "frame",
-      "note",
-      "draw",
-      ...shapeDesignTools,
-    ];
     designToolIcons = {
       hand: {
         icon: "Hand",
@@ -246,13 +251,6 @@ export function installEditorTools(): () => void {
       note: "",
       interact: "",
       vector: "",
-    };
-    defaultClickPlacementSizes = {
-      text: [0, 0],
-      rect: [defaultRectangleSize, defaultRectangleSize],
-      oval: [defaultOvalSize, defaultOvalSize],
-      arrow: [defaultLineLength, 0],
-      line: [defaultLineLength, 0],
     };
   };
 }

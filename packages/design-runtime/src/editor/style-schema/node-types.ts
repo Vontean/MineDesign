@@ -6,7 +6,13 @@ const StyleSchemaNodeTypesParagraphHeadingCodeBlockValues = [
   "heading",
   "codeBlock",
 ];
-var StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues: string[];
+const StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues: string[] = [
+  ...StyleSchemaNodeTypesParagraphHeadingCodeBlockValues,
+  "blockquote",
+  "bulletList",
+  "orderedList",
+  "image",
+];
 const StyleSchemaNodeTypesTableValues = ["table"];
 const StyleSchemaNodeTypesTableTableCellTableHeaderValues = [
   "table",
@@ -20,11 +26,45 @@ const StyleSchemaNodeTypesSlidesStackValues = ["slides-stack"];
 const StyleSchemaNodeTypesSlidesTableValues = ["slides-table"];
 const StyleSchemaNodeTypesSlidesShapeValues = ["slides-shape"];
 const StyleSchemaNodeTypesFlat = (...nodeTypes: string[][]): string[] => nodeTypes.flat();
-var StyleSchemaNodeTypesFlatValue: string[];
-var nodesSupportingBorderSidesAndTransform: string[];
-var typographyNodes: string[];
-var effectNodes: string[];
-var richDocumentLayoutNodes: string[];
+const StyleSchemaNodeTypesFlatValue: string[] = StyleSchemaNodeTypesFlat(
+  StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+  StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+  StyleSchemaNodeTypesSlidesTextValues,
+  StyleSchemaNodeTypesSlidesImgValues,
+  StyleSchemaNodeTypesSlidesIconValues,
+  StyleSchemaNodeTypesSlidesStackValues,
+  StyleSchemaNodeTypesSlidesTableValues,
+  StyleSchemaNodeTypesSlidesShapeValues,
+);
+const nodesSupportingBorderSidesAndTransform: string[] = StyleSchemaNodeTypesFlat(
+  StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+  StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+  StyleSchemaNodeTypesSlidesTextValues,
+  StyleSchemaNodeTypesSlidesImgValues,
+  StyleSchemaNodeTypesSlidesIconValues,
+  StyleSchemaNodeTypesSlidesStackValues,
+  StyleSchemaNodeTypesSlidesTableValues,
+);
+const typographyNodes: string[] = StyleSchemaNodeTypesFlat(
+  StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+  StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+  StyleSchemaNodeTypesSlidesTextValues,
+  StyleSchemaNodeTypesSlidesTableValues,
+);
+const effectNodes: string[] = StyleSchemaNodeTypesFlat(
+  StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+  StyleSchemaNodeTypesTableValues,
+  StyleSchemaNodeTypesSlidesTextValues,
+  StyleSchemaNodeTypesSlidesImgValues,
+  StyleSchemaNodeTypesSlidesIconValues,
+  StyleSchemaNodeTypesSlidesStackValues,
+  StyleSchemaNodeTypesSlidesTableValues,
+  StyleSchemaNodeTypesSlidesShapeValues,
+);
+const richDocumentLayoutNodes: string[] = StyleSchemaNodeTypesFlat(
+  StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+  StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+);
 const StyleSchemaNodeTypesNormalItalicValues = ["normal", "italic"];
 const StyleSchemaNodeTypesLeftCenterRightValues = [
   "left",
@@ -194,53 +234,3 @@ export {
   StyleSchemaNodeTypesVisibleHiddenClipValues,
   StyleSchemaNodeTypesVisibleHiddenValues,
 };
-export function installEditorStyleSchemaNodeTypes(): () => void {
-  return () => {
-    StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues = [
-      ...StyleSchemaNodeTypesParagraphHeadingCodeBlockValues,
-      "blockquote",
-      "bulletList",
-      "orderedList",
-      "image",
-    ];
-    StyleSchemaNodeTypesFlatValue = StyleSchemaNodeTypesFlat(
-      StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-      StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-      StyleSchemaNodeTypesSlidesTextValues,
-      StyleSchemaNodeTypesSlidesImgValues,
-      StyleSchemaNodeTypesSlidesIconValues,
-      StyleSchemaNodeTypesSlidesStackValues,
-      StyleSchemaNodeTypesSlidesTableValues,
-      StyleSchemaNodeTypesSlidesShapeValues,
-    );
-    nodesSupportingBorderSidesAndTransform = StyleSchemaNodeTypesFlat(
-      StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-      StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-      StyleSchemaNodeTypesSlidesTextValues,
-      StyleSchemaNodeTypesSlidesImgValues,
-      StyleSchemaNodeTypesSlidesIconValues,
-      StyleSchemaNodeTypesSlidesStackValues,
-      StyleSchemaNodeTypesSlidesTableValues,
-    );
-    typographyNodes = StyleSchemaNodeTypesFlat(
-      StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-      StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-      StyleSchemaNodeTypesSlidesTextValues,
-      StyleSchemaNodeTypesSlidesTableValues,
-    );
-    effectNodes = StyleSchemaNodeTypesFlat(
-      StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-      StyleSchemaNodeTypesTableValues,
-      StyleSchemaNodeTypesSlidesTextValues,
-      StyleSchemaNodeTypesSlidesImgValues,
-      StyleSchemaNodeTypesSlidesIconValues,
-      StyleSchemaNodeTypesSlidesStackValues,
-      StyleSchemaNodeTypesSlidesTableValues,
-      StyleSchemaNodeTypesSlidesShapeValues,
-    );
-    richDocumentLayoutNodes = StyleSchemaNodeTypesFlat(
-      StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-      StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-    );
-  };
-}

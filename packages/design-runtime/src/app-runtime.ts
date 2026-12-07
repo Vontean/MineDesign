@@ -18,7 +18,6 @@ import { installEditorAccessibilityAnnouncer } from "./editor/accessibility/anno
 import { installEditorColorContrastCopy } from "./editor/color/contrast-copy";
 import { installEditorColorContrastUi } from "./editor/color/contrast-ui";
 import { installEditorColorPickerPrimitives } from "./editor/color/picker-primitives";
-import { installEditorInspectorComputedData } from "./editor/inspector/computed-data";
 import { installEditorTypographyCensusStore } from "./editor/typography/census-store";
 import { installCanvasViewportMemory } from "./canvas/viewport-memory";
 import { installPlatformHealthAndAnalytics } from "./platform/health-and-analytics";
@@ -35,16 +34,12 @@ import { installPlatformDesignDocumentAdapter } from "./platform/design-document
 import { installEditorChromeSaveStatus } from "./editor/chrome/save-status";
 import { installCollaborationPeerCursors } from "./collaboration/peer-cursors";
 import { installCollaborationPeerSelections } from "./collaboration/peer-selections";
-import { installEditorHtmlTagNormalization } from "./editor/html/tag-normalization";
 import { installEditorTypographyFontCatalog } from "./fonts/font-catalog";
-import { installEditorCssShorthand } from "./editor/css/shorthand";
 import { installEditorInspectorPropertySchema } from "./editor/inspector/property-schema";
-import { installEditorSvgArrows } from "./editor/svg/arrows";
 import { installEditorHtmlAuthoring } from "./editor/html/authoring";
 import { installEditorTypographyFontVariants } from "./editor/typography/font-variants";
 import { installEditorInspectorStyleMetadata } from "./editor/inspector/style-metadata";
 import { installEditorClipboardTemplateFlattening } from "./editor/clipboard/template-flattening";
-import { installEditorCssEditValidation } from "./editor/css/edit-validation";
 import { installCanvasViewportStore } from "./canvas/viewport-store";
 import { installCollaborationSelectionPaths } from "./collaboration/selection-paths";
 import { installEditorClipboardNative } from "./editor/clipboard/native";
@@ -52,7 +47,6 @@ import { installEditorClipboardState } from "./editor/clipboard/state";
 import { installEditorLinksNavigation } from "./editor/links/navigation";
 import { installEditorNotesInlineMarkdown } from "./editor/notes/inline-markdown";
 import { installEditorNotesBlocks } from "./editor/notes/blocks";
-import { installEditorStyleSchemaNodeTypes } from "./editor/style-schema/node-types";
 import { installEditorStyleSchemaValues } from "./editor/style-schema/values";
 import { installEditorStyleSchemaValidation } from "./editor/style-schema/validation";
 import { installEditorStyleSchemaColorAndFont } from "./editor/style-schema/color-and-font";
@@ -64,9 +58,7 @@ import { installExportDeliveryUi } from "./export/delivery-ui";
 import { installEditorClipboardTrustDialog } from "./editor/clipboard/trust-dialog";
 import { installEditorKeyboardEditActions } from "./editor/keyboard/edit-actions";
 import { installEditorChromeScrollbar } from "./editor/chrome/scrollbar";
-import { installEditorChromeToolIcons } from "./editor/chrome/tool-icons";
 import { installEditorKeyboardFind } from "./editor/keyboard/find";
-import { installEditorKeyboardPaste } from "./editor/keyboard/paste";
 import { installEditorOutlineGlyphs } from "./editor/outline/glyphs";
 import { installEditorOutlineDcOutline } from "./editor/outline/dc-outline";
 import { installEditorOutlineAnnotations } from "./editor/outline/annotations";
@@ -226,7 +218,6 @@ export function createDesignRuntime(
     installEditorColorContrastCopy(),
     installEditorColorContrastUi(),
     installEditorColorPickerPrimitives(),
-    installEditorInspectorComputedData(),
     installEditorTypographyCensusStore(),
     installCanvasViewportMemory(),
     installPlatformHealthAndAnalytics(),
@@ -243,16 +234,12 @@ export function createDesignRuntime(
     installEditorChromeSaveStatus(),
     installCollaborationPeerCursors(),
     installCollaborationPeerSelections(),
-    installEditorHtmlTagNormalization(),
     installEditorTypographyFontCatalog(),
-    installEditorCssShorthand(),
     installEditorInspectorPropertySchema(),
-    installEditorSvgArrows(),
     installEditorHtmlAuthoring(),
     installEditorTypographyFontVariants(),
     installEditorInspectorStyleMetadata(),
     installEditorClipboardTemplateFlattening(),
-    installEditorCssEditValidation(),
     installCanvasViewportStore(),
     installCollaborationSelectionPaths(),
     installEditorClipboardNative(),
@@ -260,7 +247,6 @@ export function createDesignRuntime(
     installEditorLinksNavigation(),
     installEditorNotesInlineMarkdown(),
     installEditorNotesBlocks(),
-    installEditorStyleSchemaNodeTypes(),
     installEditorStyleSchemaValues(),
     installEditorStyleSchemaValidation(),
     installEditorStyleSchemaColorAndFont(),
@@ -272,9 +258,7 @@ export function createDesignRuntime(
     installEditorClipboardTrustDialog(),
     installEditorKeyboardEditActions(),
     installEditorChromeScrollbar(),
-    installEditorChromeToolIcons(),
     installEditorKeyboardFind(),
-    installEditorKeyboardPaste(),
     installEditorOutlineGlyphs(),
     installEditorOutlineDcOutline(),
     installEditorOutlineAnnotations(),

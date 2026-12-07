@@ -24,7 +24,9 @@ var reactClipboardNative: typeof import("react");
 var ClipboardNativeAlias: ClipboardMirror | undefined;
 const ClipboardNativeObservedElements: WeakSet<object> = new WeakSet();
 const AppifactObjectAttribute = "data-appifact-object";
-var clipboardObjectAttributePattern: RegExp;
+const clipboardObjectAttributePattern: RegExp = new RegExp(
+  AppifactObjectAttribute + '="([A-Za-z0-9+/=]+)"',
+);
 var ClipboardNativeResolvedValue: ClipboardWrittenObject | undefined;
 function setClipboardMirror(mirror?: ClipboardMirror): void {
   ClipboardNativeAlias = mirror;
@@ -242,9 +244,6 @@ export function installEditorClipboardNative(): () => void {
     reactClipboardNative = toModuleNamespace(
       load_react(),
       1,
-    );
-    clipboardObjectAttributePattern = new RegExp(
-      AppifactObjectAttribute + '="([A-Za-z0-9+/=]+)"',
     );
   };
 }

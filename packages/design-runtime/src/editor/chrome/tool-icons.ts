@@ -29,81 +29,75 @@ const ChromeToolIconsRectOvalConfig: { rect: ChromeToolIconData; oval: ChromeToo
       }]; },
   },
 };
-var ChromeToolIconsColumnRowTextConfig: Record<string, ChromeToolIconEntry>;
-var ChromeToolIconsNoteTitleRectConfig: Record<string, ChromeToolIconEntry>;
+const ChromeToolIconsColumnRowTextConfig: Record<string, ChromeToolIconEntry> = {
+  column: {
+    name: "AlignStretch",
+  },
+  row: {
+    name: "Reorder",
+  },
+  text: {
+    name: "TextT",
+  },
+  frame: {
+    name: "FrameHash",
+  },
+  grid: {
+    name: "Grid",
+  },
+  rect: {
+    name: "Stop",
+  },
+  oval: {
+    custom: ChromeToolIconsRectOvalConfig.oval,
+  },
+  line: {
+    name: "LineSegment",
+  },
+  image: {
+    name: "Image",
+  },
+  table: {
+    name: "Table",
+  },
+  link: {
+    name: "Link",
+  },
+  component: {
+    name: "Box",
+  },
+};
+const ChromeToolIconsNoteTitleRectConfig: Record<string, ChromeToolIconEntry> = {
+  note: {
+    name: "Note",
+  },
+  "design-note": {
+    name: "DesignNote",
+  },
+  title: {
+    name: "TextT",
+  },
+  rect: {
+    name: "Stop",
+  },
+  oval: {
+    custom: ChromeToolIconsRectOvalConfig.oval,
+  },
+  line: {
+    name: "LineSegment",
+  },
+  arrow: {
+    name: "ArrowLine",
+  },
+  pen: {
+    name: "Edit",
+  },
+  image: {
+    name: "Image",
+  },
+};
 export {
   ChromeToolIconsColumnRowTextConfig,
   ChromeToolIconsNoteTitleRectConfig,
   ChromeToolIconsRectOvalConfig,
 };
-export function installEditorChromeToolIcons(): () => void {
-  return () => {
-    ChromeToolIconsColumnRowTextConfig = {
-      column: {
-        name: "AlignStretch",
-      },
-      row: {
-        name: "Reorder",
-      },
-      text: {
-        name: "TextT",
-      },
-      frame: {
-        name: "FrameHash",
-      },
-      grid: {
-        name: "Grid",
-      },
-      rect: {
-        name: "Stop",
-      },
-      oval: {
-        custom: ChromeToolIconsRectOvalConfig.oval,
-      },
-      line: {
-        name: "LineSegment",
-      },
-      image: {
-        name: "Image",
-      },
-      table: {
-        name: "Table",
-      },
-      link: {
-        name: "Link",
-      },
-      component: {
-        name: "Box",
-      },
-    };
-    ChromeToolIconsNoteTitleRectConfig = {
-      note: {
-        name: "Note",
-      },
-      "design-note": {
-        name: "DesignNote",
-      },
-      title: {
-        name: "TextT",
-      },
-      rect: {
-        name: "Stop",
-      },
-      oval: {
-        custom: ChromeToolIconsRectOvalConfig.oval,
-      },
-      line: {
-        name: "LineSegment",
-      },
-      arrow: {
-        name: "ArrowLine",
-      },
-      pen: {
-        name: "Edit",
-      },
-      image: {
-        name: "Image",
-      },
-    };
-  };
-}

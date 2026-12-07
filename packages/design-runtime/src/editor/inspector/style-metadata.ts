@@ -43,7 +43,24 @@ const InspectorStyleMetadataSubscribers: Set<string> = new Set(
     " ",
   ),
 );
-var intrinsicContentTags: Set<string>;
+const intrinsicContentTags: Set<string> = new Set([
+  "img",
+  "br",
+  "hr",
+  "wbr",
+  "input",
+  "textarea",
+  "select",
+  "video",
+  "audio",
+  "iframe",
+  "canvas",
+  "embed",
+  "object",
+  "svg",
+  ...svgShapeTags,
+  ...InspectorStyleMetadataTextTspanTextpathSet,
+]);
 const InspectorStyleMetadataBackgroundColorPattern = /^(?:background(?:-color|-image)?|border(?:-(?:top|right|bottom|left))?(?:-width)?)$/;
 const InspectorStyleMetadataLabel = "A shadow would paint over gradient or image text \u2014 switch Text \u203A Color back to a plain colour first";
 function formatPropertyKey(prop: string, getAuthoredValue: (prop: string) => unknown): string {
@@ -112,23 +129,5 @@ export function installEditorInspectorStyleMetadata(): () => void {
         "borderTopStyle",
       ]),
     ];
-    intrinsicContentTags = new Set([
-      "img",
-      "br",
-      "hr",
-      "wbr",
-      "input",
-      "textarea",
-      "select",
-      "video",
-      "audio",
-      "iframe",
-      "canvas",
-      "embed",
-      "object",
-      "svg",
-      ...svgShapeTags,
-      ...InspectorStyleMetadataTextTspanTextpathSet,
-    ]);
   };
 }

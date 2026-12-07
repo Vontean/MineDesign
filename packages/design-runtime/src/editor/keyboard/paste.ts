@@ -13,7 +13,22 @@ const KeyboardPasteLabel = (): string => uiMessage("inspector.paste.theImageWasn
 const imagePasteFailureMessage = (): string => uiMessage("inspector.paste.theImageWasnTPasted2");
 const KeyboardPasteReplace = (message: string): string =>
   message.replace(uiMessage("inspector.paste.theImage"), uiMessage("inspector.paste.theVideo"));
-var KeyboardPasteJoinValue: string;
+const KeyboardPasteJoinValue: string = [
+  "button",
+  "summary",
+  '[role="button"]',
+  '[role="checkbox"]',
+  '[role="radio"]',
+  '[role="switch"]',
+  '[role="tab"]',
+  '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
+  '[role="option"]',
+  '[role="combobox"]',
+]
+  .map((selector: string): string => selector + ':not([aria-disabled="true"])')
+  .join(", ");
 const menuAndListboxSelector = '[role="menu"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="listbox"], [role="option"]';
 const menuTriggerGroupSelector = '[role="tablist"], [role="radiogroup"], [aria-haspopup="menu"], [aria-haspopup="listbox"]';
 const RoleSwitchValue = '[role="switch"]';
@@ -132,23 +147,3 @@ export {
   RoleSwitchValue,
   shouldKeepLocalKeyboardEvent,
 };
-export function installEditorKeyboardPaste(): () => void {
-  return () => {
-    KeyboardPasteJoinValue = [
-      "button",
-      "summary",
-      '[role="button"]',
-      '[role="checkbox"]',
-      '[role="radio"]',
-      '[role="switch"]',
-      '[role="tab"]',
-      '[role="menuitem"]',
-      '[role="menuitemcheckbox"]',
-      '[role="menuitemradio"]',
-      '[role="option"]',
-      '[role="combobox"]',
-    ]
-      .map((selector: string): string => selector + ':not([aria-disabled="true"])')
-      .join(", ");
-  };
-}
