@@ -1,12 +1,19 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { CustomIconData } from "@minedesign/cds/components/icon";
 
-var ChromeToolIconsRectOvalConfig: Dynamic;
-var ChromeToolIconsColumnRowTextConfig: Dynamic;
-var ChromeToolIconsNoteTitleRectConfig: Dynamic;
+/** 自绘图标的多段路径，可附带 lucide 名称。 */
+type ChromeToolIconData = CustomIconData & { name?: string };
+
+/** 工具图标配置项：lucide 名称，或复用另一个配置项的画法。 */
+interface ChromeToolIconEntry {
+  name?: string;
+  custom?: ChromeToolIconData;
+}
+
+var ChromeToolIconsRectOvalConfig: { rect: ChromeToolIconData; oval: ChromeToolIconData };
+var ChromeToolIconsColumnRowTextConfig: Record<string, ChromeToolIconEntry>;
+var ChromeToolIconsNoteTitleRectConfig: Record<string, ChromeToolIconEntry>;
 export {
   ChromeToolIconsColumnRowTextConfig,
   ChromeToolIconsNoteTitleRectConfig,

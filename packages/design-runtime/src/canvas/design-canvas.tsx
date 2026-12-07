@@ -221,6 +221,10 @@ interface DesignCanvasDocument {
   saveState(): { status: string; message?: string };
   subscribe(listener: (event?: { remote?: boolean }) => void): () => void;
   subscribeSave(listener: (state: { status: string; message?: string }) => void): () => void;
+  readOnly(): boolean;
+  stashOffer(): unknown;
+  restoreStash(): void;
+  discardStash(): void;
 }
 
 /** 保存状态指示与快捷键组件共用的输入。 */

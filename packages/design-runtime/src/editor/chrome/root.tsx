@@ -1,8 +1,6 @@
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { CdsRoot } from "@minedesign/cds/theme/root";
 import { ToastProvider } from "@minedesign/cds/toast/toast";
@@ -11,10 +9,10 @@ import { load_react, load_react_dom, load_react_jsx_runtime } from "../../depend
 import { toModuleNamespace } from "../../module-helpers";
 import { defaultDensity } from "../../platform/document-theme";
 
-var jsxChromeRoot: Dynamic;
-var reactChromeRoot: Dynamic;
-var reactDomChromeRoot: Dynamic;
-function EditorChromeRoot({ children: children }: Dynamic) {
+var jsxChromeRoot: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+var reactChromeRoot: typeof import("react") & { default: typeof import("react") };
+var reactDomChromeRoot: typeof import("react-dom") & { default: typeof import("react-dom") };
+function EditorChromeRoot({ children: children }: { children?: React.ReactNode }) {
   useUiLocale();
   return (
     <CdsRoot

@@ -408,8 +408,9 @@ export function installEditorInspectorArtboardGuides(): () => void {
             h: frameHeight,
             // 画板设置由 useCanvasArtboardSettings 生成，字段齐全。
           }: ArtboardGuidesSettings = settings as ArtboardGuidesSettings,
+          // state 初值为 null，随后由面板写入数字索引；保持原实现的初始值。
           [openIndex, setOpenIndex]: [number | null, ReactTypes.Dispatch<ReactTypes.SetStateAction<number | null>>] = (0,
-          reactChromeInspectorSheet.useState)(null),
+          reactChromeInspectorSheet.useState)(null as number | null),
           limitReachedProps: { disabled?: boolean; description?: string } =
             guides.length >= 6
               ? {

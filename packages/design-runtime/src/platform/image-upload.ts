@@ -8,13 +8,13 @@ interface AssetsUploadResult {
   url?: unknown;
   sizeBytes?: unknown;
 }
-interface AssetsCapability {
+export interface AssetsCapability {
   upload(
     blob: Blob,
     options?: { type?: string },
   ): Promise<AssetsUploadResult | undefined | null>;
 }
-interface UploadedAsset {
+export interface UploadedAsset {
   id: string;
   src: string;
   bytes: number;

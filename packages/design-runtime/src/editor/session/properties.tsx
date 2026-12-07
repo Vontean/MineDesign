@@ -598,8 +598,9 @@ export function renderInspectorSection(deps: InspectorSectionContext, section: u
                                   !deps.selection.isExternalTemplateSelection &&
                                   deps.selection.selection?.tids.length === 1 && (<VideoSeekControl
                                       key={deps.selection.selectionScopeKey + "|scrub"}
-                                      gen={deps.view.installGen}
-                                      find={(): unknown =>
+                                      // installGen 在安装时写入自增序号；保持原实现按数字透传。
+                                      gen={deps.view.installGen as number}
+                                      find={(): Element | null =>
                                         findPreviewMediaElement(
                                           deps.view.previewFrameRef.current?.contentDocument,
                                           DcTplAttribute,

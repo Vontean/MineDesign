@@ -6,6 +6,8 @@ import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
+// 该命名空间被尚未类型化的 canvas/design-canvas.tsx 等模块共用，
+// 精确成 React 类型会让那些模块里依赖动态返回值的写法报错，故保留动态边界。
 var React: Dynamic;
 const editorThemeTokens = {
   bg: {
@@ -89,8 +91,8 @@ const editorThemeTokens = {
     pinHover: "var(--cds-shadow-lg)",
   },
 };
-var reactForEditorContextMenu: Dynamic;
-var reactForEditorPopover: Dynamic;
+var reactForEditorContextMenu: typeof import("react") & { default: typeof import("react") };
+var reactForEditorPopover: typeof import("react") & { default: typeof import("react") };
 export {
   editorThemeTokens,
   React as reactChromeTheme,

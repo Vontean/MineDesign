@@ -1,18 +1,15 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { ChromeResizeGripCurrentState, reactChromeResizeGrip } from "./resize-grip";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactChromePanelClose: Dynamic;
-var jsxChromePanelClose: Dynamic;
+var reactChromePanelClose: typeof import("react") & { default: typeof import("react") };
+var jsxChromePanelClose: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
 const ChromePanelCloseClassNames = "[&_[role=radio]]:px-0 [&_[role=radio]]:min-w-[calc(var(--cds-h-control)_-_2px)]";
 const compactSegmentedControlClassName = "[&_[data-cds=SegmentedControl]]:gap-0 [&_[data-cds=SegmentedControl]]:p-0 [&_[role=radio]]:px-0 [&_[role=radio]]:min-w-[var(--cds-h-control)]";
-function usePanelClose(isOpen?: Dynamic, isOpenNowCheck?: Dynamic) {
-  let latestStateRef: Dynamic = (0, reactChromeResizeGrip.useRef)({
+function usePanelClose(isOpen: boolean, isOpenNowCheck?: () => boolean) {
+  let latestStateRef = (0, reactChromeResizeGrip.useRef)({
     open: isOpen,
     isOpenNow: isOpenNowCheck,
   });
@@ -20,7 +17,7 @@ function usePanelClose(isOpen?: Dynamic, isOpenNowCheck?: Dynamic) {
     open: isOpen,
     isOpenNow: isOpenNowCheck,
   };
-  let isMountedRef: Dynamic = (0, reactChromeResizeGrip.useRef)(false);
+  let isMountedRef = (0, reactChromeResizeGrip.useRef)(false);
   (0, reactChromeResizeGrip.useEffect)(
     () => (
       (isMountedRef.current = true),
@@ -35,7 +32,7 @@ function usePanelClose(isOpen?: Dynamic, isOpenNowCheck?: Dynamic) {
       return () => {
         ChromeResizeGripCurrentState !== null &&
           requestAnimationFrame(() => {
-            let { open: current, isOpenNow: latestIsOpenNowCheck }: Dynamic =
+            let { open: current, isOpenNow: latestIsOpenNowCheck } =
               latestStateRef.current;
             (latestIsOpenNowCheck ? latestIsOpenNowCheck() : isMountedRef.current && current) ||
               panelCanRestoreFocus();
@@ -43,22 +40,22 @@ function usePanelClose(isOpen?: Dynamic, isOpenNowCheck?: Dynamic) {
       };
   }, [isOpen]);
 }
-function panelCanRestoreFocus() {
+function panelCanRestoreFocus(): boolean {
   if (
     ChromeResizeGripCurrentState === null ||
-    !(document).hasFocus()
+    !document.hasFocus()
   )
     return false;
-  let activeElement = (document).activeElement;
+  let activeElement = document.activeElement;
   if (
     !(
       activeElement === null ||
-      activeElement === (document).body ||
-      activeElement === (document).documentElement
+      activeElement === document.body ||
+      activeElement === document.documentElement
     )
   )
     return false;
-  let focusTarget: Dynamic = ChromeResizeGripCurrentState();
+  let focusTarget = ChromeResizeGripCurrentState();
   return focusTarget === null ||
     !focusTarget.isConnected ||
     focusTarget.closest('[inert], [aria-hidden="true"]') !== null
@@ -66,7 +63,7 @@ function panelCanRestoreFocus() {
     : (focusTarget.focus({
         preventScroll: true,
       }),
-      (document).activeElement === focusTarget);
+      document.activeElement === focusTarget);
 }
 export {
   ChromePanelCloseClassNames,

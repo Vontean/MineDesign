@@ -1,51 +1,69 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Button } from "@minedesign/cds/button/button";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 import { CdsIsland, initializePlatformCdsIsland } from "../../platform/cds-island";
 
-var reactChromeSaveStatus: Dynamic;
-var jsxChromeSaveStatus: Dynamic;
+/** 保存状态提示需要的最小的文档接口。
+ * readOnly/stashOffer/restoreStash/discardStash 在运行时由画布文档对象提供，
+ * 但调用方画布接口尚未声明它们，故这里按可选声明。 */
+interface SaveStatusDocument {
+  subscribe(listener: () => void): () => void;
+  subscribeSave(listener: () => void): () => void;
+  readOnly(): boolean;
+  save(): unknown;
+  stashOffer(): unknown;
+  restoreStash(): void;
+  discardStash(): void;
+}
+
+interface DocumentSaveStatusProps {
+  doc: SaveStatusDocument;
+  onSave?: () => void;
+  docked?: boolean;
+  belowPickerBar?: boolean;
+}
+
+var reactChromeSaveStatus: typeof import("react") & { default: typeof import("react") };
+var jsxChromeSaveStatus: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
 function DocumentSaveStatus({
   doc: doc,
   onSave: onSave,
   docked = false,
   belowPickerBar = false,
-}: Dynamic): Dynamic {
+}: DocumentSaveStatusProps): React.ReactElement | null {
   useUiLocale();
-  let [, rerender]: Dynamic = (0, reactChromeSaveStatus.useState)(0);
-  (0, reactChromeSaveStatus.useEffect)((): Dynamic => {
-    let unsubscribeDoc: Dynamic = doc.subscribe(
-        (): Dynamic => rerender((tick?: Dynamic): Dynamic => tick + 1),
+  let [, rerender]: [number, (next: (tick: number) => number) => void] = (0, reactChromeSaveStatus.useState)(0);
+  (0, reactChromeSaveStatus.useEffect)(() => {
+    let unsubscribeDoc = doc.subscribe(
+        (): void => rerender((tick: number): number => tick + 1),
       ),
-      unsubscribeSave: Dynamic = doc.subscribeSave(
-        (): Dynamic => rerender((tick?: Dynamic): Dynamic => tick + 1),
+      unsubscribeSave = doc.subscribeSave(
+        (): void => rerender((tick: number): number => tick + 1),
       );
-    return (): Dynamic => {
+    return (): void => {
       unsubscribeDoc();
       unsubscribeSave();
     };
   }, [doc]);
-  (0, reactChromeSaveStatus.useEffect)((): Dynamic => {
-    let handleKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+  (0, reactChromeSaveStatus.useEffect)(() => {
+    let handleKeyDown = (event: KeyboardEvent): void => {
       event.defaultPrevented ||
         ((event.metaKey || event.ctrlKey) &&
           event.key.toLowerCase() === "s" &&
           (event.preventDefault(),
           doc.readOnly() || (onSave ? onSave() : doc.save())));
     };
-    (window as Dynamic).addEventListener("keydown", handleKeyDown);
-    return (): Dynamic =>
-      (window as Dynamic).removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return (): void =>
+      window.removeEventListener("keydown", handleKeyDown);
   }, [doc]);
   if (!doc.stashOffer()) return null;
-  let isReadOnly: Dynamic = doc.readOnly();
+  let isReadOnly = doc.readOnly();
   return (
     <CdsIsland className={"contents"}>
       <div
@@ -66,14 +84,14 @@ function DocumentSaveStatus({
           <Button
             type={"button"}
             variant={"primary"}
-            onClick={(): Dynamic => doc.restoreStash()}
+            onClick={(): void => doc.restoreStash()}
           >
             {uiMessage("inspector.saveStatus.restore")}
           </Button>
           <Button
             type={"button"}
             variant={"ghost"}
-            onClick={(): Dynamic => doc.discardStash()}
+            onClick={(): void => doc.discardStash()}
           >
             {uiMessage("inspector.saveStatus.discard")}
           </Button>

@@ -1072,13 +1072,13 @@ export async function uploadReplacementImage(deps: UploadReplacementImageDepende
             relName: relName,
             src: replacedSrc,
             applied: applied,
-          }: { failed?: boolean; relName?: string | null; src?: string; applied?: boolean } = await replaceSelectedImage({
+          }: { failed?: boolean; relName?: string | null; src?: string | null; applied?: boolean } = await replaceSelectedImage({
             file: file,
             el: imageElement,
             getModel: (): InsertModel => currentDocState().model,
             isCurrent: (): boolean =>
               deps.replacementImageUploadsRef.current.get(imageElement) === uploadToken,
-            upload: (uploadFile: File): Promise<unknown> =>
+            upload: (uploadFile: File) =>
               uploadDesignFile(
                 deps.projectPath,
                 deps.fileDirectory,

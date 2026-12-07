@@ -1,29 +1,48 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { isImageDecodeQueued } from "../../canvas/image-decode-scheduler";
 import { Button } from "@minedesign/cds/button/button";
 import { Icon } from "@minedesign/cds/components/icon";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { createVideoPlaybackStore, formatVideoTime, MediaVideoPlaybackPlayPauseConfig, MediaVideoPlaybackPlayPauseSeekConfig } from "./video-playback";
+import { createVideoPlaybackStore, formatVideoTime, MediaVideoPlaybackPlayPauseConfig, MediaVideoPlaybackPlayPauseSeekConfig, type VideoPlaybackSnapshot, type VideoPlaybackStore } from "./video-playback";
 import { PropertiesInheritedFieldMixed, PropertiesInheritedFieldValue } from "../properties/inherited-field";
 import { PropertyRangeRow } from "../properties/rows";
 import { SessionStripButton } from "../session-strip/session-strip";
 import { reactSessionArtboardState, SessionArtboardStateHandler, SessionArtboardStatePausedCurrentTimeDurationConfig } from "../session/artboard-state";
 import { toModuleNamespace } from "../../module-helpers";
 
+/** 播放控件读取的播放状态子集。 */
+interface VideoPlaybackStatus {
+  found: boolean;
+  failed: boolean;
+  ready: boolean;
+  seekable?: boolean;
+}
+
+/** useVideoPlayback 暴露给控件的接口。 */
+interface VideoPlaybackControls {
+  at: VideoPlaybackSnapshot;
+  found: boolean;
+  toggle(): void;
+  seek(time: number): void;
+}
+
+interface VideoPlayControlProps {
+  find: () => Element | null;
+  gen?: number;
+  whyAbsent?(): string | undefined;
+}
+
 const ThisVideoIsnTPlayingHereRightMessage = (): string => uiMessage("inspector.playbackControls.thisVideoIsnTPlaying");
 const notLoadedMessage = (): string => uiMessage("inspector.playbackControls.theVideoHasnTLoaded");
 const ThisVideoCouldnTBeLoadedMessage = (): string => uiMessage("inspector.playbackControls.thisVideoCouldnTBe");
 const ThisVideoCouldnTBeLoadedSoMessage = (): string => uiMessage("inspector.playbackControls.thisVideoCouldnTBe2");
-const unavailableVideoReason = (annotationId?: Dynamic): Dynamic =>
+const unavailableVideoReason = (annotationId: string): string | undefined =>
   isImageDecodeQueued(annotationId)
     ? uiMessage("inspector.playbackControls.videoLimitReached", { count: 4 })
-    : (document as Dynamic).querySelector(
+    : (document).querySelector(
           '[data-mega-annotation="' +
             CSS.escape(annotationId) +
             '"][data-clip-failed]',
@@ -32,9 +51,9 @@ const unavailableVideoReason = (annotationId?: Dynamic): Dynamic =>
       : undefined;
 const ThisVideoDoesnTSayHowLongMessage = (): string => uiMessage("inspector.playbackControls.thisVideoDoesnTSay");
 const seekDisabledReason = (
-  state?: Dynamic,
-  absentReason?: Dynamic,
-): Dynamic =>
+  state: VideoPlaybackStatus,
+  absentReason?: string,
+): string | undefined =>
   state.found
     ? state.failed
       ? ThisVideoCouldnTBeLoadedMessage()
@@ -45,9 +64,9 @@ const seekDisabledReason = (
         : notLoadedMessage()
     : (absentReason ?? ThisVideoIsnTPlayingHereRightMessage());
 const playDisabledReason = (
-  state?: Dynamic,
-  absentReason?: Dynamic,
-): Dynamic =>
+  state: VideoPlaybackStatus,
+  absentReason?: string,
+): string | undefined =>
   state.found
     ? state.failed
       ? ThisVideoCouldnTBeLoadedMessage()
@@ -55,55 +74,57 @@ const playDisabledReason = (
         ? undefined
         : notLoadedMessage()
     : (absentReason ?? ThisVideoIsnTPlayingHereRightMessage());
-var reactMediaPlaybackControls: Dynamic;
-var reactForInspectorLayoutSection: Dynamic;
-var jsxMediaPlaybackControls: Dynamic;
-var PropertiesInheritedFieldValueAlias: Dynamic;
-var PropertiesInheritedFieldMixedAlias: Dynamic;
+var reactMediaPlaybackControls: typeof import("react") & { default: typeof import("react") };
+var reactForInspectorLayoutSection: typeof import("react") & { default: typeof import("react") };
+var jsxMediaPlaybackControls: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+var PropertiesInheritedFieldValueAlias: typeof PropertiesInheritedFieldValue;
+var PropertiesInheritedFieldMixedAlias: typeof PropertiesInheritedFieldMixed;
 function findPreviewMediaElement(
-  root?: Dynamic,
-  selectorKind?: Dynamic,
-  selectorContext?: Dynamic,
-  scopeName?: Dynamic,
-): Dynamic {
+  root: ParentNode | null | undefined,
+  selectorKind: string,
+  selectorContext?: string | number,
+  scopeName?: string,
+): HTMLVideoElement | null {
   if (!root) return null;
-  let candidates: Dynamic = [
+  let candidates = [
     ...root.querySelectorAll(
       SessionArtboardStateHandler(selectorKind, selectorContext),
     ),
   ].filter(
-    (candidate?: Dynamic): Dynamic =>
+    (candidate: Element): boolean =>
       (candidate.closest("[data-sc-name]")?.getAttribute("data-sc-name") ??
         scopeName) === scopeName,
   );
+  // SessionArtboardStateHandler 只生成 video[attr="…"] 选择器，命中的都是视频元素。
   return (
     candidates.find(
-      (candidate?: Dynamic): Dynamic =>
+      (candidate: Element): boolean =>
         typeof candidate.checkVisibility == "function"
           ? candidate.checkVisibility()
           : true,
     ) ??
     candidates[0] ??
     null
-  );
+    // 选择器只生成 video[…] 命中视频元素，返回值按 HTMLVideoElement 收窄。
+  ) as HTMLVideoElement | null;
 }
-function useVideoPlayback(getVideoElement?: Dynamic, generation: Dynamic = 0): Dynamic {
-  let [playback, setPlayback]: Dynamic = (0,
+function useVideoPlayback(getVideoElement: () => Element | null, generation: number = 0): VideoPlaybackControls {
+  let [playback, setPlayback]: [VideoPlaybackSnapshot, (next: VideoPlaybackSnapshot | ((current: VideoPlaybackSnapshot) => VideoPlaybackSnapshot)) => void] = (0,
     reactSessionArtboardState.useState)(
       SessionArtboardStatePausedCurrentTimeDurationConfig,
     ),
-    [hasVideo, setHasVideo]: Dynamic = (0,
+    [hasVideo, setHasVideo]: [boolean, (next: boolean) => void] = (0,
     reactSessionArtboardState.useState)(false),
-    [, setRenderTick]: Dynamic = (0, reactSessionArtboardState.useState)(0),
-    storeRef: Dynamic = (0, reactSessionArtboardState.useRef)(null),
-    videoRef: Dynamic = (0, reactSessionArtboardState.useRef)(null),
-    getVideoElementRef: Dynamic = (0, reactSessionArtboardState.useRef)(getVideoElement);
+    [, setRenderTick]: [number, (next: (tick: number) => number) => void] = (0, reactSessionArtboardState.useState)(0),
+    storeRef: { current: VideoPlaybackStore | null } = (0, reactSessionArtboardState.useRef)(null),
+    videoRef: { current: Element | null } = (0, reactSessionArtboardState.useRef)(null),
+    getVideoElementRef: { current: () => Element | null } = (0, reactSessionArtboardState.useRef)(getVideoElement);
   getVideoElementRef.current = getVideoElement;
-  (0, reactSessionArtboardState.useEffect)((): Dynamic => {
-    let unsubscribe: Dynamic = (): Dynamic => {},
-      timerId: Dynamic,
-      syncVideo: Dynamic = (): Dynamic => {
-        let video: Dynamic = getVideoElementRef.current();
+  (0, reactSessionArtboardState.useEffect)(() => {
+    let unsubscribe: () => void = (): void => {},
+      timerId: ReturnType<typeof setTimeout> | undefined,
+      syncVideo = (): void => {
+        let video = getVideoElementRef.current();
         if (
           video !== null &&
           video === videoRef.current &&
@@ -118,19 +139,20 @@ function useVideoPlayback(getVideoElement?: Dynamic, generation: Dynamic = 0): D
         videoRef.current = video;
         setHasVideo(video !== null);
         if (video) {
-          let store: Dynamic = createVideoPlaybackStore(
-            video,
+          // 选择器只匹配 video 元素，与 syncVideo 里判断的来源一致。
+          let store = createVideoPlaybackStore(
+            video as HTMLVideoElement,
           );
           storeRef.current = store;
           unsubscribe = store.subscribe(setPlayback);
         } else {
           setPlayback(SessionArtboardStatePausedCurrentTimeDurationConfig);
-          setRenderTick((tick?: Dynamic): Dynamic => tick + 1);
+          setRenderTick((tick: number): number => tick + 1);
         }
         timerId = setTimeout(syncVideo, video ? 1e3 : 300);
       };
     syncVideo();
-    return (): Dynamic => {
+    return (): void => {
       clearTimeout(timerId);
       unsubscribe();
       storeRef.current?.detach();
@@ -141,11 +163,11 @@ function useVideoPlayback(getVideoElement?: Dynamic, generation: Dynamic = 0): D
   return {
     at: playback,
     found: hasVideo,
-    toggle: (): Dynamic => storeRef.current?.toggle(),
-    seek: (time?: Dynamic): Dynamic => {
+    toggle: (): void => storeRef.current?.toggle(),
+    seek: (time: number): void => {
       storeRef.current?.seek(time);
       setPlayback(
-        (current?: Dynamic): Dynamic => ({
+        (current: VideoPlaybackSnapshot): VideoPlaybackSnapshot => ({
           ...current,
           currentTime: Math.max(0, Math.min(time, current.duration)),
         }),
@@ -157,14 +179,14 @@ function VideoPlayControl({
   find: find,
   gen = 0,
   whyAbsent: whyAbsent,
-}: Dynamic): Dynamic {
+}: VideoPlayControlProps) {
   useUiLocale();
   let {
       at: playback,
       found: isFound,
       toggle: togglePlayback,
-    }: Dynamic = useVideoPlayback(find, gen),
-    disabledReason: Dynamic = playDisabledReason(
+    } = useVideoPlayback(find, gen),
+    disabledReason = playDisabledReason(
       {
         found: isFound,
         ready: playback.ready,
@@ -172,7 +194,7 @@ function VideoPlayControl({
       },
       isFound ? undefined : whyAbsent?.(),
     ),
-    label: Dynamic = playback.paused
+    label = playback.paused
       ? MediaVideoPlaybackPlayPauseSeekConfig.play
       : MediaVideoPlaybackPlayPauseSeekConfig.pause;
   return (
@@ -199,15 +221,15 @@ function VideoSeekControl({
   find: find,
   gen = 0,
   whyAbsent: whyAbsent,
-}: Dynamic): Dynamic {
+}: VideoPlayControlProps) {
   useUiLocale();
   let {
       at: playback,
       found: isFound,
       toggle: togglePlayback,
       seek: seekTo,
-    }: Dynamic = useVideoPlayback(find, gen),
-    disabledReason: Dynamic = seekDisabledReason(
+    } = useVideoPlayback(find, gen),
+    disabledReason = seekDisabledReason(
       {
         found: isFound,
         ready: playback.ready,
@@ -216,7 +238,7 @@ function VideoSeekControl({
       },
       isFound ? undefined : whyAbsent?.(),
     ),
-    canToggle: Dynamic = isFound && playback.ready;
+    canToggle = isFound && playback.ready;
   return (
     <PropertyRangeRow
       label={uiMessage("inspector.playbackControls.time")}

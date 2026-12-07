@@ -622,7 +622,7 @@ function AnnotationInspector({
                         SessionArtboardStateEscape(settings.id),
                       )
                     }
-                    whyAbsent={(): string =>
+                    whyAbsent={(): string | undefined =>
                       MediaPlaybackControlsQuerySelector(
                         settings.id,
                       )

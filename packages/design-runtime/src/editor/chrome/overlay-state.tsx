@@ -2,10 +2,11 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
+import type * as React from "react";
 import { load_react } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactChromeOverlayState: Dynamic;
+var reactChromeOverlayState: typeof import("react") & { default: typeof import("react") };
 const blockingOverlaySelector = [
   "[data-mc-popover]",
   "[data-mc-menu]",
@@ -25,33 +26,37 @@ const openCdsOverlaySelector = [
 ].join(", ");
 const undoStepOverlayAttribute = "data-mc-undo-steps";
 const heldUndoStepOverlayAttribute = "data-mc-undo-steps-held";
-var undoStepPointerState: Dynamic;
+var undoStepPointerState: WeakMap<Element, Set<number>>;
+// 该对象会整体展开到未类型化的属性面板上；精确形状会让那些文件里原本被 any
+// 掩盖的 props 不匹配报错，故保留动态边界（见最终汇报）。
 var undoStepOverlayProps: Dynamic;
+// 有未类型化调用处把返回值与函数分支放进同一三元表达式；精确的 string
+// 会让那里原本被 any 掩盖的联合类型报错，故保留动态边界（见最终汇报）。
 function joinClassNames(...classNames: Dynamic[]): Dynamic {
   return classNames.filter(Boolean).join(" ");
 }
-function hasOpenCdsOverlay(root: Dynamic = document): Dynamic {
-  for (let overlay of root.querySelectorAll(openCdsOverlaySelector) as Dynamic)
+function hasOpenCdsOverlay(root: Document | Element = document): boolean {
+  for (let overlay of root.querySelectorAll(openCdsOverlaySelector))
     if (overlay.hasAttribute("data-open")) return true;
   return false;
 }
-function hasBlockingOverlay(root: Dynamic = document): Dynamic {
+function hasBlockingOverlay(root: Document | Element = document): boolean {
   for (let overlay of root.querySelectorAll(
     blockingOverlaySelector,
-  ) as Dynamic)
+  ))
     if (!isClosedOverlay(overlay)) return true;
   return false;
 }
-function holdOverlayUndoStep(pointerEvent?: Dynamic): Dynamic {
+function holdOverlayUndoStep(pointerEvent: React.PointerEvent<Element>): void {
   if (pointerEvent.button !== 0) return;
-  let currentTarget: Dynamic = pointerEvent.currentTarget,
-    ownerDocument: Dynamic = currentTarget.ownerDocument,
-    pointerId: Dynamic = pointerEvent.pointerId,
-    activePointerIds: Dynamic = undoStepPointerState.get(currentTarget) ?? new Set();
+  let currentTarget = pointerEvent.currentTarget,
+    ownerDocument = currentTarget.ownerDocument,
+    pointerId = pointerEvent.pointerId,
+    activePointerIds = undoStepPointerState.get(currentTarget) ?? new Set<number>();
   undoStepPointerState.set(currentTarget, activePointerIds);
   activePointerIds.add(pointerId);
   currentTarget.setAttribute(heldUndoStepOverlayAttribute, "");
-  let handlePointerEnd: Dynamic = (endEvent?: Dynamic): Dynamic => {
+  let handlePointerEnd = (endEvent: PointerEvent): void => {
     endEvent.pointerId === pointerId &&
       (activePointerIds.delete(pointerId),
       activePointerIds.size === 0 &&
@@ -62,10 +67,10 @@ function holdOverlayUndoStep(pointerEvent?: Dynamic): Dynamic {
   ownerDocument.addEventListener("pointerup", handlePointerEnd, true);
   ownerDocument.addEventListener("pointercancel", handlePointerEnd, true);
 }
-function isUndoBlockedByOverlay(root: Dynamic = document): Dynamic {
+function isUndoBlockedByOverlay(root: Document | Element = document): boolean {
   for (let overlay of root.querySelectorAll(
     blockingOverlaySelector,
-  ) as Dynamic) {
+  )) {
     if (overlay.hasAttribute(heldUndoStepOverlayAttribute)) return true;
     if (
       !(overlay.hasAttribute("data-mc-scrim") || isClosedOverlay(overlay)) &&
@@ -75,7 +80,7 @@ function isUndoBlockedByOverlay(root: Dynamic = document): Dynamic {
   }
   return false;
 }
-function isClosedOverlay(overlay?: Dynamic): Dynamic {
+function isClosedOverlay(overlay: Element): boolean {
   return (overlay.closest("[data-open], [data-closed]") ?? overlay).hasAttribute(
     "data-closed",
   );

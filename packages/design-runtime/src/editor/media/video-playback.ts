@@ -1,12 +1,29 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 
-var B6b0a7Value: Dynamic;
-var defaultAnnotationStrokeColor: Dynamic;
+/** 视频播放快照：由 store 推送给订阅者。 */
+export interface VideoPlaybackSnapshot {
+  paused: boolean;
+  currentTime: number;
+  duration: number;
+  ready: boolean;
+  seekable: boolean;
+  failed: boolean;
+}
+
+/** 绑定单个 video 元素的播放控制与快照订阅。 */
+export interface VideoPlaybackStore {
+  play(): void;
+  pause(): void;
+  toggle(): void;
+  seek(time: number): void;
+  subscribe(listener: (snapshot: VideoPlaybackSnapshot) => void): () => void;
+  detach(): void;
+}
+
+var B6b0a7Value: string;
+var defaultAnnotationStrokeColor: string;
 const MediaVideoPlaybackPlayPauseSeekConfig = {
   get play() { return uiMessage("inspector.videoPlayback.play"); },
   pause: "Pause",
@@ -27,21 +44,21 @@ const MediaVideoPlaybackPlayPauseTimeupdateValues = [
   "emptied",
   "error",
 ];
-function formatVideoTime(seconds?: Dynamic): Dynamic {
-  let wholeSeconds: Dynamic =
+function formatVideoTime(seconds: number): string {
+  let wholeSeconds =
       Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0,
-    padTwoDigits: Dynamic = (part?: Dynamic): Dynamic =>
+    padTwoDigits = (part: number): string =>
       String(part).padStart(2, "0"),
-    hours: Dynamic = Math.floor(wholeSeconds / 3600),
-    minutes: Dynamic = Math.floor((wholeSeconds % 3600) / 60);
+    hours = Math.floor(wholeSeconds / 3600),
+    minutes = Math.floor((wholeSeconds % 3600) / 60);
   return hours > 0
     ? String(hours) + ":" + padTwoDigits(minutes) + ":" + padTwoDigits(wholeSeconds % 60)
     : String(minutes) + ":" + padTwoDigits(wholeSeconds % 60);
 }
-function createVideoPlaybackStore(video?: Dynamic): Dynamic {
-  let listeners: Dynamic = new Set(),
-    readSnapshot: Dynamic = (): Dynamic => {
-      let hasDuration: Dynamic =
+function createVideoPlaybackStore(video: HTMLVideoElement): VideoPlaybackStore {
+  let listeners = new Set<(snapshot: VideoPlaybackSnapshot) => void>(),
+    readSnapshot = (): VideoPlaybackSnapshot => {
+      let hasDuration =
         Number.isFinite(video.duration) && video.duration > 0;
       return {
         paused: video.paused,
@@ -54,36 +71,36 @@ function createVideoPlaybackStore(video?: Dynamic): Dynamic {
         failed: video.error != null,
       };
     },
-    notifyListeners: Dynamic = (): Dynamic => {
-      let snapshot: Dynamic = readSnapshot();
-      for (let listener of [...listeners] as Dynamic) listener(snapshot);
+    notifyListeners = (): void => {
+      let snapshot = readSnapshot();
+      for (let listener of [...listeners]) listener(snapshot);
     };
-  for (let eventName of MediaVideoPlaybackPlayPauseTimeupdateValues as Dynamic)
+  for (let eventName of MediaVideoPlaybackPlayPauseTimeupdateValues)
     video.addEventListener(eventName, notifyListeners);
-  let playVideo: Dynamic = (): Dynamic => {
-    Promise.resolve(video.play()).catch((): Dynamic => notifyListeners());
+  let playVideo = (): void => {
+    Promise.resolve(video.play()).catch((): void => notifyListeners());
   };
   return {
     play: playVideo,
-    pause: (): Dynamic => video.pause(),
-    toggle: (): Dynamic => (video.paused ? playVideo() : video.pause()),
-    seek: (time?: Dynamic): Dynamic => {
-      let duration: Dynamic = readSnapshot().duration;
+    pause: (): void => video.pause(),
+    toggle: (): void => (video.paused ? playVideo() : video.pause()),
+    seek: (time: number): void => {
+      let duration = readSnapshot().duration;
       Number.isFinite(time) &&
         (video.currentTime = Math.max(
           0,
           duration > 0 ? Math.min(time, duration) : time,
         ));
     },
-    subscribe: (listener?: Dynamic): Dynamic => (
+    subscribe: (listener: (snapshot: VideoPlaybackSnapshot) => void): () => void => (
       listeners.add(listener),
       listener(readSnapshot()),
-      (): Dynamic => {
+      (): void => {
         listeners.delete(listener);
       }
     ),
-    detach: (): Dynamic => {
-      for (let eventName of MediaVideoPlaybackPlayPauseTimeupdateValues as Dynamic)
+    detach: (): void => {
+      for (let eventName of MediaVideoPlaybackPlayPauseTimeupdateValues)
         video.removeEventListener(eventName, notifyListeners);
       listeners.clear();
     },

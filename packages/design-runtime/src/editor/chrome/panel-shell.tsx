@@ -1,9 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Button } from "@minedesign/cds/button/button";
 import { Icon } from "@minedesign/cds/components/icon";
 import { initializeCdsIndex } from "@minedesign/cds/index";
@@ -13,14 +11,39 @@ import { joinClassNames } from "./overlay-state";
 import { CloseValue } from "../color/contrast-copy";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactChromePanelShell: Dynamic;
-var reactDomChromePanelShell: Dynamic;
-var reactForUsePanelTab: Dynamic;
-var jsxChromePanelShell: Dynamic;
+/** 面板头部的标签项。 */
+interface PanelTabItem {
+  value: string;
+  label: React.ReactNode;
+  onClick?: React.MouseEventHandler<HTMLElement>;
+  "data-testid"?: string;
+}
+
+interface PanelHeaderProps {
+  tabs?: PanelTabItem[];
+  activateOnFocus?: boolean;
+  tabsLabel?: string;
+  title?: React.ReactNode;
+  onClose?(): void;
+  closeLabel?: string;
+  trailing?: React.ReactNode;
+}
+
+interface PanelShellProps extends PanelHeaderProps {
+  tab?: string;
+  onTabChange?(tab: string): void;
+  className?: string;
+  "data-testid"?: string;
+}
+
+var reactChromePanelShell: typeof import("react") & { default: typeof import("react") };
+var reactDomChromePanelShell: typeof import("react-dom") & { default: typeof import("react-dom") };
+var reactForUsePanelTab: typeof import("react") & { default: typeof import("react") };
+var jsxChromePanelShell: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
 const ChromePanelShellClassNames = "flex min-w-0 shrink-0 items-center gap-xs py-md pr-sm pl-sm";
-var jsxForPanelResizeGrip: Dynamic;
-var ChromePanelShellComponent: Dynamic;
-var ChromePanelShellContext: Dynamic;
+var jsxForPanelResizeGrip: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+var ChromePanelShellComponent: typeof Button;
+var ChromePanelShellContext: React.Context<null>;
 function PanelHeader({
   tabs: tabs,
   activateOnFocus: activateOnFocus,
@@ -29,9 +52,10 @@ function PanelHeader({
   onClose: onClose,
   closeLabel = CloseValue,
   trailing: trailing,
-}: Dynamic): Dynamic {
+}: PanelHeaderProps): React.ReactElement {
   useUiLocale();
-  let hasTabs: Dynamic = tabs !== undefined && tabs.length > 0;
+  let hasTabs = tabs !== undefined && tabs.length > 0;
+  // hasTabs 已确认 tabs 不是 undefined；渲染 tab 列表时保持原实现直接读取。
   return (
     <jsxChromePanelShell.Fragment>
       {hasTabs ? (<TabsTabsRootListTabConfig.List
@@ -39,8 +63,9 @@ function PanelHeader({
           activateOnFocus={activateOnFocus}
           className={"min-w-0 flex-1"}
         >
-          {tabs.map(
-            (tab?: Dynamic): Dynamic =>
+          {/* hasTabs 已确认 tabs 不是 undefined；保持原实现直接遍历。 */}
+          {tabs!.map(
+            (tab: PanelTabItem): React.ReactElement =>
               (() => {
                 const _Component = TabsTabsRootListTabConfig.Tab;
                 const _props = {
@@ -78,30 +103,30 @@ function PanelHeader({
     </jsxChromePanelShell.Fragment>
   );
 }
-function usePanelTab(props?: Dynamic): Dynamic {
-  let [internalTab, setInternalTab]: Dynamic = (0, reactForUsePanelTab.useState)(
+function usePanelTab(props: PanelShellProps): [string, (nextTab: string) => void] {
+  let [internalTab, setInternalTab] = (0, reactForUsePanelTab.useState)(
     props.tabs?.[0]?.value ?? "",
   );
   return [
     props.tab ?? internalTab,
-    (nextTab?: Dynamic): Dynamic => {
+    (nextTab: string): void => {
       setInternalTab(nextTab);
       props.onTabChange?.(nextTab);
     },
   ];
 }
-function PanelShell(props?: Dynamic): Dynamic {
+function PanelShell(props: PanelShellProps): React.ReactElement {
   useUiLocale();
   let {
       tabs: tabItems,
       className: shellClassName,
       "data-testid": testId,
-    }: Dynamic = props,
-    [activeTab, setActiveTab]: Dynamic = usePanelTab(props);
+    } = props,
+    [activeTab, setActiveTab] = usePanelTab(props);
   return tabItems !== undefined && tabItems.length > 0 ? (
     <TabsTabsRootListTabConfig.Root
       value={activeTab}
-      onValueChange={(nextTab?: Dynamic): Dynamic => setActiveTab(nextTab)}
+      onValueChange={(nextTab: string): void => setActiveTab(nextTab)}
       data-kit={"panel-header"}
       data-testid={testId}
       className={joinClassNames(
@@ -162,9 +187,9 @@ export function installEditorChromePanelShell(): () => void {
       1,
     );
     ChromePanelShellComponent = (0, reactChromePanelShell.forwardRef)(function (
-      props?: Dynamic,
-      forwardedRef?: Dynamic,
-    ): Dynamic {
+      props: React.ComponentProps<typeof Button>,
+      forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+    ): React.ReactElement {
       return (
         <Button
           ref={forwardedRef}

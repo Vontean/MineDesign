@@ -1,20 +1,30 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { useToastManager } from "@minedesign/cds/toast/toast";
 import { load_react } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactChromePendingToasts: Dynamic;
-var ChromePendingToastsFilterValue: Dynamic;
+/** 编辑器排队中的一条 toast。 */
+interface PendingEditorToast {
+  id: number;
+  text?: string;
+  durationMs: number;
+  action?: React.ReactNode;
+  onClose?(): void;
+}
+
+/** setPinned 的入参形状，取自 CDS toast manager。 */
+type ChromePinnedToast = Parameters<ReturnType<typeof useToastManager>["setPinned"]>[0];
+
+var reactChromePendingToasts: typeof import("react") & { default: typeof import("react") };
+var ChromePendingToastsFilterValue: PendingEditorToast[];
 var ChromePendingToastsCurrentState: null;
 let ChromePendingToastsConstant = 1;
-const ChromePendingToastsSubscribers = new Set();
-const pinnedStateListeners = new Set();
-function notifyPendingToasts(): Dynamic {
-  for (let listener of ChromePendingToastsSubscribers as Dynamic)
+const ChromePendingToastsSubscribers = new Set<(toasts: PendingEditorToast[]) => void>();
+const pinnedStateListeners = new Set<(pinned: ChromePinnedToast) => void>();
+function notifyPendingToasts(): void {
+  for (let listener of ChromePendingToastsSubscribers)
     listener(ChromePendingToastsFilterValue);
 }
 function showEditorToast(text?: string, durationMs = 6e3) {
@@ -33,7 +43,7 @@ function showEditorToast(text?: string, durationMs = 6e3) {
 function showEditorActionToast(
   text?: string,
   action?: unknown,
-  onClose?: Dynamic,
+  onClose?: () => void,
 ) {
   let toastId = ChromePendingToastsConstant++;
   ChromePendingToastsFilterValue = [
@@ -42,7 +52,8 @@ function showEditorActionToast(
       id: toastId,
       text: text,
       durationMs: 0,
-      action: action,
+      // action 来自未类型化调用处的不透明值：保持原实现，非渲染值同样会在渲染时报错。
+      action: action as React.ReactNode,
       ...(onClose
         ? {
             onClose: onClose,
@@ -53,16 +64,16 @@ function showEditorActionToast(
   notifyPendingToasts();
   return toastId;
 }
-function closeEditorToast(toastId?: Dynamic) {
+function closeEditorToast(toastId: number) {
   ChromePendingToastsFilterValue.some(
-    (toast?: Dynamic) => toast.id === toastId,
+    (toast: PendingEditorToast): boolean => toast.id === toastId,
   ) &&
     ((ChromePendingToastsFilterValue = ChromePendingToastsFilterValue.filter(
-      (toast?: Dynamic) => toast.id !== toastId,
+      (toast: PendingEditorToast): boolean => toast.id !== toastId,
     )),
     notifyPendingToasts());
 }
-function subscribeEditorToasts(listener?: Dynamic) {
+function subscribeEditorToasts(listener: (toasts: PendingEditorToast[]) => void) {
   ChromePendingToastsSubscribers.add(listener);
   listener(ChromePendingToastsFilterValue);
   return () => {
@@ -75,9 +86,9 @@ function PendingEditorToasts() {
       close: closeToast,
       setPinned: setPinned,
     } = useToastManager(),
-    toastHandles: Dynamic = (0, reactChromePendingToasts.useRef)(new Map());
+    toastHandles: { current: Map<number, string> } = (0, reactChromePendingToasts.useRef)(new Map());
   (0, reactChromePendingToasts.useEffect)(() => {
-    let forwardPinned: Dynamic = (pinned?: Dynamic) => setPinned(pinned);
+    let forwardPinned = (pinned: ChromePinnedToast) => setPinned(pinned);
     pinnedStateListeners.add(forwardPinned);
     ChromePendingToastsCurrentState !== null &&
       forwardPinned(ChromePendingToastsCurrentState);
@@ -86,12 +97,12 @@ function PendingEditorToasts() {
     };
   }, [setPinned]);
   (0, reactChromePendingToasts.useEffect)(() => {
-    let current: Dynamic = toastHandles.current;
-    return subscribeEditorToasts((toasts?: Dynamic) => {
+    let current = toastHandles.current;
+    return subscribeEditorToasts((toasts: PendingEditorToast[]) => {
       let activeIds = new Set(
-        toasts.map((toast?: Dynamic): Dynamic => toast.id),
+        toasts.map((toast: PendingEditorToast): number => toast.id),
       );
-      for (let toast of toasts as Dynamic) {
+      for (let toast of toasts) {
         if (current.has(toast.id)) continue;
         let handle = addToast({
           title: toast.text,
@@ -106,7 +117,7 @@ function PendingEditorToasts() {
         });
         current.set(toast.id, handle);
       }
-      for (let [toastId, handle] of [...current] as Dynamic)
+      for (let [toastId, handle] of [...current])
         activeIds.has(toastId) || (current.delete(toastId), closeToast(handle));
     });
   }, [addToast, closeToast]);

@@ -1,9 +1,7 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { ComponentsSkeletonAssignValue } from "@minedesign/cds/components/skeleton";
 import { Spinner } from "@minedesign/cds/components/spinner";
 import { TextLink } from "@minedesign/cds/components/text-link";
@@ -11,9 +9,26 @@ import { defaultClearMs as announcerClearMs } from "../accessibility/announcer";
 import { joinClassNames } from "./overlay-state";
 import { jsxForDocumentLoadGate, reactForDocumentLoadGate } from "../session-strip/reveal";
 
+/** 文档加载状态：live 表示已就绪。 */
+type ChromeLoadState = "loading" | "failed" | "live";
+
+/** 文档加载门控需要的最小文档接口。 */
+interface LoadableDocument {
+  loadState?(): string;
+  subscribeLoad?(listener: () => void): () => void;
+  save?(): void;
+}
+
+interface DocumentLoadGateProps {
+  doc: LoadableDocument;
+  skeleton?: React.ReactNode;
+  skeletonFlush?: boolean;
+  children?: React.ReactNode;
+}
+
 const ChromeLoadingLabel = (): string => uiMessage("inspector.loading.theLatestContentFailedTo");
 const ChromeLoadingDelayMs = 100;
-function ChromeSkeleton({ className: className }: Dynamic) {
+function ChromeSkeleton({ className: className }: { className?: string }) {
   useUiLocale();
   return (
     <span aria-hidden={"true"} className={"contents"}>
@@ -23,7 +38,7 @@ function ChromeSkeleton({ className: className }: Dynamic) {
     </span>
   );
 }
-function ChromeTextSkeleton({ chars = 12 }: Dynamic) {
+function ChromeTextSkeleton({ chars = 12 }: { chars?: number }) {
   useUiLocale();
   return (
     <span aria-hidden={"true"} className={"contents"}>
@@ -34,7 +49,7 @@ function ChromeTextSkeleton({ chars = 12 }: Dynamic) {
     </span>
   );
 }
-function ChromeLoadingSpinner({ className: className }: Dynamic) {
+function ChromeLoadingSpinner({ className: className }: { className?: string }) {
   useUiLocale();
   return (
     <span className={joinClassNames("inline-flex", className)}>
@@ -47,31 +62,31 @@ function DocumentLoadGate({
   skeleton: skeleton,
   skeletonFlush: skeletonFlush,
   children: children,
-}: Dynamic) {
+}: DocumentLoadGateProps) {
   useUiLocale();
-  let readLoadState: Dynamic = (): Dynamic => {
-      let state: Dynamic =
+  let readLoadState = (): ChromeLoadState => {
+      let state =
         typeof doc.loadState == "function" ? doc.loadState() : "live";
       return state === "loading" || state === "failed" ? state : "live";
     },
-    [loadState, setLoadState]: Dynamic = (0,
+    [loadState, setLoadState]: [ChromeLoadState, (next: ChromeLoadState) => void] = (0,
     reactForDocumentLoadGate.useState)(readLoadState),
-    [statusMessage, setStatusMessage]: Dynamic = (0,
+    [statusMessage, setStatusMessage]: [string, (next: string) => void] = (0,
     reactForDocumentLoadGate.useState)(""),
-    retryLinkRef: Dynamic = (0, reactForDocumentLoadGate.useRef)(null),
-    hadRetryFocusRef: Dynamic = (0, reactForDocumentLoadGate.useRef)(false),
-    shouldAnnounceRef: Dynamic = (0, reactForDocumentLoadGate.useRef)(true);
+    retryLinkRef: { current: HTMLAnchorElement | null } = (0, reactForDocumentLoadGate.useRef)(null),
+    hadRetryFocusRef: { current: boolean } = (0, reactForDocumentLoadGate.useRef)(false),
+    shouldAnnounceRef: { current: boolean } = (0, reactForDocumentLoadGate.useRef)(true);
   (0, reactForDocumentLoadGate.useEffect)(
-    (): Dynamic => (
+    () => (
       (hadRetryFocusRef.current = false),
       (shouldAnnounceRef.current = true),
       setLoadState(readLoadState()),
       doc.subscribeLoad?.(() => {
-        let nextState: Dynamic = readLoadState();
+        let nextState = readLoadState();
         nextState === "loading" &&
           retryLinkRef.current !== null &&
           (hadRetryFocusRef.current =
-            (document).activeElement === retryLinkRef.current);
+            document.activeElement === retryLinkRef.current);
         setLoadState(nextState);
       })
     ),
@@ -83,12 +98,12 @@ function DocumentLoadGate({
       setStatusMessage("");
       return;
     }
-    let activeElement = (document).activeElement,
+    let activeElement = document.activeElement,
       isFocusLost =
-        (document).hasFocus() &&
+        document.hasFocus() &&
         (activeElement === null ||
-          activeElement === (document).body ||
-          activeElement === (document).documentElement);
+          activeElement === document.body ||
+          activeElement === document.documentElement);
     hadRetryFocusRef.current &&
       isFocusLost &&
       retryLinkRef.current?.focus({
@@ -100,7 +115,7 @@ function DocumentLoadGate({
         setStatusMessage(ChromeLoadingLabel());
       }, ChromeLoadingDelayMs),
       clearTimer = setTimeout(
-        (): Dynamic => setStatusMessage(""),
+        (): void => setStatusMessage(""),
         ChromeLoadingDelayMs + announcerClearMs,
       );
     return () => {

@@ -1,34 +1,35 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { load_react, load_react_dom, load_react_jsx_runtime } from "../../dependencies";
 import { reactChromeOverlayState } from "./overlay-state";
 import { toModuleNamespace } from "../../module-helpers";
 
 const editableElementSelector = 'input, select, textarea, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"], [role="textbox"]';
-const preventInputEnterSubmit = (event?: Dynamic) => {
+const preventInputEnterSubmit = (event: React.KeyboardEvent<Element>): void => {
   event.key === "Enter" &&
     event.target instanceof HTMLInputElement &&
     event.preventDefault();
 };
-var ChromeFocusContext: Dynamic;
+var ChromeFocusContext: React.Context<"top" | "bottom" | undefined>;
 const ChromeFocusConstant = 320;
-var reactChromeFocus: Dynamic;
-var reactDomChromeFocus: Dynamic;
-var jsxChromeFocus: Dynamic;
+var reactChromeFocus: typeof import("react") & { default: typeof import("react") };
+var reactDomChromeFocus: typeof import("react-dom") & { default: typeof import("react-dom") };
+var jsxChromeFocus: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+/** 弹层可用的四个方向。 */
+export type ChromePopoverSide = "top" | "bottom" | "left" | "right";
+
 function choosePopoverPlacement(
-  anchorElement?: Dynamic,
-  desiredHeight?: Dynamic,
-  preferredSide = "bottom",
-  minHeight: Dynamic = desiredHeight,
-): Dynamic {
+  anchorElement: Element | null | undefined,
+  desiredHeight: number,
+  preferredSide: ChromePopoverSide = "bottom",
+  minHeight: number = desiredHeight,
+): { side: ChromePopoverSide; maxHeight: number | undefined } {
   if (!anchorElement)
     return {
       side: preferredSide,
       maxHeight: undefined,
     };
-  let bounds: Dynamic = anchorElement.getBoundingClientRect(),
+  let bounds = anchorElement.getBoundingClientRect(),
     spaceBelow =
       (anchorElement.ownerDocument.defaultView?.innerHeight ?? bounds.bottom) -
       bounds.bottom -
@@ -48,8 +49,9 @@ function choosePopoverPlacement(
     maxHeight: availableSpace < desiredHeight ? Math.max(availableSpace, 120) : undefined,
   };
 }
-function blurPopoverTextInput() {
-  let activeElement: Dynamic = (document).activeElement;
+function blurPopoverTextInput(): void {
+  // 保持原实现：非 HTMLElement 的 activeElement 读 isContentEditable 得 undefined，按假值处理。
+  let activeElement = document.activeElement as HTMLElement | null;
   if (!activeElement?.closest("[data-mc-popover], [data-mc-menu]")) return;
   (activeElement.tagName === "INPUT" ||
     activeElement.tagName === "TEXTAREA" ||
@@ -71,7 +73,8 @@ export function installEditorChromeFocus(): () => void {
   return () => {
     ChromeFocusContext = (0, reactChromeOverlayState.createContext)(
       undefined,
-    );
+      // Context 的类型参数只在编译期存在；运行时值与 undefined 初值一致。
+    ) as React.Context<"top" | "bottom" | undefined>;
     reactChromeFocus = toModuleNamespace(
       load_react(),
       1,
