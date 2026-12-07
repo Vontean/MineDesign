@@ -1,11 +1,14 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-
 const frameCaptureAttribute = "data-frame-capture";
-const forceRefreshEventName: Dynamic = "appifact:force-refresh";
-const remoteFilesEventName: Dynamic = "appifact:remote-files";
+const forceRefreshEventName = "appifact:force-refresh";
+const remoteFilesEventName = "appifact:remote-files";
+// 运行时派发的自定义窗口事件：强制刷新预览，以及远端文件变更（detail.paths 为变更路径）。
+declare global {
+  interface WindowEventMap {
+    "appifact:force-refresh": Event;
+    "appifact:remote-files": CustomEvent<{ paths?: string[] }>;
+  }
+}
 function isFrameCaptureDocument(targetDocument = document) {
   return targetDocument.documentElement.hasAttribute(frameCaptureAttribute);
 }

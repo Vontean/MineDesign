@@ -1,8 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import type {
   DocumentPublishOptions,
   DocumentPublishResult,
@@ -49,8 +46,7 @@ const publishErrorCodes = new Set([
 function hasCachedPublishCapability(): boolean {
   return hasPublishMethod(getCachedHostCapability("self"));
 }
-// document-store 把 canPublish 存成函数值（既有缺陷），这里保持 Dynamic 以兼容。
-function canRequestPublishCapability(): Dynamic {
+function canRequestPublishCapability(): boolean {
   return hasCachedPublishCapability() || hasCapabilityLoader();
 }
 function getPublishCapability() {

@@ -87,7 +87,7 @@ export interface DocumentStoreOptions {
   publish?: (html: string, publishOptions?: DocumentPublishOptions) => Promise<DocumentPublishResult>;
   publishWrapsFrame?: boolean;
   publishesPage?: boolean;
-  canPublish?: () => boolean;
+  canPublish?: boolean;
   embeddedState?: DataRecord;
   pageParts?: Record<string, unknown>;
   stash?: DocumentStashPort;
