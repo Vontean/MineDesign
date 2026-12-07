@@ -2,322 +2,304 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
-export function installEditorColorContrastUi(
-  runtime: RuntimeBindings,
-): () => void {
-  var jsxColorContrastUi: Dynamic;
-  var withoutAlpha: Dynamic;
-  var contrastVerdictClassName: Dynamic;
-  function summarizeContrastResults(input?: Dynamic): Dynamic {
-    let value: Dynamic = (0, runtime.worstContrastResult)(input),
-      value2: Dynamic = input.filter(
-        (input2?: Dynamic): Dynamic => input2 !== value,
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { load_react_jsx_runtime } from "../../dependencies";
+import { AccessibilityAnnouncerLimit } from "../accessibility/announcer";
+import { joinClassNames } from "../chrome/overlay-state";
+import { ColorContrastCopyPoorContrastLabel as poorContrastLabel, ColorContrastCopyUseReadableShadeLabel as readableShadeLabel, ColorContrastCopyGoodContrastLabel as goodContrastLabel, detailedContrastSentence, OnValue, reactColorContrastCopy, readableShadeDescription, summarizedContrastSentence } from "./contrast-copy";
+import { formatContrastRatio, formatSpokenContrastRatio, parseRgbaColor, worstContrastResult } from "./contrast";
+import { toModuleNamespace } from "../../module-helpers";
+
+var jsxColorContrastUi: Dynamic;
+var withoutAlpha: Dynamic;
+var contrastVerdictClassName: Dynamic;
+function summarizeContrastResults(results?: Dynamic): Dynamic {
+  let worst: Dynamic = worstContrastResult(results),
+    others: Dynamic = results.filter(
+      (result?: Dynamic): Dynamic => result !== worst,
+    ),
+    ordered: Dynamic = [
+      worst,
+      ...others.sort(
+        (result?: Dynamic, otherResult?: Dynamic): Dynamic =>
+          result.ratio - otherResult.ratio,
       ),
-      items: Dynamic = [
-        value,
-        ...value2.sort(
-          (input2?: Dynamic, options?: Dynamic): Dynamic =>
-            input2.ratio - options.ratio,
-        ),
-      ],
-      state: Dynamic = {
-        ratio: (0, runtime.formatSpokenContrastRatio)(value.ratio),
-        ground: value.ground.label,
-        passes: value.passes,
-        min: (0, runtime.formatSpokenContrastRatio)(value.min),
-        alsoPassing: value2.filter((input2?: Dynamic): Dynamic => input2.passes)
-          .length,
-      },
-      value3: Dynamic = value2.filter(
-        (input2?: Dynamic): Dynamic => !input2.passes,
+    ],
+    state: Dynamic = {
+      ratio: formatSpokenContrastRatio(worst.ratio),
+      ground: worst.ground.label,
+      passes: worst.passes,
+      min: formatSpokenContrastRatio(worst.min),
+      alsoPassing: others.filter((result?: Dynamic): Dynamic => result.passes)
+        .length,
+    },
+    failing: Dynamic = others.filter(
+      (result?: Dynamic): Dynamic => !result.passes,
+    ),
+    spoken: Dynamic = summarizedContrastSentence({
+      ...state,
+      alsoFailing: failing.length,
+    }),
+    overflow: Dynamic = spoken.length - AccessibilityAnnouncerLimit;
+  if (overflow > 0) {
+    let truncatedGround: Dynamic = state.ground
+      .slice(0, Math.max(1, state.ground.length - overflow - 1))
+      .replace(/[\uD800-\uDBFF]$/, "");
+    spoken = summarizedContrastSentence({
+      ...state,
+      ground: truncatedGround + "\u2026",
+      alsoFailing: failing.length,
+    });
+  }
+  return {
+    worst: worst,
+    title: ordered
+      .map(
+        (result?: Dynamic): Dynamic =>
+          formatContrastRatio(result.ratio) +
+          " " +
+          OnValue +
+          " " +
+          result.ground.label,
+      )
+      .join(" \xB7 "),
+    sentence: detailedContrastSentence({
+      ...state,
+      alsoFailing: failing.map(
+        (result?: Dynamic): Dynamic => result.ground.label,
       ),
-      value4: Dynamic = (0, runtime.summarizedContrastSentence)({
-        ...state,
-        alsoFailing: value3.length,
-      }),
-      value5: Dynamic = value4.length - runtime.AccessibilityAnnouncerLimit;
-    if (value5 > 0) {
-      let value6: Dynamic = state.ground
-        .slice(0, Math.max(1, state.ground.length - value5 - 1))
-        .replace(/[\uD800-\uDBFF]$/, "");
-      value4 = (0, runtime.summarizedContrastSentence)({
-        ...state,
-        ground: value6 + "\u2026",
-        alsoFailing: value3.length,
-      });
-    }
-    return {
-      worst: value,
-      title: items
-        .map(
-          (input2?: Dynamic): Dynamic =>
-            (0, runtime.formatContrastRatio)(input2.ratio) +
-            " " +
-            runtime.OnValue +
-            " " +
-            input2.ground.label,
-        )
-        .join(" \xB7 "),
-      sentence: (0, runtime.detailedContrastSentence)({
-        ...state,
-        alsoFailing: value3.map(
-          (input2?: Dynamic): Dynamic => input2.ground.label,
-        ),
-      }),
-      spoken: value4,
-    };
-  }
-  function rgbaCssValue(input?: Dynamic): Dynamic {
-    if (input === undefined) return;
-    let callback: Dynamic = (input2?: Dynamic): Dynamic =>
-      Math.round(input2 * 255);
-    return (
-      "rgb(" +
-      String(callback(input.r)) +
-      " " +
-      String(callback(input.g)) +
-      " " +
-      String(callback(input.b)) +
-      " / " +
-      String(Math.round(input.a * 1e3) / 1e3) +
-      ")"
-    );
-  }
-  function ContrastMark({
-    results: results,
-    sentence = true,
-    className: className,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = summarizeContrastResults(results),
-      worst: Dynamic = value.worst;
-    return (
-      <span
-        data-kit={"contrast-mark"}
-        data-verdict={worst.passes ? "pass" : "fail"}
-        title={value.title}
-        aria-hidden={sentence ? undefined : true}
-        className={(0, runtime.joinClassNames)(
-          "inline-flex shrink-0 items-center gap-0.5 text-caption",
-          contrastVerdictClassName(worst.passes),
-          className,
-        )}
-      >
-        <span aria-hidden={"true"} className={"flex items-center gap-0.5"}>
-          <runtime.Icon name={worst.passes ? "Check" : "Warning"} size={"xs"} />
-          <span className={"tabular-nums"}>
-            {(0, runtime.formatContrastRatio)(worst.ratio)}
-          </span>
-        </span>
-        {sentence ? (<span className={"sr-only"}>{value.sentence}</span>) : (null)}
-      </span>
-    );
-  }
-  function ContrastLockup({
-    fg: fg2,
-    results: results,
-    className: className,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = summarizeContrastResults(results),
-      worst: Dynamic = value.worst;
-    return (
-      <span
-        data-kit={"contrast-lockup"}
-        data-verdict={worst.passes ? "pass" : "fail"}
-        aria-hidden={"true"}
-        title={value.title}
-        className={(0, runtime.joinClassNames)(
-          "inline-flex min-w-0 items-center gap-1.5 text-caption leading-4",
-          className,
-        )}
-      >
-        <span
-          data-kit={"contrast-swatch"}
-          className={
-            "inline-flex size-4 shrink-0 items-center justify-center rounded-[4px] shadow-card-ring"
-          }
-          style={{
-            backgroundColor: rgbaCssValue(
-              withoutAlpha((0, runtime.parseRgbaColor)(worst.ground.css)),
-            ),
-            color: rgbaCssValue(
-              typeof fg2 == "string" ? (0, runtime.parseRgbaColor)(fg2) : fg2,
-            ),
-          }}
-        >
-          <runtime.Icon name={"TextAa"} size={"xs"} />
-        </span>
-        <span className={worst.passes ? "text-primary" : "text-warning"}>
-          {worst.passes ? (runtime.ColorContrastCopyLabel_9) : (runtime.ColorContrastCopyLabel_10)}
+    }),
+    spoken: spoken,
+  };
+}
+function rgbaCssValue(rgba?: Dynamic): Dynamic {
+  if (rgba === undefined) return;
+  let callback: Dynamic = (channel?: Dynamic): Dynamic =>
+    Math.round(channel * 255);
+  return (
+    "rgb(" +
+    String(callback(rgba.r)) +
+    " " +
+    String(callback(rgba.g)) +
+    " " +
+    String(callback(rgba.b)) +
+    " / " +
+    String(Math.round(rgba.a * 1e3) / 1e3) +
+    ")"
+  );
+}
+function ContrastMark({
+  results: results,
+  sentence = true,
+  className: className,
+}: Dynamic): Dynamic {
+  useUiLocale();
+  let summary: Dynamic = summarizeContrastResults(results),
+    worst: Dynamic = summary.worst;
+  return (
+    <span
+      data-kit={"contrast-mark"}
+      data-verdict={worst.passes ? "pass" : "fail"}
+      title={summary.title}
+      aria-hidden={sentence ? undefined : true}
+      className={joinClassNames(
+        "inline-flex shrink-0 items-center gap-0.5 text-caption",
+        contrastVerdictClassName(worst.passes),
+        className,
+      )}
+    >
+      <span aria-hidden={"true"} className={"flex items-center gap-0.5"}>
+        <Icon name={worst.passes ? "Check" : "Warning"} size={"xs"} />
+        <span className={"tabular-nums"}>
+          {formatContrastRatio(worst.ratio)}
         </span>
       </span>
-    );
-  }
-  function ContrastAdvice({
-    fg: fg2,
-    results: results,
-    sentenceId: sentenceId,
-    fix: fix,
-    fixHeld = false,
-    fixRef: fixRef,
-    onFixGoneFocused: onFixGoneFocused,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = summarizeContrastResults(results),
-      worst: Dynamic = value.worst;
-    return (
-      <div
+      {sentence ? (<span className={"sr-only"}>{summary.sentence}</span>) : (null)}
+    </span>
+  );
+}
+function ContrastLockup({
+  fg: fg2,
+  results: results,
+  className: className,
+}: Dynamic): Dynamic {
+  useUiLocale();
+  let summary: Dynamic = summarizeContrastResults(results),
+    worst: Dynamic = summary.worst;
+  return (
+    <span
+      data-kit={"contrast-lockup"}
+      data-verdict={worst.passes ? "pass" : "fail"}
+      aria-hidden={"true"}
+      title={summary.title}
+      className={joinClassNames(
+        "inline-flex min-w-0 items-center gap-1.5 text-caption leading-4",
+        className,
+      )}
+    >
+      <span
+        data-kit={"contrast-swatch"}
         className={
-          "mt-1.5 flex min-h-4 min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+          "inline-flex size-4 shrink-0 items-center justify-center rounded-[4px] shadow-card-ring"
         }
+        style={{
+          backgroundColor: rgbaCssValue(
+            withoutAlpha(parseRgbaColor(worst.ground.css)),
+          ),
+          color: rgbaCssValue(
+            typeof fg2 == "string" ? parseRgbaColor(fg2) : fg2,
+          ),
+        }}
       >
-        <span
-          data-kit={"contrast-readout"}
-          data-verdict={worst.passes ? "pass" : "fail"}
-          className={"inline-flex min-w-0 items-center"}
-        >
-          <ContrastLockup fg={fg2} results={results} />
-          <span id={sentenceId} className={"sr-only"}>
-            {value.sentence}
-          </span>
-        </span>
-        {fix !== undefined ? (<ReadableShadeButton
-            fix={fix}
-            held={fixHeld}
-            rootRef={fixRef}
-            onGoneFocused={onFixGoneFocused}
-          />) : (null)}
-      </div>
-    );
-  }
-  function ReadableShadeButton({
-    fix: fix,
-    held = false,
-    rootRef: rootRef,
-    onGoneFocused: onGoneFocused,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = (0, runtime.reactColorContrastCopy.useId)(),
-      value2: Dynamic = (0, runtime.reactColorContrastCopy.useRef)(false),
-      value3: Dynamic = (0, runtime.reactColorContrastCopy.useRef)(null),
-      value4: Dynamic = (0, runtime.reactColorContrastCopy.useCallback)(
-        (input?: Dynamic): Dynamic => {
-          value3.current = input;
-          typeof rootRef == "function"
-            ? rootRef(input)
-            : rootRef && (rootRef.current = input);
-        },
-        [rootRef],
-      ),
-      value5: Dynamic = (0, runtime.reactColorContrastCopy.useRef)(false),
-      value6: Dynamic = (0, runtime.reactColorContrastCopy.useRef)(held);
-    value6.current = held;
-    let value7: Dynamic = (0, runtime.reactColorContrastCopy.useRef)(
-      onGoneFocused,
-    );
-    value7.current = onGoneFocused;
-    (0, runtime.reactColorContrastCopy.useLayoutEffect)(
-      (): Dynamic => (): Dynamic => {
-        value5.current ||
-          value6.current ||
-          value3.current === null ||
-          (value3.current.contains((document as Dynamic).activeElement) &&
-            value7.current?.());
-      },
-      [],
-    );
-    return (
+        <Icon name={"TextAa"} size={"xs"} />
+      </span>
+      <span className={worst.passes ? "text-primary" : "text-warning"}>
+        {worst.passes ? (goodContrastLabel()) : (poorContrastLabel())}
+      </span>
+    </span>
+  );
+}
+function ContrastAdvice({
+  fg: fg2,
+  results: results,
+  sentenceId: sentenceId,
+  fix: fix,
+  fixHeld = false,
+  fixRef: fixRef,
+  onFixGoneFocused: onFixGoneFocused,
+}: Dynamic): Dynamic {
+  useUiLocale();
+  let summary: Dynamic = summarizeContrastResults(results),
+    worst: Dynamic = summary.worst;
+  return (
+    <div
+      className={
+        "mt-1.5 flex min-h-4 min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+      }
+    >
       <span
-        ref={value4}
-        data-kit={"contrast-fix"}
-        data-shade={fix.css}
-        aria-hidden={held ? true : undefined}
-        className={(0, runtime.joinClassNames)(
-          "inline-flex min-w-0 items-center",
-          held && "invisible",
-        )}
+        data-kit={"contrast-readout"}
+        data-verdict={worst.passes ? "pass" : "fail"}
+        className={"inline-flex min-w-0 items-center"}
       >
-        <runtime.Button
-          variant={"secondary"}
-          title={
-            ((((((fix.css) + (" \xB7 ")) + ((0, runtime.formatContrastRatio)(fix.ratio))) + (" ")) + (runtime.OnValue)) + (" ")) + (fix.ground)
-          }
-          aria-describedby={value}
-          disabled={held}
-          onPointerDown={(input?: Dynamic): Dynamic => {
-            value2.current = input.pointerType === "touch";
-          }}
-          onClick={(): Dynamic => {
-            let current: Dynamic = value2.current;
-            value2.current = false;
-            value5.current = current;
-            fix.onUse(current);
-          }}
-        >
-          {runtime.ColorContrastCopyLabel_11}
-        </runtime.Button>
-        <span id={value} className={"sr-only"}>
-          {(0, runtime.readableShadeDescription)({
-            hex: fix.css,
-            ratio: (0, runtime.formatSpokenContrastRatio)(fix.ratio),
-            ground: fix.ground,
-          })}
+        <ContrastLockup fg={fg2} results={results} />
+        <span id={sentenceId} className={"sr-only"}>
+          {summary.sentence}
         </span>
       </span>
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "jsxColorContrastUi",
-    () => jsxColorContrastUi,
-    (value) => {
-      jsxColorContrastUi = value;
+      {fix !== undefined ? (<ReadableShadeButton
+          fix={fix}
+          held={fixHeld}
+          rootRef={fixRef}
+          onGoneFocused={onFixGoneFocused}
+        />) : (null)}
+    </div>
+  );
+}
+function ReadableShadeButton({
+  fix: fix,
+  held = false,
+  rootRef: rootRef,
+  onGoneFocused: onGoneFocused,
+}: Dynamic): Dynamic {
+  useUiLocale();
+  let descriptionId: Dynamic = (0, reactColorContrastCopy.useId)(),
+    isTouchRef: Dynamic = (0, reactColorContrastCopy.useRef)(false),
+    rootElementRef: Dynamic = (0, reactColorContrastCopy.useRef)(null),
+    setRootRef: Dynamic = (0, reactColorContrastCopy.useCallback)(
+      (element: Element): Dynamic => {
+        rootElementRef.current = element;
+        typeof rootRef == "function"
+          ? rootRef(element)
+          : rootRef && (rootRef.current = element);
+      },
+      [rootRef],
+    ),
+    wasClickedRef: Dynamic = (0, reactColorContrastCopy.useRef)(false),
+    heldRef: Dynamic = (0, reactColorContrastCopy.useRef)(held);
+  heldRef.current = held;
+  let onGoneFocusedRef: Dynamic = (0, reactColorContrastCopy.useRef)(
+    onGoneFocused,
+  );
+  onGoneFocusedRef.current = onGoneFocused;
+  (0, reactColorContrastCopy.useLayoutEffect)(
+    (): Dynamic => (): Dynamic => {
+      wasClickedRef.current ||
+        heldRef.current ||
+        rootElementRef.current === null ||
+        (rootElementRef.current.contains((document as Dynamic).activeElement) &&
+          onGoneFocusedRef.current?.());
     },
+    [],
   );
-  bindRuntimeValue(
-    runtime,
-    "summarizeContrastResults",
-    () => summarizeContrastResults,
+  return (
+    <span
+      ref={setRootRef}
+      data-kit={"contrast-fix"}
+      data-shade={fix.css}
+      aria-hidden={held ? true : undefined}
+      className={joinClassNames(
+        "inline-flex min-w-0 items-center",
+        held && "invisible",
+      )}
+    >
+      <Button
+        variant={"secondary"}
+        title={
+          ((((((fix.css) + (" \xB7 ")) + (formatContrastRatio(fix.ratio))) + (" ")) + (OnValue)) + (" ")) + (fix.ground)
+        }
+        aria-describedby={descriptionId}
+        disabled={held}
+        onPointerDown={(event?: Dynamic): Dynamic => {
+          isTouchRef.current = event.pointerType === "touch";
+        }}
+        onClick={(): Dynamic => {
+          let current: Dynamic = isTouchRef.current;
+          isTouchRef.current = false;
+          wasClickedRef.current = current;
+          fix.onUse(current);
+        }}
+      >
+        {readableShadeLabel()}
+      </Button>
+      <span id={descriptionId} className={"sr-only"}>
+        {readableShadeDescription({
+          hex: fix.css,
+          ratio: formatSpokenContrastRatio(fix.ratio),
+          ground: fix.ground,
+        })}
+      </span>
+    </span>
   );
-  bindRuntimeValue(runtime, "rgbaCssValue", () => rgbaCssValue);
-  bindRuntimeValue(
-    runtime,
-    "withoutAlpha",
-    () => withoutAlpha,
-    (value) => {
-      withoutAlpha = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "contrastVerdictClassName",
-    () => contrastVerdictClassName,
-    (value) => {
-      contrastVerdictClassName = value;
-    },
-  );
-  bindRuntimeValue(runtime, "ContrastMark", () => ContrastMark);
-  bindRuntimeValue(runtime, "ContrastLockup", () => ContrastLockup);
-  bindRuntimeValue(runtime, "ContrastAdvice", () => ContrastAdvice);
-  bindRuntimeValue(runtime, "ReadableShadeButton", () => ReadableShadeButton);
+}
+export {
+  ContrastAdvice,
+  ContrastLockup,
+  ContrastMark,
+  contrastVerdictClassName,
+  jsxColorContrastUi,
+  ReadableShadeButton,
+  rgbaCssValue,
+  summarizeContrastResults,
+  withoutAlpha,
+};
+export function installEditorColorContrastUi(): () => void {
   return () => {
-    jsxColorContrastUi = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react_jsx_runtime)(),
+    jsxColorContrastUi = toModuleNamespace(
+      load_react_jsx_runtime(),
       1,
     );
-    withoutAlpha = (input?: Dynamic): Dynamic =>
-      input === undefined
+    withoutAlpha = (rgba?: Dynamic): Dynamic =>
+      rgba === undefined
         ? undefined
         : {
-            ...input,
+            ...rgba,
             a: 1,
           };
-    contrastVerdictClassName = (input?: Dynamic): Dynamic =>
-      input ? "text-secondary" : "text-warning";
+    contrastVerdictClassName = (passes?: Dynamic): Dynamic =>
+      passes ? "text-secondary" : "text-warning";
   };
 }

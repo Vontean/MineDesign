@@ -10,12 +10,19 @@
     "./ui-text": "./src/ui-text.ts",
     "./document-info": "./src/document-info.ts",
     "./service": "./src/service.mjs",
+    "./annotations": "./src/annotations.mjs",
     "./ui-locale": "./src/ui-locale.ts",
     "./ui-messages": "./src/ui-messages.ts",
     "./service-errors": "./src/service-errors.mjs",
     "./ui-error": "./src/ui-error.ts",
     "./ui-format": "./src/ui-format.ts",
-    "./ui-value": "./src/ui-value.ts"
+    "./ui-value": "./src/ui-value.ts",
+    "./device-chrome": "./src/device-chrome.ts",
+    "./motion": "./src/motion.ts",
+    "./minedesign-ref": "./src/minedesign-ref.ts",
+    "./mentions": "./src/mentions.ts"
   },
-  "dependencies": {}
+  "dependencies": {
+    "zod": "^4.6.5"
+  }
 }

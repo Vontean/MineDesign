@@ -10,12 +10,12 @@
  *   comments         comments/host-controller.ts（customAnchors：运行时算锚点，宿主弹批注框）
  *   chat             canvas/claude-handoff.tsx（「交给智能体」的提示放进会话的输入框）
  *   feedback         MineDesign 右侧面板的评论视图（feedback-bridge.ts；页面单独打开时不提供，面板保持原样）
- *   downloads        export/downloads.tsx 的 saveThroughHost（导出的文件交给父窗口保存，downloads-bridge.ts；页面单独打开时不提供）
+ *   hot              platform/files-hot-reload.ts：外部改动就地应用；运行时要求重启时宿主先发布再重新载入（shared/index.ts）
+ *   downloads        platform/host-downloads.ts 的 saveThroughHost（导出的文件交给父窗口保存，downloads-bridge.ts；页面单独打开时不提供）
  * 不提供（运行时都有兜底，见 packages/design-runtime/README.md）：
  *   use       按名字异步取能力；没有时 platform/host-capabilities.ts 直接读上面的字段，不等待
  *   sample    快速编辑要宿主代为调用模型（fast-edit/sampling-capability.ts）；功能开关里快速编辑也是关的
  *   db、room  旧的数据库存储与多人在线（platform/database-adapter.ts）；运行时按文件模式、单用户工作
- *   hot       外部改动就地应用（platform/hot-reload.ts）；MineDesign 改为先发布未保存的改动再重新载入
  *   commentLabels 只有幻灯片运行时会问
  */
 import type { SlidesHost } from '@minedesign/editor-host';

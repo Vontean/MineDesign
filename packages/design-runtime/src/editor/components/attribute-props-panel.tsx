@@ -1,444 +1,441 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
-export function installEditorComponentsAttributePropsPanel(
-  runtime: RuntimeBindings,
-): () => void {
-  function inferComponentAttributeMetadata(input?: Dynamic): Dynamic {
-    let state: Dynamic = {};
-    for (let [value, value2] of Object.entries(input) as Dynamic) {
-      if (runtime.ComponentsImportsComponentFromGlobalScopePattern.test(value))
-        continue;
-      let value3: Dynamic = value2
-          .match(runtime.PropertiesInspectorFieldPattern)?.[1]
-          ?.trim(),
-        value4: Dynamic =
-          value3 === "true" || value3 === "false" || value3 === "yes"
-            ? "boolean"
-            : value3 != null &&
-                runtime.PropertiesInspectorFieldPattern_2.test(value3)
-              ? "float"
-              : "text";
-      state[value] = {
-        editor: value4,
-      };
-    }
-    return state;
+/** dc-import 实例的属性面板：已声明属性与未声明的绑定属性。 */
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { reservedImportAttributePattern } from "./imports";
+import { ComponentPropInput } from "./prop-editors";
+import { isEditablePropMetadata } from "./prop-validation";
+import type { PropMetadata, PropMetadataMap } from "./props";
+import { ViewOnlyYouCanInspectThisMessage } from "../outline/annotations";
+import { PropertyTextInput } from "../properties/css-number-row";
+import { PropertiesInspectorFieldNameComponentFromSet, PropertiesInspectorFieldPattern, numericValuePattern as numberLiteralPattern, eventPropertyPattern as eventAttributePattern, PropertiesInspectorFieldReplace, PropertiesInspectorFieldTest } from "../properties/inspector-field";
+import { PropertyPickerButton } from "../properties/primitives";
+import { PropertyTextRow } from "../properties/rows";
+import { PropertySection } from "../properties/section";
+import * as reactPropertiesDropShadowEditor from "react";
+
+interface ComponentImportPropsPanelProps {
+  importName: string;
+  propsMeta: PropMetadataMap;
+  attrs: Record<string, string>;
+  disabled: boolean;
+  onCommit(attrName: string, value: string | null): void;
+  onEditComponent?(): void;
+  refKeys?: { has(name: string): boolean };
+  emptyNote?: React.ReactNode;
+  schemaless?: boolean;
+  declared?: PropMetadataMap;
+  onEditInCode?(attrName: string): void;
+  mixed?: Set<string>;
+}
+
+/** 从当前属性的绑定表达式推断编辑器种类；这里只用于尚未声明的属性。 */
+function inferComponentAttributeMetadata(attrs: Record<string, string>): PropMetadataMap {
+  let state: PropMetadataMap = {};
+  for (let [attrName, attrValue] of Object.entries(attrs)) {
+    if (reservedImportAttributePattern.test(attrName))
+      continue;
+    let bindingExpression = attrValue
+        .match(PropertiesInspectorFieldPattern)?.[1]
+        ?.trim(),
+      editorKind: "boolean" | "float" | "text" =
+        bindingExpression === "true" || bindingExpression === "false" || bindingExpression === "yes"
+          ? "boolean"
+          : bindingExpression != null &&
+              numberLiteralPattern.test(bindingExpression)
+            ? "float"
+            : "text";
+    state[attrName] = {
+      editor: editorKind,
+    };
   }
-  function mergeComponentAttributeValues(input?: Dynamic): Dynamic {
-    let value: Dynamic = Object.assign({}, ...[...input].reverse());
-    for (let value2 of input as Dynamic)
-      for (let [value3, value4] of Object.entries(value2) as Dynamic)
-        parseComponentAttributeValue(
-          value4,
-          {
-            editor: "text",
-          },
-          true,
-        ).bound && (value[value3] = value4);
-    return value;
-  }
-  function mixedComponentAttributeKeys(input?: Dynamic): Dynamic {
-    let values: Dynamic = new Set();
-    for (let value of new Set(
-      input.flatMap((input2?: Dynamic): Dynamic => Object.keys(input2)),
-    ) as Dynamic)
-      input.some(
-        (input2?: Dynamic): Dynamic => input2[value] !== input[0][value],
-      ) && values.add(value);
-    return values;
-  }
-  function useInferredComponentMetadata(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = (0, runtime.reactPropertiesDropShadowEditor.useRef)({
-      selKey: "",
+  return state;
+}
+/** 合并各层属性；绑定表达式的值覆盖普通值。 */
+function mergeComponentAttributeValues(attrLayers: Array<Record<string, string>>): Record<string, string> {
+  let merged: Record<string, string> = Object.assign({}, ...[...attrLayers].reverse());
+  for (let layer of attrLayers)
+    for (let [attrName, attrValue] of Object.entries(layer))
+      parseComponentAttributeValue(
+        attrValue,
+        {
+          editor: "text",
+        },
+        true,
+      ).bound && (merged[attrName] = attrValue);
+  return merged;
+}
+/** 各层取值不一致的属性名。 */
+function mixedComponentAttributeKeys(attrLayers: Array<Record<string, string>>): Set<string> {
+  let mixedKeys = new Set<string>();
+  for (let key of new Set(
+    attrLayers.flatMap((layer: Record<string, string>): string[] => Object.keys(layer)),
+  ))
+    attrLayers.some(
+      (layer: Record<string, string>): boolean => layer[key] !== attrLayers[0][key],
+    ) && mixedKeys.add(key);
+  return mixedKeys;
+}
+/** 为未声明属性生成并缓存编辑器元数据；选择变化时重置。 */
+function useInferredComponentMetadata(
+  selectionKey: string,
+  attrs: Record<string, string>,
+): PropMetadataMap {
+  let metaRef = reactPropertiesDropShadowEditor.useRef<{
+    selKey: string;
+    meta: PropMetadataMap;
+  }>({
+    selKey: "",
+    meta: {},
+  });
+  metaRef.current.selKey !== selectionKey &&
+    (metaRef.current = {
+      selKey: selectionKey,
       meta: {},
     });
-    value.current.selKey !== input &&
-      (value.current = {
-        selKey: input,
-        meta: {},
-      });
-    value.current.meta = {
-      ...value.current.meta,
-      ...inferComponentAttributeMetadata(options),
-    };
-    return value.current.meta;
-  }
-  function resolveComponentAttributeName(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    return Object.hasOwn(options, input)
-      ? input
-      : input.replace(
-          /[A-Z]/g,
-          (input2?: Dynamic): Dynamic => "-" + input2.toLowerCase(),
-        );
-  }
-  function parseComponentAttributeValue(
-    input?: Dynamic,
-    options?: Dynamic,
-    context: Dynamic = false,
-  ): Dynamic {
-    if (input == null)
-      return {
-        value: undefined,
-        bound: false,
-      };
-    let value: Dynamic = input.match(runtime.PropertiesInspectorFieldPattern);
-    if (value && !value[1].includes("{{")) {
-      let value2: Dynamic = value[1].trim();
-      if (value2 === "true")
-        return {
-          value: true,
-          bound: false,
-        };
-      if (value2 === "false")
-        return {
-          value: false,
-          bound: false,
-        };
-      if (context && value2 === "yes")
-        return {
-          value: true,
-          bound: false,
-        };
-      if (runtime.PropertiesInspectorFieldPattern_2.test(value2))
-        return {
-          value: Number(value2),
-          bound: false,
-        };
-      let value3: Dynamic = value2.match(/^(['"])([\s\S]*)\1$/);
-      return value3
-        ? {
-            value: value3[2],
-            bound: false,
-          }
-        : {
-            value: undefined,
-            bound: true,
-          };
-    }
-    if (input.includes("{{"))
-      return {
-        value: undefined,
-        bound: true,
-      };
-    if (options.editor === "boolean")
-      return {
-        value: input !== "false" && input !== "",
-        bound: false,
-      };
-    if (
-      options.editor === "int" ||
-      options.editor === "float" ||
-      options.editor === "range"
-    ) {
-      let value2: Dynamic = Number(input);
-      return {
-        value: Number.isFinite(value2) ? value2 : undefined,
-        bound: false,
-      };
-    }
+  metaRef.current.meta = {
+    ...metaRef.current.meta,
+    ...inferComponentAttributeMetadata(attrs),
+  };
+  return metaRef.current.meta;
+}
+/** 属性名在 DOM 上的实际拼写：已存在就用原名，否则把大写转成连字符。 */
+function resolveComponentAttributeName(
+  name: string,
+  attrs: Record<string, string>,
+): string {
+  return Object.hasOwn(attrs, name)
+    ? name
+    : name.replace(
+        /[A-Z]/g,
+        (upperChar: string): string => "-" + upperChar.toLowerCase(),
+      );
+}
+/** 把属性文本解析成面板值；绑定表达式返回 bound，无法追到的值返回 undefined。 */
+function parseComponentAttributeValue(
+  attrText: string | null | undefined,
+  propMeta: PropMetadata,
+  allowYesLiteral = false,
+): { value: unknown; bound: boolean } {
+  if (attrText == null)
     return {
-      value: input,
+      value: undefined,
+      bound: false,
+    };
+  let bindingMatch = attrText.match(PropertiesInspectorFieldPattern);
+  if (bindingMatch && !bindingMatch[1].includes("{{")) {
+    let expression = bindingMatch[1].trim();
+    if (expression === "true")
+      return {
+        value: true,
+        bound: false,
+      };
+    if (expression === "false")
+      return {
+        value: false,
+        bound: false,
+      };
+    if (allowYesLiteral && expression === "yes")
+      return {
+        value: true,
+        bound: false,
+      };
+    if (numberLiteralPattern.test(expression))
+      return {
+        value: Number(expression),
+        bound: false,
+      };
+    let quotedMatch = expression.match(/^(['"])([\s\S]*)\1$/);
+    return quotedMatch
+      ? {
+          value: quotedMatch[2],
+          bound: false,
+        }
+      : {
+          value: undefined,
+          bound: true,
+        };
+  }
+  if (attrText.includes("{{"))
+    return {
+      value: undefined,
+      bound: true,
+    };
+  if (propMeta.editor === "boolean")
+    return {
+      value: attrText !== "false" && attrText !== "",
+      bound: false,
+    };
+  if (
+    propMeta.editor === "int" ||
+    propMeta.editor === "float" ||
+    propMeta.editor === "range"
+  ) {
+    let numberValue = Number(attrText);
+    return {
+      value: Number.isFinite(numberValue) ? numberValue : undefined,
       bound: false,
     };
   }
-  function serializeComponentAttributeValue(input?: Dynamic): Dynamic {
-    return input == null || Array.isArray(input)
-      ? null
-      : typeof input == "boolean" || typeof input == "number"
-        ? `{{ ${input} }}`
-        : String(input);
-  }
-  function normalizeComponentColorOptions(input?: Dynamic): Dynamic {
-    if (input.editor !== "color" || !Array.isArray(input.options)) return input;
-    let value: Dynamic = input.options.filter(
-      (input2?: Dynamic): Dynamic => !Array.isArray(input2),
-    );
-    return value.length === input.options.length
-      ? input
-      : {
-          ...input,
-          options: value,
-        };
-  }
-  function ComponentImportPropsPanel({
-    importName: importName,
-    propsMeta: propsMeta,
-    attrs: attrs,
-    disabled: disabled2,
-    onCommit: onCommit,
-    onEditComponent: onEditComponent,
-    refKeys = runtime.PropertiesInspectorFieldNameComponentFromSet,
-    emptyNote: emptyNote,
-    schemaless = false,
-    declared: declared,
-    onEditInCode: onEditInCode,
-    mixed: mixed,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = Object.entries(declared ?? {}).filter(
-        ([input, input2]: Dynamic): Dynamic =>
-          (0, runtime.isEditablePropMetadata)(input2) &&
-          !runtime.ComponentsImportsComponentFromGlobalScopePattern.test(
-            input,
-          ) &&
-          !runtime.ComponentsImportsComponentFromGlobalScopePattern.test(
-            resolveComponentAttributeName(input, attrs),
-          ),
-      ),
-      callback: Dynamic = (input?: Dynamic): Dynamic =>
-        runtime.PropertiesInspectorFieldPattern_3.test(input) &&
-        parseComponentAttributeValue(
-          attrs[resolveComponentAttributeName(input, attrs)],
-          {},
-          true,
-        ).bound,
-      items: Dynamic = [
-        ...value,
-        ...Object.entries(propsMeta).filter(
-          ([input, input2]: Dynamic): Dynamic =>
-            (0, runtime.isEditablePropMetadata)(input2) &&
-            !refKeys.has(input) &&
-            !(
-              declared &&
-              (Object.hasOwn(declared, input) ||
-                Object.hasOwn(
-                  declared,
-                  (0, runtime.PropertiesInspectorFieldReplace)(input),
-                ))
-            ) &&
-            !callback(input),
-        ),
-      ];
-    return !onEditComponent && items.length === 0 && !emptyNote ? null : (
-      <runtime.PropertySection title={uiMessage("inspector.attributePropsPanel.props", { value1: String(importName) })}>
-        {items.length === 0 && emptyNote && (<div
-            className={"px-3.5 pt-3 pb-1 text-caption text-muted"}
-            data-testid={"dc-import-props-empty"}
-          >
-            {emptyNote}
-          </div>)}
-        {onEditComponent && (<div className={"flex flex-col items-stretch gap-1 pt-3 px-3.5 pb-1"}>
-            <runtime.Button
-              variant={"secondary"}
-              onClick={onEditComponent}
-              data-testid={"dc-edit-imported-component"}
-            >
-              {disabled2 ? (uiMessage("inspector.attributePropsPanel.open")) : (uiMessage("inspector.attributePropsPanel.edit"))} {importName}
-              {" \u2192"}
-            </runtime.Button>
-            <span className={"text-caption text-muted"}>
-              {uiMessage("inspector.attributePropsPanel.opensThe")}
-              {importName}
-              {uiMessage("inspector.attributePropsPanel.artboard")}
-            </span>
-          </div>)}
-        {items.length > 0 && (<div
-            data-testid={"dc-import-props"}
-            className={disabled2 ? "opacity-60" : "contents"}
-            title={
-              disabled2 ? (runtime.ViewOnlyYouCanInspectThisMessage) : (undefined)
-            }
-            aria-disabled={disabled2 || undefined}
-          >
-            <div className={"contents"} inert={disabled2}>
-              {items.map(
-                ([input, input2]: Dynamic, options?: Dynamic): Dynamic => {
-                  let value2: Dynamic = options < value.length,
-                    value3: Dynamic =
-                      schemaless && !value2
-                        ? input
-                        : resolveComponentAttributeName(input, attrs),
-                    { value: value4, bound: value5 }: Dynamic =
-                      parseComponentAttributeValue(
-                        attrs[value3],
-                        input2,
-                        schemaless,
-                      ),
-                    value6: Dynamic =
-                      schemaless &&
-                      (value2
-                        ? runtime.PropertiesInspectorFieldPattern_3
-                        : /^on/i
-                      ).test(value3),
-                    value7: Dynamic =
-                      input2.default != null
-                        ? String(input2.default)
-                        : (input2.tsType ?? ""),
-                    value8: Dynamic =
-                      schemaless && !value2
-                        ? (0, runtime.PropertiesInspectorFieldTest)(input)
-                        : input;
-                  if (value5 || value6) {
-                    let value10: Dynamic = attrs[value3] ?? "",
-                      value11: Dynamic = value10.match(
-                        runtime.PropertiesInspectorFieldPattern,
-                      )?.[1],
-                      value12: Dynamic =
-                        value11 !== undefined && !value11.includes("{{")
-                          ? value11.trim()
-                          : value10,
-                      value13: Dynamic = /^on/i.test(value3),
-                      value14: Dynamic = value13 && !value5,
-                      value15: Dynamic = mixed?.has(value3) === true,
-                      value16: Dynamic =
-                        !value13 &&
-                        !value15 &&
-                        !disabled2 &&
-                        onEditInCode !== undefined,
-                      value17: Dynamic = value14
-                        // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-                        ? uiMessage("inspector.attributePropsPanel.thisAttributeCanTBe")
-                        : value15 &&
-                            !value13 &&
-                            !disabled2 &&
-                            onEditInCode !== undefined
-                          ? uiMessage("inspector.attributePropsPanel.theSelectedInstancesSetThis")
-                          : uiMessage("inspector.attributePropsPanel.setByThePageS") +
-                            (value16
-                              ? " Click to open it in Code."
-                              : value13
-                                ? " Ask the agent in chat to change it."
-                                : "");
-                    return (
-                      <runtime.PropertyTextRow
-                        key={input}
-                        label={value8}
-                        title={value17}
-                        disabled={value13 || value15}
-                      >
-                        <runtime.PropertyPickerButton
-                          className={"w-full"}
-                          data-testid={"dc-import-prop-bound"}
-                          title={value17}
-                          aria-label={uiMessage("inspector.attributePropsPanel.undefined", { value1: String(value8), value2: String((value12) || (uiMessage("inspector.attributePropsPanel.notSet"))) })}
-                          muted={value12 === ""}
-                          disabled={!value16}
-                          onClick={
-                            value16
-                              ? (): Dynamic => onEditInCode(value3)
-                              : undefined
-                          }
-                          chip={
-                            value14 ? undefined : (
-                              <runtime.Icon
-                                name={"CodeBrackets"}
-                                size={"sm"}
-                                className={"ml-1 shrink-0 text-muted"}
-                              />
-                            )
-                          }
-                        >
-                          {value12 || ("\u2014")}
-                        </runtime.PropertyPickerButton>
-                      </runtime.PropertyTextRow>
-                    );
-                  }
-                  let value9: Dynamic =
-                    (!schemaless || value2) &&
-                    !disabled2 &&
-                    attrs[value3] !== undefined
-                      ? (): Dynamic => onCommit(value3, null)
-                      : undefined;
-                  return schemaless && (input2.editor ?? "text") === "text" ? (
-                    <runtime.PropertyTextRow
-                      key={input}
-                      label={value8}
-                      onReset={value9}
-                      onPress={(element?: Dynamic): Dynamic =>
-                        element.querySelector("input")?.focus()
-                      }
-                    >
-                      <runtime.PropertyTextInput
-                        display={attrs[value3] ?? ""}
-                        placeholder={""}
-                        hint={value7}
-                        aria-label={value8}
-                        disabled={disabled2}
-                        onCommitText={(input3?: Dynamic): Dynamic =>
-                          onCommit(value3, input3 === "" ? null : input3)
-                        }
-                      />
-                    </runtime.PropertyTextRow>
-                  ) : (
-                    <runtime.ComponentPropInput
-                      key={input}
-                      name={value8}
-                      meta={normalizeComponentColorOptions(input2)}
-                      value={value4}
-                      unsetHint={value2 ? value7 || "\u2014" : undefined}
-                      onChange={(input3?: Dynamic): Dynamic => {
-                        disabled2 ||
-                          onCommit(
-                            value3,
-                            serializeComponentAttributeValue(input3),
-                          );
-                      }}
-                      onReset={value9}
-                    />
-                  );
-                },
-              )}
-            </div>
-          </div>)}
-      </runtime.PropertySection>
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "inferComponentAttributeMetadata",
-    () => inferComponentAttributeMetadata,
-  );
-  bindRuntimeValue(
-    runtime,
-    "mergeComponentAttributeValues",
-    () => mergeComponentAttributeValues,
-  );
-  bindRuntimeValue(
-    runtime,
-    "mixedComponentAttributeKeys",
-    () => mixedComponentAttributeKeys,
-  );
-  bindRuntimeValue(
-    runtime,
-    "useInferredComponentMetadata",
-    () => useInferredComponentMetadata,
-  );
-  bindRuntimeValue(
-    runtime,
-    "resolveComponentAttributeName",
-    () => resolveComponentAttributeName,
-  );
-  bindRuntimeValue(
-    runtime,
-    "parseComponentAttributeValue",
-    () => parseComponentAttributeValue,
-  );
-  bindRuntimeValue(
-    runtime,
-    "serializeComponentAttributeValue",
-    () => serializeComponentAttributeValue,
-  );
-  bindRuntimeValue(
-    runtime,
-    "normalizeComponentColorOptions",
-    () => normalizeComponentColorOptions,
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentImportPropsPanel",
-    () => ComponentImportPropsPanel,
-  );
-  return () => {};
+  return {
+    value: attrText,
+    bound: false,
+  };
 }
+/** 把面板里的值写回属性文本；数组与空值不写。 */
+function serializeComponentAttributeValue(attrValue: unknown): string | null {
+  return attrValue == null || Array.isArray(attrValue)
+    ? null
+    : typeof attrValue == "boolean" || typeof attrValue == "number"
+      ? `{{ ${attrValue} }}`
+      : String(attrValue);
+}
+/** 颜色调色板选项不交给单色输入，保留其余选项。 */
+function normalizeComponentColorOptions(propMeta: PropMetadata): PropMetadata {
+  if (propMeta.editor !== "color" || !Array.isArray(propMeta.options)) return propMeta;
+  let nonPaletteOptions = propMeta.options.filter(
+    (option: unknown): boolean => !Array.isArray(option),
+  );
+  return nonPaletteOptions.length === propMeta.options.length
+    ? propMeta
+    : {
+        ...propMeta,
+        options: nonPaletteOptions,
+      };
+}
+function ComponentImportPropsPanel({
+  importName: importName,
+  propsMeta: propsMeta,
+  attrs: attrs,
+  disabled: isDisabled,
+  onCommit: onCommit,
+  onEditComponent: onEditComponent,
+  refKeys = PropertiesInspectorFieldNameComponentFromSet,
+  emptyNote: emptyNote,
+  schemaless = false,
+  declared: declared,
+  onEditInCode: onEditInCode,
+  mixed: mixed,
+}: ComponentImportPropsPanelProps) {
+  useUiLocale();
+  let declaredEntries = (Object.entries(declared ?? {}) as Array<[string, PropMetadata]>).filter(
+      ([attrName, propMeta]: [string, PropMetadata]): boolean =>
+        isEditablePropMetadata(propMeta) &&
+        !reservedImportAttributePattern.test(
+          attrName,
+        ) &&
+        !reservedImportAttributePattern.test(
+          resolveComponentAttributeName(attrName, attrs),
+        ),
+    ),
+    isBoundHandlerAttribute = (attrName: string): boolean =>
+      eventAttributePattern.test(attrName) &&
+      parseComponentAttributeValue(
+        attrs[resolveComponentAttributeName(attrName, attrs)],
+        {},
+        true,
+      ).bound,
+    items: Array<[string, PropMetadata]> = [
+      ...declaredEntries,
+      ...(Object.entries(propsMeta) as Array<[string, PropMetadata]>).filter(
+        ([attrName, propMeta]: [string, PropMetadata]): boolean =>
+          isEditablePropMetadata(propMeta) &&
+          !refKeys.has(attrName) &&
+          !(
+            declared &&
+            (Object.hasOwn(declared, attrName) ||
+              Object.hasOwn(
+                declared,
+                PropertiesInspectorFieldReplace(attrName),
+              ))
+          ) &&
+          !isBoundHandlerAttribute(attrName),
+      ),
+    ];
+  return !onEditComponent && items.length === 0 && !emptyNote ? null : (
+    <PropertySection title={uiMessage("inspector.attributePropsPanel.props", { component: String(importName) })}>
+      {items.length === 0 && emptyNote && (<div
+          className={"px-3.5 pt-3 pb-1 text-caption text-muted"}
+          data-testid={"dc-import-props-empty"}
+        >
+          {emptyNote}
+        </div>)}
+      {onEditComponent && (<div className={"flex flex-col items-stretch gap-1 pt-3 px-3.5 pb-1"}>
+          <Button
+            variant={"secondary"}
+            onClick={onEditComponent}
+            data-testid={"dc-edit-imported-component"}
+          >
+            {isDisabled ? (uiMessage("inspector.attributePropsPanel.open")) : (uiMessage("inspector.attributePropsPanel.edit"))} {importName}
+            {" \u2192"}
+          </Button>
+          <span className={"text-caption text-muted"}>
+            {uiMessage("inspector.attributePropsPanel.opensThe")}
+            {importName}
+            {uiMessage("inspector.attributePropsPanel.artboard")}
+          </span>
+        </div>)}
+      {items.length > 0 && (<div
+          data-testid={"dc-import-props"}
+          className={isDisabled ? "opacity-60" : "contents"}
+          title={
+            isDisabled ? (ViewOnlyYouCanInspectThisMessage()) : (undefined)
+          }
+          aria-disabled={isDisabled || undefined}
+        >
+          <div className={"contents"} inert={isDisabled}>
+            {items.map(
+              ([attrName, propMeta]: [string, PropMetadata], index: number) => {
+                let isDeclaredEntry = index < declaredEntries.length,
+                  attrKey: string =
+                    schemaless && !isDeclaredEntry
+                      ? attrName
+                      : resolveComponentAttributeName(attrName, attrs),
+                  { value: attrValue, bound: isBound } =
+                    parseComponentAttributeValue(
+                      attrs[attrKey],
+                      propMeta,
+                      schemaless,
+                    ),
+                  isSchemalessHandler: boolean =
+                    schemaless &&
+                    (isDeclaredEntry
+                      ? eventAttributePattern
+                      : /^on/i
+                    ).test(attrKey),
+                  typeHint: string =
+                    propMeta.default != null
+                      ? String(propMeta.default)
+                      : ((propMeta.tsType as string | undefined) ?? ""),
+                  label: string =
+                    schemaless && !isDeclaredEntry
+                      ? PropertiesInspectorFieldTest(attrName)
+                      : attrName;
+                if (isBound || isSchemalessHandler) {
+                  let rawValue: string = attrs[attrKey] ?? "",
+                    bindingExpression = rawValue.match(
+                      PropertiesInspectorFieldPattern,
+                    )?.[1],
+                    displayValue: string =
+                      bindingExpression !== undefined && !bindingExpression.includes("{{")
+                        ? bindingExpression.trim()
+                        : rawValue,
+                    isEventAttr = /^on/i.test(attrKey),
+                    isLockedHandler = isEventAttr && !isBound,
+                    isMixed = mixed?.has(attrKey) === true,
+                    canEditInCode: boolean =
+                      !isEventAttr &&
+                      !isMixed &&
+                      !isDisabled &&
+                      onEditInCode !== undefined,
+                    tooltip: string = isLockedHandler
+                      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
+                      ? uiMessage("inspector.attributePropsPanel.thisAttributeCanTBe")
+                      : isMixed &&
+                          !isEventAttr &&
+                          !isDisabled &&
+                          onEditInCode !== undefined
+                        ? uiMessage("inspector.attributePropsPanel.theSelectedInstancesSetThis")
+                        : uiMessage("inspector.attributePropsPanel.setByThePageS") +
+                          (canEditInCode
+                            ? " Click to open it in Code."
+                            : isEventAttr
+                              ? " Ask the agent in chat to change it."
+                              : "");
+                  return (
+                    <PropertyTextRow
+                      key={attrName}
+                      label={label}
+                      title={tooltip}
+                      disabled={isEventAttr || isMixed}
+                    >
+                      <PropertyPickerButton
+                        className={"w-full"}
+                        data-testid={"dc-import-prop-bound"}
+                        title={tooltip}
+                        aria-label={uiMessage("inspector.attributePropsPanel.propertyValue", { label: String(label), value: String((displayValue) || (uiMessage("inspector.attributePropsPanel.notSet"))) })}
+                        muted={displayValue === ""}
+                        disabled={!canEditInCode}
+                        onClick={
+                          canEditInCode
+                            ? (): void => onEditInCode?.(attrKey)
+                            : undefined
+                        }
+                        chip={
+                          isLockedHandler ? undefined : (
+                            <Icon
+                              name={"CodeBrackets"}
+                              size={"sm"}
+                              className={"ml-1 shrink-0 text-muted"}
+                            />
+                          )
+                        }
+                      >
+                        {displayValue || ("\u2014")}
+                      </PropertyPickerButton>
+                    </PropertyTextRow>
+                  );
+                }
+                let resetHandler: (() => void) | undefined =
+                  (!schemaless || isDeclaredEntry) &&
+                  !isDisabled &&
+                  attrs[attrKey] !== undefined
+                    ? (): void => onCommit(attrKey, null)
+                    : undefined;
+                return schemaless && (propMeta.editor ?? "text") === "text" ? (
+                  <PropertyTextRow
+                    key={attrName}
+                    label={label}
+                    onReset={resetHandler}
+                    onPress={(element: Element) =>
+                      element.querySelector("input")?.focus()
+                    }
+                  >
+                    <PropertyTextInput
+                      display={attrs[attrKey] ?? ""}
+                      placeholder={""}
+                      hint={typeHint}
+                      aria-label={label}
+                      disabled={isDisabled}
+                      onCommitText={(text: string) =>
+                        onCommit(attrKey, text === "" ? null : text)
+                      }
+                    />
+                  </PropertyTextRow>
+                ) : (
+                  <ComponentPropInput
+                    key={attrName}
+                    name={label}
+                    meta={normalizeComponentColorOptions(propMeta)}
+                    value={attrValue}
+                    unsetHint={isDeclaredEntry ? typeHint || "\u2014" : undefined}
+                    onChange={(newValue: unknown): void => {
+                      isDisabled ||
+                        onCommit(
+                          attrKey,
+                          serializeComponentAttributeValue(newValue),
+                        );
+                    }}
+                    onReset={resetHandler}
+                  />
+                );
+              },
+            )}
+          </div>
+        </div>)}
+    </PropertySection>
+  );
+}
+export {
+  ComponentImportPropsPanel,
+  inferComponentAttributeMetadata,
+  mergeComponentAttributeValues,
+  mixedComponentAttributeKeys,
+  normalizeComponentColorOptions,
+  parseComponentAttributeValue,
+  resolveComponentAttributeName,
+  serializeComponentAttributeValue,
+  useInferredComponentMetadata,
+};
+

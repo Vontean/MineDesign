@@ -1,386 +1,253 @@
-import { useUiLocale } from '../ui-locale.ts';
-import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../runtime-types";
-export function installExportDeliveryUi(runtime: RuntimeBindings): () => void {
-  var reactExportDeliveryUi: Dynamic;
-  var jsxExportDeliveryUi: Dynamic;
-  var ChromeOrEdgeMayNotWorkMessage: Dynamic;
-  var ExportDeliveryUiResolvedValue: Dynamic;
-  var ExportDeliveryUiResolvedValue_2: Dynamic;
-  var ExportDeliveryUiRejectedExtensionExtensionNotEnabledTooLargeSet: Dynamic;
-  function decodeExportDeliveryBlob(input?: Dynamic): Dynamic {
-    let value: Dynamic = input.indexOf(","),
-      value2: Dynamic = input.slice(0, value),
-      value3: Dynamic = value2.slice(
-        5,
-        value2.indexOf(";") >= 0 ? value2.indexOf(";") : value2.length,
-      ),
-      value4: Dynamic = atob(input.slice(value + 1)),
-      value5: Dynamic = new Uint8Array(value4.length);
-    for (let index: Dynamic = 0; index < value4.length; index++)
-      value5[index] = value4.charCodeAt(index);
-    return new Blob([value5], {
-      type: value3,
-    });
-  }
-  function exportDeliveryFailureMessage(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = options.lastIndexOf("."),
-      value2: Dynamic =
-        value === -1 ? "this kind of file" : options.slice(value) + " files";
-    switch (input) {
-      case "rejected_extension":
-        return (
-          "This host can\u2019t save " +
-          value2 +
-          ". " +
-          ExportDeliveryUiResolvedValue
-        );
-      case "extension_not_enabled":
-        return (
-          "This host can\u2019t save " +
-          value2 +
-          " yet. " +
-          ExportDeliveryUiResolvedValue
-        );
-      case "too_large":
-        return (
-          "This host wouldn\u2019t save " +
-          options +
-          " at " +
-          (Math.ceil((context / (1024 * 1024)) * 10) / 10).toFixed(1) +
-          " MB. " +
-          ExportDeliveryUiResolvedValue
-        );
-      case "rate_limited":
-        return (
-          "The save didn\u2019t go through (another prompt may be open). Try Download again, or drag the file out of this window instead (" +
-          ChromeOrEdgeMayNotWorkMessage +
-          ")."
-        );
-      default:
-        return (
-          "The save didn\u2019t go through. " + ExportDeliveryUiResolvedValue
-        );
-    }
-  }
-  function useExportDeliveries(): Dynamic {
-    let [value, value2]: Dynamic = (0, reactExportDeliveryUi.useState)([]),
-      [value3, value4]: Dynamic = (0, reactExportDeliveryUi.useState)(false);
-    (0, runtime.npm_useEventListener_bc)(
-      runtime.exportDeliveryEventName,
-      (input?: Dynamic): Dynamic => {
-        let detail: Dynamic = input.detail;
-        value2(
-          (input2?: Dynamic): Dynamic => [
-            ...(value3
-              ? input2.filter(
-                  (input3?: Dynamic): Dynamic =>
-                    input3.filename !== detail.filename,
-                )
-              : []),
-            detail,
-          ],
-        );
-        value4(true);
-      },
-    );
-    return (
-      <runtime.CdsIsland density={"compact"} className={"contents"}>
-        <runtime.DialogDialogRootTriggerPopupConfig.Root
-          open={value3}
-          onOpenChange={value4}
-          onOpenChangeComplete={(input?: Dynamic): Dynamic => {
-            input || value2([]);
-          }}
-        >
-          <runtime.DialogDialogRootTriggerPopupConfig.Popup
-            data-testid={"export-delivery-dialog"}
-          >
-            <runtime.DialogDialogRootTriggerPopupConfig.Header>
-              {value.length === 1 ? (uiMessage("canvas.deliveryUi.exportReady")) : (uiMessage("canvas.deliveryUi.exportsReady", { value1: String(String(value.length)) }))}
-            </runtime.DialogDialogRootTriggerPopupConfig.Header>
-            <div className={"flex max-h-[60vh] flex-col gap-2 overflow-auto"}>
-              {value.map(
-                (input?: Dynamic): Dynamic =>
-                  (() => {
-                    const _Component = ExportDeliveryNotice;
-                    const _props = {
-                      delivery: input,
-                    } as const;
-                    const _key = input.filename;
-                    return <_Component key={_key} {..._props} />;
-                  })(),
-              )}
-            </div>
-          </runtime.DialogDialogRootTriggerPopupConfig.Popup>
-        </runtime.DialogDialogRootTriggerPopupConfig.Root>
-      </runtime.CdsIsland>
-    );
-  }
-  function ExportDeliveryNotice({ delivery: delivery }: Dynamic): Dynamic {
-    useUiLocale();
-    let { showToast: value }: Dynamic = (0, runtime.useToast)(),
-      value2: Dynamic = delivery.file == null,
-      value3: Dynamic = (0, reactExportDeliveryUi.useMemo)((): Dynamic => {
-        if (delivery.file) return delivery.file.blob;
-        try {
-          return decodeExportDeliveryBlob(delivery.url);
-        } catch {
-          return new Blob([], {
-            type: "application/octet-stream",
-          });
-        }
-      }, [delivery]),
-      value4: Dynamic = delivery.file?.mime ?? delivery.mime ?? value3.type,
-      value5: Dynamic = (0, reactExportDeliveryUi.useMemo)(
-        (): Dynamic =>
-          URL.createObjectURL(
-            new Blob([value3], {
-              type: "application/octet-stream",
-            }),
-          ),
-        [value3],
+import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { uiMessage } from "@minedesign/contracts/ui-messages";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { DialogDialogRootTriggerPopupConfig } from "@minedesign/cds/dialog/dialog";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { npm_useEventListener_bc } from "../dependencies";
+import { exportDeliveryEventName, type ExportDelivery } from "../editor/capture/delivery";
+import { useToast } from "../editor/chrome/toast";
+import { CdsIsland, initializePlatformCdsIsland } from "../platform/cds-island";
+import { hasDownloadCapability, isSavableDownloadName, saveThroughHost } from "../platform/host-downloads";
+import { useUiLocale } from "../ui-locale.ts";
+
+const chromeOrEdgeMayNotWorkMessage = "Chrome or Edge; may not work in the desktop app";
+const dragFileOutHint =
+  "Drag the file out of this window onto your desktop or a folder instead (" + chromeOrEdgeMayNotWorkMessage + ").";
+const dragDownloadPrompt = "Drag this out of the window onto your desktop or a folder (" + chromeOrEdgeMayNotWorkMessage + ").";
+/** 宿主拒绝保存时，这些原因说明宿主不接受这个文件或这类文件。 */
+const hostRefusalReasons = new Set([
+  "rejected_extension",
+  "extension_not_enabled",
+  "too_large",
+  "not_granted",
+  "capability_disabled",
+  "capability_removed",
+]);
+
+/** data URL 解码成 Blob（MIME 取自头部）。格式不对会抛出。 */
+function decodeExportDeliveryBlob(dataUrl: string): Blob {
+  const value = dataUrl.indexOf(",");
+  const header = dataUrl.slice(0, value);
+  const mimeType = header.slice(5, header.indexOf(";") >= 0 ? header.indexOf(";") : header.length);
+  const binaryData = atob(dataUrl.slice(value + 1));
+  const bytes = new Uint8Array(binaryData.length);
+  for (let index = 0; index < binaryData.length; index++) bytes[index] = binaryData.charCodeAt(index);
+  return new Blob([bytes], { type: mimeType });
+}
+
+/** 宿主不肯保存时给用户的说明，并告诉用户可以把文件拖出窗口。 */
+function exportDeliveryFailureMessage(reason: string | undefined, fileName: string, byteSize: number): string {
+  const value = fileName.lastIndexOf(".");
+  const fileTypeLabel = value === -1 ? "this kind of file" : fileName.slice(value) + " files";
+  switch (reason) {
+    case "rejected_extension":
+      return "This host can’t save " + fileTypeLabel + ". " + dragFileOutHint;
+    case "extension_not_enabled":
+      return "This host can’t save " + fileTypeLabel + " yet. " + dragFileOutHint;
+    case "too_large":
+      return (
+        "This host wouldn’t save " +
+        fileName +
+        " at " +
+        (Math.ceil((byteSize / (1024 * 1024)) * 10) / 10).toFixed(1) +
+        " MB. " +
+        dragFileOutHint
       );
-    (0, reactExportDeliveryUi.useEffect)(
-      (): Dynamic => (): Dynamic => URL.revokeObjectURL(value5),
-      [value5],
-    );
-    let value6: Dynamic = Math.max(1, Math.round(value3.size / 1024)),
-      [value7, value8]: Dynamic = (0, reactExportDeliveryUi.useState)(false),
-      [value9, value10]: Dynamic = (0, reactExportDeliveryUi.useState)(
-        undefined,
-      ),
-      value11: Dynamic = (0, runtime.hasDownloadCapability)(),
-      value12: Dynamic =
-        delivery.filename
-          .replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
-          .replace(/\s+/g, " ")
-          .trim() || "export",
-      callback: Dynamic = (input?: Dynamic): Dynamic => {
-        input.dataTransfer.effectAllowed = "copy";
-        input.dataTransfer.setData(
-          "DownloadURL",
-          value4 + ":" + value12 + ":" + value5,
-        );
-      },
-      value13: Dynamic = value9 ?? delivery.refusal,
-      value14: Dynamic =
-        !value11 || value13 === "rate_limited"
-          ? undefined
-          : (0, runtime.normalizeDownloadName)(value12)
-            ? value13 !== undefined &&
-              ExportDeliveryUiRejectedExtensionExtensionNotEnabledTooLargeSet.has(
-                value13,
-              )
-              ? exportDeliveryFailureMessage(value13, value12, value3.size)
-              : undefined
-            : exportDeliveryFailureMessage(
-                "rejected_extension",
-                value12,
-                value3.size,
-              ),
-      callback2: Dynamic = (): Dynamic => {
-        (async (): Promise<Dynamic> => {
-          value8(true);
-          try {
-            let { outcome: value15, code: value16 }: Dynamic = await (0,
-            runtime.saveThroughHost)(value3, value12);
-            if (value15 === "saved") {
-              value("Saved " + value12 + ".", "success");
-              return;
-            }
-            if (value15 === "declined" || value15 === "withheld") return;
-            if (value11 && value16 !== "no_shell_save") {
-              ExportDeliveryUiRejectedExtensionExtensionNotEnabledTooLargeSet.has(
-                value16,
-              ) && value10(value16);
-              value(
-                exportDeliveryFailureMessage(value16, value12, value3.size),
-              );
-              return;
-            }
-            let value17: Dynamic = (document as Dynamic).createElement("a");
-            value17.href = value5;
-            value17.download = value12;
-            value17.rel = "noopener";
-            value17.style.display = "none";
-            (document as Dynamic).body.appendChild(value17);
-            value17.click();
-            value17.remove();
-            value("If no download started: " + ExportDeliveryUiResolvedValue);
-          } finally {
-            value8(false);
-          }
-        })();
-      };
-    return (
-      <div className={"flex flex-col gap-1.5"}>
+    case "rate_limited":
+      return (
+        "The save didn’t go through (another prompt may be open). Try Download again, or drag the file out of this window instead (" +
+        chromeOrEdgeMayNotWorkMessage +
+        ")."
+      );
+    default:
+      return "The save didn’t go through. " + dragFileOutHint;
+  }
+}
+
+/**
+ * 导出完成后的"导出已就绪"对话框：监听 `exportDeliveryEventName` 事件，列出文件，提供下载与拖出窗口。
+ * 在应用根部渲染一次。
+ */
+export function useExportDeliveries() {
+  const [value, deliveries] = useState<ExportDelivery[]>([]);
+  const [isOpen, setIsOpen] = useState(false);
+  npm_useEventListener_bc(exportDeliveryEventName, (event) => {
+    const detail = event.detail;
+    deliveries((previousDeliveries) => [
+      ...(isOpen ? previousDeliveries.filter((delivery) => delivery.filename !== detail.filename) : []),
+      detail,
+    ]);
+    setIsOpen(true);
+  });
+  return (
+    <CdsIsland density={"compact"} className={"contents"}>
+      <DialogDialogRootTriggerPopupConfig.Root
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        onOpenChangeComplete={(open: boolean) => {
+          open || deliveries([]);
+        }}
+      >
+        <DialogDialogRootTriggerPopupConfig.Popup
+          data-testid={"export-delivery-dialog"}
+        >
+          <DialogDialogRootTriggerPopupConfig.Header>
+            {value.length === 1 ? (uiMessage("canvas.deliveryUi.exportReady")) : (uiMessage("canvas.deliveryUi.exportsReady", { count: String(String(value.length)) }))}
+          </DialogDialogRootTriggerPopupConfig.Header>
+          <div className={"flex max-h-[60vh] flex-col gap-2 overflow-auto"}>
+            {value.map((delivery) => (
+              <ExportDeliveryNotice key={delivery.filename} delivery={delivery} />
+            ))}
+          </div>
+        </DialogDialogRootTriggerPopupConfig.Popup>
+      </DialogDialogRootTriggerPopupConfig.Root>
+    </CdsIsland>
+  );
+}
+
+function ExportDeliveryNotice({ delivery }: { delivery: ExportDelivery }) {
+  useUiLocale();
+  const { showToast: value } = useToast();
+  const isDataUrl = delivery.file == null;
+  const blob = useMemo((): Blob => {
+    if (delivery.file) return delivery.file.blob;
+    try {
+      return decodeExportDeliveryBlob(delivery.url);
+    } catch {
+      return new Blob([], { type: "application/octet-stream" });
+    }
+  }, [delivery]);
+  const mimeType = delivery.file?.mime ?? delivery.mime ?? blob.type;
+  const downloadUrl = useMemo(() => URL.createObjectURL(new Blob([blob], { type: "application/octet-stream" })), [blob]);
+  useEffect(() => () => URL.revokeObjectURL(downloadUrl), [downloadUrl]);
+  const sizeKb = Math.max(1, Math.round(blob.size / 1024));
+  const [isBusy, setIsBusy] = useState(false);
+  const [refusal, setRefusal] = useState<string | undefined>(undefined);
+  const canSaveThroughHost = hasDownloadCapability();
+  const downloadName =
+    delivery.filename
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim() || "export";
+  const callback = (dragEvent: DragEvent): void => {
+    dragEvent.dataTransfer.effectAllowed = "copy";
+    dragEvent.dataTransfer.setData("DownloadURL", mimeType + ":" + downloadName + ":" + downloadUrl);
+  };
+  const deliveryReason = refusal ?? delivery.refusal;
+  const disabledReason =
+    !canSaveThroughHost || deliveryReason === "rate_limited"
+      ? undefined
+      : isSavableDownloadName(downloadName)
+        ? deliveryReason !== undefined && hostRefusalReasons.has(deliveryReason)
+          ? exportDeliveryFailureMessage(deliveryReason, downloadName, blob.size)
+          : undefined
+        : exportDeliveryFailureMessage("rejected_extension", downloadName, blob.size);
+  const handleDownload = (): void => {
+    void (async () => {
+      setIsBusy(true);
+      try {
+        const { outcome, code: saveCode } = await saveThroughHost(blob, downloadName);
+        if (outcome === "saved") {
+          value("Saved " + downloadName + ".", "success");
+          return;
+        }
+        if (outcome === "declined" || outcome === "withheld") return;
+        if (canSaveThroughHost && saveCode !== "no_shell_save") {
+          hostRefusalReasons.has(saveCode) && setRefusal(saveCode);
+          value(exportDeliveryFailureMessage(saveCode, downloadName, blob.size));
+          return;
+        }
+        const downloadAnchor = document.createElement("a");
+        downloadAnchor.href = downloadUrl;
+        downloadAnchor.download = downloadName;
+        downloadAnchor.rel = "noopener";
+        downloadAnchor.style.display = "none";
+        document.body.appendChild(downloadAnchor);
+        downloadAnchor.click();
+        downloadAnchor.remove();
+        value("If no download started: " + dragFileOutHint);
+      } finally {
+        setIsBusy(false);
+      }
+    })();
+  };
+  return (
+    <div className={"flex flex-col gap-1.5"}>
+      <div
+        data-testid={"export-delivery-card"}
+        className={
+          "flex items-center gap-2.5 rounded-lg border bg-surface-1 px-2.5 py-2 shadow-sm"
+        }
+      >
         <div
-          data-testid={"export-delivery-card"}
+          draggable={true}
+          onDragStart={callback}
+          title={dragDownloadPrompt}
           className={
-            "flex items-center gap-2.5 rounded-lg border bg-surface-1 px-2.5 py-2 shadow-sm"
+            "flex min-w-0 flex-1 cursor-grab items-center gap-2.5 select-none active:cursor-grabbing"
           }
         >
-          <div
-            draggable={true}
-            onDragStart={callback}
-            title={ExportDeliveryUiResolvedValue_2}
-            className={
-              "flex min-w-0 flex-1 cursor-grab items-center gap-2.5 select-none active:cursor-grabbing"
-            }
-          >
-            {value2 ? (<img
-                src={delivery.url}
-                alt={""}
-                draggable={true}
-                onDragStart={callback}
-                className={
-                  "h-9 w-12 shrink-0 rounded border bg-white object-contain"
-                }
-              />) : (<span
-                className={
-                  "flex h-9 w-9 shrink-0 items-center justify-center rounded border bg-surface-2 text-muted"
-                }
-              >
-                <runtime.Icon name={"File"} size={"sm"} />
-              </span>)}
-            <div className={"min-w-0 flex-1"}>
-              <div className={"truncate text-body font-medium text-primary"}>
-                {delivery.filename}
-              </div>
-              <div className={"text-caption text-muted"}>
-                {value6}
-                {" KB"}
-              </div>
+          {isDataUrl ? (<img
+              src={delivery.url}
+              alt={""}
+              draggable={true}
+              onDragStart={callback}
+              className={
+                "h-9 w-12 shrink-0 rounded border bg-white object-contain"
+              }
+            />) : (<span
+              className={
+                "flex h-9 w-9 shrink-0 items-center justify-center rounded border bg-surface-2 text-muted"
+              }
+            >
+              <Icon name={"File"} size={"sm"} />
+            </span>)}
+          <div className={"min-w-0 flex-1"}>
+            <div className={"truncate text-body font-medium text-primary"}>
+              {delivery.filename}
+            </div>
+            <div className={"text-caption text-muted"}>
+              {sizeKb}
+              {" KB"}
             </div>
           </div>
-          <runtime.DisabledReasonTooltip reason={value14}>
-            <runtime.Button
-              variant={"primary"}
-              busy={value7}
-              busyLabel={"Downloading\u2026"}
-              disabled={value14 !== undefined}
-              onClick={callback2}
-              data-testid={"export-delivery-download"}
-            >
-              {uiMessage("canvas.deliveryUi.download")}
-            </runtime.Button>
-          </runtime.DisabledReasonTooltip>
-          <span
-            draggable={true}
-            onDragStart={callback}
-            title={ExportDeliveryUiResolvedValue_2}
-            className={
-              "inline-flex h-control pointer-coarse:min-h-10 shrink-0 cursor-grab items-center rounded border border-strong px-2 text-footnote font-medium text-primary select-none hover:bg-fill-ghost-hover active:cursor-grabbing"
-            }
-          >
-            {uiMessage("canvas.deliveryUi.dragOut")}
-          </span>
         </div>
-        {delivery.embedWarningCount > 0 && (<div className={"px-1 text-footnote text-danger"}>
-            {delivery.embedWarningCount === 1 ? (uiMessage("canvas.deliveryUi.oneImageCouldNotBe")) : (`${delivery.embedWarningCount} images could not be embedded and render blank in the export.`)}
-          </div>)}
+        <DisabledReasonTooltip reason={disabledReason}>
+          <Button
+            variant={"primary"}
+            busy={isBusy}
+            busyLabel={"Downloading…"}
+            disabled={disabledReason !== undefined}
+            onClick={handleDownload}
+            data-testid={"export-delivery-download"}
+          >
+            {uiMessage("canvas.deliveryUi.download")}
+          </Button>
+        </DisabledReasonTooltip>
+        <span
+          draggable={true}
+          onDragStart={callback}
+          title={dragDownloadPrompt}
+          className={
+            "inline-flex h-control pointer-coarse:min-h-10 shrink-0 cursor-grab items-center rounded border border-strong px-2 text-footnote font-medium text-primary select-none hover:bg-fill-ghost-hover active:cursor-grabbing"
+          }
+        >
+          {uiMessage("canvas.deliveryUi.dragOut")}
+        </span>
       </div>
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "reactExportDeliveryUi",
-    () => reactExportDeliveryUi,
-    (value) => {
-      reactExportDeliveryUi = value;
-    },
+      {delivery.embedWarningCount > 0 && (<div className={"px-1 text-footnote text-danger"}>
+          {delivery.embedWarningCount === 1 ? (uiMessage("canvas.deliveryUi.oneImageCouldNotBe")) : (`${delivery.embedWarningCount} images could not be embedded and render blank in the export.`)}
+        </div>)}
+    </div>
   );
-  bindRuntimeValue(
-    runtime,
-    "jsxExportDeliveryUi",
-    () => jsxExportDeliveryUi,
-    (value) => {
-      jsxExportDeliveryUi = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "decodeExportDeliveryBlob",
-    () => decodeExportDeliveryBlob,
-  );
-  bindRuntimeValue(
-    runtime,
-    "ChromeOrEdgeMayNotWorkMessage",
-    () => ChromeOrEdgeMayNotWorkMessage,
-    (value) => {
-      ChromeOrEdgeMayNotWorkMessage = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ExportDeliveryUiResolvedValue",
-    () => ExportDeliveryUiResolvedValue,
-    (value) => {
-      ExportDeliveryUiResolvedValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ExportDeliveryUiResolvedValue_2",
-    () => ExportDeliveryUiResolvedValue_2,
-    (value) => {
-      ExportDeliveryUiResolvedValue_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "exportDeliveryFailureMessage",
-    () => exportDeliveryFailureMessage,
-  );
-  bindRuntimeValue(
-    runtime,
-    "ExportDeliveryUiRejectedExtensionExtensionNotEnabledTooLargeSet",
-    () => ExportDeliveryUiRejectedExtensionExtensionNotEnabledTooLargeSet,
-    (value) => {
-      ExportDeliveryUiRejectedExtensionExtensionNotEnabledTooLargeSet = value;
-    },
-  );
-  bindRuntimeValue(runtime, "useExportDeliveries", () => useExportDeliveries);
-  bindRuntimeValue(runtime, "ExportDeliveryNotice", () => ExportDeliveryNotice);
+}
+
+export function installExportDeliveryUi(): () => void {
   return () => {
-    reactExportDeliveryUi = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
-      1,
-    );
-    (0, runtime.initializeNpm_usehooks_ts_p0)();
-    (0, runtime.initializeCdsIndex)();
-    (0, runtime.initializePlatformCdsIsland)();
-    jsxExportDeliveryUi = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react_jsx_runtime)(),
-      1,
-    );
-    ChromeOrEdgeMayNotWorkMessage =
-      "Chrome or Edge; may not work in the desktop app";
-    ExportDeliveryUiResolvedValue =
-      "Drag the file out of this window onto your desktop or a folder instead (" +
-      ChromeOrEdgeMayNotWorkMessage +
-      ").";
-    ExportDeliveryUiResolvedValue_2 =
-      "Drag this out of the window onto your desktop or a folder (" +
-      ChromeOrEdgeMayNotWorkMessage +
-      ").";
-    ExportDeliveryUiRejectedExtensionExtensionNotEnabledTooLargeSet = new Set([
-      "rejected_extension",
-      "extension_not_enabled",
-      "too_large",
-      "not_granted",
-      "capability_disabled",
-      "capability_removed",
-    ]);
+    // 对话框用到的控件与容器，按原有顺序在此初始化
+    initializeCdsIndex();
+    initializePlatformCdsIsland();
   };
 }

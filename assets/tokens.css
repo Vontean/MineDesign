@@ -43,6 +43,8 @@
   /* 宿主把 secondary 映射为 description（与 tertiary 同值）；原生次级文字为主文字 65% */
   --mdn-text-secondary: color-mix(in srgb, var(--color-text-primary) 65%, transparent);
   --mdn-text-tertiary: var(--color-text-tertiary);
+  /* 四级文字：比 tertiary 更浅，只用于不影响操作的补充说明（如引用面板的空分类说明） */
+  --mdn-text-quaternary: color-mix(in srgb, var(--color-text-primary) 32%, transparent);
   --mdn-danger: var(--color-text-danger);
   --mdn-success: var(--color-text-success);
   --mdn-border: var(--color-border-secondary);
@@ -79,6 +81,8 @@
   --mdn-text-md: var(--font-text-md-size);
   --mdn-text-lg: var(--font-text-lg-size);
   --mdn-heading: var(--font-heading-sm-size);
+  /* 开始页主标题：比 20px 对话框标题大一档，用于空视窗第一视觉锚点 */
+  --mdn-heading-lg: 28px;
 
   --mdn-space: 4px;
   /* 属性面板（Figma 式版式）：16px 边距，字段之间 8px，标签与字段 4px；字段为填充底色、无描边 */
@@ -120,6 +124,21 @@
   --mdn-tooltip-pad-inline: 12px;
   --mdn-tooltip-line: 18px;
   /* 顶栏文件标签：顶栏为页面白底（插件在 Codex 中浮于灰色底层容器上），选中标签取底层容器的下沉色 */
+  /* 分段控件（外壳 About、编辑器 CDS、设计系统各工具条共用一套）：轨道为 ghost 填充，滑块浅色为浮层白 + 发丝描边，
+     深色比浮层再提亮一级，否则与 8% 轨道几乎同色；高 28px，内边距 2px，滑块与轨道同心 */
+  --mdn-seg-h: var(--mdn-control-sm);
+  --mdn-seg-pad: 2px;
+  --mdn-seg-radius: var(--mdn-radius-md);
+  --mdn-seg-track: var(--mdn-ghost-hover);
+  --mdn-seg-thumb: light-dark(var(--mdn-elevated), color-mix(in srgb, var(--color-text-primary) 12%, var(--mdn-elevated)));
+  --mdn-seg-thumb-shadow: light-dark(0 0 0 .5px var(--mdn-border-strong), inset 0 0 0 .5px #ffffff14), 0 1px 2px light-dark(#0000000f, #0000003d);
+  /* 色块：所有颜色样本带一圈内描边，白色在浅色、近黑在深色主题下都不会消失 */
+  --mdn-swatch-ring: inset 0 0 0 1px light-dark(#0000001a, #ffffff24);
+  /* 列表行（侧栏、文件浏览器、菜单）：内缩 6px 的圆角行，悬停 ghost、选中为选中灰，不用整行实心蓝 */
+  --mdn-row-inset: 6px;
+  --mdn-row-radius: var(--mdn-radius-md);
+  /* 文件浏览器分组标题横栏底色：浅色微下沉、深色微提亮，与纯页面底文件内容区形成「面 vs 线」层次 */
+  --mdn-section-bar: light-dark(var(--mdn-surface-sunken), color-mix(in srgb, var(--color-text-primary) 4%, var(--mdn-surface)));
   --mdn-tab-active-bg: var(--mdn-surface-sunken);
   --mdn-tab-active-shadow: 0 0 0 .5px var(--mdn-border), 0 1px 2px #0000000f;
   --mdn-shadow-overlay: 0 0 0 .5px var(--mdn-border), 0 8px 16px -4px #0000001f;
@@ -134,4 +153,7 @@
   --mdn-skeleton-period: 1.6s;
   --mdn-duration: .15s;
   --mdn-ease: ease;
+  /* 动效曲线卡片：两个控制点与对应数值行的圆点，第一个用强调蓝，第二个用橙色区分；宿主没有对应角色 */
+  --mdn-curve-point-1: var(--mdn-accent);
+  --mdn-curve-point-2: #f5a524;
 }

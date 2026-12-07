@@ -5,7 +5,6 @@
   <div class="menu-wrap"><button id="project" class="btn btn-ghost project" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="project-menu" data-i18n-label="pickProject"><span id="project-name"></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div id="project-menu" class="menu menu-start" role="menu" data-i18n-aria="pickProject" hidden></div></div>
   <div id="files" class="file-tabs" role="tablist" data-i18n-aria="projectFiles"></div>
   <span class="spacer"></span>
-  <button id="annotate" class="btn btn-ghost" type="button" aria-pressed="false" disabled><span data-comment-icon></span><span data-i18n="comment"></span></button>
   <div id="view-controls" class="view-controls" hidden>
     <div class="menu-wrap"><button id="zoom" class="btn btn-ghost zoom" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="zoom-menu" data-i18n-tip="zoom"><span id="zoom-readout">100%</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div id="zoom-menu" class="menu" role="menu" data-i18n-aria="zoom" hidden></div></div>
     <button id="undo" class="btn btn-icon" type="button" aria-disabled="true" data-i18n-tip="undo"></button>
@@ -16,9 +15,10 @@
 </header>
 <main>
   <section class="viewport" data-i18n-aria="viewport" aria-busy="true">
-    <iframe id="editor" data-i18n-label="editorTitle" sandbox="allow-scripts allow-same-origin allow-downloads allow-modals" allow="clipboard-write" hidden></iframe>
+    <iframe id="editor" data-i18n-label="editorTitle" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-modals" allow="clipboard-write" hidden></iframe>
     <div id="viewport-state" class="viewport-state" data-state="loading">
       <!--__SKELETONS__-->
+      <div id="start" class="start"></div>
       <div class="error-content">
         <div id="state-illustration"></div>
         <div id="state-message" role="status" aria-live="polite"><h2 id="state-title"></h2><p id="state-description"></p></div>
@@ -28,7 +28,7 @@
     </div>
   </section>
   <aside id="notes" aria-labelledby="notes-title">
-    <div class="notes-head"><h2 id="notes-title" data-i18n="feedbackTitle"></h2><span id="count" class="count" hidden></span></div>
+    <div class="notes-head"><h2 id="notes-title" data-i18n="feedbackTitle"></h2><span id="count" class="count" hidden></span><button id="annotate" class="btn btn-ghost notes-add" type="button" aria-pressed="false" disabled><span data-comment-add-icon></span><span data-i18n="add"></span></button></div>
     <ol id="annotation-list"></ol>
     <ol class="notes-skel" aria-hidden="true"><li><span class="mdn-skel-bone notes-skel-index"></span><span class="mdn-skel-bone mdn-skel-line" style="--w:40%"></span><span class="mdn-skel-bone mdn-skel-line" style="--w:88%"></span></li><li><span class="mdn-skel-bone notes-skel-index"></span><span class="mdn-skel-bone mdn-skel-line" style="--w:56%"></span><span class="mdn-skel-bone mdn-skel-line" style="--w:72%"></span></li><li><span class="mdn-skel-bone notes-skel-index"></span><span class="mdn-skel-bone mdn-skel-line" style="--w:32%"></span><span class="mdn-skel-bone mdn-skel-line" style="--w:80%"></span></li></ol>
     <div id="empty" class="empty"><span data-comment-icon></span><p class="empty-title" data-i18n="noComments"></p><p data-i18n="noCommentsHint"></p></div>
@@ -42,11 +42,16 @@
     <p id="delivery" class="note" role="status"></p>
   </aside>
 </main>
+<div id="shell-toast" class="shell-toast" hidden>
+  <span id="shell-toast-icon" aria-hidden="true"></span>
+  <span id="shell-toast-text" role="status"></span>
+  <button id="shell-toast-close" class="btn btn-icon" type="button" data-i18n-aria="close"><!--__CLOSE__--></button>
+</div>
 <!-- 评论输入：仿 Codex，在点中的位置旁浮出一行输入框，不遮挡目标；Enter 提交，Esc 取消 -->
 <div id="compose" class="comment-composer" role="dialog" hidden>
   <svg class="comment-pin" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 26 2 14A12 12 0 1 1 14 26Z"/></svg>
   <form id="compose-form" class="comment-bar">
-    <textarea id="comment" rows="1" maxlength="4000" data-i18n-aria="commentField" data-i18n-placeholder="commentPlaceholder"></textarea>
+    <div id="comment" class="mdn-mention-field" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="false" data-i18n-aria="commentField" data-i18n-data-placeholder="commentPlaceholder"></div>
     <button id="compose-add" class="comment-submit" type="submit" data-i18n-label="add" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
   </form>
 </div>

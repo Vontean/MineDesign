@@ -1,150 +1,130 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { StyleSchemaValuesHandlerValue, shadowBlurRange, shadowSpreadRange, validateStyleColor } from "./color-and-font";
+import { isStyleObject, validateOptionalStyleNumber } from "./validation";
+import { StyleSchemaValuesItems, transformFieldSpecs, StyleSchemaValuesLimit } from "./values";
 
-export function installEditorStyleSchemaShadow(
-  runtime: RuntimeBindings,
-): () => void {
-  var StyleSchemaShadowXYBlurConfig: Dynamic;
-  var styleFieldBoundsValue: Dynamic;
-  var styleFieldBoundsValue_2: Dynamic;
-  function numericStyleBounds(input?: Dynamic): Dynamic {
-    return {
-      min: input.lo,
-      max: input.hi,
-    };
+var StyleSchemaShadowXYBlurConfig: Dynamic;
+var styleFieldBoundsValue: Dynamic;
+var transformFieldBounds: Dynamic;
+function numericStyleBounds(bounds?: Dynamic): Dynamic {
+  return {
+    min: bounds.lo,
+    max: bounds.hi,
+  };
+}
+function styleFieldBounds(fields?: Dynamic): Dynamic {
+  let state: Dynamic = {};
+  for (let value of fields as Dynamic)
+    state[value.field] = numericStyleBounds(value.cls);
+  return state;
+}
+function shadowFieldBounds(shadow?: Dynamic): Dynamic {
+  return shadow?.kind === "shadow" && shadow.blur !== undefined
+    ? {
+        ...StyleSchemaShadowXYBlurConfig,
+        blur: numericStyleBounds(shadow.blur),
+      }
+    : StyleSchemaShadowXYBlurConfig;
+}
+function validateStyleShadows(
+  shadows?: Dynamic,
+  includeSpread?: Dynamic,
+  blurBounds?: Dynamic,
+): Dynamic {
+  let value: Dynamic = Array.isArray(shadows) ? shadows : [shadows];
+  if (value.length === 0 || value.length > StyleSchemaValuesLimit)
+    return;
+  let items: Dynamic = [];
+  for (let shadowValue of value as Dynamic) {
+    let validatedShadow: Dynamic = validateStyleShadow(shadowValue, includeSpread, blurBounds);
+    if (validatedShadow === undefined) return;
+    items.push(validatedShadow);
   }
-  function styleFieldBounds(input?: Dynamic): Dynamic {
-    let state: Dynamic = {};
-    for (let value of input as Dynamic)
-      state[value.field] = numericStyleBounds(value.cls);
-    return state;
-  }
-  function shadowFieldBounds(input?: Dynamic): Dynamic {
-    return input?.kind === "shadow" && input.blur !== undefined
-      ? {
-          ...StyleSchemaShadowXYBlurConfig,
-          blur: numericStyleBounds(input.blur),
-        }
-      : StyleSchemaShadowXYBlurConfig;
-  }
-  function validateStyleShadows(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = Array.isArray(input) ? input : [input];
-    if (value.length === 0 || value.length > runtime.StyleSchemaValuesLimit)
-      return;
-    let items: Dynamic = [];
-    for (let value2 of value as Dynamic) {
-      let value3: Dynamic = validateStyleShadow(value2, options, context);
-      if (value3 === undefined) return;
-      items.push(value3);
-    }
-    return items;
-  }
-  function validateStyleShadow(
-    input?: Dynamic,
-    options?: Dynamic,
-    context: Dynamic = runtime.StyleSchemaValuesHandlerValue_2,
-  ): Dynamic {
-    if (!(0, runtime.isStyleObject)(input)) return;
-    let value: Dynamic = (0, runtime.validateOptionalStyleNumber)(
-        runtime.StyleSchemaValuesHandlerValue,
-        input.x,
-        0,
-      ),
-      value2: Dynamic = (0, runtime.validateOptionalStyleNumber)(
-        runtime.StyleSchemaValuesHandlerValue,
-        input.y,
-        0,
-      ),
-      value3: Dynamic = (0, runtime.validateOptionalStyleNumber)(
-        context,
-        input.blur,
-        0,
-      ),
-      value4: Dynamic = (0, runtime.validateStyleColor)(input.color);
-    if (
-      value === undefined ||
-      value2 === undefined ||
-      value3 === undefined ||
-      value4 === undefined
-    )
-      return;
-    if (!options)
-      return {
-        x: value,
-        y: value2,
-        blur: value3,
-        color: value4,
-      };
-    let value5: Dynamic = (0, runtime.validateOptionalStyleNumber)(
-      runtime.StyleSchemaValuesHandlerValue_3,
-      input.spread,
+  return items;
+}
+function validateStyleShadow(
+  shadow?: Dynamic,
+  includeSpread?: Dynamic,
+  blurBounds: Dynamic = shadowBlurRange,
+): Dynamic {
+  if (!isStyleObject(shadow)) return;
+  let value: Dynamic = validateOptionalStyleNumber(
+      StyleSchemaValuesHandlerValue,
+      shadow.x,
       0,
-    );
-    if (value5 !== undefined)
-      return input.inset === true
-        ? {
-            x: value,
-            y: value2,
-            blur: value3,
-            spread: value5,
-            inset: true,
-            color: value4,
-          }
-        : {
-            x: value,
-            y: value2,
-            blur: value3,
-            spread: value5,
-            color: value4,
-          };
-  }
-  bindRuntimeValue(runtime, "numericStyleBounds", () => numericStyleBounds);
-  bindRuntimeValue(runtime, "styleFieldBounds", () => styleFieldBounds);
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaShadowXYBlurConfig",
-    () => StyleSchemaShadowXYBlurConfig,
-    (value) => {
-      StyleSchemaShadowXYBlurConfig = value;
-    },
+    ),
+    offsetX: Dynamic = validateOptionalStyleNumber(
+      StyleSchemaValuesHandlerValue,
+      shadow.y,
+      0,
+    ),
+    offsetY: Dynamic = validateOptionalStyleNumber(
+      blurBounds,
+      shadow.blur,
+      0,
+    ),
+    color: Dynamic = validateStyleColor(shadow.color);
+  if (
+    value === undefined ||
+    offsetX === undefined ||
+    offsetY === undefined ||
+    color === undefined
+  )
+    return;
+  if (!includeSpread)
+    return {
+      x: value,
+      y: offsetX,
+      blur: offsetY,
+      color: color,
+    };
+  let spread: Dynamic = validateOptionalStyleNumber(
+    shadowSpreadRange,
+    shadow.spread,
+    0,
   );
-  bindRuntimeValue(runtime, "shadowFieldBounds", () => shadowFieldBounds);
-  bindRuntimeValue(
-    runtime,
-    "styleFieldBoundsValue",
-    () => styleFieldBoundsValue,
-    (value) => {
-      styleFieldBoundsValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "styleFieldBoundsValue_2",
-    () => styleFieldBoundsValue_2,
-    (value) => {
-      styleFieldBoundsValue_2 = value;
-    },
-  );
-  bindRuntimeValue(runtime, "validateStyleShadows", () => validateStyleShadows);
-  bindRuntimeValue(runtime, "validateStyleShadow", () => validateStyleShadow);
+  if (spread !== undefined)
+    return shadow.inset === true
+      ? {
+          x: value,
+          y: offsetX,
+          blur: offsetY,
+          spread: spread,
+          inset: true,
+          color: color,
+        }
+      : {
+          x: value,
+          y: offsetX,
+          blur: offsetY,
+          spread: spread,
+          color: color,
+        };
+}
+export {
+  numericStyleBounds,
+  shadowFieldBounds,
+  styleFieldBounds,
+  styleFieldBoundsValue,
+  transformFieldBounds,
+  StyleSchemaShadowXYBlurConfig,
+  validateStyleShadow,
+  validateStyleShadows,
+};
+export function installEditorStyleSchemaShadow(): () => void {
   return () => {
     StyleSchemaShadowXYBlurConfig = {
-      x: numericStyleBounds(runtime.StyleSchemaValuesHandlerValue),
-      y: numericStyleBounds(runtime.StyleSchemaValuesHandlerValue),
-      blur: numericStyleBounds(runtime.StyleSchemaValuesHandlerValue_2),
-      spread: numericStyleBounds(runtime.StyleSchemaValuesHandlerValue_3),
+      x: numericStyleBounds(StyleSchemaValuesHandlerValue),
+      y: numericStyleBounds(StyleSchemaValuesHandlerValue),
+      blur: numericStyleBounds(shadowBlurRange),
+      spread: numericStyleBounds(shadowSpreadRange),
     };
-    styleFieldBoundsValue = styleFieldBounds(runtime.StyleSchemaValuesItems);
-    styleFieldBoundsValue_2 = styleFieldBounds(
-      runtime.StyleSchemaValuesItems_2,
+    styleFieldBoundsValue = styleFieldBounds(StyleSchemaValuesItems);
+    transformFieldBounds = styleFieldBounds(
+      transformFieldSpecs,
     );
   };
 }

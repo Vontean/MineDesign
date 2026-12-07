@@ -1,262 +1,206 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { StyleSchemaColorAndFontCall, validateFontFamily, validateStyleColor } from "./color-and-font";
+import { validateStyleGradient } from "./gradient";
+import { StyleSchemaNodeTypesLinearEaseEaseInValues } from "./node-types";
+import { validateStyleShadows } from "./shadow";
+import { getPropertyValidationClass, isStyleObject, validateOptionalStyleNumber, validateStyleEnum, validateStyleNumber } from "./validation";
+import { StyleSchemaValuesHandler, numberRangeSpec, integerRangeSpec, StyleSchemaValuesItems, transformFieldSpecs, StyleSchemaValuesTransformOpacityColorValues } from "./values";
 
-export function installEditorStyleSchemaStructuredValues(
-  runtime: RuntimeBindings,
-): () => void {
-  var StyleSchemaValuesHandlerValue_8: Dynamic;
-  var StyleSchemaValuesHandlerValue_9: Dynamic;
-  var StyleSchemaValuesHandlerValue_10: Dynamic;
-  var StyleSchemaValuesHandlerValue_11: Dynamic;
-  var StyleSchemaValuesHandlerValue_12: Dynamic;
-  var StyleSchemaValuesHandlerValue_13: Dynamic;
-  var StyleSchemaValuesHandlerValue_14: Dynamic;
-  var StyleSchemaValuesHandlerValue_15: Dynamic;
-  function validateStyleFields(input?: Dynamic, options?: Dynamic): Dynamic {
-    if (!(0, runtime.isStyleObject)(options)) return;
-    let value: Dynamic = Object.create(null),
-      index: Dynamic = 0;
-    for (let value2 of input as Dynamic) {
-      if (!(0, runtime.StyleSchemaColorAndFontCall)(options, value2.field))
-        continue;
-      let value3: Dynamic = (0, runtime.validateStyleNumber)(
-        value2.cls,
-        options[value2.field],
-      );
-      if (value3 === undefined) return;
-      value[value2.field] = value3;
-      index += 1;
-    }
-    return index > 0 ? value : undefined;
-  }
-  function validateStyleLength(input?: Dynamic): Dynamic {
-    if (!(0, runtime.isStyleObject)(input)) return;
-    let value: Dynamic = (0, runtime.StyleSchemaColorAndFontCall)(input, "px"),
-      value2: Dynamic = (0, runtime.StyleSchemaColorAndFontCall)(input, "pct");
-    if (value === value2) return;
-    if (value) {
-      let value4: Dynamic = (0, runtime.validateStyleNumber)(
-        StyleSchemaValuesHandlerValue_8,
-        input.px,
-      );
-      return value4 === undefined
-        ? undefined
-        : {
-            px: value4,
-          };
-    }
-    let value3: Dynamic = (0, runtime.validateStyleNumber)(
-      StyleSchemaValuesHandlerValue_9,
-      input.pct,
+var pixelLengthRange: Dynamic;
+var percentLengthRange: Dynamic;
+var transitionDurationRange: Dynamic;
+var transitionDelayRange: Dynamic;
+var range200To10000: Dynamic;
+var range0To5000: Dynamic;
+var integerRange1To1000: Dynamic;
+var range0To100: Dynamic;
+function validateStyleFields(fieldDefinitions?: Dynamic, styleObject?: Dynamic): Dynamic {
+  if (!isStyleObject(styleObject)) return;
+  let value: Dynamic = Object.create(null),
+    index: Dynamic = 0;
+  for (let fieldDefinition of fieldDefinitions as Dynamic) {
+    if (!StyleSchemaColorAndFontCall(styleObject, fieldDefinition.field))
+      continue;
+    let fieldValue: Dynamic = validateStyleNumber(
+      fieldDefinition.cls,
+      styleObject[fieldDefinition.field],
     );
-    return value3 === undefined
+    if (fieldValue === undefined) return;
+    value[fieldDefinition.field] = fieldValue;
+    index += 1;
+  }
+  return index > 0 ? value : undefined;
+}
+function validateStyleLength(lengthValue?: Dynamic): Dynamic {
+  if (!isStyleObject(lengthValue)) return;
+  let value: Dynamic = StyleSchemaColorAndFontCall(lengthValue, "px"),
+    hasPercent: Dynamic = StyleSchemaColorAndFontCall(lengthValue, "pct");
+  if (value === hasPercent) return;
+  if (value) {
+    let pixelValue: Dynamic = validateStyleNumber(
+      pixelLengthRange,
+      lengthValue.px,
+    );
+    return pixelValue === undefined
       ? undefined
       : {
-          pct: value3,
+          px: pixelValue,
         };
   }
-  function validateStyleTransition(input?: Dynamic): Dynamic {
-    if (!(0, runtime.isStyleObject)(input)) return;
-    let value: Dynamic,
-      properties: Dynamic = input.properties;
-    if (properties === undefined || properties === "all")
-      value = [...runtime.StyleSchemaValuesTransformOpacityColorValues];
-    else {
-      let value5: Dynamic = Array.isArray(properties)
-        ? properties
-        : [properties];
-      if (
-        value5.length === 0 ||
-        value5.length >
-          runtime.StyleSchemaValuesTransformOpacityColorValues.length
-      )
-        return;
-      let items: Dynamic = [];
-      for (let value6 of value5 as Dynamic) {
-        let value7: Dynamic = (0, runtime.validateStyleEnum)(
-          runtime.StyleSchemaValuesTransformOpacityColorValues,
-          value6,
-        );
-        if (value7 === undefined) return;
-        items.includes(value7) || items.push(value7);
-      }
-      value = items;
-    }
-    let value2: Dynamic = (0, runtime.validateOptionalStyleNumber)(
-        StyleSchemaValuesHandlerValue_10,
-        input.duration,
-        200,
-      ),
-      value3: Dynamic = (0, runtime.validateOptionalStyleNumber)(
-        StyleSchemaValuesHandlerValue_11,
-        input.delay,
-        0,
-      ),
-      value4: Dynamic =
-        input.easing === undefined
-          ? "ease"
-          : (0, runtime.validateStyleEnum)(
-              runtime.StyleSchemaNodeTypesLinearEaseEaseInValues,
-              input.easing,
-            );
-    if (!(value2 === undefined || value3 === undefined || value4 === undefined))
-      return {
-        properties: value,
-        duration: value2,
-        delay: value3,
-        easing: value4,
+  let percentValue: Dynamic = validateStyleNumber(
+    percentLengthRange,
+    lengthValue.pct,
+  );
+  return percentValue === undefined
+    ? undefined
+    : {
+        pct: percentValue,
       };
-  }
-  function validateStyleValue(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = (0, runtime.getPropertyValidationClass)(
-      input,
-      context,
-    );
-    switch (value.kind) {
-      case "len":
-      case "num":
-      case "int":
-        return (0, runtime.validateStyleNumber)(value, options);
-      case "enum":
-        return (0, runtime.validateStyleEnum)(value.values, options);
-      case "color":
-        return (0, runtime.validateStyleColor)(options);
-      case "fontFamily":
-        return (0, runtime.validateFontFamily)(options);
-      case "shadow":
-        return (0, runtime.validateStyleShadows)(
-          options,
-          value.spread,
-          value.blur,
-        );
-      case "gradient":
-        return (0, runtime.validateStyleGradient)(
-          options,
-          value.repeat === true,
-        );
-      case "filter":
-        return validateStyleFields(runtime.StyleSchemaValuesItems, options);
-      case "transform":
-        return validateStyleFields(runtime.StyleSchemaValuesItems_2, options);
-      case "size":
-        return validateStyleLength(options);
-      case "transition":
-        return validateStyleTransition(options);
-      case "animation":
-        return;
+}
+function validateStyleTransition(transition?: Dynamic): Dynamic {
+  if (!isStyleObject(transition)) return;
+  let value: Dynamic,
+    properties: Dynamic = transition.properties;
+  if (properties === undefined || properties === "all")
+    value = [...StyleSchemaValuesTransformOpacityColorValues];
+  else {
+    let propertyNames: Dynamic = Array.isArray(properties)
+      ? properties
+      : [properties];
+    if (
+      propertyNames.length === 0 ||
+      propertyNames.length >
+        StyleSchemaValuesTransformOpacityColorValues.length
+    )
+      return;
+    let items: Dynamic = [];
+    for (let propertyName of propertyNames as Dynamic) {
+      let validatedProperty: Dynamic = validateStyleEnum(
+        StyleSchemaValuesTransformOpacityColorValues,
+        propertyName,
+      );
+      if (validatedProperty === undefined) return;
+      items.includes(validatedProperty) || items.push(validatedProperty);
     }
+    value = items;
   }
-  bindRuntimeValue(runtime, "validateStyleFields", () => validateStyleFields);
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandlerValue_8",
-    () => StyleSchemaValuesHandlerValue_8,
-    (value) => {
-      StyleSchemaValuesHandlerValue_8 = value;
-    },
+  let duration: Dynamic = validateOptionalStyleNumber(
+      transitionDurationRange,
+      transition.duration,
+      200,
+    ),
+    delay: Dynamic = validateOptionalStyleNumber(
+      transitionDelayRange,
+      transition.delay,
+      0,
+    ),
+    easing: Dynamic =
+      transition.easing === undefined
+        ? "ease"
+        : validateStyleEnum(
+            StyleSchemaNodeTypesLinearEaseEaseInValues,
+            transition.easing,
+          );
+  if (!(duration === undefined || delay === undefined || easing === undefined))
+    return {
+      properties: value,
+      duration: duration,
+      delay: delay,
+      easing: easing,
+    };
+}
+function validateStyleValue(
+  propertyName?: Dynamic,
+  propertyValue?: Dynamic,
+  nodeType?: Dynamic,
+): Dynamic {
+  let value: Dynamic = getPropertyValidationClass(
+    propertyName,
+    nodeType,
   );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandlerValue_9",
-    () => StyleSchemaValuesHandlerValue_9,
-    (value) => {
-      StyleSchemaValuesHandlerValue_9 = value;
-    },
-  );
-  bindRuntimeValue(runtime, "validateStyleLength", () => validateStyleLength);
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandlerValue_10",
-    () => StyleSchemaValuesHandlerValue_10,
-    (value) => {
-      StyleSchemaValuesHandlerValue_10 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandlerValue_11",
-    () => StyleSchemaValuesHandlerValue_11,
-    (value) => {
-      StyleSchemaValuesHandlerValue_11 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "validateStyleTransition",
-    () => validateStyleTransition,
-  );
-  bindRuntimeValue(runtime, "validateStyleValue", () => validateStyleValue);
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandlerValue_12",
-    () => StyleSchemaValuesHandlerValue_12,
-    (value) => {
-      StyleSchemaValuesHandlerValue_12 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandlerValue_13",
-    () => StyleSchemaValuesHandlerValue_13,
-    (value) => {
-      StyleSchemaValuesHandlerValue_13 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandlerValue_14",
-    () => StyleSchemaValuesHandlerValue_14,
-    (value) => {
-      StyleSchemaValuesHandlerValue_14 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandlerValue_15",
-    () => StyleSchemaValuesHandlerValue_15,
-    (value) => {
-      StyleSchemaValuesHandlerValue_15 = value;
-    },
-  );
+  switch (value.kind) {
+    case "len":
+    case "num":
+    case "int":
+      return validateStyleNumber(value, propertyValue);
+    case "enum":
+      return validateStyleEnum(value.values, propertyValue);
+    case "color":
+      return validateStyleColor(propertyValue);
+    case "fontFamily":
+      return validateFontFamily(propertyValue);
+    case "shadow":
+      return validateStyleShadows(
+        propertyValue,
+        value.spread,
+        value.blur,
+      );
+    case "gradient":
+      return validateStyleGradient(
+        propertyValue,
+        value.repeat === true,
+      );
+    case "filter":
+      return validateStyleFields(StyleSchemaValuesItems, propertyValue);
+    case "transform":
+      return validateStyleFields(transformFieldSpecs, propertyValue);
+    case "size":
+      return validateStyleLength(propertyValue);
+    case "transition":
+      return validateStyleTransition(propertyValue);
+    case "animation":
+      return;
+  }
+}
+export {
+  transitionDurationRange,
+  transitionDelayRange,
+  range200To10000,
+  range0To5000,
+  integerRange1To1000,
+  range0To100,
+  pixelLengthRange,
+  percentLengthRange,
+  validateStyleFields,
+  validateStyleLength,
+  validateStyleTransition,
+  validateStyleValue,
+};
+export function installEditorStyleSchemaStructuredValues(): () => void {
   return () => {
-    StyleSchemaValuesHandlerValue_8 = (0, runtime.StyleSchemaValuesHandler)(
+    pixelLengthRange = StyleSchemaValuesHandler(
       0,
       4096,
     );
-    StyleSchemaValuesHandlerValue_9 = (0, runtime.StyleSchemaValuesHandler_2)(
+    percentLengthRange = numberRangeSpec(
       1,
       100,
     );
-    StyleSchemaValuesHandlerValue_10 = (0, runtime.StyleSchemaValuesHandler_2)(
+    transitionDurationRange = numberRangeSpec(
       0,
       5e3,
     );
-    StyleSchemaValuesHandlerValue_11 = (0, runtime.StyleSchemaValuesHandler_2)(
+    transitionDelayRange = numberRangeSpec(
       0,
       5e3,
     );
-    StyleSchemaValuesHandlerValue_12 = (0, runtime.StyleSchemaValuesHandler_2)(
+    range200To10000 = numberRangeSpec(
       200,
       1e4,
     );
-    StyleSchemaValuesHandlerValue_13 = (0, runtime.StyleSchemaValuesHandler_2)(
+    range0To5000 = numberRangeSpec(
       0,
       5e3,
     );
-    StyleSchemaValuesHandlerValue_14 = (0, runtime.StyleSchemaValuesHandler_3)(
+    integerRange1To1000 = integerRangeSpec(
       1,
       1e3,
       1,
     );
-    StyleSchemaValuesHandlerValue_15 = (0, runtime.StyleSchemaValuesHandler_2)(
+    range0To100 = numberRangeSpec(
       0,
       100,
     );

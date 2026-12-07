@@ -1,276 +1,180 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { load_react } from "../../dependencies";
+import { DcTplAttribute } from "../html/authoring";
+import { toModuleNamespace } from "../../module-helpers";
 
-export function installEditorSessionElementState(
-  runtime: RuntimeBindings,
-): () => void {
-  var reactSessionElementState: Dynamic;
-  var SessionElementStateCroppingTargetSelectedConfig: Dynamic;
-  var SessionElementStateCache: Dynamic;
-  var SessionElementStateSubscribers: Dynamic;
-  var SessionElementStateGet: Dynamic;
-  var SessionElementStateCache_2: Dynamic;
-  var SessionElementStateItems: Dynamic;
-  var SessionElementStateKey: Dynamic;
-  var SessionElementStateCache_3: Dynamic;
-  var CropIsNotAvailableHereForMessage: Dynamic;
-  var SessionElementStateUnloadedTurnedAutoConfig: Dynamic;
-  function updateElementSessionState(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let state: Dynamic = {
-      ...SessionElementStateGet(input),
-      ...options,
-    };
-    if (
-      JSON.stringify(state) !== JSON.stringify(SessionElementStateGet(input))
-    ) {
-      JSON.stringify(state) ===
-      JSON.stringify(SessionElementStateCroppingTargetSelectedConfig)
-        ? SessionElementStateCache.delete(input)
-        : SessionElementStateCache.set(input, state);
-      for (let value of SessionElementStateSubscribers as Dynamic) value();
-    }
+var reactSessionElementState: Dynamic;
+var SessionElementStateCroppingTargetSelectedConfig: Dynamic;
+var SessionElementStateCache: Dynamic;
+var SessionElementStateSubscribers: Dynamic;
+var SessionElementStateGet: Dynamic;
+var gestureEntriesByFile: Dynamic;
+var SessionElementStateItems: Dynamic;
+var SessionElementStateKey: Dynamic;
+var lateGestureByKey: Dynamic;
+const CropIsNotAvailableHereForMessage = (): string => uiMessage("inspector.elementState.cropIsNotAvailableHere");
+var SessionElementStateUnloadedTurnedAutoConfig: Dynamic;
+function updateElementSessionState(
+  file?: string,
+  patch?: Dynamic,
+): Dynamic {
+  let state: Dynamic = {
+    ...SessionElementStateGet(file),
+    ...patch,
+  };
+  if (
+    JSON.stringify(state) !== JSON.stringify(SessionElementStateGet(file))
+  ) {
+    JSON.stringify(state) ===
+    JSON.stringify(SessionElementStateCroppingTargetSelectedConfig)
+      ? SessionElementStateCache.delete(file)
+      : SessionElementStateCache.set(file, state);
+    for (let notifySubscriber of SessionElementStateSubscribers as Dynamic) notifySubscriber();
   }
-  function useElementSessionState(input?: Dynamic): Dynamic {
-    return (0, reactSessionElementState.useSyncExternalStore)(
-      (input2?: Dynamic): Dynamic => (
-        SessionElementStateSubscribers.add(input2),
-        (): Dynamic => SessionElementStateSubscribers.delete(input2)
-      ),
-      (): Dynamic =>
-        input === null
-          ? SessionElementStateCroppingTargetSelectedConfig
-          : SessionElementStateGet(input),
-    );
-  }
-  function registerElementSession(input?: Dynamic, options?: Dynamic): Dynamic {
-    SessionElementStateCache_2.set(input, [
-      ...(SessionElementStateCache_2.get(input) ?? []),
-      {
-        el: options,
-      },
-    ]);
-  }
-  function unregisterElementSession(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = [...(SessionElementStateCache_2.get(input) ?? [])]
-      .reverse()
-      .find((input2?: Dynamic): Dynamic => input2.el === options);
-    value &&
-      (context
-        ? setTimeout((): Dynamic => SessionElementStateKey(input, value), 3e3)
-        : SessionElementStateKey(input, value));
-  }
-  function dispatchElementSessionGesture(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value: Dynamic = false,
-  ): Dynamic {
-    let value2: Dynamic = SessionElementStateCache_2.get(input) ?? [],
-      value3: Dynamic =
-        options.gestureKey === undefined
-          ? undefined
-          : value2.find(
-              (input2?: Dynamic): Dynamic => input2.key === options.gestureKey,
-            );
-    if (!value3) {
-      if (
-        SessionElementStateItems.includes(
-          input + "|" + String(options.gestureKey),
-        ) ||
-        ((value3 = value2.find(
-          (input2?: Dynamic): Dynamic => input2.key === undefined,
-        )),
-        !value3 ||
-          options.gestureKey === undefined ||
-          context.element(options.tid) !== value3.el)
-      )
-        return null;
-      value3.key = options.gestureKey;
-    }
-    value && SessionElementStateKey(input, value3);
-    let value4: Dynamic = parseInt(
-      value3.el.getAttribute(runtime.DcTplAttribute) ?? "",
-      10,
-    );
-    return context.element(value4) === value3.el ? value4 : null;
-  }
-  function registerLateGesture(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = input + "|" + String(options);
-    SessionElementStateCache_3.set(value, context);
-    setTimeout((): Dynamic => {
-      SessionElementStateCache_3.get(value) === context &&
-        (SessionElementStateCache_3.delete(value), context.lapsed("late"));
-    }, 3e3);
-  }
-  function claimLateGesture(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    let value2: Dynamic = input + "|" + String(options),
-      entry: Dynamic = SessionElementStateCache_3.get(value2);
-    return entry === undefined
-      ? value
+}
+function useElementSessionState(file: string): Dynamic {
+  return (0, reactSessionElementState.useSyncExternalStore)(
+    (onChange?: Dynamic): Dynamic => (
+      SessionElementStateSubscribers.add(onChange),
+      (): Dynamic => SessionElementStateSubscribers.delete(onChange)
+    ),
+    (): Dynamic =>
+      file === null
+        ? SessionElementStateCroppingTargetSelectedConfig
+        : SessionElementStateGet(file),
+  );
+}
+function registerElementSession(file?: string, element?: Dynamic): Dynamic {
+  gestureEntriesByFile.set(file, [
+    ...(gestureEntriesByFile.get(file) ?? []),
+    {
+      el: element,
+    },
+  ]);
+}
+function unregisterElementSession(
+  file?: string,
+  element?: Element,
+  isDeferred?: Dynamic,
+): Dynamic {
+  let entry: Dynamic = [...(gestureEntriesByFile.get(file) ?? [])]
+    .reverse()
+    .find((item?: Dynamic): Dynamic => item.el === element);
+  entry &&
+    (isDeferred
+      ? setTimeout((): Dynamic => SessionElementStateKey(file, entry), 3e3)
+      : SessionElementStateKey(file, entry));
+}
+function dispatchElementSessionGesture(
+  file?: string,
+  gesture?: Dynamic,
+  model?: Dynamic,
+  shouldRelease: Dynamic = false,
+): Dynamic {
+  let entries: Dynamic = gestureEntriesByFile.get(file) ?? [],
+    entry: Dynamic =
+      gesture.gestureKey === undefined
         ? undefined
-        : null
-      : !value && entry.el !== context
-        ? null
-        : (SessionElementStateCache_3.delete(value2),
-          value && entry.el === context
-            ? entry.edits
-            : (entry.lapsed("stale"), value ? undefined : null));
+        : entries.find(
+            (item?: Dynamic): Dynamic => item.key === gesture.gestureKey,
+          );
+  if (!entry) {
+    if (
+      SessionElementStateItems.includes(
+        file + "|" + String(gesture.gestureKey),
+      ) ||
+      ((entry = entries.find(
+        (item?: Dynamic): Dynamic => item.key === undefined,
+      )),
+      !entry ||
+        gesture.gestureKey === undefined ||
+        model.element(gesture.tid) !== entry.el)
+    )
+      return null;
+    entry.key = gesture.gestureKey;
   }
-  function activeCropElement(): Dynamic {
-    for (let [value, value2] of SessionElementStateCache as Dynamic)
-      if (value2.cropping !== null) return value;
-    return null;
-  }
-  function useActiveCropElement(): Dynamic {
-    return (0, reactSessionElementState.useSyncExternalStore)(
-      (input?: Dynamic): Dynamic => (
-        SessionElementStateSubscribers.add(input),
-        (): Dynamic => SessionElementStateSubscribers.delete(input)
-      ),
-      activeCropElement,
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "reactSessionElementState",
-    () => reactSessionElementState,
-    (value) => {
-      reactSessionElementState = value;
-    },
+  shouldRelease && SessionElementStateKey(file, entry);
+  let tid: Dynamic = parseInt(
+    entry.el.getAttribute(DcTplAttribute) ?? "",
+    10,
   );
-  bindRuntimeValue(
-    runtime,
-    "SessionElementStateCroppingTargetSelectedConfig",
-    () => SessionElementStateCroppingTargetSelectedConfig,
-    (value) => {
-      SessionElementStateCroppingTargetSelectedConfig = value;
-    },
+  return model.element(tid) === entry.el ? tid : null;
+}
+function registerLateGesture(
+  file?: string,
+  gestureKey?: Dynamic,
+  pendingGesture?: Dynamic,
+): Dynamic {
+  let lateKey: Dynamic = file + "|" + String(gestureKey);
+  lateGestureByKey.set(lateKey, pendingGesture);
+  setTimeout((): Dynamic => {
+    lateGestureByKey.get(lateKey) === pendingGesture &&
+      (lateGestureByKey.delete(lateKey), pendingGesture.lapsed("late"));
+  }, 3e3);
+}
+function claimLateGesture(
+  file?: string,
+  gestureKey?: Dynamic,
+  element?: Element,
+  isFinalClaim?: Dynamic,
+): Dynamic {
+  let lateKey: Dynamic = file + "|" + String(gestureKey),
+    entry: Dynamic = lateGestureByKey.get(lateKey);
+  return entry === undefined
+    ? isFinalClaim
+      ? undefined
+      : null
+    : !isFinalClaim && entry.el !== element
+      ? null
+      : (lateGestureByKey.delete(lateKey),
+        isFinalClaim && entry.el === element
+          ? entry.edits
+          : (entry.lapsed("stale"), isFinalClaim ? undefined : null));
+}
+function activeCropElement(): Dynamic {
+  for (let [file, state] of SessionElementStateCache as Dynamic)
+    if (state.cropping !== null) return file;
+  return null;
+}
+function useActiveCropElement(): Dynamic {
+  return (0, reactSessionElementState.useSyncExternalStore)(
+    (onChange?: Dynamic): Dynamic => (
+      SessionElementStateSubscribers.add(onChange),
+      (): Dynamic => SessionElementStateSubscribers.delete(onChange)
+    ),
+    activeCropElement,
   );
-  bindRuntimeValue(
-    runtime,
-    "SessionElementStateCache",
-    () => SessionElementStateCache,
-    (value) => {
-      SessionElementStateCache = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SessionElementStateSubscribers",
-    () => SessionElementStateSubscribers,
-    (value) => {
-      SessionElementStateSubscribers = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SessionElementStateGet",
-    () => SessionElementStateGet,
-    (value) => {
-      SessionElementStateGet = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "updateElementSessionState",
-    () => updateElementSessionState,
-  );
-  bindRuntimeValue(
-    runtime,
-    "useElementSessionState",
-    () => useElementSessionState,
-  );
-  bindRuntimeValue(
-    runtime,
-    "SessionElementStateCache_2",
-    () => SessionElementStateCache_2,
-    (value) => {
-      SessionElementStateCache_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SessionElementStateItems",
-    () => SessionElementStateItems,
-    (value) => {
-      SessionElementStateItems = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SessionElementStateKey",
-    () => SessionElementStateKey,
-    (value) => {
-      SessionElementStateKey = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "registerElementSession",
-    () => registerElementSession,
-  );
-  bindRuntimeValue(
-    runtime,
-    "unregisterElementSession",
-    () => unregisterElementSession,
-  );
-  bindRuntimeValue(
-    runtime,
-    "dispatchElementSessionGesture",
-    () => dispatchElementSessionGesture,
-  );
-  bindRuntimeValue(
-    runtime,
-    "SessionElementStateCache_3",
-    () => SessionElementStateCache_3,
-    (value) => {
-      SessionElementStateCache_3 = value;
-    },
-  );
-  bindRuntimeValue(runtime, "registerLateGesture", () => registerLateGesture);
-  bindRuntimeValue(runtime, "claimLateGesture", () => claimLateGesture);
-  bindRuntimeValue(
-    runtime,
-    "CropIsNotAvailableHereForMessage",
-    () => CropIsNotAvailableHereForMessage,
-    (value) => {
-      CropIsNotAvailableHereForMessage = value;
-    },
-  );
-  bindRuntimeValue(runtime, "activeCropElement", () => activeCropElement);
-  bindRuntimeValue(runtime, "useActiveCropElement", () => useActiveCropElement);
-  bindRuntimeValue(
-    runtime,
-    "SessionElementStateUnloadedTurnedAutoConfig",
-    () => SessionElementStateUnloadedTurnedAutoConfig,
-    (value) => {
-      SessionElementStateUnloadedTurnedAutoConfig = value;
-    },
-  );
+}
+export {
+  activeCropElement,
+  claimLateGesture,
+  CropIsNotAvailableHereForMessage,
+  dispatchElementSessionGesture,
+  reactSessionElementState,
+  registerElementSession,
+  registerLateGesture,
+  SessionElementStateCache,
+  gestureEntriesByFile,
+  lateGestureByKey,
+  SessionElementStateCroppingTargetSelectedConfig,
+  SessionElementStateGet,
+  SessionElementStateItems,
+  SessionElementStateKey,
+  SessionElementStateSubscribers,
+  SessionElementStateUnloadedTurnedAutoConfig,
+  unregisterElementSession,
+  updateElementSessionState,
+  useActiveCropElement,
+  useElementSessionState,
+};
+export function installEditorSessionElementState(): () => void {
   return () => {
-    reactSessionElementState = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
+    reactSessionElementState = toModuleNamespace(
+      load_react(),
       1,
     );
     SessionElementStateCroppingTargetSelectedConfig = {
@@ -280,25 +184,23 @@ export function installEditorSessionElementState(
     };
     SessionElementStateCache = new Map();
     SessionElementStateSubscribers = new Set();
-    SessionElementStateGet = (input?: Dynamic): Dynamic =>
-      SessionElementStateCache.get(input) ??
+    SessionElementStateGet = (file: string): Dynamic =>
+      SessionElementStateCache.get(file) ??
       SessionElementStateCroppingTargetSelectedConfig;
-    SessionElementStateCache_2 = new Map();
+    gestureEntriesByFile = new Map();
     SessionElementStateItems = [];
-    SessionElementStateKey = (input?: Dynamic, options?: Dynamic): Dynamic => {
-      options.key !== undefined &&
-        SessionElementStateItems.push(input + "|" + options.key) > 32 &&
+    SessionElementStateKey = (file?: string, entry?: Dynamic): Dynamic => {
+      entry.key !== undefined &&
+        SessionElementStateItems.push(file + "|" + entry.key) > 32 &&
         SessionElementStateItems.shift();
-      let value: Dynamic = (SessionElementStateCache_2.get(input) ?? []).filter(
-        (input2?: Dynamic): Dynamic => input2 !== options,
+      let remaining: Dynamic = (gestureEntriesByFile.get(file) ?? []).filter(
+        (item?: Dynamic): Dynamic => item !== entry,
       );
-      value.length
-        ? SessionElementStateCache_2.set(input, value)
-        : SessionElementStateCache_2.delete(input);
+      remaining.length
+        ? gestureEntriesByFile.set(file, remaining)
+        : gestureEntriesByFile.delete(file);
     };
-    SessionElementStateCache_3 = new Map();
-    CropIsNotAvailableHereForMessage =
-      uiMessage("inspector.elementState.cropIsNotAvailableHere");
+    lateGestureByKey = new Map();
     SessionElementStateUnloadedTurnedAutoConfig = {
       unloaded:
         "This has not loaded, or its file is missing, so there is nothing to crop.",

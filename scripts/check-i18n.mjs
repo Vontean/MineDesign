@@ -8,7 +8,7 @@ const readAst = file => parse(fs.readFileSync(file, 'utf8'), { sourceType: 'modu
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
 const params = text => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
 const messages = {}, failures = [];
-for (const domain of ['canvas', 'inspector', 'design-system', 'feedback', 'errors']) {
+for (const domain of ['canvas', 'inspector', 'design-system', 'feedback', 'errors', 'start']) {
   const dictionaries = {};
   for (const [locale, binding] of [['en', 'en'], ['zh-Hans', 'zh']]) {
     traverse(readAst(`packages/contracts/src/ui-text/${domain}.${locale}.ts`), {
@@ -33,14 +33,14 @@ const attrs = new Set(['aria-label', 'aria-description', 'title', 'label', 'plac
 const props = new Set(['label', 'title', 'description', 'placeholder', 'emptyMessage', 'emptyText', 'helpText', 'hint', 'confirmLabel', 'tooltip', 'accessibleName', 'ariaLabel', 'actionLabel', 'retryLabel', 'cancelLabel', 'saveLabel', 'addLabel', 'removeLabel']);
 const allowlist = JSON.parse(fs.readFileSync('scripts/i18n-allowlist.json', 'utf8'));
 let calls = 0;
-for (const file of ['packages/design-runtime/src', 'packages/design-system-runtime/src', 'packages/editor-host/src', 'src/frontend'].flatMap(walk).filter(file => /\.(tsx?|mjs)$/.test(file) && !file.includes('.test.') && !/\/(scripts|runtime|worker|contracts|generated)\//.test(file))) {
+for (const file of ['packages/cds/src', 'packages/design-runtime/src', 'packages/design-system-runtime/src', 'packages/editor-host/src', 'src/frontend'].flatMap(walk).filter(file => /\.(tsx?|mjs)$/.test(file) && !file.includes('.test.') && !/\/(scripts|runtime|worker|contracts|generated)\//.test(file))) {
   const fail = (node, message) => failures.push(`${file}:${node.loc.start.line}: ${message}`);
   traverse(readAst(file), {
     CallExpression({ node }) {
       if (node.callee.name !== 'uiMessage' || node.arguments[0]?.type !== 'StringLiteral') return;
       calls++;
       const key = node.arguments[0].value;
-      if (!(key in messages)) return fail(node, `unknown key ${key}`);
+      if (!(key in messages)) { fail(node, `unknown key ${key}`); return; }
       const expected = [...new Set(params(messages[key]))].sort();
       const values = node.arguments[1];
       const actual = values?.type === 'ObjectExpression' ? values.properties.map(prop => prop.key?.name ?? prop.key?.value).sort() : [];

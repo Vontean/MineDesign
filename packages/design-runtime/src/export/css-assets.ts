@@ -1,255 +1,209 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../runtime-types";
+import type { EmbeddedExportAsset } from "../contracts/export";
+import type { ExportAsset, ExportAssetResolver } from "../contracts/fonts";
+import { alreadyCompressedExportMimeTypes, containsProjectServeAccessToken, encodeBinaryBase64, exportAssetUuidPattern, hasCompressedFileSignature, maxCssImportDepth, mimeTypePattern, redactProjectServeAccessToken, resolveExportAssetUrl } from "./standalone-html";
 
-export function installExportCssAssets(runtime: RuntimeBindings): () => void {
-  var cssImportRulePattern: Dynamic;
-  var cssAssetUrlPattern: Dynamic;
-  function escapeExportStyleClosingTag(css?: Dynamic): Dynamic {
-    return css.replace(/<\/(style)/gi, "<\\/$1");
+/** `@import` 规则：1-5 是各种写法里的地址，6 是后面的媒体、层、supports 条件。 */
+export const cssImportRulePattern =
+  /@import\s+(?:url\(\s*(?:"([^"]+)"|'([^']+)'|([^)"'\s][^)]*?))\s*\)|"([^"]+)"|'([^']+)')([^;]*);/gi;
+/** 样式里的 `url(...)`（跳过 data:、blob: 与锚点），1-3 是各种写法里的地址。 */
+export const cssAssetUrlPattern =
+  /url\(\s*(?:"(?!data:|blob:|#)([^"]+)"|'(?!data:|blob:|#)([^']+)'|(?!['"]|data:|blob:|#)([^)]+?))\s*\)/gi;
+/** 内联到 `<style>` 里时，把 `</style` 转义成 `<\/style`，避免提前结束标签。 */
+export function escapeExportStyleClosingTag(css: string): string {
+  return css.replace(/<\/(style)/gi, "<\\/$1");
+}
+/** 内联到 `<script>` 里时，把所有 `</` 转义成 `</`。 */
+export function escapeExportScriptClosingTags(script: string): string {
+  return script.replace(/<\//g, "<\\u002F");
+}
+/** 把 `@import` 后面的条件（`layer`、`supports()`、媒体查询）包成 `@layer`/`@supports`/`@media` 块套在被导入的样式外。 */
+export function wrapImportedCssConditions(css: string, conditions: string): string {
+  conditions = conditions.trim();
+  if (!conditions) return css;
+  let value: string | null = null,
+    supportsCondition: string | null = null,
+    layerMatch = /^layer(?=\s|$|\()(?:\(([^)]*)\))?\s*/i.exec(conditions);
+  layerMatch &&
+    ((value = (layerMatch[1] ?? "").trim()),
+    (conditions = conditions.slice(layerMatch[0].length)));
+  let supportsMatch = /^supports\(/i.exec(conditions);
+  if (supportsMatch) {
+    let index = 0,
+      conditionEnd = supportsMatch[0].length - 1;
+    for (; conditionEnd < conditions.length; conditionEnd++)
+      if (conditions[conditionEnd] === "(") index++;
+      else if (conditions[conditionEnd] === ")" && --index === 0) {
+        conditionEnd++;
+        break;
+      }
+    supportsCondition = conditions.slice(supportsMatch[0].length - 1, conditionEnd);
+    conditions = conditions.slice(conditionEnd);
   }
-  function escapeExportScriptClosingTags(script?: Dynamic): Dynamic {
-    return script.replace(/<\//g, "<\\u002F");
-  }
-  function wrapImportedCssConditions(
-    css?: Dynamic,
-    conditions?: Dynamic,
-  ): Dynamic {
-    conditions = conditions.trim();
-    if (!conditions) return css;
-    let value: Dynamic = null,
-      value2: Dynamic = null,
-      value3: Dynamic = /^layer(?=\s|$|\()(?:\(([^)]*)\))?\s*/i.exec(
-        conditions,
-      );
-    value3 &&
-      ((value = (value3[1] ?? "").trim()),
-      (conditions = conditions.slice(value3[0].length)));
-    let value4: Dynamic = /^supports\(/i.exec(conditions);
-    if (value4) {
-      let index: Dynamic = 0,
-        value6: Dynamic = value4[0].length - 1;
-      for (; value6 < conditions.length; value6++)
-        if (conditions[value6] === "(") index++;
-        else if (conditions[value6] === ")" && --index === 0) {
-          value6++;
-          break;
-        }
-      value2 = conditions.slice(value4[0].length - 1, value6);
-      conditions = conditions.slice(value6);
-    }
-    let value5: Dynamic = conditions.trim();
-    value5 &&
-      (css = `@media ${value5} {
+  let mediaCondition = conditions.trim();
+  mediaCondition &&
+    (css = `@media ${mediaCondition} {
 ${css}
 }`);
-    value2 &&
-      (css = `@supports ${value2} {
+  supportsCondition &&
+    (css = `@supports ${supportsCondition} {
 ${css}
 }`);
-    value !== null &&
-      (css = value
-        ? `@layer ${value} {
+  value !== null &&
+    (css = value
+      ? `@layer ${value} {
 ${css}
 }`
-        : `@layer {
+      : `@layer {
 ${css}
 }`);
-    return css;
-  }
-  async function inlineExportCssImports(
-    css?: Dynamic,
-    path?: Dynamic,
-    resolveAsset?: Dynamic,
-    assets?: Dynamic,
-    depth?: Dynamic,
-    options?: Dynamic,
-    warnings?: Dynamic,
-  ): Promise<Dynamic> {
-    if (depth >= runtime.maxCssImportDepth) return css;
-    let items: Dynamic = [];
-    for (let value of css.matchAll(cssImportRulePattern) as Dynamic) {
-      let value2: Dynamic =
-          value[1] ?? value[2] ?? value[3] ?? value[4] ?? value[5],
-        value3: Dynamic = value2
-          .slice(0, value2.indexOf(":") + 1)
-          .toLowerCase();
-      if (value3 === "data:" || value3 === "blob:") continue;
-      let value4: Dynamic = (0, runtime.resolveExportAssetUrl)(value2, path),
-        value5: Dynamic = await resolveAsset(value4);
-      if (value5) {
-        let value6: Dynamic = new TextDecoder().decode(value5.data);
-        value6 = await inlineExportCssImports(
-          value6,
-          value4,
-          resolveAsset,
-          assets,
-          depth + 1,
-          options,
-          warnings,
-        );
-        value6 = wrapImportedCssConditions(value6, value[6] || "");
-        items.push({
-          full: value[0],
-          content: value6,
-        });
-      }
-    }
-    for (let value of items as Dynamic)
-      css = css.split(value.full).join(value.content);
-    return options === "data"
-      ? inlineExportCssAssetUrls(css, path, resolveAsset, assets, warnings)
-      : replaceCssAssetUrlsWithIds(css, path, resolveAsset, assets);
-  }
-  async function replaceCssAssetUrlsWithIds(
-    css?: Dynamic,
-    path?: Dynamic,
-    resolveAsset?: Dynamic,
-    assets?: Dynamic,
-  ): Promise<Dynamic> {
-    let items: Dynamic = [],
-      value: Dynamic;
-    for (
-      cssAssetUrlPattern.lastIndex = 0;
-      (value = cssAssetUrlPattern.exec(css)) !== null;
-
-    ) {
-      let value2: Dynamic = value[1] ?? value[2] ?? value[3];
-      if (runtime.exportAssetUuidPattern.test(value2.split("#")[0])) continue;
-      let value3: Dynamic = value2.indexOf("#"),
-        value4: Dynamic = value3 >= 0 ? value2.slice(value3) : "",
-        value5: Dynamic = (0, runtime.resolveExportAssetUrl)(value2, path),
-        value6: Dynamic;
-      if (assets.has(value5)) value6 = assets.get(value5).uuid;
-      else {
-        let value7: Dynamic = await resolveAsset(value5);
-        if (!value7) continue;
-        value6 = crypto.randomUUID();
-        assets.set(value5, {
-          uuid: value6,
-          data: value7.data,
-          mime: value7.mime,
-        });
-      }
+  return css;
+}
+/**
+ * 把样式里的 `@import` 递归内联（最深 `maxCssImportDepth` 层，超过的原样保留），
+ * 再处理资源地址：`inlineMode` 为 `"data"` 时改成 data URL，否则改成资源 ID 并登记到 `assets`。
+ * 取不到的 `@import` 保留原文；`warnings` 收集需要提示用户的问题。
+ */
+export async function inlineExportCssImports(
+  css: string,
+  path: string,
+  resolveAsset: ExportAssetResolver,
+  assets: Map<string, EmbeddedExportAsset>,
+  depth: number,
+  inlineMode: string | undefined,
+  warnings: string[],
+): Promise<string> {
+  if (depth >= maxCssImportDepth) return css;
+  let items: { full: string; content: string }[] = [];
+  for (let value of css.matchAll(cssImportRulePattern)) {
+    let importUrl = (value[1] ?? value[2] ?? value[3] ?? value[4] ?? value[5]) as string,
+      scheme = importUrl
+        .slice(0, importUrl.indexOf(":") + 1)
+        .toLowerCase();
+    if (scheme === "data:" || scheme === "blob:") continue;
+    let assetUrl = resolveExportAssetUrl(importUrl, path),
+      asset = await resolveAsset(assetUrl);
+    if (asset) {
+      let importedCss = new TextDecoder().decode(asset.data);
+      importedCss = await inlineExportCssImports(
+        importedCss,
+        assetUrl,
+        resolveAsset,
+        assets,
+        depth + 1,
+        inlineMode,
+        warnings,
+      );
+      importedCss = wrapImportedCssConditions(importedCss, value[6] || "");
       items.push({
-        original: value[0],
-        replacement: `url("${value6}${value4}")`,
+        full: value[0],
+        content: importedCss,
       });
     }
-    for (let value2 of items as Dynamic)
-      css = css.split(value2.original).join(value2.replacement);
-    return css;
   }
-  async function inlineExportCssAssetUrls(
-    css?: Dynamic,
-    path?: Dynamic,
-    resolveAsset?: Dynamic,
-    assets?: Dynamic,
-    warnings?: Dynamic,
-  ): Promise<Dynamic> {
-    let items: Dynamic = [],
-      values: Dynamic = new Set(),
-      value: Dynamic;
-    for (
-      cssAssetUrlPattern.lastIndex = 0;
-      (value = cssAssetUrlPattern.exec(css)) !== null;
+  for (let value of items)
+    css = css.split(value.full).join(value.content);
+  return inlineMode === "data"
+    ? inlineExportCssAssetUrls(css, path, resolveAsset, assets, warnings)
+    : replaceCssAssetUrlsWithIds(css, path, resolveAsset, assets);
+}
+/** 把样式里的 `url(...)` 换成资源 ID（`url("<uuid>#fragment")`），资源登记到 `assets`；已是 ID 或取不到的保持原样。 */
+export async function replaceCssAssetUrlsWithIds(
+  css: string,
+  path: string,
+  resolveAsset: ExportAssetResolver,
+  assets: Map<string, EmbeddedExportAsset>,
+): Promise<string> {
+  let items: { original: string; replacement: string }[] = [],
+    value: RegExpExecArray | null;
+  for (
+    cssAssetUrlPattern.lastIndex = 0;
+    (value = cssAssetUrlPattern.exec(css)) !== null;
 
-    ) {
-      let value2: Dynamic = value[1] ?? value[2] ?? value[3],
-        value3: Dynamic = value2.indexOf("#"),
-        value4: Dynamic = value3 >= 0 ? value2.slice(value3) : "",
-        value5: Dynamic = (0, runtime.resolveExportAssetUrl)(
-          value2.split("#")[0],
-          path,
-        );
-      if (values.has(value5)) continue;
-      let entry: Dynamic = assets.get(value5);
-      entry || (entry = await resolveAsset(value5));
-      if (!entry) {
-        values.add(value5);
-        continue;
-      }
-      let value6: Dynamic = entry.mime.split(";")[0].trim().toLowerCase();
-      if (
-        !(
-          runtime.alreadyCompressedExportMimeTypes.has(value6) &&
-          (0, runtime.hasCompressedFileSignature)(entry.data)
-        ) &&
-        (0, runtime.containsProjectServeAccessToken)(
-          new TextDecoder().decode(entry.data),
-        )
-      ) {
-        warnings.push(
-          `serve token not removed: asset "${(0, runtime.redactProjectServeAccessToken)(value5)}" referenced from a stylesheet ships bytes matching a project serve access token \u2014 the published file may carry a live access token`,
-        );
-        values.add(value5);
-        continue;
-      }
-      let value7: Dynamic = runtime.mimeTypePattern.test(value6)
-        ? value6
-        : "application/octet-stream";
-      items.push({
-        original: value[0],
-        replacement: `url("data:${value7};base64,${(0, runtime.encodeBinaryBase64)(entry.data)}${value4}")`,
+  ) {
+    let assetUrl = (value[1] ?? value[2] ?? value[3]) as string;
+    if (exportAssetUuidPattern.test(assetUrl.split("#")[0])) continue;
+    let fragmentIndex = assetUrl.indexOf("#"),
+      fragment = fragmentIndex >= 0 ? assetUrl.slice(fragmentIndex) : "",
+      resolvedUrl = resolveExportAssetUrl(assetUrl, path),
+      assetId: string;
+    if (assets.has(resolvedUrl)) assetId = assets.get(resolvedUrl)!.uuid;
+    else {
+      let asset = await resolveAsset(resolvedUrl);
+      if (!asset) continue;
+      assetId = crypto.randomUUID();
+      assets.set(resolvedUrl, {
+        uuid: assetId,
+        data: asset.data,
+        mime: asset.mime,
       });
     }
-    for (let value2 of items as Dynamic)
-      css = css.split(value2.original).join(value2.replacement);
-    return css;
+    items.push({
+      original: value[0],
+      replacement: `url("${assetId}${fragment}")`,
+    });
   }
-  bindRuntimeValue(
-    runtime,
-    "escapeExportStyleClosingTag",
-    () => escapeExportStyleClosingTag,
-  );
-  bindRuntimeValue(
-    runtime,
-    "escapeExportScriptClosingTags",
-    () => escapeExportScriptClosingTags,
-  );
-  bindRuntimeValue(
-    runtime,
-    "cssImportRulePattern",
-    () => cssImportRulePattern,
-    (value) => {
-      cssImportRulePattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "wrapImportedCssConditions",
-    () => wrapImportedCssConditions,
-  );
-  bindRuntimeValue(
-    runtime,
-    "inlineExportCssImports",
-    () => inlineExportCssImports,
-  );
-  bindRuntimeValue(
-    runtime,
-    "cssAssetUrlPattern",
-    () => cssAssetUrlPattern,
-    (value) => {
-      cssAssetUrlPattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "replaceCssAssetUrlsWithIds",
-    () => replaceCssAssetUrlsWithIds,
-  );
-  bindRuntimeValue(
-    runtime,
-    "inlineExportCssAssetUrls",
-    () => inlineExportCssAssetUrls,
-  );
-  return () => {
-    cssImportRulePattern =
-      /@import\s+(?:url\(\s*(?:"([^"]+)"|'([^']+)'|([^)"'\s][^)]*?))\s*\)|"([^"]+)"|'([^']+)')([^;]*);/gi;
-    cssAssetUrlPattern =
-      /url\(\s*(?:"(?!data:|blob:|#)([^"]+)"|'(?!data:|blob:|#)([^']+)'|(?!['"]|data:|blob:|#)([^)]+?))\s*\)/gi;
-  };
+  for (let replacement of items)
+    css = css.split(replacement.original).join(replacement.replacement);
+  return css;
+}
+/**
+ * 把样式里的 `url(...)` 换成 data URL。资源字节里带项目服务访问令牌的不内联并往 `warnings` 追加提示；
+ * 取不到的保持原样。
+ */
+export async function inlineExportCssAssetUrls(
+  css: string,
+  path: string,
+  resolveAsset: ExportAssetResolver,
+  assets: Map<string, EmbeddedExportAsset>,
+  warnings: string[],
+): Promise<string> {
+  let items: { original: string; replacement: string }[] = [],
+    values = new Set<string>(),
+    value: RegExpExecArray | null;
+  for (
+    cssAssetUrlPattern.lastIndex = 0;
+    (value = cssAssetUrlPattern.exec(css)) !== null;
+
+  ) {
+    let assetUrl = (value[1] ?? value[2] ?? value[3]) as string,
+      fragmentIndex = assetUrl.indexOf("#"),
+      fragment = fragmentIndex >= 0 ? assetUrl.slice(fragmentIndex) : "",
+      resolvedUrl = resolveExportAssetUrl(
+        assetUrl.split("#")[0],
+        path,
+      );
+    if (values.has(resolvedUrl)) continue;
+    let entry: ExportAsset | null | undefined = assets.get(resolvedUrl);
+    entry || (entry = await resolveAsset(resolvedUrl));
+    if (!entry) {
+      values.add(resolvedUrl);
+      continue;
+    }
+    let mimeType = entry.mime.split(";")[0].trim().toLowerCase();
+    if (
+      !(
+        alreadyCompressedExportMimeTypes.has(mimeType) &&
+        hasCompressedFileSignature(entry.data)
+      ) &&
+      containsProjectServeAccessToken(
+        new TextDecoder().decode(entry.data),
+      )
+    ) {
+      warnings.push(
+        `serve token not removed: asset "${redactProjectServeAccessToken(resolvedUrl)}" referenced from a stylesheet ships bytes matching a project serve access token — the published file may carry a live access token`,
+      );
+      values.add(resolvedUrl);
+      continue;
+    }
+    let dataMimeType = mimeTypePattern.test(mimeType)
+      ? mimeType
+      : "application/octet-stream";
+    items.push({
+      original: value[0],
+      replacement: `url("data:${dataMimeType};base64,${encodeBinaryBase64(entry.data)}${fragment}")`,
+    });
+  }
+  for (let replacement of items)
+    css = css.split(replacement.original).join(replacement.replacement);
+  return css;
 }

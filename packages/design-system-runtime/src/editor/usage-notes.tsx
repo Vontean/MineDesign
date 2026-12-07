@@ -1,426 +1,408 @@
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import { bindRuntimeValue, type RuntimeBindings } from "../runtime-types";
 import type * as React from "react";
 import type {
   UsageNoteEditorProps,
   NotesPopoverEditorProps,
 } from "../contracts/file-browser";
-export function installEditorUsageNotes(runtime: RuntimeBindings): () => void {
-  var reactUsageEditor: typeof import("react");
-  var jsxUsageEditor: typeof import("react/jsx-runtime");
-  var prefersCoarsePointer: () => boolean;
-  function hasUsageNote(value: string | undefined) {
-    return value !== undefined && value.trim() !== "";
+import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
+import { commentTargetProps } from "./comment-anchors";
+import { flushMarkdownCommitQueues } from "./markdown-commit";
+import { MarkdownEditor } from "./markdown-editor";
+import { toModuleNamespace } from "../module-helpers";
+import { Button } from "../ui/buttons";
+import { Icon } from "@minedesign/cds/components/icon";
+import { joinClassNames } from "../ui/property-icons";
+import { PropertyPopup } from "../ui/property-popover";
+
+const reactUsageEditor: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxUsageEditor: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const prefersCoarsePointer: () => boolean = () =>
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(pointer: coarse)").matches;
+function hasUsageNote(note: string | undefined) {
+  return note !== undefined && note.trim() !== "";
+}
+function focusUsageEditorBackground(
+  event: React.MouseEvent<HTMLDivElement>,
+): void {
+  if (event.button !== 0 || event.target !== event.currentTarget) {
+    return;
   }
-  function focusUsageEditorBackground(
-    event: React.MouseEvent<HTMLDivElement>,
-  ): void {
-    if (event.button !== 0 || event.target !== event.currentTarget) {
-      return;
-    }
-    if (
-      event.nativeEvent.offsetX >= event.currentTarget.clientWidth ||
-      event.nativeEvent.offsetY >= event.currentTarget.clientHeight
-    ) {
-      return;
-    }
-    let element = event.currentTarget.querySelector<HTMLElement>(
-      ".ds-readme-editable",
-    );
-    if (element === null) {
-      return;
-    }
-    event.preventDefault();
-    element.focus();
-    let value = element.ownerDocument.getSelection();
-    value?.selectAllChildren(element);
-    value?.collapseToEnd();
+  if (
+    event.nativeEvent.offsetX >= event.currentTarget.clientWidth ||
+    event.nativeEvent.offsetY >= event.currentTarget.clientHeight
+  ) {
+    return;
   }
-  function UsageNoteEditor({
-    value: value,
-    label: label,
-    onChange: onChange,
-    onDone: onDone,
-    title = uiMessage("design-system.usageNotes.usageNotes"),
-    placeholder = uiMessage("design-system.usageNotes.whenToUseItAnd"),
-    size = "note",
-    "data-testid": dataTestid,
-    anchorKey: anchorKey,
-  }: UsageNoteEditorProps) {
-    useUiLocale();
-    let value2: boolean = onChange !== undefined,
-      value3 = hasUsageNote(value),
-      [value4, value5] = reactUsageEditor.useState(false),
-      ref = reactUsageEditor.useRef(false),
-      ref2 = reactUsageEditor.useRef(false);
-    reactUsageEditor.useEffect(() => {
-      let callback2 = (): void => {
-          ref2.current = true;
-        },
-        callback3 = (): void => {
-          ref2.current = false;
-        };
-      window.addEventListener("keydown", callback2, true);
-      window.addEventListener("pointerdown", callback3, true);
-      return (): void => {
-        window.removeEventListener("keydown", callback2, true);
-        window.removeEventListener("pointerdown", callback3, true);
-      };
-    }, []);
-    let ref3 = reactUsageEditor.useRef<HTMLSpanElement | null>(null),
-      ref4 = reactUsageEditor.useRef<HTMLElement | null>(null),
-      ref5 = reactUsageEditor.useRef(false);
-    if (!value2 && !value3) {
-      return null;
-    }
-    let value6 =
-        value4 || value3 || !value2 ? title : uiMessage("design-system.usageNotes.add") + title.toLowerCase(),
-      callback = (): void => {
-        value5(false);
-        if (!ref.current && !ref2.current) {
-          return;
-        }
-        let current = ref4.current,
-          callback2 = (): void => {
-            let activeElement = document.activeElement;
-            if (
-              activeElement === null ||
-              activeElement === document.body ||
-              !activeElement.isConnected ||
-              (current !== null && current.contains(activeElement))
-            ) {
-              ref3.current?.querySelector("button")?.focus({
-                preventScroll: true,
-              });
-            }
-          };
-        requestAnimationFrame(callback2);
-        setTimeout(callback2, 200);
-      };
-    return (
-      <span
-        ref={ref3}
-        className={"ds-nmark-anchor relative inline-flex"}
-        onClick={(input: React.MouseEvent<HTMLElement>) =>
-          input.stopPropagation()
-        }
-      >
-        <runtime.PropertyPopup
-          open={value4}
-          onOpen={() => value5(true)}
-          onClose={(): void => {
-            if (ref5.current) {
-              ref5.current = false;
-              return;
-            }
-            callback();
-          }}
-          align={"right"}
-          padding={"none"}
-          focusOnOpen={ref.current}
-          aria-label={((title) + (": ")) + (label)}
-          trigger={
-            <runtime.Button
-              variant={"ghost"}
-              size={"sm"}
-              iconOnly={true}
-              icon={
-                <runtime.Icon
-                  name={"Note"}
-                  size={"sm"}
-                  className={value3 ? "text-warning" : "text-muted"}
-                />
-              }
-              aria-label={((value6) + (": ")) + (label)}
-              tooltip={value6}
-              className={(0, runtime.joinClassNames)(
-                "ds-nmark",
-                !value3 &&
-                  "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100",
-              )}
-              data-has={value3 ? "" : undefined}
-              data-testid={
-                dataTestid !== undefined ? dataTestid + "-mark" : undefined
-              }
-              onClick={(input: React.MouseEvent<HTMLElement>): void => {
-                ref.current = input.detail === 0;
-              }}
-            />
-          }
-        >
-          {value4 ? (<NotesPopoverEditor
-              value={value}
-              label={label}
-              title={title}
-              placeholder={placeholder}
-              size={size}
-              onChange={onChange}
-              onDone={onDone}
-              takeCaret={
-                ref.current || (value2 && !value3 && !prefersCoarsePointer())
-              }
-              stripPress={ref5}
-              popup={ref4}
-              onClose={callback}
-              testid={dataTestid}
-              anchorKey={anchorKey}
-            />) : (null)}
-        </runtime.PropertyPopup>
-      </span>
-    );
+  let element = event.currentTarget.querySelector<HTMLElement>(
+    "textarea.ds-md-textarea, .ds-md-editable-read",
+  );
+  if (element === null) {
+    return;
   }
-  function NotesPopoverEditor({
-    value: value,
-    label: label,
-    title: title,
-    placeholder = "",
-    size: size,
-    onChange: onChange,
-    onDone: onDone,
-    takeCaret: takeCaret,
-    stripPress: stripPress,
-    popup: popup,
-    onClose: onClose,
-    testid: testid,
-    anchorKey: anchorKey,
-  }: NotesPopoverEditorProps) {
-    useUiLocale();
-    let value2: boolean = onChange !== undefined,
-      ref = reactUsageEditor.useRef<{
-        open: boolean;
-        done?: () => void;
-      }>({
-        open: false,
-      });
-    ref.current.done = onDone;
-    reactUsageEditor.useEffect(
-      () => (): void => {
-        if (ref.current.open) {
-          ref.current.done?.();
-        }
+  event.preventDefault();
+  element.focus();
+  if (element instanceof HTMLTextAreaElement) {
+    const end = element.value.length;
+    element.setSelectionRange(end, end);
+  }
+}
+function UsageNoteEditor({
+  value: note,
+  label: label,
+  onChange: onChange,
+  onDone: onDone,
+  title = uiMessage("design-system.usageNotes.usageNotes"),
+  placeholder = uiMessage("design-system.usageNotes.whenToUseItAnd"),
+  size = "note",
+  "data-testid": dataTestid,
+  anchorKey: anchorKey,
+}: UsageNoteEditorProps) {
+  useUiLocale();
+  let canEdit: boolean = onChange !== undefined,
+    hasNote = hasUsageNote(note),
+    [isOpen, setIsOpen] = reactUsageEditor.useState(false),
+    ref = reactUsageEditor.useRef(false),
+    pointerDownRef = reactUsageEditor.useRef(false);
+  reactUsageEditor.useEffect(() => {
+    let handleKeyDown = (): void => {
+        pointerDownRef.current = true;
       },
-      [],
-    );
-    let ref2 = reactUsageEditor.useRef<HTMLDivElement | null>(null);
-    reactUsageEditor.useEffect((): void => {
-      popup.current =
-        ref2.current?.closest('[data-cds="Popover"]')?.parentElement ??
-        ref2.current?.closest(".ds-postit") ??
-        null;
-    }, [popup]);
-    reactUsageEditor.useEffect(() => {
-      if (!takeCaret || !value2) {
+      handlePointerDown = (): void => {
+        pointerDownRef.current = false;
+      };
+    window.addEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("pointerdown", handlePointerDown, true);
+    return (): void => {
+      window.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("pointerdown", handlePointerDown, true);
+    };
+  }, []);
+  let labelRef = reactUsageEditor.useRef<HTMLSpanElement | null>(null),
+    popupRef = reactUsageEditor.useRef<HTMLElement | null>(null),
+    stripPressRef = reactUsageEditor.useRef(false);
+  if (!canEdit && !hasNote) {
+    return null;
+  }
+  let ariaLabel =
+      isOpen || hasNote || !canEdit ? title : uiMessage("design-system.usageNotes.add") + title.toLowerCase(),
+    callback = (): void => {
+      setIsOpen(false);
+      if (!ref.current && !pointerDownRef.current) {
         return;
       }
-      let value3 = requestAnimationFrame((): void => {
-        let value4 = ref2.current?.querySelector<HTMLElement>(
-          ".ds-readme-editable",
-        );
-        if (value4 === null || value4 === undefined) {
-          return;
-        }
-        value4.focus({
-          preventScroll: true,
-        });
-        let value5 = value4.ownerDocument.getSelection();
-        value5?.selectAllChildren(value4);
-        value5?.collapseToEnd();
-      });
-      return () => cancelAnimationFrame(value3);
-    }, []);
-    reactUsageEditor.useEffect(() => {
-      let callback2 = () => {
+      let current = popupRef.current,
+        scheduleFocus = (): void => {
           let activeElement = document.activeElement;
-          return (
-            activeElement !== null &&
-            (ref2.current?.contains(activeElement) ?? false)
-          );
-        },
-        callback3 = (): void => {
-          stripPress.current = true;
-          setTimeout((): void => {
-            stripPress.current = false;
-          }, 0);
-        },
-        callback4 = (event: PointerEvent): void => {
-          let value3 =
-              event.target instanceof Element
-                ? event.target.closest("[data-mc-strip]")
-                : null,
-            activeElement = document.activeElement;
           if (
-            value3 !== null &&
-            activeElement !== null &&
-            (callback2() || value3.contains(activeElement))
+            activeElement === null ||
+            activeElement === document.body ||
+            !activeElement.isConnected ||
+            (current !== null && current.contains(activeElement))
           ) {
-            callback3();
-          }
-        },
-        callback5 = (): void => {
-          if (callback2()) {
-            callback3();
-          }
-        },
-        callback6 = (event: Event): void => {
-          if (
-            callback2() &&
-            prefersCoarsePointer() &&
-            !(
-              event.target instanceof Node &&
-              (ref2.current?.contains(event.target) ?? false)
-            )
-          ) {
-            callback3();
+            labelRef.current?.querySelector("button")?.focus({
+              preventScroll: true,
+            });
           }
         };
-      window.addEventListener("pointerdown", callback4, true);
-      window.addEventListener("resize", callback5, true);
-      window.addEventListener("scroll", callback6, true);
-      return (): void => {
-        window.removeEventListener("pointerdown", callback4, true);
-        window.removeEventListener("resize", callback5, true);
-        window.removeEventListener("scroll", callback6, true);
-      };
-    }, [stripPress]);
-    let callback = (): void => {
-      ref.current.open = false;
-      onDone?.();
+      requestAnimationFrame(scheduleFocus);
+      setTimeout(scheduleFocus, 200);
     };
-    return (
-      <div
-        className={(0, runtime.joinClassNames)(
-          "ds-postit flex flex-col",
-          size === "doc" ? "ds-postit-doc" : undefined,
-        )}
-        role={"group"}
+  return (
+    <span
+      ref={labelRef}
+      className={"ds-nmark-anchor relative inline-flex"}
+      onClick={(event: React.MouseEvent<HTMLElement>) =>
+        event.stopPropagation()
+      }
+    >
+      <PropertyPopup
+        open={isOpen}
+        onOpen={() => setIsOpen(true)}
+        onClose={(): void => {
+          if (stripPressRef.current) {
+            stripPressRef.current = false;
+            return;
+          }
+          callback();
+        }}
+        align={"right"}
+        padding={"none"}
+        focusOnOpen={ref.current}
         aria-label={((title) + (": ")) + (label)}
-        data-testid={testid !== undefined ? testid + "-note" : undefined}
-        {...(anchorKey !== undefined
-          ? (0, runtime.commentTargetProps)("note", anchorKey)
-          : {})}
-      >
-        {[<div className={"ds-postit-head flex items-center gap-xs"}>
-            {[<runtime.Icon
+        trigger={
+          <Button
+            variant={"ghost"}
+            size={"sm"}
+            iconOnly={true}
+            icon={
+              <Icon
                 name={"Note"}
                 size={"sm"}
-                className={"text-muted"}
-              />, <span
-                className={
-                  "min-w-0 flex-1 truncate text-footnote font-semibold text-primary"
-                }
-              >
-                {title}
-              </span>, value2 && hasUsageNote(value) ? (
-                <runtime.Button
-                  variant={"ghost"}
-                  size={"xs"}
-                  iconOnly={true}
-                  icon={"Trash"}
-                  aria-label={uiMessage("design-system.usageNotes.delete2", { value1: String(title.toLowerCase()) })}
-                  tooltip={uiMessage("design-system.usageNotes.delete")}
-                  onMouseDown={(event: React.MouseEvent<HTMLButtonElement>) =>
-                    event.preventDefault()
-                  }
-                  onClick={(): void => {
-                    (0, runtime.flushMarkdownCommitQueues)();
-                    onChange!("");
-                    ref.current.open = false;
-                    onDone?.();
-                    onClose();
-                  }}
-                  data-testid={
-                    testid !== undefined ? testid + "-delete" : undefined
-                  }
-                />
-              ) : null, <runtime.Button
+                className={hasNote ? "ds-nmark-icon-active" : "text-muted"}
+              />
+            }
+            aria-label={((ariaLabel) + (": ")) + (label)}
+            tooltip={ariaLabel}
+            className={joinClassNames(
+              "ds-nmark",
+              !hasNote &&
+                "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100",
+            )}
+            data-has={hasNote ? "" : undefined}
+            data-testid={
+              dataTestid !== undefined ? dataTestid + "-mark" : undefined
+            }
+            onClick={(event: React.MouseEvent<HTMLElement>): void => {
+              ref.current = event.detail === 0;
+            }}
+          />
+        }
+      >
+        {isOpen ? (<NotesPopoverEditor
+            value={note}
+            label={label}
+            title={title}
+            placeholder={placeholder}
+            size={size}
+            onChange={onChange}
+            onDone={onDone}
+            takeCaret={
+              ref.current || (canEdit && !hasNote && !prefersCoarsePointer())
+            }
+            stripPress={stripPressRef}
+            popup={popupRef}
+            onClose={callback}
+            testid={dataTestid}
+            anchorKey={anchorKey}
+          />) : (null)}
+      </PropertyPopup>
+    </span>
+  );
+}
+function NotesPopoverEditor({
+  value: note,
+  label: label,
+  title: title,
+  placeholder = "",
+  size: size,
+  onChange: onChange,
+  onDone: onDone,
+  takeCaret: takeCaret,
+  stripPress: stripPress,
+  popup: popup,
+  onClose: onClose,
+  testid: testid,
+  anchorKey: anchorKey,
+}: NotesPopoverEditorProps) {
+  useUiLocale();
+  let canEdit: boolean = onChange !== undefined,
+    ref = reactUsageEditor.useRef<{
+      open: boolean;
+      done?: () => void;
+    }>({
+      open: false,
+    });
+  ref.current.done = onDone;
+  reactUsageEditor.useEffect(
+    () => (): void => {
+      if (ref.current.open) {
+        ref.current.done?.();
+      }
+    },
+    [],
+  );
+  let popupRef = reactUsageEditor.useRef<HTMLDivElement | null>(null);
+  reactUsageEditor.useEffect((): void => {
+    popup.current =
+      popupRef.current?.closest('[data-cds="Popover"]')?.parentElement ??
+      popupRef.current?.closest(".ds-postit") ??
+      null;
+  }, [popup]);
+  reactUsageEditor.useEffect(() => {
+    if (!takeCaret || !canEdit) {
+      return;
+    }
+    let animationFrame = requestAnimationFrame((): void => {
+      let editorElement = popupRef.current?.querySelector<HTMLElement>(
+        "textarea.ds-md-textarea",
+      );
+      if (editorElement === null || editorElement === undefined) {
+        return;
+      }
+      editorElement.focus({
+        preventScroll: true,
+      });
+      if (editorElement instanceof HTMLTextAreaElement) {
+        const end = editorElement.value.length;
+        editorElement.setSelectionRange(end, end);
+      }
+    });
+    return () => cancelAnimationFrame(animationFrame);
+  }, []);
+  reactUsageEditor.useEffect(() => {
+    let isEditorFocused = () => {
+        let activeElement = document.activeElement;
+        return (
+          activeElement !== null &&
+          (popupRef.current?.contains(activeElement) ?? false)
+        );
+      },
+      handleEditorFocus = (): void => {
+        stripPress.current = true;
+        setTimeout((): void => {
+          stripPress.current = false;
+        }, 0);
+      },
+      handlePointerDown = (event: PointerEvent): void => {
+        let focusedElement =
+            event.target instanceof Element
+              ? event.target.closest("[data-mc-strip]")
+              : null,
+          activeElement = document.activeElement;
+        if (
+          focusedElement !== null &&
+          activeElement !== null &&
+          (isEditorFocused() || focusedElement.contains(activeElement))
+        ) {
+          handleEditorFocus();
+        }
+      },
+      handleResize = (): void => {
+        if (isEditorFocused()) {
+          handleEditorFocus();
+        }
+      },
+      handleScroll = (event: Event): void => {
+        if (
+          isEditorFocused() &&
+          prefersCoarsePointer() &&
+          !(
+            event.target instanceof Node &&
+            (popupRef.current?.contains(event.target) ?? false)
+          )
+        ) {
+          handleEditorFocus();
+        }
+      };
+    window.addEventListener("pointerdown", handlePointerDown, true);
+    window.addEventListener("resize", handleResize, true);
+    window.addEventListener("scroll", handleScroll, true);
+    return (): void => {
+      window.removeEventListener("pointerdown", handlePointerDown, true);
+      window.removeEventListener("resize", handleResize, true);
+      window.removeEventListener("scroll", handleScroll, true);
+    };
+  }, [stripPress]);
+  let callback = (): void => {
+    ref.current.open = false;
+    onDone?.();
+  };
+  return (
+    <div
+      className={joinClassNames(
+        "ds-postit flex flex-col",
+        size === "doc" ? "ds-postit-doc" : undefined,
+      )}
+      role={"group"}
+      aria-label={((title) + (": ")) + (label)}
+      data-testid={testid !== undefined ? testid + "-note" : undefined}
+      {...(anchorKey !== undefined
+        ? commentTargetProps("note", anchorKey)
+        : {})}
+    >
+      {[<div className={"ds-postit-head flex items-center gap-xs"}>
+          {[<Icon
+              name={"Note"}
+              size={"sm"}
+              className={"text-muted"}
+            />, <span
+              className={
+                "min-w-0 flex-1 truncate text-footnote font-semibold text-primary"
+              }
+            >
+              {title}
+            </span>, canEdit && hasUsageNote(note) ? (
+              <Button
                 variant={"ghost"}
                 size={"xs"}
                 iconOnly={true}
-                icon={"X"}
-                aria-label={uiMessage("design-system.usageNotes.close")}
-                tooltip={uiMessage("design-system.usageNotes.close")}
-                onClick={onClose}
-                data-note-close={""}
-                data-testid={
-                  testid !== undefined ? testid + "-close" : undefined
+                icon={"Trash"}
+                aria-label={uiMessage("design-system.usageNotes.delete2", { subject: String(title.toLowerCase()) })}
+                tooltip={uiMessage("design-system.usageNotes.delete")}
+                onMouseDown={(event: React.MouseEvent<HTMLButtonElement>) =>
+                  event.preventDefault()
                 }
-              />]}
-          </div>, <div
-            ref={ref2}
-            className={"ds-postit-body ds-desc ds-comp-about prose min-w-0"}
-            onMouseDown={value2 ? focusUsageEditorBackground : undefined}
-            data-testid={testid !== undefined ? testid + "-cell" : undefined}
-          >
-            <runtime.MarkdownEditor
-              markdown={value!}
-              readOnly={!value2}
-              placeholder={placeholder}
-              label={((label) + (" ")) + (title.toLowerCase())}
-              {...(testid !== undefined
-                ? {
-                    testId: testid,
-                  }
-                : {})}
-              {...(onChange !== undefined
-                ? {
-                    onMarkdown: (input: string): void => {
-                      ref.current.open = true;
-                      onChange(input);
-                    },
-                  }
-                : {})}
-              onDone={callback}
-            />
-          </div>]}
-      </div>
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "reactUsageEditor",
-    () => reactUsageEditor,
-    (value) => {
-      reactUsageEditor = value;
-    },
+                onClick={(): void => {
+                  flushMarkdownCommitQueues();
+                  onChange!("");
+                  ref.current.open = false;
+                  onDone?.();
+                  onClose();
+                }}
+                data-testid={
+                  testid !== undefined ? testid + "-delete" : undefined
+                }
+              />
+            ) : null, <Button
+              variant={"ghost"}
+              size={"xs"}
+              iconOnly={true}
+              icon={"X"}
+              aria-label={uiMessage("design-system.usageNotes.close")}
+              tooltip={uiMessage("design-system.usageNotes.close")}
+              onClick={onClose}
+              data-note-close={""}
+              data-testid={
+                testid !== undefined ? testid + "-close" : undefined
+              }
+            />]}
+        </div>, <div
+          ref={popupRef}
+          className={"ds-postit-body ds-desc ds-comp-about prose min-w-0"}
+          onMouseDown={canEdit ? focusUsageEditorBackground : undefined}
+          data-testid={testid !== undefined ? testid + "-cell" : undefined}
+        >
+          <MarkdownEditor
+            markdown={note!}
+            readOnly={!canEdit}
+            placeholder={placeholder}
+            autoEdit={takeCaret && canEdit}
+            label={((label) + (" ")) + (title.toLowerCase())}
+            {...(testid !== undefined
+              ? {
+                  testId: testid,
+                }
+              : {})}
+            {...(onChange !== undefined
+              ? {
+                  onMarkdown: (markdown: string): void => {
+                    ref.current.open = true;
+                    onChange(markdown);
+                  },
+                }
+              : {})}
+            onDone={callback}
+          />
+        </div>]}
+    </div>
   );
-  bindRuntimeValue(
-    runtime,
-    "jsxUsageEditor",
-    () => jsxUsageEditor,
-    (value) => {
-      jsxUsageEditor = value;
-    },
-  );
-  bindRuntimeValue(runtime, "hasUsageNote", () => hasUsageNote);
-  bindRuntimeValue(
-    runtime,
-    "focusUsageEditorBackground",
-    () => focusUsageEditorBackground,
-  );
-  bindRuntimeValue(
-    runtime,
-    "prefersCoarsePointer",
-    () => prefersCoarsePointer,
-    (value) => {
-      prefersCoarsePointer = value;
-    },
-  );
-  bindRuntimeValue(runtime, "UsageNoteEditor", () => UsageNoteEditor);
-  bindRuntimeValue(runtime, "NotesPopoverEditor", () => NotesPopoverEditor);
-  return () => {
-    reactUsageEditor = (0, runtime.toModuleNamespace)(
-      (0, runtime.loadReactNamespace)(),
-      1,
-    );
-    jsxUsageEditor = (0, runtime.toModuleNamespace)(
-      (0, runtime.loadJsxNamespace)(),
-      1,
-    );
-    prefersCoarsePointer = () =>
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(pointer: coarse)").matches;
-  };
 }
+export {
+  focusUsageEditorBackground,
+  hasUsageNote,
+  jsxUsageEditor,
+  NotesPopoverEditor,
+  prefersCoarsePointer,
+  reactUsageEditor,
+  UsageNoteEditor,
+};

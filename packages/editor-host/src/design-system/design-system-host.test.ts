@@ -82,17 +82,20 @@ describe('readSessionUserName', () => {
 });
 
 describe('createDesignSystemHost', () => {
-  it('不带标注、标注标签与 use；文件、用户与会话能力照转', async () => {
+  it('不带标注、标注标签与 use；文件、用户、会话与外部改动能力照转', async () => {
     const chat = { suggestPrompt: async () => {} };
+    const hot = { accept: () => {}, restart: () => {} };
     const { host, publish } = fakeSlidesHost({
       chat,
+      hot,
       comments: { customAnchors: async () => ({}) as never },
       commentLabels: {} as never,
       use: async () => null,
     });
     const ds = createDesignSystemHost(host, async () => 'jim');
-    expect(Object.keys(ds).sort()).toEqual(['artifact', 'assets', 'chat', 'self', 'user']);
+    expect(Object.keys(ds).sort()).toEqual(['artifact', 'assets', 'chat', 'hot', 'self', 'user']);
     expect(ds.chat).toBe(chat);
+    expect(ds.hot).toBe(hot);
     await ds.self.publish({});
     await ds.artifact.publish({});
     expect(publish).toHaveBeenCalledTimes(2);
@@ -125,6 +128,19 @@ describe('createDesignSystemHost', () => {
   });
 });
 
+describe('素材 list / delete', () => {
+  it('转交编辑器宿主的 list 与 delete，运行时靠它们显示「清理未使用的文件」', async () => {
+    const listing = { assets: [], usage: { files: 0, bytes: 0 } };
+    const list = vi.fn(async () => listing);
+    const remove = vi.fn(async () => ({ deleted: true }));
+    const { host } = fakeSlidesHost();
+    const ds = createDesignSystemHost({ ...host, assets: { ...host.assets, list, delete: remove } }, async () => '');
+    expect(await ds.assets.list()).toBe(listing);
+    expect(await ds.assets.delete('a'.repeat(32))).toEqual({ deleted: true });
+    expect(remove).toHaveBeenCalledWith('a'.repeat(32));
+  });
+});
+
 describe('installDesignSystemEditorHost', () => {
   it('装上 globalThis.designSystemHost：路由相对页面所在目录，单独打开时没有 chat', async () => {
     const { win, calls } = fakeWindow(url =>
@@ -132,7 +148,7 @@ describe('installDesignSystemEditorHost', () => {
     );
     installDesignSystemEditorHost({ win });
     const ds = win.designSystemHost!;
-    expect(Object.keys(ds).sort()).toEqual(['artifact', 'assets', 'self', 'user']);
+    expect(Object.keys(ds).sort()).toEqual(['artifact', 'assets', 'hot', 'self', 'user']);
     expect(await ds.user.canEdit()).toBe(false);
     expect(await ds.user.name()).toBe('jim');
     await ds.self.publish({ 'project/README.md': { content: '# Acme', contentType: 'text/markdown' } });
@@ -144,7 +160,7 @@ describe('installDesignSystemEditorHost', () => {
     const { win, posted, types } = fakeWindow(() => Response.json({ canEdit: true }), true);
     installDesignSystemEditorHost({ win });
     const ds = win.designSystemHost!;
-    expect(Object.keys(ds).sort()).toEqual(['artifact', 'assets', 'chat', 'self', 'user']);
+    expect(Object.keys(ds).sort()).toEqual(['artifact', 'assets', 'chat', 'hot', 'self', 'user']);
     // 目标层（comment-targets.ts）在页面上拦点击、听 C 与 Esc，样式只装一份
     expect(types).toEqual(expect.arrayContaining(['click', 'pointerdown', 'keydown']));
     expect(document.querySelectorAll('#minedesign-comment-targets')).toHaveLength(1);

@@ -1,660 +1,382 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
+import { SelectionActionsReplace } from "./actions";
 
-export function installEditorSelectionCanvasSelection(
-  runtime: RuntimeBindings,
-): () => void {
-  var SelectionCanvasSelectionSubscribers: Dynamic;
-  var SelectionCanvasSelectionCache: Dynamic;
-  var emptyCanvasSelection: Dynamic;
-  var emptyBoardSelection: Dynamic;
-  var boardSelectionCount: Dynamic;
-  var hasBoardSelection: Dynamic;
-  var boardSelectionItems: Dynamic;
-  var isEmptyCanvasSelection: Dynamic;
-  var canvasBoardSelection: Dynamic;
-  var canvasElementSelectionCount: Dynamic;
-  var HostValue: Dynamic;
-  function toggleBoardSelection(selection?: Dynamic, item?: Dynamic): Dynamic {
-    let files: Dynamic = new Set(selection.files),
-      notes: Dynamic = new Set(selection.notes),
-      [value, value2]: Dynamic =
-        "file" in item ? [files, item.file] : [notes, item.note];
-    value.has(value2) ? value.delete(value2) : value.add(value2);
-    return {
-      files: files,
-      notes: notes,
-    };
-  }
-  function createCanvasSelection(
-    artboards?: Dynamic,
-    annotations?: Dynamic,
-    elements?: Dynamic,
-    primary?: Dynamic,
-  ): Dynamic {
-    if (artboards.size === 0 && annotations.size === 0 && elements.size === 0)
-      return emptyCanvasSelection;
-    let resolvedPrimary: Dynamic =
-      primary != null && elements.has(primary)
-        ? primary
-        : (elements.keys().next().value ?? null);
-    return {
-      artboards: artboards,
-      notes: annotations,
-      elements: elements,
-      primary: resolvedPrimary,
-    };
-  }
-  function selectionFromParts(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    return createCanvasSelection(input, options, context, value);
-  }
-  function selectionFromBoards(input?: Dynamic): Dynamic {
-    return createCanvasSelection(
-      input.files,
-      input.notes,
-      SelectionCanvasSelectionCache,
-      null,
-    );
-  }
-  function selectionFromArtboards(input?: Dynamic): Dynamic {
-    return selectionFromBoards({
-      files: input,
-      notes: SelectionCanvasSelectionSubscribers,
-    });
-  }
-  function toggleCanvasSelection(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = canvasBoardSelection(input);
-    for (let value2 of options.files as Dynamic)
-      value = toggleBoardSelection(value, {
-        file: value2,
-      });
-    for (let value2 of options.notes as Dynamic)
-      value = toggleBoardSelection(value, {
-        note: value2,
-      });
-    let elements: Dynamic = input.elements;
-    for (let value2 of value.files as Dynamic)
-      if (!input.artboards.has(value2) && elements.has(value2)) {
-        let entries: Dynamic = new Map(elements);
-        entries.delete(value2);
-        elements = entries;
-      }
-    return createCanvasSelection(
-      value.files,
-      value.notes,
-      elements,
-      input.primary,
-    );
-  }
-  function selectionFromElements(file?: Dynamic, entry?: Dynamic): Dynamic {
-    return createCanvasSelection(
-      SelectionCanvasSelectionSubscribers,
-      SelectionCanvasSelectionSubscribers,
-      new Map([[file, entry]]),
-      file,
-    );
-  }
-  function promoteToArtboardSelection(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    if (input.artboards.has(options) && !input.elements.has(options))
-      return input;
-    let value: Dynamic = input.artboards.has(options)
-        ? input.artboards
-        : new Set([...input.artboards, options]),
-      elements: Dynamic = input.elements;
-    if (elements.has(options)) {
-      let entries: Dynamic = new Map(elements);
-      entries.delete(options);
+/** 某个画板里选中的元素。 */
+export interface ElementSelectionEntry {
+  /** 画板组件名；null 表示选区还没有对应的画板内容。 */
+  name: string | null;
+  /** 选中元素的模板序号。 */
+  tids: number[];
+  /** 选中元素在画板里的外框（由画板脚本给出）；未知时为 null。 */
+  rect: unknown;
+  count: number;
+}
+
+/**
+ * 画布选区：选中的画板（文件名）、便签（id）与画板内的元素。
+ * 选区是不可变值，更新时返回新对象；空选区始终是同一个 emptyCanvasSelection。
+ */
+export interface CanvasSelection {
+  readonly artboards: ReadonlySet<string>;
+  readonly notes: ReadonlySet<string>;
+  readonly elements: ReadonlyMap<string, ElementSelectionEntry>;
+  /** 最近操作的元素所在画板；没有选中元素时为 null。 */
+  readonly primary: string | null;
+}
+
+/** 只含画板与便签的选区部分。 */
+export interface BoardSelection {
+  readonly files: ReadonlySet<string>;
+  readonly notes: ReadonlySet<string>;
+}
+
+/** 一个画板或一个便签。 */
+export type BoardItem = { file: string } | { note: string };
+
+/** 合并进现有选区的新选择（例如框选的结果）。 */
+export interface IncomingSelection {
+  files: Iterable<string>;
+  notes: Iterable<string>;
+  elements: ReadonlyMap<string, ElementSelectionEntry>;
+}
+
+/** 画板脚本回报选区后，画布该如何处理。 */
+export type HostSelectionOutcome =
+  | { kind: "confirm" }
+  | { kind: "apply"; next: CanvasSelection; pushback?: "clear" };
+
+/** 画板脚本回执的消息标记前缀。 */
+export const HostValue = "host:";
+
+// 空选区共用的空集合，保持引用不变。
+const noFiles: ReadonlySet<string> = new Set();
+const noElements: ReadonlyMap<string, ElementSelectionEntry> = new Map();
+
+export const emptyCanvasSelection: CanvasSelection = {
+  artboards: noFiles,
+  notes: noFiles,
+  elements: noElements,
+  primary: null,
+};
+export const emptyBoardSelection: BoardSelection = { files: noFiles, notes: noFiles };
+
+export const boardSelectionCount = (boards: BoardSelection): number => boards.files.size + boards.notes.size;
+
+export const hasBoardSelection = (boards: BoardSelection, item: BoardItem): boolean =>
+  "file" in item ? boards.files.has(item.file) : boards.notes.has(item.note);
+
+export const boardSelectionItems = (item: BoardItem): BoardSelection =>
+  "file" in item ? { files: new Set([item.file]), notes: noFiles } : { files: noFiles, notes: new Set([item.note]) };
+
+export const isEmptyCanvasSelection = (selection: CanvasSelection): boolean =>
+  selection.artboards.size === 0 && selection.notes.size === 0 && selection.elements.size === 0;
+
+export const canvasBoardSelection = (selection: CanvasSelection): BoardSelection => ({
+  files: selection.artboards,
+  notes: selection.notes,
+});
+
+/** 只选了画板或便签、没有选任何元素。 */
+export const canvasElementSelectionCount = (selection: CanvasSelection): boolean =>
+  selection.elements.size === 0 && selection.artboards.size + selection.notes.size > 0;
+
+/** 画板或便签在选区里存在则取消、不存在则加入；返回新的选区部分。 */
+export function toggleBoardSelection(selection: BoardSelection, item: BoardItem): BoardSelection {
+  const files = new Set(selection.files);
+  const notes = new Set(selection.notes);
+  const [targetSet, targetKey] = "file" in item ? [files, item.file] : [notes, item.note];
+  targetSet.has(targetKey) ? targetSet.delete(targetKey) : targetSet.add(targetKey);
+  return { files, notes };
+}
+
+/** 由三部分构造选区；全空时返回共用的 emptyCanvasSelection。primary 不在 elements 里时取第一个有元素的画板。 */
+export function createCanvasSelection(
+  artboards: ReadonlySet<string>,
+  annotations: ReadonlySet<string>,
+  elements: ReadonlyMap<string, ElementSelectionEntry>,
+  primary?: string | null,
+): CanvasSelection {
+  if (artboards.size === 0 && annotations.size === 0 && elements.size === 0) return emptyCanvasSelection;
+  const resolvedPrimary = primary != null && elements.has(primary) ? primary : (elements.keys().next().value ?? null);
+  return { artboards, notes: annotations, elements, primary: resolvedPrimary };
+}
+
+export function selectionFromParts(
+  artboards: ReadonlySet<string>,
+  notes: ReadonlySet<string>,
+  elements: ReadonlyMap<string, ElementSelectionEntry>,
+  primary?: string | null,
+): CanvasSelection {
+  return createCanvasSelection(artboards, notes, elements, primary);
+}
+
+/** 只含画板与便签的选区（不含元素）。 */
+export function selectionFromBoards(boards: BoardSelection): CanvasSelection {
+  return createCanvasSelection(boards.files, boards.notes, noElements, null);
+}
+
+export function selectionFromArtboards(artboards: ReadonlySet<string>): CanvasSelection {
+  return selectionFromBoards({ files: artboards, notes: noFiles });
+}
+
+/** 在现有选区上切换一批画板与便签；不再被选中的画板同时丢掉它的元素选区。 */
+export function toggleCanvasSelection(selection: CanvasSelection, boards: IncomingBoards): CanvasSelection {
+  let boardSelection = canvasBoardSelection(selection);
+  for (const file of boards.files) boardSelection = toggleBoardSelection(boardSelection, { file });
+  for (const note of boards.notes) boardSelection = toggleBoardSelection(boardSelection, { note });
+  let elements = selection.elements;
+  for (const file of boardSelection.files)
+    if (!selection.artboards.has(file) && elements.has(file)) {
+      const entries = new Map(elements);
+      entries.delete(file);
       elements = entries;
     }
-    return createCanvasSelection(value, input.notes, elements, input.primary);
+  return createCanvasSelection(boardSelection.files, boardSelection.notes, elements, selection.primary);
+}
+
+type IncomingBoards = { files: Iterable<string>; notes: Iterable<string> };
+
+/** 只选中一个画板里的元素，清空其他所有选择。 */
+export function selectionFromElements(file: string, entry: ElementSelectionEntry): CanvasSelection {
+  return createCanvasSelection(noFiles, noFiles, new Map([[file, entry]]), file);
+}
+
+/** 把画板里的元素选区升级为选中整个画板（元素选区被丢弃）。 */
+export function promoteToArtboardSelection(selection: CanvasSelection, file: string): CanvasSelection {
+  if (selection.artboards.has(file) && !selection.elements.has(file)) return selection;
+  const artboards = selection.artboards.has(file) ? selection.artboards : new Set([...selection.artboards, file]);
+  let elements = selection.elements;
+  if (elements.has(file)) {
+    const entries = new Map(elements);
+    entries.delete(file);
+    elements = entries;
   }
-  function setCanvasElementSelection(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    if (!value)
-      return context == null
-        ? emptyCanvasSelection
-        : selectionFromElements(options, context);
-    if (
-      context != null &&
-      shouldPromoteElementSelection(input, options, context.tids)
-    )
-      return promoteToArtboardSelection(input, options);
-    let entries: Dynamic = new Map(input.elements);
-    context == null ? entries.delete(options) : entries.set(options, context);
-    return createCanvasSelection(
-      input.artboards,
-      input.notes,
-      entries,
-      context != null ? options : input.primary,
-    );
-  }
-  function toggleCanvasElementIds(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    let entry: Dynamic = input.elements.get(options),
-      value2: Dynamic = entry
-        ? entry.tids.filter(
-            (input2?: Dynamic): Dynamic => !context.includes(input2),
-          )
-        : [];
-    for (let value3 of context as Dynamic)
-      (!entry || !entry.tids.includes(value3)) && value2.push(value3);
-    return updateCanvasElementSelection(input, options, value2, value);
-  }
-  function shouldPromoteElementSelection(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = input.elements.get(options)?.tids ?? [];
-    return (
-      input.artboards.size > 0 &&
-      context.some((input2?: Dynamic): Dynamic => !value.includes(input2))
-    );
-  }
-  function updateCanvasElementSelection(
-    input?: Dynamic,
-    options?: Dynamic,
-    items?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    if (shouldPromoteElementSelection(input, options, items))
-      return promoteToArtboardSelection(input, options);
-    let entries: Dynamic = new Map(input.elements);
-    items.length === 0
-      ? entries.delete(options)
-      : entries.set(options, {
-          name: value.name,
-          tids: [...items],
-          rect: value.rect ?? null,
-          count: items.length,
-        });
-    return createCanvasSelection(
-      input.artboards,
-      input.notes,
-      entries,
-      items.length > 0 ? options : input.primary,
-    );
-  }
-  function mergeCanvasSelection(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic,
-      value2: Dynamic,
-      entries: Dynamic = new Map();
-    if (context) {
-      let value3: Dynamic = canvasBoardSelection(input);
-      for (let value4 of options.files as Dynamic)
-        value3 = toggleBoardSelection(value3, {
-          file: value4,
-        });
-      for (let value4 of options.notes as Dynamic)
-        value3 = toggleBoardSelection(value3, {
-          note: value4,
-        });
-      value = new Set(value3.files);
-      value2 = new Set(value3.notes);
-      for (let [value4, value5] of input.elements as Dynamic) {
-        let value6: Dynamic = options.elements.get(value4)?.tids ?? [],
-          items: Dynamic = [
-            ...value5.tids.filter(
-              (input2?: Dynamic): Dynamic => !value6.includes(input2),
-            ),
-            ...value6.filter(
-              (input2?: Dynamic): Dynamic => !value5.tids.includes(input2),
-            ),
-          ];
-        items.length > 0 &&
-          entries.set(value4, {
-            name: value5.name,
-            tids: items,
-            rect: null,
-            count: items.length,
-          });
-      }
-      for (let [value4, value5] of options.elements as Dynamic)
-        !input.elements.has(value4) &&
-          value5.tids.length > 0 &&
-          entries.set(value4, {
-            name: value5.name,
-            tids: [...value5.tids],
-            rect: null,
-            count: value5.tids.length,
-          });
-    } else {
-      value = new Set(options.files);
-      value2 = new Set(options.notes);
-      for (let [value3, value4] of options.elements as Dynamic)
-        value4.tids.length > 0 &&
-          entries.set(value3, {
-            name: value4.name,
-            tids: [...value4.tids],
-            rect: null,
-            count: value4.tids.length,
-          });
+  return createCanvasSelection(artboards, selection.notes, elements, selection.primary);
+}
+
+/**
+ * 已选中画板时，再选这个画板里原本没选的元素，应当升级为选中整个画板而不是混合选择。
+ */
+export function shouldPromoteElementSelection(
+  selection: CanvasSelection,
+  file: string,
+  tids: readonly number[],
+): boolean {
+  const currentTids = selection.elements.get(file)?.tids ?? [];
+  return selection.artboards.size > 0 && tids.some((tid) => !currentTids.includes(tid));
+}
+
+/**
+ * 设置一个画板里的元素选区。isAdditive 为 false 时替换整个选区（entry 为空则清空）；
+ * 为 true 时在现有选区上叠加，必要时升级为选中整个画板。
+ */
+export function setCanvasElementSelection(
+  selection: CanvasSelection,
+  file: string,
+  entry: ElementSelectionEntry | null | undefined,
+  isAdditive: boolean,
+): CanvasSelection {
+  if (!isAdditive) return entry == null ? emptyCanvasSelection : selectionFromElements(file, entry);
+  if (entry != null && shouldPromoteElementSelection(selection, file, entry.tids))
+    return promoteToArtboardSelection(selection, file);
+  const entries = new Map(selection.elements);
+  entry == null ? entries.delete(file) : entries.set(file, entry);
+  return createCanvasSelection(selection.artboards, selection.notes, entries, entry != null ? file : selection.primary);
+}
+
+/** 对一个画板里的一批元素逐个切换选中状态（Shift 点击）。 */
+export function toggleCanvasElementIds(
+  selection: CanvasSelection,
+  file: string,
+  tids: readonly number[],
+  entryInfo: { name: string | null; rect?: unknown },
+): CanvasSelection {
+  const entry = selection.elements.get(file);
+  const nextTids = entry ? entry.tids.filter((tid) => !tids.includes(tid)) : [];
+  for (const tid of tids) (!entry || !entry.tids.includes(tid)) && nextTids.push(tid);
+  return updateCanvasElementSelection(selection, file, nextTids, entryInfo);
+}
+
+/** 把一个画板的元素选区设为 items（空数组表示取消）。 */
+export function updateCanvasElementSelection(
+  selection: CanvasSelection,
+  file: string,
+  items: readonly number[],
+  entryInfo: { name: string | null; rect?: unknown },
+): CanvasSelection {
+  if (shouldPromoteElementSelection(selection, file, items)) return promoteToArtboardSelection(selection, file);
+  const entries = new Map(selection.elements);
+  items.length === 0
+    ? entries.delete(file)
+    : entries.set(file, { name: entryInfo.name, tids: [...items], rect: entryInfo.rect ?? null, count: items.length });
+  return createCanvasSelection(selection.artboards, selection.notes, entries, items.length > 0 ? file : selection.primary);
+}
+
+const copyEntry = (entry: ElementSelectionEntry, tids: number[]): ElementSelectionEntry => ({
+  name: entry.name,
+  tids,
+  rect: null,
+  count: tids.length,
+});
+
+/**
+ * 把框选等得到的新选择并入现有选区。
+ * isToggle 为 true（Shift）时与现有选区逐项切换，否则替换；已选中画板的元素选区并入画板选择。
+ */
+export function mergeCanvasSelection(
+  selection: CanvasSelection,
+  incoming: IncomingSelection,
+  isToggle: boolean,
+): CanvasSelection {
+  let artboards: Set<string>;
+  let notes: Set<string>;
+  const entries = new Map<string, ElementSelectionEntry>();
+  if (isToggle) {
+    let boardSelection = canvasBoardSelection(selection);
+    for (const file of incoming.files) boardSelection = toggleBoardSelection(boardSelection, { file });
+    for (const note of incoming.notes) boardSelection = toggleBoardSelection(boardSelection, { note });
+    artboards = new Set(boardSelection.files);
+    notes = new Set(boardSelection.notes);
+    for (const [file, currentEntry] of selection.elements) {
+      const incomingTids = incoming.elements.get(file)?.tids ?? [];
+      const mergedTids = [
+        ...currentEntry.tids.filter((tid) => !incomingTids.includes(tid)),
+        ...incomingTids.filter((tid) => !currentEntry.tids.includes(tid)),
+      ];
+      mergedTids.length > 0 && entries.set(file, copyEntry(currentEntry, mergedTids));
     }
-    if (value.size > 0)
-      for (let [value3, value4] of entries as Dynamic) {
-        let value5: Dynamic = context
-          ? (input.elements.get(value3)?.tids ?? [])
-          : [];
-        (value4.tids.some(
-          (input2?: Dynamic): Dynamic => !value5.includes(input2),
-        ) ||
-          value.has(value3)) &&
-          (entries.delete(value3), value.add(value3));
-      }
-    return createCanvasSelection(value, value2, entries, input.primary);
+    for (const [file, incomingEntry] of incoming.elements)
+      !selection.elements.has(file) &&
+        incomingEntry.tids.length > 0 &&
+        entries.set(file, copyEntry(incomingEntry, [...incomingEntry.tids]));
+  } else {
+    artboards = new Set(incoming.files);
+    notes = new Set(incoming.notes);
+    for (const [file, incomingEntry] of incoming.elements)
+      incomingEntry.tids.length > 0 && entries.set(file, copyEntry(incomingEntry, [...incomingEntry.tids]));
   }
-  function filterSelectedArtboards(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let values: Dynamic = new Set([...input.artboards].filter(options)),
-      entries: Dynamic = new Map(
-        [...input.elements].filter(
-          ([input2]: Dynamic): Dynamic => options(input2),
-        ),
-      );
-    return values.size === input.artboards.size &&
-      entries.size === input.elements.size
-      ? input
-      : createCanvasSelection(values, input.notes, entries, input.primary);
-  }
-  function replaceSelectedElements(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    return createCanvasSelection(
-      input.artboards,
-      input.notes,
-      options,
-      context,
-    );
-  }
-  function filterSelectedElements(input?: Dynamic, options?: Dynamic): Dynamic {
-    let entries: Dynamic = new Map(
-      [...input.elements].filter(
-        ([input2]: Dynamic): Dynamic => options(input2),
-      ),
-    );
-    return entries.size === input.elements.size
-      ? input
-      : createCanvasSelection(
-          input.artboards,
-          input.notes,
-          entries,
-          input.primary,
-        );
-  }
-  function synchronizeSelectedElementIds(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let entry: Dynamic = input.elements.get(options);
-    if (
-      !entry ||
-      (entry.name != null &&
-        entry.name !== (0, runtime.SelectionActionsReplace)(options))
-    )
-      return input;
-    let value: Dynamic =
-      entry.name == null
-        ? []
-        : context(entry.tids).filter(
-            (input2?: Dynamic): Dynamic => input2 != null,
-          );
-    if (value.length === 0)
-      return filterSelectedElements(
-        input,
-        (input2?: Dynamic): Dynamic => input2 !== options,
-      );
-    if (
-      value.length === entry.tids.length &&
-      value.every(
-        (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-          input2 === entry.tids[options2],
-      )
-    )
-      return input;
-    let entries: Dynamic = new Map(input.elements);
-    entries.set(options, {
-      ...entry,
-      tids: value,
-      rect: null,
-      count: value.length === entry.tids.length ? entry.count : value.length,
-    });
-    return createCanvasSelection(
-      input.artboards,
-      input.notes,
-      entries,
-      input.primary,
-    );
-  }
-  function reconcileSelectedElementIds(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    let value2: Dynamic = synchronizeSelectedElementIds(
-        input,
-        options,
-        context ?? ((): Dynamic => []),
-      ),
-      entry: Dynamic = value2.elements.get(options),
-      value3: Dynamic =
-        entry != null &&
-        entry.name === (0, runtime.SelectionActionsReplace)(options);
-    return {
-      next: value2,
-      tell:
-        !value3 || (value2 === input && options === value) ? null : entry.tids,
-    };
-  }
-  function filterSelectedAnnotations(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let values: Dynamic = new Set([...input.notes].filter(options));
-    return values.size === input.notes.size
-      ? input
-      : createCanvasSelection(
-          input.artboards,
-          values,
-          input.elements,
-          input.primary,
-        );
-  }
-  function clearSelectedBoards(input?: Dynamic): Dynamic {
-    return input.artboards.size === 0 && input.notes.size === 0
-      ? input
-      : createCanvasSelection(
-          SelectionCanvasSelectionSubscribers,
-          SelectionCanvasSelectionSubscribers,
-          input.elements,
-          input.primary,
-        );
-  }
-  function applyHostSelectionResponse(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let { entry: value }: Dynamic = context;
-    if (context.re != null && context.re.startsWith(HostValue)) {
-      if (
-        value == null ||
-        !input.elements.has(options) ||
-        shouldPromoteElementSelection(input, options, value.tids)
-      )
-        return {
-          kind: "confirm",
-        };
-      let entries: Dynamic = new Map(input.elements);
-      entries.set(options, value);
-      return {
-        kind: "apply",
-        next: createCanvasSelection(
-          input.artboards,
-          input.notes,
-          entries,
-          options,
-        ),
-      };
+  if (artboards.size > 0)
+    for (const [file, entry] of entries) {
+      const previousTids = isToggle ? (selection.elements.get(file)?.tids ?? []) : [];
+      (entry.tids.some((tid) => !previousTids.includes(tid)) || artboards.has(file)) &&
+        (entries.delete(file), artboards.add(file));
     }
-    return context.additive
-      ? value != null &&
-        shouldPromoteElementSelection(input, options, value.tids)
-        ? {
-            kind: "apply",
-            next: promoteToArtboardSelection(input, options),
-            pushback: "clear",
-          }
-        : {
-            kind: "apply",
-            next: setCanvasElementSelection(input, options, value, true),
-          }
-      : {
-          kind: "apply",
-          next: setCanvasElementSelection(input, options, value, false),
-        };
+  return createCanvasSelection(artboards, notes, entries, selection.primary);
+}
+
+/** 只保留 shouldKeep 为真的画板，同时丢掉被移除画板里的元素选区。没有变化时返回原对象。 */
+export function filterSelectedArtboards(
+  selection: CanvasSelection,
+  shouldKeep: (file: string) => boolean,
+): CanvasSelection {
+  const keptArtboards = new Set([...selection.artboards].filter(shouldKeep));
+  const keptEntries = new Map([...selection.elements].filter(([file]) => shouldKeep(file)));
+  return keptArtboards.size === selection.artboards.size && keptEntries.size === selection.elements.size
+    ? selection
+    : createCanvasSelection(keptArtboards, selection.notes, keptEntries, selection.primary);
+}
+
+/** 整体替换元素选区，画板与便签选择不变。 */
+export function replaceSelectedElements(
+  selection: CanvasSelection,
+  elements: ReadonlyMap<string, ElementSelectionEntry>,
+  primary?: string | null,
+): CanvasSelection {
+  return createCanvasSelection(selection.artboards, selection.notes, elements, primary);
+}
+
+/** 只保留 shouldKeep 为真的画板里的元素选区。没有变化时返回原对象。 */
+export function filterSelectedElements(
+  selection: CanvasSelection,
+  shouldKeep: (file: string) => boolean,
+): CanvasSelection {
+  const entries = new Map([...selection.elements].filter(([file]) => shouldKeep(file)));
+  return entries.size === selection.elements.size
+    ? selection
+    : createCanvasSelection(selection.artboards, selection.notes, entries, selection.primary);
+}
+
+/**
+ * 画板内容重新解析后，把 file 的元素选区对应到新的元素序号。
+ * resolveTids 把旧序号映射为新序号（找不到时为 null）；全部找不到则取消该画板的元素选区；没有变化时返回原对象。
+ */
+export function synchronizeSelectedElementIds(
+  selection: CanvasSelection,
+  file: string,
+  resolveTids: (tids: number[]) => ReadonlyArray<number | null | undefined>,
+): CanvasSelection {
+  const entry = selection.elements.get(file);
+  if (!entry || (entry.name != null && entry.name !== SelectionActionsReplace(file))) return selection;
+  const liveTids: number[] =
+    entry.name == null ? [] : resolveTids(entry.tids).filter((tid): tid is number => tid != null);
+  if (liveTids.length === 0) return filterSelectedElements(selection, (candidate) => candidate !== file);
+  if (liveTids.length === entry.tids.length && liveTids.every((tid, index) => tid === entry.tids[index]))
+    return selection;
+  const entries = new Map(selection.elements);
+  entries.set(file, {
+    ...entry,
+    tids: liveTids,
+    rect: null,
+    count: liveTids.length === entry.tids.length ? entry.count : liveTids.length,
+  });
+  return createCanvasSelection(selection.artboards, selection.notes, entries, selection.primary);
+}
+
+/**
+ * 画板重新解析后同步选区，并给出是否需要通知画板脚本重新显示选框。
+ * next 是同步后的选区；tell 是需要重新推给画板的元素序号，不需要通知时为 null
+ * （选区不属于当前画板内容，或没有变化且仍是原来聚焦的画板）。
+ */
+export function reconcileSelectedElementIds(
+  selection: CanvasSelection,
+  file: string,
+  resolveTids: ((tids: number[]) => ReadonlyArray<number | null | undefined>) | null | undefined,
+  previousFile: string | null | undefined,
+): { next: CanvasSelection; tell: number[] | null } {
+  const synced = synchronizeSelectedElementIds(selection, file, resolveTids ?? (() => []));
+  const entry = synced.elements.get(file);
+  const isCurrent = entry != null && entry.name === SelectionActionsReplace(file);
+  return { next: synced, tell: isCurrent && !(synced === selection && file === previousFile) ? entry.tids : null };
+}
+
+/** 只保留 shouldKeep 为真的便签。没有变化时返回原对象。 */
+export function filterSelectedAnnotations(
+  selection: CanvasSelection,
+  shouldKeep: (noteId: string) => boolean,
+): CanvasSelection {
+  const values = new Set([...selection.notes].filter(shouldKeep));
+  return values.size === selection.notes.size
+    ? selection
+    : createCanvasSelection(selection.artboards, values, selection.elements, selection.primary);
+}
+
+/** 取消画板与便签的选择，保留元素选区。没有可取消的内容时返回原对象。 */
+export function clearSelectedBoards(selection: CanvasSelection): CanvasSelection {
+  return selection.artboards.size === 0 && selection.notes.size === 0
+    ? selection
+    : createCanvasSelection(noFiles, noFiles, selection.elements, selection.primary);
+}
+
+/**
+ * 画板脚本回报了 file 里的选中元素，决定画布怎么处理。
+ * 回执（re 以 HostValue 开头）只在画布已有该画板的元素选区且不需要升级时更新选区，否则要求画布重新确认；
+ * 用户直接点选则按 additive 叠加或替换，叠加到需要升级时同时要求画板清除自己的选框（pushback）。
+ */
+export function applyHostSelectionResponse(
+  selection: CanvasSelection,
+  file: string,
+  response: { entry: ElementSelectionEntry | null | undefined; additive?: boolean; re?: string | null },
+): HostSelectionOutcome {
+  const { entry } = response;
+  if (response.re != null && response.re.startsWith(HostValue)) {
+    if (entry == null || !selection.elements.has(file) || shouldPromoteElementSelection(selection, file, entry.tids))
+      return { kind: "confirm" };
+    const entries = new Map(selection.elements);
+    entries.set(file, entry);
+    return { kind: "apply", next: createCanvasSelection(selection.artboards, selection.notes, entries, file) };
   }
-  bindRuntimeValue(
-    runtime,
-    "SelectionCanvasSelectionSubscribers",
-    () => SelectionCanvasSelectionSubscribers,
-    (value) => {
-      SelectionCanvasSelectionSubscribers = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SelectionCanvasSelectionCache",
-    () => SelectionCanvasSelectionCache,
-    (value) => {
-      SelectionCanvasSelectionCache = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "emptyCanvasSelection",
-    () => emptyCanvasSelection,
-    (value) => {
-      emptyCanvasSelection = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "emptyBoardSelection",
-    () => emptyBoardSelection,
-    (value) => {
-      emptyBoardSelection = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "boardSelectionCount",
-    () => boardSelectionCount,
-    (value) => {
-      boardSelectionCount = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "hasBoardSelection",
-    () => hasBoardSelection,
-    (value) => {
-      hasBoardSelection = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "boardSelectionItems",
-    () => boardSelectionItems,
-    (value) => {
-      boardSelectionItems = value;
-    },
-  );
-  bindRuntimeValue(runtime, "toggleBoardSelection", () => toggleBoardSelection);
-  bindRuntimeValue(
-    runtime,
-    "isEmptyCanvasSelection",
-    () => isEmptyCanvasSelection,
-    (value) => {
-      isEmptyCanvasSelection = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "canvasBoardSelection",
-    () => canvasBoardSelection,
-    (value) => {
-      canvasBoardSelection = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "canvasElementSelectionCount",
-    () => canvasElementSelectionCount,
-    (value) => {
-      canvasElementSelectionCount = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "createCanvasSelection",
-    () => createCanvasSelection,
-  );
-  bindRuntimeValue(runtime, "selectionFromParts", () => selectionFromParts);
-  bindRuntimeValue(runtime, "selectionFromBoards", () => selectionFromBoards);
-  bindRuntimeValue(
-    runtime,
-    "selectionFromArtboards",
-    () => selectionFromArtboards,
-  );
-  bindRuntimeValue(
-    runtime,
-    "toggleCanvasSelection",
-    () => toggleCanvasSelection,
-  );
-  bindRuntimeValue(
-    runtime,
-    "selectionFromElements",
-    () => selectionFromElements,
-  );
-  bindRuntimeValue(
-    runtime,
-    "promoteToArtboardSelection",
-    () => promoteToArtboardSelection,
-  );
-  bindRuntimeValue(
-    runtime,
-    "setCanvasElementSelection",
-    () => setCanvasElementSelection,
-  );
-  bindRuntimeValue(
-    runtime,
-    "toggleCanvasElementIds",
-    () => toggleCanvasElementIds,
-  );
-  bindRuntimeValue(
-    runtime,
-    "shouldPromoteElementSelection",
-    () => shouldPromoteElementSelection,
-  );
-  bindRuntimeValue(
-    runtime,
-    "updateCanvasElementSelection",
-    () => updateCanvasElementSelection,
-  );
-  bindRuntimeValue(runtime, "mergeCanvasSelection", () => mergeCanvasSelection);
-  bindRuntimeValue(
-    runtime,
-    "filterSelectedArtboards",
-    () => filterSelectedArtboards,
-  );
-  bindRuntimeValue(
-    runtime,
-    "replaceSelectedElements",
-    () => replaceSelectedElements,
-  );
-  bindRuntimeValue(
-    runtime,
-    "filterSelectedElements",
-    () => filterSelectedElements,
-  );
-  bindRuntimeValue(
-    runtime,
-    "synchronizeSelectedElementIds",
-    () => synchronizeSelectedElementIds,
-  );
-  bindRuntimeValue(
-    runtime,
-    "reconcileSelectedElementIds",
-    () => reconcileSelectedElementIds,
-  );
-  bindRuntimeValue(
-    runtime,
-    "filterSelectedAnnotations",
-    () => filterSelectedAnnotations,
-  );
-  bindRuntimeValue(runtime, "clearSelectedBoards", () => clearSelectedBoards);
-  bindRuntimeValue(
-    runtime,
-    "HostValue",
-    () => HostValue,
-    (value) => {
-      HostValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "applyHostSelectionResponse",
-    () => applyHostSelectionResponse,
-  );
-  return () => {
-    SelectionCanvasSelectionSubscribers = new Set();
-    SelectionCanvasSelectionCache = new Map();
-    emptyCanvasSelection = {
-      artboards: SelectionCanvasSelectionSubscribers,
-      notes: SelectionCanvasSelectionSubscribers,
-      elements: SelectionCanvasSelectionCache,
-      primary: null,
-    };
-    emptyBoardSelection = {
-      files: SelectionCanvasSelectionSubscribers,
-      notes: SelectionCanvasSelectionSubscribers,
-    };
-    boardSelectionCount = (input?: Dynamic): Dynamic =>
-      input.files.size + input.notes.size;
-    hasBoardSelection = (input?: Dynamic, options?: Dynamic): Dynamic =>
-      "file" in options
-        ? input.files.has(options.file)
-        : input.notes.has(options.note);
-    boardSelectionItems = (input?: Dynamic): Dynamic =>
-      "file" in input
-        ? {
-            files: new Set([input.file]),
-            notes: SelectionCanvasSelectionSubscribers,
-          }
-        : {
-            files: SelectionCanvasSelectionSubscribers,
-            notes: new Set([input.note]),
-          };
-    isEmptyCanvasSelection = (selection?: Dynamic): Dynamic =>
-      selection.artboards.size === 0 &&
-      selection.notes.size === 0 &&
-      selection.elements.size === 0;
-    canvasBoardSelection = (input?: Dynamic): Dynamic => ({
-      files: input.artboards,
-      notes: input.notes,
-    });
-    canvasElementSelectionCount = (input?: Dynamic): Dynamic =>
-      input.elements.size === 0 && input.artboards.size + input.notes.size > 0;
-    HostValue = "host:";
-  };
+  return response.additive
+    ? entry != null && shouldPromoteElementSelection(selection, file, entry.tids)
+      ? { kind: "apply", next: promoteToArtboardSelection(selection, file), pushback: "clear" }
+      : { kind: "apply", next: setCanvasElementSelection(selection, file, entry, true) }
+    : { kind: "apply", next: setCanvasElementSelection(selection, file, entry, false) };
 }

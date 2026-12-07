@@ -1,190 +1,185 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
 
-export function installEditorCodeUnifiedDiff(
-  runtime: RuntimeBindings,
-): () => void {
-  function utf16SafeSlice(
-    items?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = context === undefined ? 0 : options,
-      value2: Dynamic = context === undefined ? options : context;
-    if (value2 >= items.length) return items.slice(value);
-    if (value2 <= 0) return "";
-    let value3: Dynamic = items.charCodeAt(value2 - 1);
-    value3 >= 55296 && value3 <= 56319 && value2--;
-    return items.slice(value, value2);
-  }
-  function diffLines(items?: Dynamic, items2?: Dynamic): Dynamic {
-    let length: Dynamic = items.length,
-      length2: Dynamic = items2.length,
-      value: Dynamic = length + length2,
-      value2: Dynamic = value,
-      value3: Dynamic = new Int32Array(2 * value + 1),
-      items3: Dynamic = [],
-      value4: Dynamic = -1;
-    e: for (let index: Dynamic = 0; index <= value; index++) {
-      items3.push(value3.slice());
-      for (let value7: Dynamic = -index; value7 <= index; value7 += 2) {
-        let value8: Dynamic =
-            value7 === -index ||
-            (value7 !== index &&
-              value3[value2 + value7 - 1] < value3[value2 + value7 + 1])
-              ? value3[value2 + value7 + 1]
-              : value3[value2 + value7 - 1] + 1,
-          value9: Dynamic = value8 - value7;
-        for (
-          ;
-          value8 < length &&
-          value9 < length2 &&
-          items[value8] === items2[value9];
-
-        ) {
-          value8++;
-          value9++;
-        }
-        value3[value2 + value7] = value8;
-        if (value8 >= length && value9 >= length2) {
-          value4 = index;
-          break e;
-        }
-      }
-    }
-    let items4: Dynamic = [],
-      value5: Dynamic = length,
-      value6: Dynamic = length2;
-    for (let value7: Dynamic = value4; value7 > 0; value7--) {
-      let value8: Dynamic = items3[value7],
-        value9: Dynamic = value5 - value6,
-        value10: Dynamic =
-          value9 === -value7 ||
-          (value9 !== value7 &&
-            value8[value2 + value9 - 1] < value8[value2 + value9 + 1]),
-        value11: Dynamic = value10 ? value9 + 1 : value9 - 1,
-        value12: Dynamic = value8[value2 + value11],
-        value13: Dynamic = value12 - value11;
-      for (; value5 > value12 && value6 > value13; ) {
-        items4.push({
-          tag: " ",
-          line: items[--value5],
-        });
-        value6--;
-      }
-      value10
-        ? items4.push({
-            tag: "+",
-            line: items2[--value6],
-          })
-        : items4.push({
-            tag: "-",
-            line: items[--value5],
-          });
-    }
-    for (; value5 > 0 && value6 > 0; ) {
-      items4.push({
-        tag: " ",
-        line: items[--value5],
-      });
-      value6--;
-    }
-    for (; value5 > 0; )
-      items4.push({
-        tag: "-",
-        line: items[--value5],
-      });
-    for (; value6 > 0; )
-      items4.push({
-        tag: "+",
-        line: items2[--value6],
-      });
-    items4.reverse();
-    return items4;
-  }
-  function formatUnifiedDiff(
-    input?: Dynamic,
-    options?: Dynamic,
-    context: Dynamic = 5,
-    value: Dynamic = 2e4,
-    extra: Dynamic = false,
-  ): Dynamic {
-    if (input === options) return "";
-    let value2: Dynamic = diffLines(
-        input.split(`
-`),
-        options.split(`
-`),
-      ),
-      value3: Dynamic = new Uint8Array(value2.length);
-    for (let index3: Dynamic = 0; index3 < value2.length; index3++)
-      value2[index3].tag !== " " && (value3[index3] = 1);
-    if (!value3.some(Boolean)) return "";
-    for (let index3: Dynamic = 0; index3 < value2.length; index3++)
-      if (value2[index3].tag !== " ")
-        for (
-          let value5: Dynamic = Math.max(0, index3 - context);
-          value5 <= Math.min(value2.length - 1, index3 + context);
-          value5++
-        )
-          value3[value5] = 1;
-    let items: Dynamic = [],
-      items2: Dynamic = [],
-      count: Dynamic = 1,
-      count2: Dynamic = 1;
-    for (let value5 of value2 as Dynamic) {
-      items.push(count);
-      items2.push(count2);
-      value5.tag !== "+" && count++;
-      value5.tag !== "-" && count2++;
-    }
-    let items3: Dynamic = [],
-      flag: Dynamic = false,
-      index: Dynamic = 0,
-      index2: Dynamic = 0,
-      callback: Dynamic = (input2?: Dynamic): Dynamic => {
-        let index3: Dynamic = 0,
-          index4: Dynamic = 0;
-        for (let value5: Dynamic = index; value5 <= input2; value5++) {
-          value2[value5].tag !== "+" && index3++;
-          value2[value5].tag !== "-" && index4++;
-        }
-        items3.splice(
-          index2,
-          0,
-          `@@ -${items[index]},${index3} +${items2[index]},${index4} @@`,
-        );
-      };
-    for (let index3: Dynamic = 0; index3 < value2.length; index3++) {
-      if (!value3[index3]) {
-        flag &&
-          (extra ? callback(index3 - 1) : items3.push("  \u2026"),
-          (flag = false));
-        continue;
-      }
-      flag ||
-        (extra && items3.length > 0 && items3.push(""),
-        (index = index3),
-        (index2 = items3.length));
-      flag = true;
-      items3.push(value2[index3].tag + " " + value2[index3].line);
-    }
-    flag && extra && callback(value2.length - 1);
-    let value4: Dynamic = items3.join(`
-`);
-    value4.length > value &&
-      (value4 =
-        utf16SafeSlice(value4, value - 15) +
-        `
-\u2026 (truncated)`);
-    return value4;
-  }
-  bindRuntimeValue(runtime, "utf16SafeSlice", () => utf16SafeSlice);
-  bindRuntimeValue(runtime, "diffLines", () => diffLines);
-  bindRuntimeValue(runtime, "formatUnifiedDiff", () => formatUnifiedDiff);
-  return () => {};
+function utf16SafeSlice(
+  text?: Dynamic,
+  start?: Dynamic,
+  end?: Dynamic,
+): Dynamic {
+  let sliceStart: Dynamic = end === undefined ? 0 : start,
+    sliceEnd: Dynamic = end === undefined ? start : end;
+  if (sliceEnd >= text.length) return text.slice(sliceStart);
+  if (sliceEnd <= 0) return "";
+  let lastCode: Dynamic = text.charCodeAt(sliceEnd - 1);
+  lastCode >= 55296 && lastCode <= 56319 && sliceEnd--;
+  return text.slice(sliceStart, sliceEnd);
 }
+function diffLines(oldLines?: Dynamic, newLines?: Dynamic): Dynamic {
+  let oldLength: Dynamic = oldLines.length,
+    newLength: Dynamic = newLines.length,
+    maxEdits: Dynamic = oldLength + newLength,
+    offset: Dynamic = maxEdits,
+    furthestX: Dynamic = new Int32Array(2 * maxEdits + 1),
+    trace: Dynamic = [],
+    editCount: Dynamic = -1;
+  e: for (let index: Dynamic = 0; index <= maxEdits; index++) {
+    trace.push(furthestX.slice());
+    for (let diagonal: Dynamic = -index; diagonal <= index; diagonal += 2) {
+      let x: Dynamic =
+          diagonal === -index ||
+          (diagonal !== index &&
+            furthestX[offset + diagonal - 1] < furthestX[offset + diagonal + 1])
+            ? furthestX[offset + diagonal + 1]
+            : furthestX[offset + diagonal - 1] + 1,
+        y: Dynamic = x - diagonal;
+      for (
+        ;
+        x < oldLength &&
+        y < newLength &&
+        oldLines[x] === newLines[y];
+
+      ) {
+        x++;
+        y++;
+      }
+      furthestX[offset + diagonal] = x;
+      if (x >= oldLength && y >= newLength) {
+        editCount = index;
+        break e;
+      }
+    }
+  }
+  let script: Dynamic = [],
+    oldIndex: Dynamic = oldLength,
+    newIndex: Dynamic = newLength;
+  for (let editStep: Dynamic = editCount; editStep > 0; editStep--) {
+    let previousFurthest: Dynamic = trace[editStep],
+      currentDiagonal: Dynamic = oldIndex - newIndex,
+      isInsert: Dynamic =
+        currentDiagonal === -editStep ||
+        (currentDiagonal !== editStep &&
+          previousFurthest[offset + currentDiagonal - 1] < previousFurthest[offset + currentDiagonal + 1]),
+      previousDiagonal: Dynamic = isInsert ? currentDiagonal + 1 : currentDiagonal - 1,
+      previousX: Dynamic = previousFurthest[offset + previousDiagonal],
+      previousY: Dynamic = previousX - previousDiagonal;
+    for (; oldIndex > previousX && newIndex > previousY; ) {
+      script.push({
+        tag: " ",
+        line: oldLines[--oldIndex],
+      });
+      newIndex--;
+    }
+    isInsert
+      ? script.push({
+          tag: "+",
+          line: newLines[--newIndex],
+        })
+      : script.push({
+          tag: "-",
+          line: oldLines[--oldIndex],
+        });
+  }
+  for (; oldIndex > 0 && newIndex > 0; ) {
+    script.push({
+      tag: " ",
+      line: oldLines[--oldIndex],
+    });
+    newIndex--;
+  }
+  for (; oldIndex > 0; )
+    script.push({
+      tag: "-",
+      line: oldLines[--oldIndex],
+    });
+  for (; newIndex > 0; )
+    script.push({
+      tag: "+",
+      line: newLines[--newIndex],
+    });
+  script.reverse();
+  return script;
+}
+function formatUnifiedDiff(
+  oldText?: Dynamic,
+  newText?: Dynamic,
+  contextLines: Dynamic = 5,
+  maxLength: Dynamic = 2e4,
+  withHunkHeaders: Dynamic = false,
+): Dynamic {
+  if (oldText === newText) return "";
+  let diff: Dynamic = diffLines(
+      oldText.split(`
+`),
+      newText.split(`
+`),
+    ),
+    keepMask: Dynamic = new Uint8Array(diff.length);
+  for (let lineIndex: Dynamic = 0; lineIndex < diff.length; lineIndex++)
+    diff[lineIndex].tag !== " " && (keepMask[lineIndex] = 1);
+  if (!keepMask.some(Boolean)) return "";
+  for (let lineIndex: Dynamic = 0; lineIndex < diff.length; lineIndex++)
+    if (diff[lineIndex].tag !== " ")
+      for (
+        let windowIndex: Dynamic = Math.max(0, lineIndex - contextLines);
+        windowIndex <= Math.min(diff.length - 1, lineIndex + contextLines);
+        windowIndex++
+      )
+        keepMask[windowIndex] = 1;
+  let oldLineNumbers: Dynamic = [],
+    newLineNumbers: Dynamic = [],
+    oldLineNumber: Dynamic = 1,
+    newLineNumber: Dynamic = 1;
+  for (let entry of diff as Dynamic) {
+    oldLineNumbers.push(oldLineNumber);
+    newLineNumbers.push(newLineNumber);
+    entry.tag !== "+" && oldLineNumber++;
+    entry.tag !== "-" && newLineNumber++;
+  }
+  let outputLines: Dynamic = [],
+    isInHunk: Dynamic = false,
+    hunkStart: Dynamic = 0,
+    hunkInsertAt: Dynamic = 0,
+    insertHunkHeader: Dynamic = (hunkEnd?: Dynamic): Dynamic => {
+      let oldCount: Dynamic = 0,
+        newCount: Dynamic = 0;
+      for (let hunkLineIndex: Dynamic = hunkStart; hunkLineIndex <= hunkEnd; hunkLineIndex++) {
+        diff[hunkLineIndex].tag !== "+" && oldCount++;
+        diff[hunkLineIndex].tag !== "-" && newCount++;
+      }
+      outputLines.splice(
+        hunkInsertAt,
+        0,
+        `@@ -${oldLineNumbers[hunkStart]},${oldCount} +${newLineNumbers[hunkStart]},${newCount} @@`,
+      );
+    };
+  for (let lineIndex: Dynamic = 0; lineIndex < diff.length; lineIndex++) {
+    if (!keepMask[lineIndex]) {
+      isInHunk &&
+        (withHunkHeaders ? insertHunkHeader(lineIndex - 1) : outputLines.push("  \u2026"),
+        (isInHunk = false));
+      continue;
+    }
+    isInHunk ||
+      (withHunkHeaders && outputLines.length > 0 && outputLines.push(""),
+      (hunkStart = lineIndex),
+      (hunkInsertAt = outputLines.length));
+    isInHunk = true;
+    outputLines.push(diff[lineIndex].tag + " " + diff[lineIndex].line);
+  }
+  isInHunk && withHunkHeaders && insertHunkHeader(diff.length - 1);
+  let output: Dynamic = outputLines.join(`
+`);
+  output.length > maxLength &&
+    (output =
+      utf16SafeSlice(output, maxLength - 15) +
+      `
+\u2026 (truncated)`);
+  return output;
+}
+export {
+  diffLines,
+  formatUnifiedDiff,
+  utf16SafeSlice,
+};

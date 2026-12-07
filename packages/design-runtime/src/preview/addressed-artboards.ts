@@ -1,487 +1,315 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../runtime-types";
+/** 画板“按已发布地址加载”：判断编辑器里的画板能否直接用已发布版本的地址预览，并给出不能时的原因。 */
+import { describesPublishedRoot, getCurrentPublishedProjectRoot, isFilePublishedAtAddress, isFilePublishedWithMimeType, publishedProjectCacheKey } from "../design-system/published-files";
+import { isLoadingArtboardHtml } from "../platform/design-document-adapter";
+import { PlatformFileContentWebpAvifPattern } from "../platform/file-content";
+import { projectDirectoryOf, resolveProjectAssetPath, type ProjectFiles } from "./asset-rewriting";
+import { normalizeBlobAssetPaths } from "./blob-paths";
+import { decodeHtmlAttributeEntities, isProjectSourcePath } from "./component-imports";
+import { collectProjectDependencyFiles } from "./dependency-graph";
+import { rewriteHtmlDependencies } from "./dependency-injection";
+import { findHtmlTags, getHtmlAttribute, maskHtmlRawContent } from "./html-scanner";
 
-export function installPreviewAddressedArtboards(
-  runtime: RuntimeBindings,
-): () => void {
-  var PreviewAddressedArtboardsHtmlPattern: Dynamic;
-  var PreviewAddressedArtboardsPattern: Dynamic;
-  var PreviewAddressedArtboardsSupportPattern: Dynamic;
-  var PreviewAddressedArtboardsTest: Dynamic;
-  var PreviewAddressedArtboardsHandler: Dynamic;
-  var HttpsProjectInvalidValue: Dynamic;
-  var PreviewAddressedArtboardsResolvedValue: Dynamic;
-  var PreviewAddressedArtboardsCache: Dynamic;
-  function hasExactFileReference(input?: Dynamic, options?: Dynamic): Dynamic {
-    for (
-      let value: Dynamic = input.indexOf(options);
-      value >= 0;
-      value = input.indexOf(options, value + 1)
-    ) {
-      let value2: Dynamic = value === 0 ? "" : input[value - 1];
-      if (
-        value2 === "" ||
-        !/[A-Za-z0-9_.%/-]/.test(value2) ||
-        (value2 === "/" &&
-          input[value - 2] === "." &&
-          !/[A-Za-z0-9_.%/-]/.test(input[value - 3] ?? ""))
-      )
-        return true;
-    }
-    return false;
+/** 不能按地址加载：说明原因，预览退回到把文件复制进文档的方式。 */
+export interface AddressedArtboardRefusal {
+  copied: string;
+}
+
+/** 可以按地址加载：页面地址与随文档带上的 html 文件。 */
+export interface AddressedArtboardPlan {
+  projectRoot: string;
+  projectPath: string;
+  pageUrl: string;
+  files: ProjectFiles;
+}
+
+/** 已发布版本的状态；测试可以替换。 */
+export interface AddressedProjectState {
+  /** 已发布版本的根地址；未知或没加载完时为 undefined */
+  projectRoot: string | undefined;
+  /** 文件是否以编辑器持有的字节发布 */
+  publishedAsHeld(filePath: string, fileText: string): boolean;
+  /** 文件是否在已发布版本里 */
+  publishedAtAddress(filePath: string): boolean;
+  /** 根地址是否仍对应编辑器当前展示的版本 */
+  describes(projectRoot: string): boolean;
+}
+
+const dcHtmlPattern = /\.dc\.html$/i;
+const cssPathPattern = /\.css$/i;
+const supportScriptPattern = /(^|\/)support\.js$/;
+const invalidProjectOrigin = "https://project.invalid";
+const invalidProjectBase = invalidProjectOrigin + "/p/";
+
+/** 按地址加载的拒绝原因缓存：文件路径 → 上次的输入与结论。 */
+const refusalCache = new Map<string, { text: string; native: string; paths: string; why: string | undefined }>();
+
+/** 是否 `.dc.html` 画板文件。 */
+export const isDcHtmlPath = (filePath: string): boolean => dcHtmlPattern.test(filePath);
+
+const referencesFileName = (text: string, fileReference: string): boolean =>
+  hasExactFileReference(text, fileReference) ||
+  (encodeURI(fileReference) !== fileReference && hasExactFileReference(text, encodeURI(fileReference)));
+
+function hasExactFileReference(text: string, fileReference: string): boolean {
+  for (
+    let matchIndex: number = text.indexOf(fileReference);
+    matchIndex >= 0;
+    matchIndex = text.indexOf(fileReference, matchIndex + 1)
+  ) {
+    const precedingChar: string = matchIndex === 0 ? "" : text[matchIndex - 1];
+    if (
+      precedingChar === "" ||
+      !/[A-Za-z0-9_.%/-]/.test(precedingChar) ||
+      (precedingChar === "/" &&
+        text[matchIndex - 2] === "." &&
+        !/[A-Za-z0-9_.%/-]/.test(text[matchIndex - 3] ?? ""))
+    )
+      return true;
   }
-  function projectReferenceTokens(input?: Dynamic): Dynamic {
-    let value: Dynamic = (0, runtime.decodeHtmlAttributeEntities)(input);
-    return (value === input ? [input] : [input, value]).flatMap(
-      (input2?: Dynamic): Dynamic => input2.match(/[\w.~%/\\:@!$&*+-]+/g) ?? [],
-    );
+  return false;
+}
+
+function projectReferenceTokens(attributeText: string): string[] {
+  const decodedText = decodeHtmlAttributeEntities(attributeText);
+  return (decodedText === attributeText ? [attributeText] : [attributeText, decodedText]).flatMap(
+    (variant) => variant.match(/[\w.~%/\\:@!$&*+-]+/g) ?? [],
+  );
+}
+
+/** 引用解析成项目内路径；指向项目外返回 null，无法解析（非法 URL、不是项目地址）返回 undefined。 */
+function resolveProjectReference(reference: string, baseDirectory: string): string | null | undefined {
+  let resolvedUrl: URL;
+  try {
+    resolvedUrl = new URL(reference, invalidProjectBase + baseDirectory);
+  } catch {
+    return;
   }
-  function resolveProjectReference(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic;
+  if (resolvedUrl.origin === invalidProjectOrigin) {
+    if (!resolvedUrl.pathname.startsWith("/p/")) return null;
     try {
-      value = new URL(input, PreviewAddressedArtboardsResolvedValue + options);
+      return decodeURIComponent(resolvedUrl.pathname.slice(3));
     } catch {
-      return;
-    }
-    if (value.origin === HttpsProjectInvalidValue) {
-      if (!value.pathname.startsWith("/p/")) return null;
-      try {
-        return decodeURIComponent(value.pathname.slice(3));
-      } catch {
-        return value.pathname.slice(3);
-      }
+      return resolvedUrl.pathname.slice(3);
     }
   }
-  function referencesOutsideProject(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    return projectReferenceTokens(input).some(
-      (input2?: Dynamic): Dynamic =>
-        /\.\.|%2e/i.test(input2) &&
-        resolveProjectReference(input2, options) === null,
-    );
-  }
-  function addressedArtboardRefusal(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-    extra?: Dynamic,
-  ): Dynamic {
-    let entry: Dynamic = PreviewAddressedArtboardsCache.get(options);
-    if (
-      entry !== undefined &&
-      entry.text === input &&
-      entry.native === context &&
-      entry.paths === extra
-    )
-      return entry.why;
-    let value2: Dynamic = ((): Dynamic => {
-      if (input.includes("/appifact/"))
-        return options + " names a path under /appifact/";
-      if (referencesOutsideProject(input, context))
-        return options + " names a path that climbs above the project folder";
+}
+
+function referencesOutsideProject(text: string, baseDirectory: string): boolean {
+  return projectReferenceTokens(text).some(
+    (token) => /\.\.|%2e/i.test(token) && resolveProjectReference(token, baseDirectory) === null,
+  );
+}
+
+function addressedArtboardRefusal(
+  fileText: string,
+  filePath: string,
+  baseDirectory: string,
+  projectPaths: string[],
+  projectPathsKey: string,
+): string | undefined {
+  const cached = refusalCache.get(filePath);
+  if (
+    cached !== undefined &&
+    cached.text === fileText &&
+    cached.native === baseDirectory &&
+    cached.paths === projectPathsKey
+  )
+    return cached.why;
+  const refusal = ((): string | undefined => {
+    if (fileText.includes("/appifact/")) return filePath + " names a path under /appifact/";
+    if (referencesOutsideProject(fileText, baseDirectory))
+      return filePath + " names a path that climbs above the project folder";
+    if (!cssPathPattern.test(filePath) && /\bimport\s*\(/.test(fileText))
+      return filePath + " imports a module as it runs";
+    for (const otherPath of projectPaths)
+      if (otherPath !== filePath && referencesFileName(fileText, "/" + otherPath))
+        return filePath + " names " + otherPath + " from the root";
+    for (const token of projectReferenceTokens(fileText)) {
+      if (!/^\/(?!\/)/.test(token)) continue;
+      const assetPath = resolveProjectAssetPath(baseDirectory, token);
       if (
-        !PreviewAddressedArtboardsPattern.test(options) &&
-        /\bimport\s*\(/.test(input)
+        assetPath !== null &&
+        assetPath !== filePath &&
+        projectPaths.includes(assetPath) &&
+        resolveProjectReference(token, baseDirectory) !== assetPath
       )
-        return options + " imports a module as it runs";
-      for (let value3 of value as Dynamic)
-        if (
-          value3 !== options &&
-          PreviewAddressedArtboardsHandler(input, "/" + value3)
-        )
-          return options + " names " + value3 + " from the root";
-      for (let value3 of projectReferenceTokens(input) as Dynamic) {
-        if (!/^\/(?!\/)/.test(value3)) continue;
-        let value4: Dynamic = (0, runtime.resolveProjectAssetPath)(
-          context,
-          value3,
-        );
-        if (
-          value4 !== null &&
-          value4 !== options &&
-          value.includes(value4) &&
-          resolveProjectReference(value3, context) !== value4
-        )
-          return options + " names " + value4 + " from the root";
-      }
-      for (let value3 of value as Dynamic)
-        if (
-          value3 !== options &&
-          context !== "" &&
-          runtime.PlatformFileContentWebpAvifPattern.test(value3) &&
-          PreviewAddressedArtboardsHandler(input, value3)
-        )
-          return options + " names " + value3 + " from the project folder";
-    })();
-    PreviewAddressedArtboardsCache.set(options, {
-      text: input,
-      native: context,
-      paths: extra,
-      why: value2,
-    });
-    return value2;
-  }
-  function addressedRuntimeRefusal(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = (0, runtime.maskHtmlRawContent)(input);
-    for (let [value2, value3] of (0, runtime.findHtmlTags)(
-      value,
-      "base",
-    ) as Dynamic)
+        return filePath + " names " + assetPath + " from the root";
+    }
+    for (const otherPath of projectPaths)
       if (
-        (0, runtime.getHtmlAttribute)(input.slice(value2, value3), "href") !==
-        null
+        otherPath !== filePath &&
+        baseDirectory !== "" &&
+        PlatformFileContentWebpAvifPattern.test(otherPath) &&
+        referencesFileName(fileText, otherPath)
       )
-        return "a base element of its own";
-    for (let [value2, value3] of (0, runtime.findHtmlTags)(
-      value,
-      "script",
-    ) as Dynamic) {
-      let value4: Dynamic = input.slice(value2, value3),
-        value5: Dynamic = (0, runtime.getHtmlAttribute)(value4, "src"),
-        value6: Dynamic =
-          ((0, runtime.getHtmlAttribute)(value4, "type") ?? "")
-            .trim()
-            .toLowerCase() === "module";
-      if (value5 === null) {
-        if (value6) return "an inline module script";
-        continue;
-      }
-      let value7: Dynamic = (0, runtime.resolveProjectAssetPath)(
-        options,
-        value5,
-      );
-      if (!(value7 === null || context[value7] == null)) {
-        if (value6) return "a module script names " + value7;
-        if ((0, runtime.getHtmlAttribute)(value4, "async") !== null)
-          return "an async script names " + value7;
-      }
+        return filePath + " names " + otherPath + " from the project folder";
+  })();
+  refusalCache.set(filePath, { text: fileText, native: baseDirectory, paths: projectPathsKey, why: refusal });
+  return refusal;
+}
+
+/** 文档自带 base 或模块脚本等会改变加载地址的内容；返回原因，没有则 undefined。 */
+function addressedRuntimeRefusal(html: string, baseDirectory: string, files: ProjectFiles): string | undefined {
+  const maskedHtml = maskHtmlRawContent(html);
+  for (const [tagStart, tagEnd] of findHtmlTags(maskedHtml, "base"))
+    if (getHtmlAttribute(html.slice(tagStart, tagEnd), "href") !== null) return "a base element of its own";
+  for (const [tagStart, tagEnd] of findHtmlTags(maskedHtml, "script")) {
+    const tagText = html.slice(tagStart, tagEnd);
+    const src = getHtmlAttribute(tagText, "src");
+    const isModule = (getHtmlAttribute(tagText, "type") ?? "").trim().toLowerCase() === "module";
+    if (src === null) {
+      if (isModule) return "an inline module script";
+      continue;
+    }
+    const scriptPath = resolveProjectAssetPath(baseDirectory, src);
+    if (!(scriptPath === null || files[scriptPath] == null)) {
+      if (isModule) return "a module script names " + scriptPath;
+      if (getHtmlAttribute(tagText, "async") !== null) return "an async script names " + scriptPath;
     }
   }
-  function isRequiredProjectFile(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    return input === options || context.has(input) || value.has(input);
-  }
-  function filterAddressedFiles(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-    extra?: Dynamic,
-  ): Dynamic {
-    let value2: Dynamic;
-    return input.filter(
-      (input2?: Dynamic): Dynamic =>
-        isRequiredProjectFile(input2, options, context, value) ||
-        input2 in (value2 ??= extra()),
-    );
-  }
-  function buildAddressedArtboard(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    if (context.projectRoot === undefined)
-      return {
-        copied:
-          "the published files are not known for the version the editor's page addresses, or one of them did not load",
-      };
-    let value: Dynamic = input[options];
-    if (value == null)
-      return {
-        copied: "the artboard's file is not among the editor's files",
-      };
-    if ((0, runtime.isLoadingArtboardHtml)(value))
-      return {
-        copied: "the artboard's content has not arrived",
-      };
-    if (!context.publishedAtAddress(options))
-      return {
-        copied:
-          "the artboard's file is not in the published version the editor shows",
-      };
-    let value2: Dynamic = (0, runtime.PreviewAssetRewritingSlice)(options),
-      value3: Dynamic = Object.keys(input),
-      value4: Dynamic = value3.join(`
-`),
-      state: Dynamic = {};
-    for (let value6 of value3 as Dynamic) {
-      let value7: Dynamic = input[value6];
-      if (PreviewAddressedArtboardsSupportPattern.test(value6))
-        return {
-          copied: "the canvas holds a runtime file of its own: " + value6,
-        };
-      if (PreviewAddressedArtboardsTest(value6)) {
-        if ((0, runtime.PreviewAssetRewritingSlice)(value6) !== value2)
-          return {
-            copied: "the artboard uses a page from another folder: " + value6,
-          };
-        if (
-          value6 !== options &&
-          (0, runtime.rewriteHtmlDependencies)(value7, input, value2) !== value7
-        )
-          return {
-            copied:
-              "a component names a stored stylesheet or script: " + value6,
-          };
-        let value9: Dynamic = addressedRuntimeRefusal(value7, value2, input);
-        if (value9 !== undefined)
-          return {
-            copied: value9 + " in " + value6,
-          };
-        state[value6] = value7;
-      } else {
-        if (!context.publishedAsHeld(value6, value7))
-          return {
-            copied: "not published with the bytes the editor holds: " + value6,
-          };
-        if (
-          (0, runtime.isProjectSourcePath)(value6) &&
-          (0, runtime.normalizeBlobAssetPaths)(value7) !== value7
-        )
-          return {
-            copied:
-              'an uploaded file named as "_blob/" and not "/_blob/" in ' +
-              value6,
-          };
-      }
-      if (runtime.PlatformFileContentWebpAvifPattern.test(value6)) continue;
-      let value8: Dynamic = addressedArtboardRefusal(
-        value7,
-        value6,
-        PreviewAddressedArtboardsPattern.test(value6)
-          ? (0, runtime.PreviewAssetRewritingSlice)(value6)
-          : value2,
-        value3,
-        value4,
-      );
-      if (value8 !== undefined)
-        return {
-          copied: value8,
-        };
+}
+
+/** 文件是否属于预览：画板自身、已收集的依赖，或已加载的组件。 */
+export function isRequiredProjectFile(
+  filePath: string,
+  artboardPath: string,
+  dependencyPaths: ReadonlySet<string>,
+  extraPaths: ReadonlySet<string>,
+): boolean {
+  return filePath === artboardPath || dependencyPaths.has(filePath) || extraPaths.has(filePath);
+}
+
+/**
+ * 从 filePaths 里挑出会影响该画板预览的文件：画板自身、依赖、已加载组件，
+ * 或出现在 getFallbackFiles()（按需计算一次）里的文件。
+ */
+export function filterAddressedFiles(
+  filePaths: readonly string[],
+  artboardPath: string,
+  dependencyPaths: ReadonlySet<string>,
+  extraPaths: ReadonlySet<string>,
+  getFallbackFiles: () => ProjectFiles,
+): string[] {
+  let fallbackFiles: ProjectFiles | undefined;
+  return filePaths.filter(
+    (filePath) =>
+      isRequiredProjectFile(filePath, artboardPath, dependencyPaths, extraPaths) ||
+      filePath in (fallbackFiles ??= getFallbackFiles()),
+  );
+}
+
+function buildAddressedArtboard(
+  editorFiles: ProjectFiles,
+  artboardPath: string,
+  projectState: AddressedProjectState,
+): AddressedArtboardRefusal | AddressedArtboardPlan {
+  if (projectState.projectRoot === undefined)
+    return {
+      copied:
+        "the published files are not known for the version the editor's page addresses, or one of them did not load",
+    };
+  const artboardHtml = editorFiles[artboardPath];
+  if (artboardHtml == null) return { copied: "the artboard's file is not among the editor's files" };
+  if (isLoadingArtboardHtml(artboardHtml)) return { copied: "the artboard's content has not arrived" };
+  if (!projectState.publishedAtAddress(artboardPath))
+    return { copied: "the artboard's file is not in the published version the editor shows" };
+  const artboardDirectory = projectDirectoryOf(artboardPath);
+  const filePaths = Object.keys(editorFiles);
+  const filePathsKey = filePaths.join("\n");
+  const htmlFiles: ProjectFiles = {};
+  for (const filePath of filePaths) {
+    const fileText = editorFiles[filePath];
+    if (supportScriptPattern.test(filePath))
+      return { copied: "the canvas holds a runtime file of its own: " + filePath };
+    if (isDcHtmlPath(filePath)) {
+      if (projectDirectoryOf(filePath) !== artboardDirectory)
+        return { copied: "the artboard uses a page from another folder: " + filePath };
+      if (filePath !== artboardPath && rewriteHtmlDependencies(fileText, editorFiles, artboardDirectory) !== fileText)
+        return { copied: "a component names a stored stylesheet or script: " + filePath };
+      const runtimeRefusal = addressedRuntimeRefusal(fileText, artboardDirectory, editorFiles);
+      if (runtimeRefusal !== undefined) return { copied: runtimeRefusal + " in " + filePath };
+      htmlFiles[filePath] = fileText;
+    } else {
+      if (!projectState.publishedAsHeld(filePath, fileText))
+        return { copied: "not published with the bytes the editor holds: " + filePath };
+      if (isProjectSourcePath(filePath) && normalizeBlobAssetPaths(fileText) !== fileText)
+        return { copied: 'an uploaded file named as "_blob/" and not "/_blob/" in ' + filePath };
     }
-    let pathname: Dynamic = new URL(context.projectRoot).pathname,
-      value5: Dynamic =
-        context.projectRoot +
-        options.split("/").map(encodeURIComponent).join("/");
-    return {
-      projectRoot: context.projectRoot,
-      projectPath: pathname,
-      pageUrl: value5,
-      files: state,
-    };
-  }
-  function validateAddressedArtboard(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    if (
-      value.projectRoot !== undefined &&
-      value.projectRoot !== context &&
-      !value.describes(context)
-    )
-      return "the list of files no longer describes the version the artboard was built for, or a file did not load from it";
-    let value2: Dynamic = buildAddressedArtboard(input, options, value);
-    return "copied" in value2 ? value2.copied : undefined;
-  }
-  function addressedProjectState(): Dynamic {
-    return {
-      projectRoot: (0, runtime.getCurrentPublishedProjectRoot)(),
-      publishedAsHeld: runtime.isFilePublishedWithMimeType,
-      publishedAtAddress: runtime.isFilePublishedAtAddress,
-      describes: runtime.describesPublishedRoot,
-    };
-  }
-  function resolveAddressedArtboard(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    return context
-      ? buildAddressedArtboard(input, options, addressedProjectState())
-      : {
-          copied: "the flag is off",
-        };
-  }
-  function addressedArtboardFailure(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    return validateAddressedArtboard(
-      (0, runtime.collectProjectDependencyFiles)(input, options),
-      options,
-      context,
-      addressedProjectState(),
+    if (PlatformFileContentWebpAvifPattern.test(filePath)) continue;
+    const refusal = addressedArtboardRefusal(
+      fileText,
+      filePath,
+      cssPathPattern.test(filePath) ? projectDirectoryOf(filePath) : artboardDirectory,
+      filePaths,
+      filePathsKey,
     );
+    if (refusal !== undefined) return { copied: refusal };
   }
-  function addressedArtboardCacheKey(input?: Dynamic): Dynamic {
-    return input ? (0, runtime.publishedProjectCacheKey)() : "";
-  }
-  bindRuntimeValue(
-    runtime,
-    "PreviewAddressedArtboardsHtmlPattern",
-    () => PreviewAddressedArtboardsHtmlPattern,
-    (value) => {
-      PreviewAddressedArtboardsHtmlPattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PreviewAddressedArtboardsPattern",
-    () => PreviewAddressedArtboardsPattern,
-    (value) => {
-      PreviewAddressedArtboardsPattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PreviewAddressedArtboardsSupportPattern",
-    () => PreviewAddressedArtboardsSupportPattern,
-    (value) => {
-      PreviewAddressedArtboardsSupportPattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PreviewAddressedArtboardsTest",
-    () => PreviewAddressedArtboardsTest,
-    (value) => {
-      PreviewAddressedArtboardsTest = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "hasExactFileReference",
-    () => hasExactFileReference,
-  );
-  bindRuntimeValue(
-    runtime,
-    "PreviewAddressedArtboardsHandler",
-    () => PreviewAddressedArtboardsHandler,
-    (value) => {
-      PreviewAddressedArtboardsHandler = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "HttpsProjectInvalidValue",
-    () => HttpsProjectInvalidValue,
-    (value) => {
-      HttpsProjectInvalidValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PreviewAddressedArtboardsResolvedValue",
-    () => PreviewAddressedArtboardsResolvedValue,
-    (value) => {
-      PreviewAddressedArtboardsResolvedValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "projectReferenceTokens",
-    () => projectReferenceTokens,
-  );
-  bindRuntimeValue(
-    runtime,
-    "resolveProjectReference",
-    () => resolveProjectReference,
-  );
-  bindRuntimeValue(
-    runtime,
-    "referencesOutsideProject",
-    () => referencesOutsideProject,
-  );
-  bindRuntimeValue(
-    runtime,
-    "PreviewAddressedArtboardsCache",
-    () => PreviewAddressedArtboardsCache,
-    (value) => {
-      PreviewAddressedArtboardsCache = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "addressedArtboardRefusal",
-    () => addressedArtboardRefusal,
-  );
-  bindRuntimeValue(
-    runtime,
-    "addressedRuntimeRefusal",
-    () => addressedRuntimeRefusal,
-  );
-  bindRuntimeValue(
-    runtime,
-    "isRequiredProjectFile",
-    () => isRequiredProjectFile,
-  );
-  bindRuntimeValue(runtime, "filterAddressedFiles", () => filterAddressedFiles);
-  bindRuntimeValue(
-    runtime,
-    "buildAddressedArtboard",
-    () => buildAddressedArtboard,
-  );
-  bindRuntimeValue(
-    runtime,
-    "validateAddressedArtboard",
-    () => validateAddressedArtboard,
-  );
-  bindRuntimeValue(
-    runtime,
-    "addressedProjectState",
-    () => addressedProjectState,
-  );
-  bindRuntimeValue(
-    runtime,
-    "resolveAddressedArtboard",
-    () => resolveAddressedArtboard,
-  );
-  bindRuntimeValue(
-    runtime,
-    "addressedArtboardFailure",
-    () => addressedArtboardFailure,
-  );
-  bindRuntimeValue(
-    runtime,
-    "addressedArtboardCacheKey",
-    () => addressedArtboardCacheKey,
-  );
-  return () => {
-    PreviewAddressedArtboardsHtmlPattern = /\.dc\.html$/i;
-    PreviewAddressedArtboardsPattern = /\.css$/i;
-    PreviewAddressedArtboardsSupportPattern = /(^|\/)support\.js$/;
-    PreviewAddressedArtboardsTest = (input?: Dynamic): Dynamic =>
-      PreviewAddressedArtboardsHtmlPattern.test(input);
-    PreviewAddressedArtboardsHandler = (
-      input?: Dynamic,
-      options?: Dynamic,
-    ): Dynamic =>
-      hasExactFileReference(input, options) ||
-      (encodeURI(options) !== options &&
-        hasExactFileReference(input, encodeURI(options)));
-    HttpsProjectInvalidValue = "https://project.invalid";
-    PreviewAddressedArtboardsResolvedValue = HttpsProjectInvalidValue + "/p/";
-    PreviewAddressedArtboardsCache = new Map();
+  return {
+    projectRoot: projectState.projectRoot,
+    projectPath: new URL(projectState.projectRoot).pathname,
+    pageUrl: projectState.projectRoot + artboardPath.split("/").map(encodeURIComponent).join("/"),
+    files: htmlFiles,
   };
+}
+
+function validateAddressedArtboard(
+  files: ProjectFiles,
+  artboardPath: string,
+  builtProjectRoot: string,
+  projectState: AddressedProjectState,
+): string | undefined {
+  if (
+    projectState.projectRoot !== undefined &&
+    projectState.projectRoot !== builtProjectRoot &&
+    !projectState.describes(builtProjectRoot)
+  )
+    return "the list of files no longer describes the version the artboard was built for, or a file did not load from it";
+  const built = buildAddressedArtboard(files, artboardPath, projectState);
+  return "copied" in built ? built.copied : undefined;
+}
+
+function currentProjectState(): AddressedProjectState {
+  return {
+    projectRoot: getCurrentPublishedProjectRoot(),
+    publishedAsHeld: isFilePublishedWithMimeType,
+    publishedAtAddress: isFilePublishedAtAddress,
+    describes: describesPublishedRoot,
+  };
+}
+
+/**
+ * 判断画板能否按已发布地址预览。isEnabled 为假（功能开关关闭）时返回 `{ copied: "the flag is off" }`。
+ * 能：返回页面地址与随文档带上的 html 文件；不能：返回 `{ copied: 原因 }`，预览改为把文件复制进文档。
+ */
+export function resolveAddressedArtboard(
+  files: ProjectFiles,
+  artboardPath: string,
+  isEnabled: boolean,
+): AddressedArtboardRefusal | AddressedArtboardPlan {
+  return isEnabled
+    ? buildAddressedArtboard(files, artboardPath, currentProjectState())
+    : { copied: "the flag is off" };
+}
+
+/**
+ * 热更新前复查：画板在 builtProjectRoot 版本上构建，现在文件列表是否还能按地址加载。
+ * 还能返回 undefined，否则返回原因。
+ */
+export function addressedArtboardFailure(
+  files: ProjectFiles,
+  artboardPath: string,
+  builtProjectRoot: string,
+): string | undefined {
+  return validateAddressedArtboard(
+    collectProjectDependencyFiles(files, artboardPath),
+    artboardPath,
+    builtProjectRoot,
+    currentProjectState(),
+  );
+}
+
+/** 预览文档缓存键里与“按地址加载”有关的部分；功能关闭时为空串。 */
+export function addressedArtboardCacheKey(isEnabled: boolean): string {
+  return isEnabled ? publishedProjectCacheKey() : "";
 }

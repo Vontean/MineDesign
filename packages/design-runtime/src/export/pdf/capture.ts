@@ -1,995 +1,1023 @@
-/** Restored application module; prepare first, initialize in original order. */
+/** PDF 页面捕获：在预览里截图并读取文字层、图片块与链接。 */
+import { buildCaptureScript } from "../../editor/capture/capture-script";
 import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
+  artboardChangedWhilePaginatedMessage,
+  lockCaptureViewport,
+  type CaptureClient,
+} from "../../editor/capture/capture-viewport";
+import {
+  collectCaptureWarnings,
+  countMatchingExportWarnings,
+  EMBED_FAILURE_WARNING_PHRASES,
+  FONT_FALLBACK_WARNING_PHRASES,
+} from "../../editor/capture/capture-warnings";
+import { settleAnimationsOnly, settleWithImages } from "../../editor/capture/delivery";
+import { isLanguageTag } from "./language";
+import { normalizePdfLink } from "./link-annotations";
+import { maxListItemIndex as pdfTextOperatorsLimit } from "./text-operators";
+import { normalizeExportWarnings, type ExportWarningCounts } from "../../editor/capture/warnings";
 
-export function installExportPdfCapture(runtime: RuntimeBindings): () => void {
-  var PdfCaptureLimit: Dynamic;
-  var PdfCaptureConstant: Dynamic;
-  var PdfCaptureConstant_2: Dynamic;
-  var getPdfRasterScale: Dynamic;
-  var PdfCaptureConstant_3: Dynamic;
-  var PdfCaptureConstant_4: Dynamic;
-  var PdfCaptureLimit_2: Dynamic;
-  var PdfCaptureLimit_3: Dynamic;
-  var PdfCaptureLimit_4: Dynamic;
-  var PdfCaptureLimit_5: Dynamic;
-  var PdfCaptureLimit_6: Dynamic;
-  var PdfCaptureConstant_5: Dynamic;
-  var PdfCaptureLimit_7: Dynamic;
-  var PdfCapturePH1H2Set: Dynamic;
-  var PdfCaptureHas: Dynamic;
-  var PdfCaptureConstant_6: Dynamic;
-  function parseCapturedTextRuns(
-    items?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    if (!Array.isArray(items))
-      return {
-        runs: [],
-        capped: false,
-      };
-    let items2: Dynamic = [],
-      index: Dynamic = 0,
-      value: Dynamic = Math.min(items.length, 4 * PdfCaptureLimit_3);
-    for (let index2: Dynamic = 0; index2 < value; index2++) {
-      let value2: Dynamic = items[index2];
-      if (typeof value2 != "object" || value2 === null) continue;
-      let {
-        t: value3,
-        x: value4,
-        y: value5,
-        s: value6,
-        w: value7,
-        b: value8,
-        i: value9,
-        sp: value10,
-        a: value11,
-      }: Dynamic = value2;
-      if (
-        typeof value3 != "string" ||
-        typeof value4 != "number" ||
-        typeof value5 != "number" ||
-        typeof value6 != "number" ||
-        typeof value7 != "number" ||
-        !Number.isFinite(value4) ||
-        !Number.isFinite(value5) ||
-        !Number.isFinite(value6) ||
-        !Number.isFinite(value7) ||
-        value6 <= 0 ||
-        value6 > context ||
-        value7 < 0 ||
-        value7 > 3 * options ||
-        value4 > options ||
-        value4 + value7 < 0 ||
-        value5 < 0 ||
-        value5 > context
-      )
-        continue;
-      let value12: Dynamic =
-          value3.charCodeAt(PdfCaptureConstant_5) >= 56320 &&
-          value3.charCodeAt(PdfCaptureConstant_5) <= 57343
-            ? PdfCaptureConstant_5 - 1
-            : PdfCaptureConstant_5,
-        value13: Dynamic = value3.slice(0, value12);
-      if (
-        items2.length >= PdfCaptureLimit_3 ||
-        index + value13.length > PdfCaptureLimit_7
-      )
-        return {
-          runs: items2,
-          capped: true,
-        };
-      index += value13.length;
-      let state: Dynamic = {
-        t: value13,
-        x: value4,
-        y: value5,
-        s: value6,
-        w: value7,
-      };
-      typeof value8 == "number" &&
-        Number.isInteger(value8) &&
-        value8 >= 0 &&
-        value8 < PdfCaptureLimit_3 &&
-        ((state.b = value8),
-        typeof value9 == "number" &&
-          Number.isInteger(value9) &&
-          value9 >= 0 &&
-          value9 < runtime.PdfTextOperatorsLimit_2 &&
-          (state.i = value9),
-        typeof value10 == "boolean" && (state.sp = value10));
-      typeof value11 == "number" &&
-        Number.isInteger(value11) &&
-        value11 >= 0 &&
-        value11 < PdfCaptureLimit_4 &&
-        (state.a = value11);
-      items2.push(state);
-    }
+/** 默认截图倍率。 */
+export const PdfCaptureLimit = 3;
+/** JPEG 质量。 */
+export const PdfCaptureConstant = 0.9;
+/** 截图目标栅格宽度（像素）。 */
+const targetRasterWidth = 2550;
+/** 根据画板宽度选择截图倍率：目标宽度够用时降到 1，其次 2，最高 3。 */
+export function getPdfRasterScale(scale: number): number {
+  let value = Math.ceil(targetRasterWidth / scale);
+  return value >= PdfCaptureLimit ? PdfCaptureLimit : value >= 2 ? 2 : 1;
+}
+/** 流式分页的页边距占页高的比例。 */
+const flowPageMarginRatio = 0.05;
+/** 每批截取的页数。 */
+const flowCaptureBatchPages = 6;
+/** 流式导出最多页数。 */
+export const maxFlowPages = 100;
+/** 单页最多文字段。 */
+const maxTextRuns = 2e4;
+/** 单页最多捕获项（链接、字体索引等）。 */
+const maxCapturedItemsPerPage = 4e3;
+/** 单张页面图片 data URL 的最大字符数。 */
+const maxPageImageUriChars = 64e6;
+/** 一次捕获所有页面图片 data URL 的总字符上限。 */
+const maxTotalImageUriChars = 52e7;
+/** 单段文字的最大字符数。 */
+const maxTextRunChars = 4e3;
+/** 单页文字层总字符上限。 */
+const maxCapturedTextChars = 15e4;
+/** 允许的块角色。 */
+const PdfCapturePH1H2Set: ReadonlySet<string> = new Set([
+  "P",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "L",
+  "Artifact",
+]);
+/** 捕获结果里的元素是否是块角色字符串。 */
+function PdfCaptureHas(captureValue: unknown): captureValue is string {
+  return typeof captureValue == "string" && PdfCapturePH1H2Set.has(captureValue);
+}
+/** 图片替代文字的最大字符数。 */
+const maxFigureAltChars = 1e3;
+
+/** 捕获到的一段文字。 */
+export interface CapturedTextRun {
+  t: string;
+  x: number;
+  y: number;
+  s: number;
+  w: number;
+  b?: number;
+  i?: number;
+  sp?: boolean;
+  a?: number;
+}
+
+/** 捕获到的图片块。 */
+export interface CapturedFigure {
+  r: "Figure";
+  a?: string;
+  l?: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 捕获到的链接。 */
+export interface CapturedLink {
+  u: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  a?: number;
+}
+
+/** 重排后的块：普通块只有角色，图片块带位置与替代文字/链接。 */
+export interface CapturedBlock {
+  role: string;
+  alt?: string;
+  link?: number;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+}
+
+/** 捕获到的一页：图片 data URL、文字层、块与链接。 */
+export interface PdfCapturedPage {
+  uri: string;
+  textRuns: CapturedTextRun[];
+  blocks: CapturedBlock[];
+  links: CapturedLink[];
+}
+
+/** 捕获失败（画板没有可截取的内容）。 */
+export interface PdfCaptureFailure {
+  ok: false;
+  softError: "no-selection" | "zero-size";
+}
+
+/** 捕获成功的一页或多页。 */
+export interface PdfCaptureSuccess {
+  ok: true;
+  pages: PdfCapturedPage[];
+  lang?: string;
+  cw: number;
+  ch: number;
+  cssW: number;
+  cssH: number;
+  embedWarningCount: number;
+  fontWarningCount?: number;
+  scaledDown?: boolean;
+  textPartial: boolean;
+  linksPartial: boolean;
+  overflowed: boolean;
+  boxed: boolean;
+  atFrame?: boolean;
+  hiddenContent?: ExportWarningCounts;
+  settleMs?: number;
+}
+
+export type PdfCaptureResult = PdfCaptureFailure | PdfCaptureSuccess;
+
+/** 捕获一页时的选项：是否流式分页、页高、倍率与是否先探测滚动。 */
+export interface PdfCaptureContext {
+  flow: boolean;
+  pageH?: number;
+  maxScale?: number;
+  ifScrolls?: boolean;
+}
+
+/** 预览脚本返回的原始结果。 */
+interface RawCaptureResponse {
+  e?: string;
+  u?: string;
+  pg?: string[];
+  pt?: number[];
+  pc?: number[];
+  lh?: number;
+  w?: string[];
+  hc?: unknown;
+  t?: unknown;
+  tb?: unknown;
+  l?: unknown;
+  lg?: unknown;
+  cw?: number;
+  ch?: number;
+  po?: number;
+  pm?: number;
+  tt?: unknown;
+}
+
+/** 校验并截断捕获到的文字段；超过上限时 `capped` 为真。 */
+export function parseCapturedTextRuns(
+  items: unknown,
+  maxTextWidth: number,
+  maxTextHeight: number,
+): { runs: CapturedTextRun[]; capped: boolean } {
+  if (!Array.isArray(items))
     return {
-      runs: items2,
+      runs: [],
       capped: false,
     };
-  }
-  function parseCapturedFigure(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    if (typeof input != "object" || input === null) return;
+  let textRuns: CapturedTextRun[] = [],
+    index = 0,
+    value = Math.min(items.length, 4 * maxTextRuns);
+  for (let runIndex = 0; runIndex < value; runIndex++) {
+    let runInput = items[runIndex];
+    if (typeof runInput != "object" || runInput === null) continue;
     let {
-      r: value,
-      a: value2,
-      l: value3,
-      x: value4,
-      y: value5,
-      w: value6,
-      h: value7,
-    }: Dynamic = input;
-    if (
-      value !== "Figure" ||
-      typeof value4 != "number" ||
-      typeof value5 != "number" ||
-      typeof value6 != "number" ||
-      typeof value7 != "number" ||
-      ![value4, value5, value6, value7].every(Number.isFinite) ||
-      !(value6 > 0) ||
-      !(value7 > 0)
-    )
-      return;
-    let value8: Dynamic = Math.max(0, value4),
-      value9: Dynamic = Math.max(0, value5),
-      value10: Dynamic = Math.min(options, value4 + value6),
-      value11: Dynamic = Math.min(context, value5 + value7);
-    if (!(value10 - value8 > 0) || !(value11 - value9 > 0)) return;
-    let state: Dynamic = {
-      ...(typeof value3 == "number" &&
-      Number.isInteger(value3) &&
-      value3 >= 0 &&
-      value3 < PdfCaptureLimit_4
-        ? {
-            l: value3,
-          }
-        : {}),
-      x: value8,
-      y: value9,
-      w: value10 - value8,
-      h: value11 - value9,
+      t: text,
+      x: x,
+      y: y,
+      s: fontSize,
+      w: width,
+      b: baseline,
+      i: fontIndex,
+      sp: smallCaps,
+      a: colorIndex,
+    } = runInput as {
+      t?: unknown;
+      x?: unknown;
+      y?: unknown;
+      s?: unknown;
+      w?: unknown;
+      b?: unknown;
+      i?: unknown;
+      sp?: unknown;
+      a?: unknown;
     };
-    if (typeof value2 != "string")
+    if (
+      typeof text != "string" ||
+      typeof x != "number" ||
+      typeof y != "number" ||
+      typeof fontSize != "number" ||
+      typeof width != "number" ||
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      !Number.isFinite(fontSize) ||
+      !Number.isFinite(width) ||
+      fontSize <= 0 ||
+      fontSize > maxTextHeight ||
+      width < 0 ||
+      width > 3 * maxTextWidth ||
+      x > maxTextWidth ||
+      x + width < 0 ||
+      y < 0 ||
+      y > maxTextHeight
+    )
+      continue;
+    let textStart =
+        text.charCodeAt(maxTextRunChars) >= 56320 &&
+        text.charCodeAt(maxTextRunChars) <= 57343
+          ? maxTextRunChars - 1
+          : maxTextRunChars,
+      textChunk = text.slice(0, textStart);
+    if (
+      textRuns.length >= maxTextRuns ||
+      index + textChunk.length > maxCapturedTextChars
+    )
       return {
-        r: "Figure",
-        ...state,
+        runs: textRuns,
+        capped: true,
       };
-    let value12: Dynamic =
-      value2.charCodeAt(PdfCaptureConstant_6 - 1) >= 55296 &&
-      value2.charCodeAt(PdfCaptureConstant_6 - 1) <= 56319
-        ? PdfCaptureConstant_6 - 1
-        : PdfCaptureConstant_6;
+    index += textChunk.length;
+    let state: CapturedTextRun = {
+      t: textChunk,
+      x: x,
+      y: y,
+      s: fontSize,
+      w: width,
+    };
+    typeof baseline == "number" &&
+      Number.isInteger(baseline) &&
+      baseline >= 0 &&
+      baseline < maxTextRuns &&
+      ((state.b = baseline),
+      typeof fontIndex == "number" &&
+        Number.isInteger(fontIndex) &&
+        fontIndex >= 0 &&
+        fontIndex < pdfTextOperatorsLimit &&
+        (state.i = fontIndex),
+      typeof smallCaps == "boolean" && (state.sp = smallCaps));
+    typeof colorIndex == "number" &&
+      Number.isInteger(colorIndex) &&
+      colorIndex >= 0 &&
+      colorIndex < maxCapturedItemsPerPage &&
+      (state.a = colorIndex);
+    textRuns.push(state);
+  }
+  return {
+    runs: textRuns,
+    capped: false,
+  };
+}
+
+/** 校验并裁到页面内的图片块；不是有效图片块时返回 undefined。 */
+export function parseCapturedFigure(
+  figureInput: unknown,
+  maxFigureWidth: number,
+  maxFigureHeight: number,
+): CapturedFigure | undefined {
+  if (typeof figureInput != "object" || figureInput === null) return;
+  let {
+    r: value,
+    a: figureAltText,
+    l: figureLabelIndex,
+    x: figureX,
+    y: figureY,
+    w: figureWidth,
+    h: figureHeight,
+  } = figureInput as {
+    r?: unknown;
+    a?: unknown;
+    l?: unknown;
+    x?: unknown;
+    y?: unknown;
+    w?: unknown;
+    h?: unknown;
+  };
+  if (
+    value !== "Figure" ||
+    typeof figureX != "number" ||
+    typeof figureY != "number" ||
+    typeof figureWidth != "number" ||
+    typeof figureHeight != "number" ||
+    ![figureX, figureY, figureWidth, figureHeight].every(Number.isFinite) ||
+    !(figureWidth > 0) ||
+    !(figureHeight > 0)
+  )
+    return;
+  let clippedX = Math.max(0, figureX),
+    clippedY = Math.max(0, figureY),
+    clippedRight = Math.min(maxFigureWidth, figureX + figureWidth),
+    clippedBottom = Math.min(maxFigureHeight, figureY + figureHeight);
+  if (!(clippedRight - clippedX > 0) || !(clippedBottom - clippedY > 0)) return;
+  let state: Omit<CapturedFigure, "r" | "a"> = {
+    ...(typeof figureLabelIndex == "number" &&
+    Number.isInteger(figureLabelIndex) &&
+    figureLabelIndex >= 0 &&
+    figureLabelIndex < maxCapturedItemsPerPage
+      ? {
+          l: figureLabelIndex,
+        }
+      : {}),
+    x: clippedX,
+    y: clippedY,
+    w: clippedRight - clippedX,
+    h: clippedBottom - clippedY,
+  };
+  if (typeof figureAltText != "string")
     return {
       r: "Figure",
-      a: value2.slice(0, value12),
       ...state,
     };
-  }
-  function parseCapturedBlocks(
-    items?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    if (!Array.isArray(items)) return [];
-    let items2: Dynamic = [],
-      value: Dynamic = Math.min(items.length, PdfCaptureLimit_3);
-    for (let index: Dynamic = 0; index < value; index++) {
-      let value2: Dynamic = items[index];
-      items2.push(
-        PdfCaptureHas(value2)
-          ? value2
-          : parseCapturedFigure(value2, options, context),
-      );
-    }
-    return items2;
-  }
-  function remapCapturedTextBlocks(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let values: Dynamic = new Set();
-    for (let value of input as Dynamic) {
-      let value2: Dynamic =
-        value.b === undefined ? undefined : options[value.b];
-      typeof value2 == "string" &&
-        !(value2 === "L" && value.i === undefined) &&
-        values.add(value.b);
-    }
-    let items: Dynamic = [],
-      entries: Dynamic = new Map();
-    options.forEach((input2?: Dynamic, options2?: Dynamic): Dynamic => {
-      if (
-        !(
-          items.length >= runtime.PdfTextOperatorsLimit_2 ||
-          input2 === undefined
-        )
-      ) {
-        if (typeof input2 == "string") {
-          if (!values.has(options2)) return;
-          entries.set(options2, items.length);
-          items.push({
-            role: input2,
-          });
-        } else if (
-          context === undefined ||
-          (input2.y >= context.y0 && input2.y < context.y1)
-        ) {
-          let value: Dynamic =
-              context === undefined
-                ? input2.y
-                : Math.max(input2.y, context.base ?? context.y0),
-            value2: Dynamic =
-              context === undefined
-                ? value
-                : value - (context.base ?? context.y0) + context.off,
-            value3: Dynamic =
-              context === undefined
-                ? input2.h
-                : Math.min(input2.y + input2.h, context.y1) - value;
-          if (!(value3 > 0)) return;
-          let state: Dynamic = {
-            role: "Figure",
-            ...(input2.a !== undefined
-              ? {
-                  alt: input2.a,
-                }
-              : {}),
-            ...(input2.l !== undefined
-              ? {
-                  link: input2.l,
-                }
-              : {}),
-            x: input2.x,
-            y: value2,
-            w: input2.w,
-            h: value3,
-          };
-          items.push(state);
-        }
-      }
-    });
-    return {
-      textRuns: input.map((input2?: Dynamic): Dynamic => {
-        let { b: value, i: value2, sp: value3, ...value4 }: Dynamic = input2,
-          value5: Dynamic =
-            value === undefined ? undefined : entries.get(value),
-          value6: Dynamic = value !== undefined && options[value] === "L";
-        if (value5 === undefined || (value6 && value2 === undefined))
-          return value4;
-        let value7: Dynamic = value6
-          ? {
-              ...value4,
-              b: value5,
-              i: value2,
-            }
-          : {
-              ...value4,
-              b: value5,
-            };
-        value3 !== undefined && (value7.sp = value3);
-        return value7;
-      }),
-      blocks: items,
-    };
-  }
-  function normalizeCaptureLanguage(input?: Dynamic): Dynamic {
-    return (0, runtime.isLanguageTag)(input) ? input : undefined;
-  }
-  function parseCapturedLinks(
-    items?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    if (!Array.isArray(items)) return [];
-    let items2: Dynamic = [],
-      value: Dynamic = Math.min(items.length, 4 * PdfCaptureLimit_4);
-    for (
-      let index: Dynamic = 0;
-      index < value && items2.length < PdfCaptureLimit_4;
-      index++
-    ) {
-      let value2: Dynamic = items[index];
-      if (typeof value2 != "object" || value2 === null) continue;
-      let {
-          u: value3,
-          x: value4,
-          y: value5,
-          w: value6,
-          h: value7,
-          a: value8,
-        }: Dynamic = value2,
-        value9: Dynamic = (0, runtime.normalizePdfLink)(value3);
-      if (
-        value9 === undefined ||
-        typeof value4 != "number" ||
-        typeof value5 != "number" ||
-        typeof value6 != "number" ||
-        typeof value7 != "number"
-      )
-        continue;
-      let value10: Dynamic = Math.max(0, value4),
-        value11: Dynamic = Math.max(0, value5),
-        value12: Dynamic = Math.min(options, value4 + value6),
-        value13: Dynamic = Math.min(context, value5 + value7);
-      if (!(value12 - value10 >= 1 && value13 - value11 >= 1)) continue;
-      let state: Dynamic = {
-        u: value9,
-        x: value10,
-        y: value11,
-        w: value12 - value10,
-        h: value13 - value11,
-      };
-      typeof value8 == "number" &&
-        Number.isInteger(value8) &&
-        value8 >= 0 &&
-        value8 < PdfCaptureLimit_4 &&
-        (state.a = value8);
-      items2.push(state);
-    }
-    return items2;
-  }
-  function clipCapturedLinks(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    return input.flatMap((input2?: Dynamic): Dynamic => {
-      let value2: Dynamic = Math.max(input2.y, options),
-        value3: Dynamic = Math.min(input2.y + input2.h, context);
-      return value3 - value2 >= 1
-        ? [
-            {
-              ...input2,
-              y: value2 - options + value,
-              h: value3 - value2,
-            },
-          ]
-        : [];
-    });
-  }
-  async function captureArtboardPdfPages(
-    input?: Dynamic,
-    options?: Dynamic,
-    context: Dynamic = {
-      flow: false,
-    },
-    value: Dynamic = false,
-  ): Promise<Dynamic> {
-    let value2: Dynamic = value
-        ? context?.flow
-          ? runtime.ExportDeliveryCapMsFinishAnimationsConfig
-          : runtime.ExportDeliveryCapMsFinishAnimationsEagerImagesConfig
-        : null,
-      value3: Dynamic = await (0, runtime.lockCaptureViewport)(
-        input,
-        options,
-        value2,
-      ),
-      release: Dynamic = value3.release,
-      settleMs: Dynamic = value3.settleMs;
-    try {
-      let flag: Dynamic = false;
-      context?.flow &&
-        context.ifScrolls &&
-        (await input
-          .executeJavaScript(
-            "Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0)>" +
-              String(Number(options.h) + 4),
-            2e3,
-          )
-          .catch((): Dynamic => null)) !== true &&
-        ((context = {
-          flow: false,
-        }),
-        (flag = true));
-      let value4: Dynamic = context?.flow ? PdfCaptureLimit_2 : 1,
-        value5: Dynamic =
-          context?.flow && context.pageH
-            ? {
-                w: options.w,
-                h: context.pageH,
-              }
-            : options,
-        value6: Dynamic = context?.flow
-          ? Math.round(value5.h * PdfCaptureConstant_3)
-          : 0,
-        callback: Dynamic = async (
-          input2?: Dynamic,
-          options2?: Dynamic,
-          context2?: Dynamic,
-        ): Promise<Dynamic> => {
-          let value24: Dynamic = (0, runtime.buildCaptureScript)(
-              "image/jpeg",
-              PdfCaptureConstant,
-              0,
-              input2,
-              false,
-              false,
-              0,
-              "",
-              false,
-              true,
-              false,
-              "",
-              "body",
-              "",
-              false,
-              true,
-              value5,
-              context && {
-                h: value5.h,
-                max: value4,
-                margin: value6,
-                from: options2,
-                count: PdfCaptureConstant_4,
-                tops: context2,
-              },
-            ),
-            value25: Dynamic;
-          try {
-            let value26: Dynamic =
-              15e3 + (context?.flow ? 4e3 * PdfCaptureConstant_4 : 0);
-            value25 = await input.executeJavaScript(value24, value26);
-          } catch (value26: Dynamic) {
-            throw (
-              console.error("[pdf-export] capture failed:", value26),
-              new Error("its page hit an error while it was being drawn")
-            );
-          }
-          return typeof value25 == "object" && value25 !== null
-            ? value25
-            : null;
-        },
-        callback2: Dynamic = (items?: Dynamic): Dynamic =>
-          typeof items == "string" &&
-          items.length <= PdfCaptureLimit_5 &&
-          items.startsWith("data:image/jpeg;base64,"),
-        callback3: Dynamic = (items?: Dynamic): Dynamic => {
-          if (
-            !Array.isArray(items) ||
-            items.length < 1 ||
-            items.length > value4 ||
-            items[0] !== 0
-          )
-            return null;
-          for (let count: Dynamic = 1; count < items.length; count++) {
-            let value24: Dynamic = items[count];
-            if (
-              typeof value24 != "number" ||
-              !Number.isFinite(value24) ||
-              !(value24 > items[count - 1])
-            )
-              return null;
-          }
-          return items;
-        },
-        callback4: Dynamic = async (input2?: Dynamic): Promise<Dynamic> => {
-          let value24: Dynamic = await callback(input2, 0);
-          if (!context || !value24 || "e" in value24)
-            return {
-              res: value24,
-              uris: value24 && "u" in value24 ? [value24.u] : [],
-            };
-          let value25: Dynamic = callback3(value24.pt),
-            value26: Dynamic = callback3(value24.pc);
-          if (
-            value25 === null ||
-            value26 === null ||
-            value26.length !== value25.length ||
-            !Array.isArray(value24.pg)
-          )
-            throw new Error(
-              "its preview returned no usable pages; reload it and try again",
-            );
-          let value27: Dynamic = value24.pg.slice(0, value25.length),
-            count: Dynamic = 1,
-            callback6: Dynamic = (): Dynamic =>
-              value27.reduce(
-                (input3?: Dynamic, items?: Dynamic): Dynamic =>
-                  input3 + (typeof items == "string" ? items.length : 0),
-                0,
-              ) <= PdfCaptureLimit_6;
-          if (!callback6())
-            throw new Error("the pages are too large to export");
-          for (
-            ;
-            value27.length < value25.length && value27.every(callback2);
+  let altTextStart =
+    figureAltText.charCodeAt(maxFigureAltChars - 1) >= 55296 &&
+    figureAltText.charCodeAt(maxFigureAltChars - 1) <= 56319
+      ? maxFigureAltChars - 1
+      : maxFigureAltChars;
+  return {
+    r: "Figure",
+    a: figureAltText.slice(0, altTextStart),
+    ...state,
+  };
+}
 
-          ) {
-            if (++count > Math.ceil(value4 / PdfCaptureConstant_4) + 1)
-              throw new Error(runtime.ExportCaptureViewportLabel);
-            let value28: Dynamic = await callback(
-                input2,
-                value27.length,
-                value26,
-              ),
-              value29: Dynamic =
-                value28 && !("e" in value28) && Array.isArray(value28.pg)
-                  ? value28.pg.slice(0, value25.length - value27.length)
-                  : [];
-            if (
-              value29.length === 0 ||
-              !value28 ||
-              "e" in value28 ||
-              typeof value28.lh != "number" ||
-              typeof value24.lh != "number" ||
-              !(Math.abs(value28.lh - value24.lh) <= 4)
-            )
-              throw new Error(runtime.ExportCaptureViewportLabel);
-            if (!value29.every(callback2))
-              throw new Error(
-                "a page image came back empty; it may be too large to export",
-              );
-            value27.push(...value29);
-            if (!callback6())
-              throw new Error("the pages are too large to export");
-          }
-          return {
-            res: value24,
-            uris: value27,
-          };
+/** 校验捕获到的块列表：块角色字符串原样保留，图片块裁到页面内。 */
+export function parseCapturedBlocks(
+  items: unknown,
+  maxBlockWidth: number,
+  maxBlockHeight: number,
+): (string | CapturedFigure | undefined)[] {
+  if (!Array.isArray(items)) return [];
+  let blocks: (string | CapturedFigure | undefined)[] = [],
+    value = Math.min(items.length, maxTextRuns);
+  for (let index = 0; index < value; index++) {
+    let blockInput = items[index];
+    blocks.push(
+      PdfCaptureHas(blockInput)
+        ? blockInput
+        : parseCapturedFigure(blockInput, maxBlockWidth, maxBlockHeight),
+    );
+  }
+  return blocks;
+}
+
+/** 一行文字的纵向范围，用于把行内块重排到分页后的坐标。 */
+export interface CapturedLineBounds {
+  y0: number;
+  y1: number;
+  off: number;
+  base?: number;
+}
+
+/**
+ * 把捕获的文字段按块角色重建结构：块角色字符串生成结构块，图片块按行范围裁切；
+ * 文字段里的基线索引重排为新的块序号。
+ */
+export function remapCapturedTextBlocks(
+  capturedBlocks: CapturedTextRun[],
+  fontRoles: (string | CapturedFigure | undefined)[],
+  lineBounds?: CapturedLineBounds,
+): {
+  textRuns: CapturedTextRun[];
+  blocks: CapturedBlock[];
+} {
+  let values = new Set<number>();
+  for (let value of capturedBlocks) {
+    let blockText =
+      value.b === undefined ? undefined : fontRoles[value.b];
+    typeof blockText == "string" &&
+      !(blockText === "L" && value.i === undefined) &&
+      values.add(value.b!);
+  }
+  let items: CapturedBlock[] = [],
+    entries = new Map<number, number>();
+  fontRoles.forEach((roleName, roleIndex) => {
+    if (
+      !(
+        items.length >= pdfTextOperatorsLimit ||
+        roleName === undefined
+      )
+    ) {
+      if (typeof roleName == "string") {
+        if (!values.has(roleIndex)) return;
+        entries.set(roleIndex, items.length);
+        items.push({
+          role: roleName,
+        });
+      } else if (
+        lineBounds === undefined ||
+        (roleName.y >= lineBounds.y0 && roleName.y < lineBounds.y1)
+      ) {
+        let value =
+            lineBounds === undefined
+              ? roleName.y
+              : Math.max(roleName.y, lineBounds.base ?? lineBounds.y0),
+          blockY =
+            lineBounds === undefined
+              ? value
+              : value - (lineBounds.base ?? lineBounds.y0) + lineBounds.off,
+          blockHeight =
+            lineBounds === undefined
+              ? roleName.h
+              : Math.min(roleName.y + roleName.h, lineBounds.y1) - value;
+        if (!(blockHeight > 0)) return;
+        let state: CapturedBlock = {
+          role: "Figure",
+          ...(roleName.a !== undefined
+            ? {
+                alt: roleName.a,
+              }
+            : {}),
+          ...(roleName.l !== undefined
+            ? {
+                link: roleName.l,
+              }
+            : {}),
+          x: roleName.x,
+          y: blockY,
+          w: roleName.w,
+          h: blockHeight,
         };
-      context?.flow &&
-        (await input
-          .executeJavaScript(
-            "window.__omCaptureCache={};window.__omCaptureFontCss=null;null",
-            5e3,
-          )
-          .catch((): Dynamic => {}));
-      let flag2: Dynamic = false,
-        callback5: Dynamic = (input2?: Dynamic): Dynamic =>
-          callback4(input2).catch(
-            async (input3?: Dynamic): Promise<Dynamic> => {
-              if (
-                value2 === null ||
-                flag2 ||
-                !(input3 instanceof Error) ||
-                input3.message !== runtime.ExportCaptureViewportLabel
-              )
-                throw input3;
-              flag2 = true;
-              let value24: Dynamic = Date.now();
-              await input.awaitSettled(value2);
-              settleMs += Date.now() - value24;
-              await input
-                .executeJavaScript("window.__omCaptureFontCss=null;null", 5e3)
-                .catch((): Dynamic => {});
-              return callback4(input2);
+        items.push(state);
+      }
+    }
+  });
+  return {
+    textRuns: capturedBlocks.map((runInput): CapturedTextRun => {
+      let { b: value, i: fontIndex, sp: smallCaps, ...runProperties } = runInput,
+        baseline: number | undefined =
+          value === undefined ? undefined : entries.get(value),
+        isLargeCaps = value !== undefined && fontRoles[value] === "L";
+      if (baseline === undefined || (isLargeCaps && fontIndex === undefined))
+        return runProperties;
+      let normalizedRun: CapturedTextRun = isLargeCaps
+        ? {
+            ...runProperties,
+            b: baseline,
+            i: fontIndex,
+          }
+        : {
+            ...runProperties,
+            b: baseline,
+          };
+      smallCaps !== undefined && (normalizedRun.sp = smallCaps);
+      return normalizedRun;
+    }),
+    blocks: items,
+  };
+}
+
+/** 只保留合法的语言标签。 */
+export function normalizeCaptureLanguage(languageInput: unknown): string | undefined {
+  return isLanguageTag(languageInput) ? languageInput : undefined;
+}
+
+/** 校验并裁到页面内的链接；最多保留单页上限。 */
+export function parseCapturedLinks(
+  items: unknown,
+  maxLinkWidth: number,
+  maxLinkHeight: number,
+): CapturedLink[] {
+  if (!Array.isArray(items)) return [];
+  let links: CapturedLink[] = [],
+    value = Math.min(items.length, 4 * maxCapturedItemsPerPage);
+  for (
+    let index = 0;
+    index < value && links.length < maxCapturedItemsPerPage;
+    index++
+  ) {
+    let linkInput = items[index];
+    if (typeof linkInput != "object" || linkInput === null) continue;
+    let {
+        u: linkUrl,
+        x: linkX,
+        y: linkY,
+        w: linkWidth,
+        h: linkHeight,
+        a: linkIndex,
+      } = linkInput as {
+        u?: unknown;
+        x?: unknown;
+        y?: unknown;
+        w?: unknown;
+        h?: unknown;
+        a?: unknown;
+      },
+      normalizedLink = normalizePdfLink(linkUrl);
+    if (
+      normalizedLink === undefined ||
+      typeof linkX != "number" ||
+      typeof linkY != "number" ||
+      typeof linkWidth != "number" ||
+      typeof linkHeight != "number"
+    )
+      continue;
+    let clippedX = Math.max(0, linkX),
+      clippedY = Math.max(0, linkY),
+      clippedRight = Math.min(maxLinkWidth, linkX + linkWidth),
+      clippedBottom = Math.min(maxLinkHeight, linkY + linkHeight);
+    if (!(clippedRight - clippedX >= 1 && clippedBottom - clippedY >= 1)) continue;
+    let state: CapturedLink = {
+      u: normalizedLink,
+      x: clippedX,
+      y: clippedY,
+      w: clippedRight - clippedX,
+      h: clippedBottom - clippedY,
+    };
+    typeof linkIndex == "number" &&
+      Number.isInteger(linkIndex) &&
+      linkIndex >= 0 &&
+      linkIndex < maxCapturedItemsPerPage &&
+      (state.a = linkIndex);
+    links.push(state);
+  }
+  return links;
+}
+
+/** 把链接裁到当前页的纵向范围，并换算到页内坐标。 */
+export function clipCapturedLinks(
+  capturedLinks: CapturedLink[],
+  clipTop: number,
+  clipBottom: number,
+  offsetTop: number,
+): CapturedLink[] {
+  return capturedLinks.flatMap((link): CapturedLink[] => {
+    let linkTop = Math.max(link.y, clipTop),
+      linkBottom = Math.min(link.y + link.h, clipBottom);
+    return linkBottom - linkTop >= 1
+      ? [
+          {
+            ...link,
+            y: linkTop - clipTop + offsetTop,
+            h: linkBottom - linkTop,
+          },
+        ]
+      : [];
+  });
+}
+
+/**
+ * 捕获一块画板为 PDF 页面。流式分页时逐批截图并按页切分文字层、图片块与链接；
+ * 预览返回错误、页面过大、分页过程中画板变化等情况下抛错，画板隐藏或为空时返回 `ok: false`。
+ */
+export async function captureArtboardPdfPages(
+  browserPage: CaptureClient,
+  artboard: { w: number; h: number },
+  captureContext: PdfCaptureContext = {
+    flow: false,
+  },
+  waitForSettle = false,
+): Promise<PdfCaptureResult> {
+  let settleConfiguration = waitForSettle
+      ? captureContext?.flow
+        ? settleAnimationsOnly
+        : settleWithImages
+      : null,
+    viewportLock = await lockCaptureViewport(
+      browserPage,
+      artboard,
+      settleConfiguration,
+    ),
+    release = viewportLock.release,
+    settleMs = viewportLock.settleMs;
+  try {
+    let flag = false;
+    captureContext?.flow &&
+      captureContext.ifScrolls &&
+      (await browserPage
+        .executeJavaScript(
+          "Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0)>" +
+            String(Number(artboard.h) + 4),
+          2e3,
+        )
+        .catch((): null => null)) !== true &&
+      ((captureContext = {
+        flow: false,
+      }),
+      (flag = true));
+    let pageCountLimit = captureContext?.flow ? maxFlowPages : 1,
+      captureSize: { w: number; h: number } =
+        captureContext?.flow && captureContext.pageH
+          ? {
+              w: artboard.w,
+              h: captureContext.pageH,
+            }
+          : artboard,
+      pageMargin = captureContext?.flow
+        ? Math.round(captureSize.h * flowPageMarginRatio)
+        : 0,
+      callback = async (
+        captureInput?: number,
+        pageOffset?: number,
+        pageTops?: number[],
+      ): Promise<RawCaptureResponse | null> => {
+        let captureScript = buildCaptureScript(
+            "image/jpeg",
+            PdfCaptureConstant,
+            0,
+            captureInput,
+            false,
+            false,
+            0,
+            "",
+            false,
+            true,
+            false,
+            "",
+            "body",
+            "",
+            false,
+            true,
+            captureSize,
+            captureContext && {
+              h: captureSize.h,
+              max: pageCountLimit,
+              margin: pageMargin,
+              from: pageOffset,
+              count: flowCaptureBatchPages,
+              tops: pageTops,
             },
           ),
-        value7: Dynamic = context?.maxScale ?? PdfCaptureLimit,
-        flag3: Dynamic = false,
-        { res: value8, uris: value9 }: Dynamic = await callback5(value7),
-        value10: Dynamic = (0, runtime.collectCaptureWarnings)(
-          [],
-          value8,
-          runtime.ExportCaptureWarningsItems_2,
-        );
-      for (let value24 of [2, 1].filter(
-        (input2?: Dynamic): Dynamic => input2 < value7,
-      ) as Dynamic) {
+          captureResult: unknown;
+        try {
+          let timeoutMs =
+            15e3 + (captureContext?.flow ? 4e3 * flowCaptureBatchPages : 0);
+          captureResult = await browserPage.executeJavaScript(captureScript, timeoutMs);
+        } catch (captureError) {
+          throw (
+            console.error("[pdf-export] capture failed:", captureError),
+            new Error("its page hit an error while it was being drawn")
+          );
+        }
+        return typeof captureResult == "object" && captureResult !== null
+          ? (captureResult as RawCaptureResponse)
+          : null;
+      },
+      isJpegDataUri = (items: unknown): items is string =>
+        typeof items == "string" &&
+        items.length <= maxPageImageUriChars &&
+        items.startsWith("data:image/jpeg;base64,"),
+      validatePageTops = (items: unknown): number[] | null => {
         if (
-          !value8 ||
-          "e" in value8 ||
-          (value9.length > 0 && value9.every(callback2))
+          !Array.isArray(items) ||
+          items.length < 1 ||
+          items.length > pageCountLimit ||
+          items[0] !== 0
         )
-          break;
-        value7 = value24;
-        flag3 = true;
-        ({ res: value8, uris: value9 } = await callback5(value24));
-        value10 = (0, runtime.collectCaptureWarnings)(
-          value10,
-          value8,
-          runtime.ExportCaptureWarningsItems_2,
-        );
-      }
-      if (!value8)
+          return null;
+        for (let count = 1; count < items.length; count++) {
+          let pageTop = items[count];
+          if (
+            typeof pageTop != "number" ||
+            !Number.isFinite(pageTop) ||
+            !(pageTop > items[count - 1])
+          )
+            return null;
+        }
+        return items;
+      },
+      capturePages = async (
+        captureScale?: number,
+      ): Promise<{ res: RawCaptureResponse | null; uris: string[] }> => {
+        let firstCapture = await callback(captureScale, 0);
+        if (!captureContext || !firstCapture || "e" in firstCapture)
+          return {
+            res: firstCapture,
+            uris: firstCapture && "u" in firstCapture ? [firstCapture.u!] : [],
+          };
+        let pageTops = validatePageTops(firstCapture.pt),
+          pageCounts = validatePageTops(firstCapture.pc);
+        if (
+          pageTops === null ||
+          pageCounts === null ||
+          pageCounts.length !== pageTops.length ||
+          !Array.isArray(firstCapture.pg)
+        )
+          throw new Error(
+            "its preview returned no usable pages; reload it and try again",
+          );
+        let pageUris = firstCapture.pg.slice(0, pageTops.length),
+          count = 1,
+          withinPayloadLimit = (): boolean =>
+            pageUris.reduce(
+              (part: number, items: string): number =>
+                part + (typeof items == "string" ? items.length : 0),
+              0,
+            ) <= maxTotalImageUriChars;
+        if (!withinPayloadLimit())
+          throw new Error("the pages are too large to export");
+        for (
+          ;
+          pageUris.length < pageTops.length && pageUris.every(isJpegDataUri);
+
+        ) {
+          if (++count > Math.ceil(pageCountLimit / flowCaptureBatchPages) + 1)
+            throw new Error(artboardChangedWhilePaginatedMessage);
+          let nextCapture = await callback(
+              captureScale,
+              pageUris.length,
+              pageCounts,
+            ),
+            nextPageUris =
+              nextCapture && !("e" in nextCapture) && Array.isArray(nextCapture.pg)
+                ? nextCapture.pg.slice(0, pageTops.length - pageUris.length)
+                : [];
+          if (
+            nextPageUris.length === 0 ||
+            !nextCapture ||
+            "e" in nextCapture ||
+            typeof nextCapture.lh != "number" ||
+            typeof firstCapture.lh != "number" ||
+            !(Math.abs(nextCapture.lh - firstCapture.lh) <= 4)
+          )
+            throw new Error(artboardChangedWhilePaginatedMessage);
+          if (!nextPageUris.every(isJpegDataUri))
+            throw new Error(
+              "a page image came back empty; it may be too large to export",
+            );
+          pageUris.push(...nextPageUris);
+          if (!withinPayloadLimit())
+            throw new Error("the pages are too large to export");
+        }
+        return {
+          res: firstCapture,
+          uris: pageUris,
+        };
+      };
+    captureContext?.flow &&
+      (await browserPage
+        .executeJavaScript(
+          "window.__omCaptureCache={};window.__omCaptureFontCss=null;null",
+          5e3,
+        )
+        .catch((): void => {}));
+    let retryUsed = false,
+      captureWithRetry = (retryScale?: number): Promise<{ res: RawCaptureResponse | null; uris: string[] }> =>
+        capturePages(retryScale).catch(
+          async (retryError): Promise<{ res: RawCaptureResponse | null; uris: string[] }> => {
+            if (
+              settleConfiguration === null ||
+              retryUsed ||
+              !(retryError instanceof Error) ||
+              retryError.message !== artboardChangedWhilePaginatedMessage
+            )
+              throw retryError;
+            retryUsed = true;
+            let retryStartedAt = Date.now();
+            await browserPage.awaitSettled(settleConfiguration);
+            settleMs += Date.now() - retryStartedAt;
+            await browserPage
+              .executeJavaScript("window.__omCaptureFontCss=null;null", 5e3)
+              .catch((): void => {});
+            return capturePages(retryScale);
+          },
+        ),
+      scale = captureContext?.maxScale ?? PdfCaptureLimit,
+      scaledDown = false,
+      { res: captureResponse, uris: responsePageUris } = await captureWithRetry(scale),
+      captureWarnings = collectCaptureWarnings(
+        [],
+        captureResponse,
+        FONT_FALLBACK_WARNING_PHRASES,
+      );
+    for (let fallbackScale of [2, 1].filter(
+      (candidateScale: number): boolean => candidateScale < scale,
+    )) {
+      if (
+        !captureResponse ||
+        "e" in captureResponse ||
+        (responsePageUris.length > 0 && responsePageUris.every(isJpegDataUri))
+      )
+        break;
+      scale = fallbackScale;
+      scaledDown = true;
+      ({ res: captureResponse, uris: responsePageUris } = await captureWithRetry(fallbackScale));
+      captureWarnings = collectCaptureWarnings(
+        captureWarnings,
+        captureResponse,
+        FONT_FALLBACK_WARNING_PHRASES,
+      );
+    }
+    if (!captureResponse)
+      throw new Error(
+        "its preview returned no image; reload it and try again",
+      );
+    if ("e" in captureResponse) {
+      if (captureResponse.e !== "no-selection" && captureResponse.e !== "zero-size")
         throw new Error(
           "its preview returned no image; reload it and try again",
         );
-      if ("e" in value8) {
-        if (value8.e !== "no-selection" && value8.e !== "zero-size")
-          throw new Error(
-            "its preview returned no image; reload it and try again",
-          );
-        return {
-          ok: false,
-          softError: value8.e,
-        };
-      }
-      let value11: Dynamic = (0, runtime.countMatchingExportWarnings)(
-          value8.w,
-          runtime.ExportCaptureWarningsItems,
+      return {
+        ok: false,
+        softError: captureResponse.e,
+      };
+    }
+    let embedWarningCount = countMatchingExportWarnings(
+        captureResponse.w,
+        EMBED_FAILURE_WARNING_PHRASES,
+      ),
+      hiddenContent = normalizeExportWarnings(captureResponse.hc),
+      length = captureWarnings.length,
+      state: { fontWarningCount?: number; scaledDown?: boolean } = {
+        ...(length
+          ? {
+              fontWarningCount: length,
+            }
+          : {}),
+        ...(scaledDown
+          ? {
+              scaledDown: true,
+            }
+          : {}),
+      },
+      validPageUris = responsePageUris.filter(isJpegDataUri);
+    if (validPageUris.length === 0 || validPageUris.length !== responsePageUris.length)
+      throw new Error(
+        "a page image came back empty; it may be too large to export",
+      );
+    let canvasWidth =
+        typeof captureResponse.cw == "number" && Number.isInteger(captureResponse.cw)
+          ? captureResponse.cw
+          : 0,
+      canvasHeight =
+        typeof captureResponse.ch == "number" && Number.isInteger(captureResponse.ch)
+          ? captureResponse.ch
+          : 0;
+    if (canvasWidth <= 0 || canvasHeight <= 0 || canvasWidth > 1e6 || canvasHeight > 1e6)
+      throw new Error("its preview returned an image with no usable size");
+    let linksPartial =
+        Array.isArray(captureResponse.w) &&
+        captureResponse.w.some(
+          (warning: string): boolean =>
+            warning === "links could not be measured" ||
+            warning === "some links were left out",
         ),
-        value12: Dynamic = (0, runtime.normalizeExportWarnings)(value8.hc),
-        length: Dynamic = value10.length,
-        state: Dynamic = {
-          ...(length
-            ? {
-                fontWarningCount: length,
-              }
-            : {}),
-          ...(flag3
-            ? {
-                scaledDown: true,
-              }
-            : {}),
-        },
-        value13: Dynamic = value9.filter(callback2);
-      if (value13.length === 0 || value13.length !== value9.length)
-        throw new Error(
-          "a page image came back empty; it may be too large to export",
-        );
-      let value14: Dynamic =
-          typeof value8.cw == "number" && Number.isInteger(value8.cw)
-            ? value8.cw
-            : 0,
-        value15: Dynamic =
-          typeof value8.ch == "number" && Number.isInteger(value8.ch)
-            ? value8.ch
-            : 0;
-      if (value14 <= 0 || value15 <= 0 || value14 > 1e6 || value15 > 1e6)
-        throw new Error("its preview returned an image with no usable size");
-      let value16: Dynamic =
-          Array.isArray(value8.w) &&
-          value8.w.some(
-            (input2?: Dynamic): Dynamic =>
-              input2 === "links could not be measured" ||
-              input2 === "some links were left out",
-          ),
-        value17: Dynamic =
-          value8.tt === true ||
-          (Array.isArray(value8.w) &&
-            value8.w.some(
-              (input2?: Dynamic): Dynamic =>
-                input2 === "text layer could not be measured",
-            )),
-        value18: Dynamic = normalizeCaptureLanguage(value8.lg);
-      if (!context) {
-        let value24: Dynamic =
-            typeof value8.lh == "number" && value8.lh < 1e7 ? value8.lh : 0,
-          value25: Dynamic = parseCapturedTextRuns(value8.t, value14, value15);
-        return {
-          ok: true,
-          pages: [
-            {
-              uri: value13[0],
-              ...remapCapturedTextBlocks(
-                value25.runs,
-                parseCapturedBlocks(value8.tb, value14, value15),
-              ),
-              links: parseCapturedLinks(value8.l, value14, value15),
-            },
-          ],
-          ...(value18 !== undefined
-            ? {
-                lang: value18,
-              }
-            : {}),
-          cw: value14,
-          ch: value15,
-          cssW: value5.w,
-          cssH: Math.max(value5.h, value24 > 0 ? value24 : value15 / value7),
-          embedWarningCount: value11,
-          ...state,
-          textPartial: value25.capped || value17,
-          linksPartial: value16,
-          overflowed: false,
-          boxed: false,
-          ...(Object.keys(value12).length > 0
-            ? {
-                hiddenContent: value12,
-              }
-            : {}),
-          ...(value
-            ? {
-                settleMs: settleMs,
-              }
-            : {}),
-        };
-      }
-      let value19: Dynamic = callback3(value8.pt);
-      if (!(value19[value19.length - 1] < value4 * value15))
-        throw new Error(
-          "its preview returned no usable pages; reload it and try again",
-        );
-      let value20: Dynamic =
-          typeof value8.po == "number" && value8.po >= 0 && value8.po < value15
-            ? value8.po
-            : 0,
-        value21: Dynamic = parseCapturedTextRuns(
-          value8.t,
-          value14,
-          value19[value19.length - 1] + value15,
-        ),
-        value22: Dynamic = parseCapturedBlocks(
-          value8.tb,
-          value14,
-          value19[value19.length - 1] + value15,
-        ),
-        value23: Dynamic = parseCapturedLinks(
-          value8.l,
-          value14,
-          value19[value19.length - 1] + value15,
-        );
+      textPartial =
+        captureResponse.tt === true ||
+        (Array.isArray(captureResponse.w) &&
+          captureResponse.w.some(
+            (warning: string): boolean =>
+              warning === "text layer could not be measured",
+          )),
+      language = normalizeCaptureLanguage(captureResponse.lg);
+    if (!captureContext) {
+      let lineHeight =
+          typeof captureResponse.lh == "number" && captureResponse.lh < 1e7 ? captureResponse.lh : 0,
+        singlePageText = parseCapturedTextRuns(captureResponse.t, canvasWidth, canvasHeight);
       return {
         ok: true,
-        pages: value13.map((input2?: Dynamic, options2?: Dynamic): Dynamic => {
-          let value24: Dynamic = options2 > 0 ? value20 : 0;
-          return {
-            uri: input2,
-            links: clipCapturedLinks(
-              value23,
-              value19[options2],
-              Math.min(
-                options2 + 1 < value19.length ? value19[options2 + 1] : 1 / 0,
-                value19[options2] + value15 - value24,
-              ),
-              value24,
-            ),
+        pages: [
+          {
+            uri: validPageUris[0]!,
             ...remapCapturedTextBlocks(
-              value21.runs
-                .filter(
-                  (input3?: Dynamic): Dynamic =>
-                    input3.y >= value19[options2] &&
-                    (options2 + 1 === value19.length ||
-                      input3.y < value19[options2 + 1]) &&
-                    input3.y - value19[options2] + value24 <= value15,
-                )
-                .map(
-                  (input3?: Dynamic): Dynamic => ({
-                    ...input3,
-                    y: input3.y - value19[options2] + value24,
-                  }),
-                ),
-              value22,
-              {
-                y0: options2 > 0 ? value19[options2] : -1 / 0,
-                y1: Math.min(
-                  options2 + 1 < value19.length ? value19[options2 + 1] : 1 / 0,
-                  value19[options2] + value15 - value24,
-                ),
-                off: value24,
-                base: value19[options2],
-              },
+              singlePageText.runs,
+              parseCapturedBlocks(captureResponse.tb, canvasWidth, canvasHeight),
             ),
-          };
-        }),
-        ...(value18 !== undefined
+            links: parseCapturedLinks(captureResponse.l, canvasWidth, canvasHeight),
+          },
+        ],
+        ...(language !== undefined
           ? {
-              lang: value18,
+              lang: language,
             }
           : {}),
-        cw: value14,
-        ch: value15,
-        cssW: value5.w,
-        cssH: value5.h,
-        embedWarningCount: value11,
+        cw: canvasWidth,
+        ch: canvasHeight,
+        cssW: captureSize.w,
+        cssH: Math.max(captureSize.h, lineHeight > 0 ? lineHeight : canvasHeight / scale),
+        embedWarningCount: embedWarningCount,
         ...state,
-        textPartial: value21.capped || value17,
-        linksPartial: value16,
-        overflowed: value8.pm === 1,
-        boxed: value8.pm === 2,
-        ...(flag
+        textPartial: singlePageText.capped || textPartial,
+        linksPartial: linksPartial,
+        overflowed: false,
+        boxed: false,
+        ...(Object.keys(hiddenContent).length > 0
           ? {
-              atFrame: true,
+              hiddenContent: hiddenContent,
             }
           : {}),
-        ...(Object.keys(value12).length > 0
-          ? {
-              hiddenContent: value12,
-            }
-          : {}),
-        ...(value
+        ...(waitForSettle
           ? {
               settleMs: settleMs,
             }
           : {}),
       };
-    } finally {
-      release();
-      await input
-        .executeJavaScript(
-          "window.__omCaptureCache=undefined;window.__omCaptureFontCss=undefined;null",
-          5e3,
-        )
-        .catch((): Dynamic => {});
     }
-  }
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureLimit",
-    () => PdfCaptureLimit,
-    (value) => {
-      PdfCaptureLimit = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureConstant",
-    () => PdfCaptureConstant,
-    (value) => {
-      PdfCaptureConstant = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureConstant_2",
-    () => PdfCaptureConstant_2,
-    (value) => {
-      PdfCaptureConstant_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "getPdfRasterScale",
-    () => getPdfRasterScale,
-    (value) => {
-      getPdfRasterScale = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureConstant_3",
-    () => PdfCaptureConstant_3,
-    (value) => {
-      PdfCaptureConstant_3 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureConstant_4",
-    () => PdfCaptureConstant_4,
-    (value) => {
-      PdfCaptureConstant_4 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureLimit_2",
-    () => PdfCaptureLimit_2,
-    (value) => {
-      PdfCaptureLimit_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureLimit_3",
-    () => PdfCaptureLimit_3,
-    (value) => {
-      PdfCaptureLimit_3 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureLimit_4",
-    () => PdfCaptureLimit_4,
-    (value) => {
-      PdfCaptureLimit_4 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureLimit_5",
-    () => PdfCaptureLimit_5,
-    (value) => {
-      PdfCaptureLimit_5 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureLimit_6",
-    () => PdfCaptureLimit_6,
-    (value) => {
-      PdfCaptureLimit_6 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureConstant_5",
-    () => PdfCaptureConstant_5,
-    (value) => {
-      PdfCaptureConstant_5 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureLimit_7",
-    () => PdfCaptureLimit_7,
-    (value) => {
-      PdfCaptureLimit_7 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCapturePH1H2Set",
-    () => PdfCapturePH1H2Set,
-    (value) => {
-      PdfCapturePH1H2Set = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "parseCapturedTextRuns",
-    () => parseCapturedTextRuns,
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureHas",
-    () => PdfCaptureHas,
-    (value) => {
-      PdfCaptureHas = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfCaptureConstant_6",
-    () => PdfCaptureConstant_6,
-    (value) => {
-      PdfCaptureConstant_6 = value;
-    },
-  );
-  bindRuntimeValue(runtime, "parseCapturedFigure", () => parseCapturedFigure);
-  bindRuntimeValue(runtime, "parseCapturedBlocks", () => parseCapturedBlocks);
-  bindRuntimeValue(
-    runtime,
-    "remapCapturedTextBlocks",
-    () => remapCapturedTextBlocks,
-  );
-  bindRuntimeValue(
-    runtime,
-    "normalizeCaptureLanguage",
-    () => normalizeCaptureLanguage,
-  );
-  bindRuntimeValue(runtime, "parseCapturedLinks", () => parseCapturedLinks);
-  bindRuntimeValue(runtime, "clipCapturedLinks", () => clipCapturedLinks);
-  bindRuntimeValue(
-    runtime,
-    "captureArtboardPdfPages",
-    () => captureArtboardPdfPages,
-  );
-  return () => {
-    PdfCaptureLimit = 3;
-    PdfCaptureConstant = 0.9;
-    PdfCaptureConstant_2 = 2550;
-    getPdfRasterScale = (input?: Dynamic): Dynamic => {
-      let value: Dynamic = Math.ceil(PdfCaptureConstant_2 / input);
-      return value >= PdfCaptureLimit ? PdfCaptureLimit : value >= 2 ? 2 : 1;
+    let allPageTops = validatePageTops(captureResponse.pt)!;
+    if (!(allPageTops[allPageTops.length - 1]! < pageCountLimit * canvasHeight))
+      throw new Error(
+        "its preview returned no usable pages; reload it and try again",
+      );
+    let basePageOffset =
+        typeof captureResponse.po == "number" && captureResponse.po >= 0 && captureResponse.po < canvasHeight
+          ? captureResponse.po
+          : 0,
+      allTextRuns = parseCapturedTextRuns(
+        captureResponse.t,
+        canvasWidth,
+        allPageTops[allPageTops.length - 1]! + canvasHeight,
+      ),
+      allBlocks = parseCapturedBlocks(
+        captureResponse.tb,
+        canvasWidth,
+        allPageTops[allPageTops.length - 1]! + canvasHeight,
+      ),
+      allLinks = parseCapturedLinks(
+        captureResponse.l,
+        canvasWidth,
+        allPageTops[allPageTops.length - 1]! + canvasHeight,
+      );
+    return {
+      ok: true,
+      pages: validPageUris.map((pageUri, pageIndex): PdfCapturedPage => {
+        let pageOffset = pageIndex > 0 ? basePageOffset : 0;
+        return {
+          uri: pageUri,
+          links: clipCapturedLinks(
+            allLinks,
+            allPageTops[pageIndex]!,
+            Math.min(
+              pageIndex + 1 < allPageTops.length ? allPageTops[pageIndex + 1]! : 1 / 0,
+              allPageTops[pageIndex]! + canvasHeight - pageOffset,
+            ),
+            pageOffset,
+          ),
+          ...remapCapturedTextBlocks(
+            allTextRuns.runs
+              .filter(
+                (textRun: CapturedTextRun): boolean =>
+                  textRun.y >= allPageTops[pageIndex]! &&
+                  (pageIndex + 1 === allPageTops.length ||
+                    textRun.y < allPageTops[pageIndex + 1]!) &&
+                  textRun.y - allPageTops[pageIndex]! + pageOffset <= canvasHeight,
+              )
+              .map(
+                (textRun: CapturedTextRun): CapturedTextRun => ({
+                  ...textRun,
+                  y: textRun.y - allPageTops[pageIndex]! + pageOffset,
+                }),
+              ),
+            allBlocks,
+            {
+              y0: pageIndex > 0 ? allPageTops[pageIndex]! : -1 / 0,
+              y1: Math.min(
+                pageIndex + 1 < allPageTops.length ? allPageTops[pageIndex + 1]! : 1 / 0,
+                allPageTops[pageIndex]! + canvasHeight - pageOffset,
+              ),
+              off: pageOffset,
+              base: allPageTops[pageIndex]!,
+            },
+          ),
+        };
+      }),
+      ...(language !== undefined
+        ? {
+            lang: language,
+          }
+        : {}),
+      cw: canvasWidth,
+      ch: canvasHeight,
+      cssW: captureSize.w,
+      cssH: captureSize.h,
+      embedWarningCount: embedWarningCount,
+      ...state,
+      textPartial: allTextRuns.capped || textPartial,
+      linksPartial: linksPartial,
+      overflowed: captureResponse.pm === 1,
+      boxed: captureResponse.pm === 2,
+      ...(flag
+        ? {
+            atFrame: true,
+          }
+        : {}),
+      ...(Object.keys(hiddenContent).length > 0
+        ? {
+            hiddenContent: hiddenContent,
+          }
+        : {}),
+      ...(waitForSettle
+        ? {
+            settleMs: settleMs,
+          }
+        : {}),
     };
-    PdfCaptureConstant_3 = 0.05;
-    PdfCaptureConstant_4 = 6;
-    PdfCaptureLimit_2 = 100;
-    PdfCaptureLimit_3 = 2e4;
-    PdfCaptureLimit_4 = 4e3;
-    PdfCaptureLimit_5 = 64e6;
-    PdfCaptureLimit_6 = 52e7;
-    PdfCaptureConstant_5 = 4e3;
-    PdfCaptureLimit_7 = 15e4;
-    PdfCapturePH1H2Set = new Set([
-      "P",
-      "H1",
-      "H2",
-      "H3",
-      "H4",
-      "H5",
-      "H6",
-      "L",
-      "Artifact",
-    ]);
-    PdfCaptureHas = (input?: Dynamic): Dynamic =>
-      typeof input == "string" && PdfCapturePH1H2Set.has(input);
-    PdfCaptureConstant_6 = 1e3;
-  };
+  } finally {
+    release();
+    await browserPage
+      .executeJavaScript(
+        "window.__omCaptureCache=undefined;window.__omCaptureFontCss=undefined;null",
+        5e3,
+      )
+      .catch((): void => {});
+  }
 }

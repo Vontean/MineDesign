@@ -1,240 +1,224 @@
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
-export function installEditorPropertiesTokenColorPicker(
-  runtime: RuntimeBindings,
-): () => void {
-  var reactPropertiesTokenColorPicker: Dynamic;
-  var reactPropertiesTokenColorPicker_2: Dynamic;
-  var AssetPickerContext: Dynamic;
-  function matchArtboardColorToken(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = (input ?? "").trim();
-    if (value === "" || value.length > 128) return;
-    let value2: Dynamic = (0, runtime.cssVariableName)(value);
-    if (value2 !== null) return value2.replace(/^--/, "");
-    if (context === undefined) return;
-    let callback: Dynamic = (input2?: Dynamic): Dynamic => {
-        let value4: Dynamic =
-          (0, runtime.normalizeCssColor)(input2) ??
-          (/^[a-z]+$/i.test(input2.trim()) &&
-          (0, runtime.PropertiesDropShadowEditorTest)(input2)
-            ? input2
-            : undefined);
-        return value4 === undefined
-          ? undefined
-          : (0, runtime.hsvaToRgbaCss)((0, runtime.parseHsvaColor)(value4));
-      },
-      value3: Dynamic = callback(value);
-    return value3 === undefined
-      ? undefined
-      : options
-          .find(
-            (input2?: Dynamic): Dynamic =>
-              input2.name.startsWith("--") &&
-              !context.has(input2.name) &&
-              callback(
-                (0, runtime.resolveColorTokenValue)(input2.value, options) ??
-                  input2.value,
-              ) === value3,
-          )
-          ?.name.replace(/^--/, "");
-  }
-  function editorColorSwatches(input?: Dynamic): Dynamic {
-    return input.map((input2?: Dynamic): Dynamic => {
-      let value: Dynamic = input2.name.replace(/^--/, "");
-      return {
-        name: input2.name,
-        color:
-          (0, runtime.resolveColorTokenValue)(input2.value, input) ??
-          input2.value,
-        label: value.startsWith("#") ? value.toUpperCase() : value,
-        ...(input2.group !== undefined
-          ? {
-              group: input2.group,
-            }
-          : {}),
-        ...(input2.subgroup !== undefined
-          ? {
-              subgroup: input2.subgroup,
-            }
-          : {}),
-      };
-    });
-  }
-  function artboardColorSwatchGroup(items?: Dynamic): Dynamic {
-    return items.length > 0
-      ? {
-          label: runtime.InThisArtboardMessage,
-          colors: items,
-        }
-      : undefined;
-  }
-  function matchAuthoredColorToken(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    if (input === undefined) return null;
-    let value: Dynamic = (0, runtime.cssVariableName)(input);
-    if (value !== null)
-      return options.some((input2?: Dynamic): Dynamic => input2.name === value)
-        ? value
-        : null;
-    if (!(0, runtime.PropertiesDropShadowEditorTest)(input)) return null;
-    let value2: Dynamic = (0, runtime.hsvaToRgbaCss)(
-        (0, runtime.parseHsvaColor)(input),
-      ),
-      value3: Dynamic = options.find(
-        (input2?: Dynamic): Dynamic =>
-          context?.has(input2.picks ?? input2.name) !== true &&
-          (0, runtime.hsvaToRgbaCss)(
-            (0, runtime.parseHsvaColor)(input2.color),
-          ) === value2,
-      );
-    return value3 === undefined ? null : (value3.picks ?? value3.name);
-  }
-  function resolveColorSwatchValue(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = options.find(
-      (input2?: Dynamic): Dynamic => input2.name === input,
+import type * as React from "react";
+import { cssVariableName, cssVariableValue } from "../../canvas/working-state";
+import { normalizeCssColor } from "../../design-system/type-declarations";
+import { resolveColorTokenValue } from "../accessibility/announcements";
+import { InThisArtboardMessage } from "../color/contrast-copy";
+import { hsvaToRgbaCss, parseHsvaColor } from "../color/picker-primitives";
+import { ColorSwatchPicker, mergeDesignSystemSwatches, type ColorSwatch, type ColorSwatchPickerProps, type DesignSystemSwatchSource } from "./color-swatches";
+import { PropertiesDropShadowEditorTest } from "./drop-shadow-editor";
+import * as reactForTokenColorPicker from "react";
+import * as reactForAssetPickerContext from "react";
+
+export interface ColorToken {
+  name: string;
+  value: string;
+  group?: string;
+  subgroup?: string;
+}
+
+interface AssetPickerContextValue {
+  projectPath: string;
+  canEdit: boolean;
+}
+
+var AssetPickerContext: React.Context<AssetPickerContextValue>;
+function matchArtboardColorToken(
+  cssValue?: string,
+  tokens?: readonly ColorToken[],
+  excludedNames?: ReadonlySet<string>,
+): string | undefined {
+  let trimmedValue = (cssValue ?? "").trim();
+  if (trimmedValue === "" || trimmedValue.length > 128) return;
+  let variableName = cssVariableName(trimmedValue);
+  if (variableName !== null) return variableName.replace(/^--/, "");
+  if (excludedNames === undefined) return;
+  let toComparableColor = (colorText: string): string | undefined => {
+      let validColor =
+        normalizeCssColor(colorText) ??
+        (/^[a-z]+$/i.test(colorText.trim()) &&
+        PropertiesDropShadowEditorTest(colorText)
+          ? colorText
+          : undefined);
+      return validColor === undefined
+        ? undefined
+        : hsvaToRgbaCss(parseHsvaColor(validColor));
+    },
+    targetColor = toComparableColor(trimmedValue);
+  return targetColor === undefined
+    ? undefined
+    : tokens!
+        .find(
+          (token) =>
+            token.name.startsWith("--") &&
+            !excludedNames.has(token.name) &&
+            toComparableColor(
+              resolveColorTokenValue(token.value, tokens) ??
+                token.value,
+            ) === targetColor,
+        )
+        ?.name.replace(/^--/, "");
+}
+function editorColorSwatches(tokens: readonly ColorToken[]): ColorSwatch[] {
+  return tokens.map((token): ColorSwatch => {
+    let tokenLabel = token.name.replace(/^--/, "");
+    return {
+      name: token.name,
+      color:
+        resolveColorTokenValue(token.value, tokens) ??
+        token.value,
+      label: tokenLabel.startsWith("#") ? tokenLabel.toUpperCase() : tokenLabel,
+      ...(token.group !== undefined
+        ? {
+            group: token.group,
+          }
+        : {}),
+      ...(token.subgroup !== undefined
+        ? {
+            subgroup: token.subgroup,
+          }
+        : {}),
+    };
+  });
+}
+function artboardColorSwatchGroup(items: readonly string[]): DesignSystemSwatchSource | undefined {
+  return items.length > 0
+    ? {
+        label: InThisArtboardMessage(),
+        colors: items,
+      }
+    : undefined;
+}
+function matchAuthoredColorToken(
+  authoredValue?: string,
+  swatches?: readonly ColorSwatch[],
+  usedNames?: ReadonlySet<string>,
+): string | null {
+  if (authoredValue === undefined) return null;
+  let variableName = cssVariableName(authoredValue);
+  if (variableName !== null)
+    return swatches!.some((swatch) => swatch.name === variableName)
+      ? variableName
+      : null;
+  if (!PropertiesDropShadowEditorTest(authoredValue)) return null;
+  let targetColor = hsvaToRgbaCss(
+      parseHsvaColor(authoredValue),
+    ),
+    matchingSwatch = swatches!.find(
+      (swatch) =>
+        usedNames?.has(swatch.picks ?? swatch.name) !== true &&
+        hsvaToRgbaCss(
+          parseHsvaColor(swatch.color),
+        ) === targetColor,
     );
-    if (value)
-      return context?.has(input) === true
-        ? (0, runtime.cssVariableValue)(input)
-        : value.color;
-  }
-  function TokenColorPicker({
-    value: value,
-    authoredValue: authoredValue,
-    onChange: onChange,
-    onPickEnd: onPickEnd,
-    tokens: tokens2,
-    context: context,
-    iframeDefinedVars: iframeDefinedVars,
-    unset: unset,
-    title: title,
-    contrast: contrast,
-    ...props
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value2: Dynamic = (0,
-      runtime.reactPropertiesDropShadowEditor_3.useMemo)(
-        (): Dynamic =>
-          (0, runtime.resolveColorTokenValue)(value, tokens2) ?? value,
-        [value, tokens2],
-      ),
-      value3: Dynamic = (0, runtime.reactPropertiesDropShadowEditor_3.useMemo)(
-        (): Dynamic =>
-          (0, runtime.mergeDesignSystemSwatches)(
-            context,
-            editorColorSwatches(tokens2),
-          ),
-        [tokens2, context],
-      ),
-      value4: Dynamic = authoredValue ?? (unset ? undefined : value),
-      value5: Dynamic = (0, runtime.reactPropertiesDropShadowEditor_3.useMemo)(
-        (): Dynamic =>
-          matchAuthoredColorToken(value4, value3, iframeDefinedVars),
-        [value4, value3, iframeDefinedVars],
-      );
-    return (
-      <div data-testid={"dc-color-picker-body"}>
-        <runtime.ColorSwatchPicker
-          {...props}
-          title={title}
-          swatches={value3}
-          current={value5}
-          repick={unset === true && value5 !== null}
-          fold={true}
-          onSwatch={(input?: Dynamic): Dynamic => {
-            let value6: Dynamic = resolveColorSwatchValue(
-              input,
-              value3,
-              iframeDefinedVars,
-            );
-            value6 !== undefined && (onChange(value6), onPickEnd?.(value6));
-          }}
-          color={{
-            value: value2 || "#ffffff",
-            unset: unset,
-            onChange: onChange,
-            onPickEnd: onPickEnd,
-            contrast: contrast,
-          }}
-        />
-      </div>
+  return matchingSwatch === undefined ? null : (matchingSwatch.picks ?? matchingSwatch.name);
+}
+function resolveColorSwatchValue(
+  swatchName?: string,
+  swatches?: readonly ColorSwatch[],
+  definedVars?: ReadonlySet<string>,
+): string | undefined {
+  let swatch = swatches!.find(
+    (candidate) => candidate.name === swatchName,
+  );
+  if (swatch)
+    return definedVars?.has(swatchName as string) === true
+      ? cssVariableValue(swatchName as string)
+      : swatch.color;
+}
+export interface TokenColorPickerProps
+  extends Omit<ColorSwatchPickerProps, "swatches" | "current" | "onSwatch" | "color" | "title"> {
+  value?: string;
+  authoredValue?: string;
+  onChange(value: string): void;
+  onPickEnd?(value: string): void;
+  tokens: readonly ColorToken[];
+  context?: DesignSystemSwatchSource;
+  iframeDefinedVars?: ReadonlySet<string>;
+  unset?: boolean;
+  title?: React.ReactNode;
+  contrast?: unknown;
+}
+
+function TokenColorPicker({
+  value: colorValue,
+  authoredValue: authoredValue,
+  onChange: onChange,
+  onPickEnd: onPickEnd,
+  tokens: tokenList,
+  context: artboardSwatches,
+  iframeDefinedVars: iframeDefinedVars,
+  unset: unset,
+  title: title,
+  contrast: contrast,
+  ...props
+}: TokenColorPickerProps) {
+  useUiLocale();
+  let resolvedColor = (0,
+    reactForTokenColorPicker.useMemo)(
+      () =>
+        resolveColorTokenValue(colorValue, tokenList) ?? colorValue,
+      [colorValue, tokenList],
+    ),
+    allSwatches = (0, reactForTokenColorPicker.useMemo)(
+      () =>
+        mergeDesignSystemSwatches(
+          artboardSwatches,
+          editorColorSwatches(tokenList),
+        ),
+      [tokenList, artboardSwatches],
+    ),
+    authoredColor = authoredValue ?? (unset ? undefined : colorValue),
+    selectedSwatchName = (0, reactForTokenColorPicker.useMemo)(
+      () =>
+        matchAuthoredColorToken(authoredColor, allSwatches, iframeDefinedVars),
+      [authoredColor, allSwatches, iframeDefinedVars],
     );
-  }
-  bindRuntimeValue(
-    runtime,
-    "matchArtboardColorToken",
-    () => matchArtboardColorToken,
+  return (
+    <div data-testid={"dc-color-picker-body"}>
+      <ColorSwatchPicker
+        {...props}
+        title={title}
+        swatches={allSwatches}
+        current={selectedSwatchName}
+        repick={unset === true && selectedSwatchName !== null}
+        fold={true}
+        onSwatch={(swatchName: string): void => {
+          let swatchColor = resolveColorSwatchValue(
+            swatchName,
+            allSwatches,
+            iframeDefinedVars,
+          );
+          swatchColor !== undefined && (onChange(swatchColor), onPickEnd?.(swatchColor));
+        }}
+        color={{
+          value: resolvedColor || "#ffffff",
+          unset: unset,
+          onChange: onChange,
+          onPickEnd: onPickEnd,
+          contrast: contrast,
+        }}
+      />
+    </div>
   );
-  bindRuntimeValue(runtime, "editorColorSwatches", () => editorColorSwatches);
-  bindRuntimeValue(
-    runtime,
-    "artboardColorSwatchGroup",
-    () => artboardColorSwatchGroup,
-  );
-  bindRuntimeValue(
-    runtime,
-    "matchAuthoredColorToken",
-    () => matchAuthoredColorToken,
-  );
-  bindRuntimeValue(
-    runtime,
-    "resolveColorSwatchValue",
-    () => resolveColorSwatchValue,
-  );
-  bindRuntimeValue(runtime, "TokenColorPicker", () => TokenColorPicker);
-  bindRuntimeValue(
-    runtime,
-    "reactPropertiesTokenColorPicker",
-    () => reactPropertiesTokenColorPicker,
-    (value) => {
-      reactPropertiesTokenColorPicker = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "reactPropertiesTokenColorPicker_2",
-    () => reactPropertiesTokenColorPicker_2,
-    (value) => {
-      reactPropertiesTokenColorPicker_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "AssetPickerContext",
-    () => AssetPickerContext,
-    (value) => {
-      AssetPickerContext = value;
-    },
-  );
+}
+export {
+  artboardColorSwatchGroup,
+  AssetPickerContext,
+  editorColorSwatches,
+  matchArtboardColorToken,
+  matchAuthoredColorToken,
+  resolveColorSwatchValue,
+  TokenColorPicker,
+};
+export function installEditorPropertiesTokenColorPicker(): () => void {
   return () => {
-    reactPropertiesTokenColorPicker = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
-      1,
-    );
-    (0, runtime.initializeCdsIndex)();
-    reactPropertiesTokenColorPicker_2 = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
-      1,
-    );
-    AssetPickerContext = (0, reactPropertiesTokenColorPicker_2.createContext)({
+    
+    
+    
+    AssetPickerContext = (0, reactForAssetPickerContext.createContext)({
       projectPath: "appifact",
       canEdit: true,
-    });
+    }) as React.Context<AssetPickerContextValue>;
   };
 }

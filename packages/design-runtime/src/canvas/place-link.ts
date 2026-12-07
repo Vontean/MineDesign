@@ -1,290 +1,210 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../runtime-types";
+import { getDocumentStashKey } from "../platform/document-stash";
+import { isTrustedHostOrigin, postToFrameHost } from "../platform/frame-host-bridge";
 
-export function installCanvasPlaceLink(runtime: RuntimeBindings): () => void {
-  var defaultPlaceLinkReportingEnabled: Dynamic;
-  var placeLinkReportDebounceMs: Dynamic;
-  var placeLinkReportRetryDelays: Dynamic;
-  var placeFragmentPattern: Dynamic;
-  var reservedPlaceFragments: Dynamic;
-  var getPlaceLinkStorage: Dynamic;
-  var placeLinkStorageFields: Dynamic;
-  var schedulePlaceLinkReport: Dynamic;
-  var cancelPlaceLinkReport: Dynamic;
-  var placeLinkReportingEnabled: Dynamic;
-  function isValidPlaceFragment(fragment?: Dynamic): Dynamic {
-    return (
-      typeof fragment == "string" &&
-      placeFragmentPattern.test(fragment) &&
-      !fragment.startsWith("comment-") &&
-      !reservedPlaceFragments.has(fragment)
+var defaultPlaceLinkReportingEnabled: Dynamic;
+var placeLinkReportDebounceMs: Dynamic;
+var placeLinkReportRetryDelays: Dynamic;
+var placeFragmentPattern: Dynamic;
+var reservedPlaceFragments: Dynamic;
+var getPlaceLinkStorage: Dynamic;
+var placeLinkStorageFields: Dynamic;
+var schedulePlaceLinkReport: Dynamic;
+var cancelPlaceLinkReport: Dynamic;
+var placeLinkReportingEnabled: Dynamic;
+function isValidPlaceFragment(fragment?: Dynamic): Dynamic {
+  return (
+    typeof fragment == "string" &&
+    placeFragmentPattern.test(fragment) &&
+    !fragment.startsWith("comment-") &&
+    !reservedPlaceFragments.has(fragment)
+  );
+}
+function placeLinkStorageKey(scope: Dynamic = ""): Dynamic {
+  let pathname: Dynamic =
+    typeof location === "undefined" ? "/" : location.pathname;
+  return (
+    "place-link/" +
+    getDocumentStashKey(pathname).slice(
+      getDocumentStashKey("").length,
+    ) +
+    (scope ? "/" + scope : "")
+  );
+}
+function readPlaceLinkHistory(scope?: Dynamic, storage?: Dynamic): Dynamic {
+  try {
+    return (storage?.getItem(placeLinkStorageKey(scope)) ?? "").split("|");
+  } catch {
+    return [];
+  }
+}
+function rememberPlaceLink(
+  field?: Dynamic,
+  fragment?: Dynamic,
+  scope?: Dynamic,
+  storage: Dynamic = getPlaceLinkStorage(),
+): Dynamic {
+  let storedFields: Dynamic = readPlaceLinkHistory(scope, storage),
+    isNewLink: Dynamic = field === "link" && storedFields[0] !== fragment;
+  try {
+    storage?.setItem(
+      placeLinkStorageKey(scope),
+      placeLinkStorageFields
+        .map(
+          (fieldName?: Dynamic, fieldIndex?: Dynamic): Dynamic =>
+            fieldName === field
+              ? fragment
+              : isNewLink && fieldName === "goto"
+                ? ""
+                : (storedFields[fieldIndex] ?? ""),
+        )
+        .join("|"),
     );
-  }
-  function placeLinkStorageKey(scope: Dynamic = ""): Dynamic {
-    let value: Dynamic =
-      typeof location === "undefined" ? "/" : location.pathname;
-    return (
-      "place-link/" +
-      (0, runtime.getDocumentStashKey)(value).slice(
-        (0, runtime.getDocumentStashKey)("").length,
-      ) +
-      (scope ? "/" + scope : "")
-    );
-  }
-  function readPlaceLinkHistory(scope?: Dynamic, storage?: Dynamic): Dynamic {
-    try {
-      return (storage?.getItem(placeLinkStorageKey(scope)) ?? "").split("|");
-    } catch {
-      return [];
-    }
-  }
-  function rememberPlaceLink(
-    field?: Dynamic,
-    fragment?: Dynamic,
-    scope?: Dynamic,
-    storage: Dynamic = getPlaceLinkStorage(),
-  ): Dynamic {
-    let value: Dynamic = readPlaceLinkHistory(scope, storage),
-      value2: Dynamic = field === "link" && value[0] !== fragment;
-    try {
-      storage?.setItem(
-        placeLinkStorageKey(scope),
-        placeLinkStorageFields
-          .map(
-            (input?: Dynamic, options?: Dynamic): Dynamic =>
-              input === field
-                ? fragment
-                : value2 && input === "goto"
-                  ? ""
-                  : (value[options] ?? ""),
-          )
-          .join("|"),
-      );
-    } catch {}
-  }
-  function classifyPlaceLink(
-    scope?: Dynamic,
-    hash: Dynamic = typeof location === "undefined" ? "" : location.hash,
-    storage: Dynamic = getPlaceLinkStorage(),
-  ): Dynamic {
-    let value: Dynamic = hash.startsWith("#") ? hash.slice(1) : hash;
-    if (!isValidPlaceFragment(value)) return null;
-    let [value2, value3, value4, value5]: Dynamic = readPlaceLinkHistory(
-      scope,
-      storage,
-    );
-    return {
-      place: value,
-      why:
-        value === value5
-          ? "here"
-          : [value2, value3, value4].includes(value)
-            ? "known"
-            : "new",
+  } catch {}
+}
+function classifyPlaceLink(
+  scope?: Dynamic,
+  hash: Dynamic = typeof location === "undefined" ? "" : location.hash,
+  storage: Dynamic = getPlaceLinkStorage(),
+): Dynamic {
+  let fragment: Dynamic = hash.startsWith("#") ? hash.slice(1) : hash;
+  if (!isValidPlaceFragment(fragment)) return null;
+  let [linkFragment, gotoFragment, sentFragment, atFragment]: Dynamic = readPlaceLinkHistory(
+    scope,
+    storage,
+  );
+  return {
+    place: fragment,
+    why:
+      fragment === atFragment
+        ? "here"
+        : [linkFragment, gotoFragment, sentFragment].includes(fragment)
+          ? "known"
+          : "new",
+  };
+}
+function createPlaceLinkReporter(reporterOptions: Dynamic = {}): Dynamic {
+  let postMessage: Dynamic = reporterOptions.post ?? postToFrameHost,
+    isEnabled: Dynamic = reporterOptions.enabled ?? placeLinkReportingEnabled,
+    getStorage: Dynamic = (): Dynamic =>
+      reporterOptions.store === undefined ? getPlaceLinkStorage() : reporterOptions.store,
+    lastSentFragment: Dynamic = null,
+    debounceTimer: Dynamic = null,
+    retryTimers: Dynamic = [],
+    cancelDebounce: Dynamic = (): Dynamic => {
+      debounceTimer !== null && cancelPlaceLinkReport(debounceTimer);
+      debounceTimer = null;
+    },
+    sendFragment: Dynamic = (fragment?: Dynamic): Dynamic => {
+      let isFirstSend: Dynamic = lastSentFragment === null;
+      lastSentFragment = fragment;
+      rememberPlaceLink("sent", fragment, reporterOptions.scope, getStorage());
+      postMessage({
+        type: "current_anchor",
+        fragment: fragment,
+      });
+      isFirstSend &&
+        (retryTimers = placeLinkReportRetryDelays.map(
+          (retryDelay?: Dynamic): Dynamic =>
+            schedulePlaceLinkReport(
+              (): Dynamic =>
+                lastSentFragment !== null &&
+                postMessage({
+                  type: "current_anchor",
+                  fragment: lastSentFragment,
+                }),
+              retryDelay,
+            ),
+        ));
     };
-  }
-  function createPlaceLinkReporter(options: Dynamic = {}): Dynamic {
-    let value: Dynamic = options.post ?? runtime.postToFrameHost,
-      value2: Dynamic = options.enabled ?? placeLinkReportingEnabled,
-      callback: Dynamic = (): Dynamic =>
-        options.store === undefined ? getPlaceLinkStorage() : options.store,
-      value3: Dynamic = null,
-      value4: Dynamic = null,
-      items: Dynamic = [],
-      callback2: Dynamic = (): Dynamic => {
-        value4 !== null && cancelPlaceLinkReport(value4);
-        value4 = null;
-      },
-      callback3: Dynamic = (input?: Dynamic): Dynamic => {
-        let value5: Dynamic = value3 === null;
-        value3 = input;
-        rememberPlaceLink("sent", input, options.scope, callback());
-        value({
-          type: "current_anchor",
-          fragment: input,
-        });
-        value5 &&
-          (items = placeLinkReportRetryDelays.map(
-            (input2?: Dynamic): Dynamic =>
-              schedulePlaceLinkReport(
-                (): Dynamic =>
-                  value3 !== null &&
-                  value({
-                    type: "current_anchor",
-                    fragment: value3,
-                  }),
-                input2,
-              ),
-          ));
-      };
-    return {
-      report(input: Dynamic): Dynamic {
-        !value2 ||
-          !isValidPlaceFragment(input) ||
-          (rememberPlaceLink("at", input, options.scope, callback()),
-          callback2(),
-          (value4 = schedulePlaceLinkReport((): Dynamic => {
-            value4 = null;
-            input !== value3 && callback3(input);
-          }, placeLinkReportDebounceMs)));
-      },
-      answer(input: Dynamic): Dynamic {
-        !value2 ||
-          !isValidPlaceFragment(input) ||
-          (rememberPlaceLink("at", input, options.scope, callback()),
-          callback2(),
-          callback3(input));
-      },
-      stop(): Dynamic {
-        callback2();
-        items.forEach(cancelPlaceLinkReport);
-      },
-    };
-  }
-  function parseGotoAnchorMessage(
-    event?: Dynamic,
-    parentWindow?: Dynamic,
-    allowedOrigin?: Dynamic,
-  ): Dynamic {
+  return {
+    report(fragment: Dynamic): Dynamic {
+      !isEnabled ||
+        !isValidPlaceFragment(fragment) ||
+        (rememberPlaceLink("at", fragment, reporterOptions.scope, getStorage()),
+        cancelDebounce(),
+        (debounceTimer = schedulePlaceLinkReport((): Dynamic => {
+          debounceTimer = null;
+          fragment !== lastSentFragment && sendFragment(fragment);
+        }, placeLinkReportDebounceMs)));
+    },
+    answer(fragment: Dynamic): Dynamic {
+      !isEnabled ||
+        !isValidPlaceFragment(fragment) ||
+        (rememberPlaceLink("at", fragment, reporterOptions.scope, getStorage()),
+        cancelDebounce(),
+        sendFragment(fragment));
+    },
+    stop(): Dynamic {
+      cancelDebounce();
+      retryTimers.forEach(cancelPlaceLinkReport);
+    },
+  };
+}
+function parseGotoAnchorMessage(
+  event?: Dynamic,
+  parentWindow?: Dynamic,
+  allowedOrigin?: Dynamic,
+): Dynamic {
+  if (
+    parentWindow === null ||
+    event.source !== parentWindow ||
+    !allowedOrigin(event.origin)
+  )
+    return null;
+  let data: Dynamic = event.data;
+  return data !== null &&
+    typeof data == "object" &&
+    data.type === "goto_anchor" &&
+    isValidPlaceFragment(data.fragment)
+    ? data.fragment
+    : null;
+}
+function observeGotoAnchorMessages(
+  onGoto?: Dynamic,
+  targetWindow: Dynamic = window,
+): Dynamic {
+  if (targetWindow.parent === targetWindow) return (): Dynamic => {};
+  let handleMessage: Dynamic = (messageEvent?: Dynamic): Dynamic => {
     if (
-      parentWindow === null ||
-      event.source !== parentWindow ||
-      !allowedOrigin(event.origin)
+      messageEvent.source !== targetWindow.parent ||
+      !isTrustedHostOrigin(messageEvent.origin)
     )
-      return null;
-    let data: Dynamic = event.data;
-    return data !== null &&
-      typeof data == "object" &&
-      data.type === "goto_anchor" &&
-      isValidPlaceFragment(data.fragment)
-      ? data.fragment
-      : null;
-  }
-  function observeGotoAnchorMessages(
-    onGoto?: Dynamic,
-    targetWindow: Dynamic = window,
-  ): Dynamic {
-    if (targetWindow.parent === targetWindow) return (): Dynamic => {};
-    let callback: Dynamic = (dataset?: Dynamic): Dynamic => {
-      if (
-        dataset.source !== targetWindow.parent ||
-        !(0, runtime.isTrustedHostOrigin)(dataset.origin)
-      )
-        return;
-      let value: Dynamic = parseGotoAnchorMessage(
-        dataset,
-        targetWindow.parent,
-        runtime.isTrustedHostOrigin,
-      );
-      value !== null && onGoto(value);
-    };
-    targetWindow.addEventListener("message", callback);
-    return (): Dynamic => targetWindow.removeEventListener("message", callback);
-  }
-  bindRuntimeValue(
-    runtime,
-    "defaultPlaceLinkReportingEnabled",
-    () => defaultPlaceLinkReportingEnabled,
-    (value) => {
-      defaultPlaceLinkReportingEnabled = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "placeLinkReportDebounceMs",
-    () => placeLinkReportDebounceMs,
-    (value) => {
-      placeLinkReportDebounceMs = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "placeLinkReportRetryDelays",
-    () => placeLinkReportRetryDelays,
-    (value) => {
-      placeLinkReportRetryDelays = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "placeFragmentPattern",
-    () => placeFragmentPattern,
-    (value) => {
-      placeFragmentPattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "reservedPlaceFragments",
-    () => reservedPlaceFragments,
-    (value) => {
-      reservedPlaceFragments = value;
-    },
-  );
-  bindRuntimeValue(runtime, "isValidPlaceFragment", () => isValidPlaceFragment);
-  bindRuntimeValue(
-    runtime,
-    "getPlaceLinkStorage",
-    () => getPlaceLinkStorage,
-    (value) => {
-      getPlaceLinkStorage = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "placeLinkStorageFields",
-    () => placeLinkStorageFields,
-    (value) => {
-      placeLinkStorageFields = value;
-    },
-  );
-  bindRuntimeValue(runtime, "placeLinkStorageKey", () => placeLinkStorageKey);
-  bindRuntimeValue(runtime, "readPlaceLinkHistory", () => readPlaceLinkHistory);
-  bindRuntimeValue(runtime, "rememberPlaceLink", () => rememberPlaceLink);
-  bindRuntimeValue(runtime, "classifyPlaceLink", () => classifyPlaceLink);
-  bindRuntimeValue(
-    runtime,
-    "schedulePlaceLinkReport",
-    () => schedulePlaceLinkReport,
-    (value) => {
-      schedulePlaceLinkReport = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "cancelPlaceLinkReport",
-    () => cancelPlaceLinkReport,
-    (value) => {
-      cancelPlaceLinkReport = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "placeLinkReportingEnabled",
-    () => placeLinkReportingEnabled,
-    (value) => {
-      placeLinkReportingEnabled = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "createPlaceLinkReporter",
-    () => createPlaceLinkReporter,
-  );
-  bindRuntimeValue(
-    runtime,
-    "parseGotoAnchorMessage",
-    () => parseGotoAnchorMessage,
-  );
-  bindRuntimeValue(
-    runtime,
-    "observeGotoAnchorMessages",
-    () => observeGotoAnchorMessages,
-  );
+      return;
+    let gotoFragment: Dynamic = parseGotoAnchorMessage(
+      messageEvent,
+      targetWindow.parent,
+      isTrustedHostOrigin,
+    );
+    gotoFragment !== null && onGoto(gotoFragment);
+  };
+  targetWindow.addEventListener("message", handleMessage);
+  return (): Dynamic => targetWindow.removeEventListener("message", handleMessage);
+}
+export {
+  cancelPlaceLinkReport,
+  classifyPlaceLink,
+  createPlaceLinkReporter,
+  defaultPlaceLinkReportingEnabled,
+  getPlaceLinkStorage,
+  isValidPlaceFragment,
+  observeGotoAnchorMessages,
+  parseGotoAnchorMessage,
+  placeFragmentPattern,
+  placeLinkReportDebounceMs,
+  placeLinkReportingEnabled,
+  placeLinkReportRetryDelays,
+  placeLinkStorageFields,
+  placeLinkStorageKey,
+  readPlaceLinkHistory,
+  rememberPlaceLink,
+  reservedPlaceFragments,
+  schedulePlaceLinkReport,
+};
+export function installCanvasPlaceLink(): () => void {
   return () => {
     defaultPlaceLinkReportingEnabled = true;
     placeLinkReportDebounceMs = 250;
@@ -305,9 +225,9 @@ export function installCanvasPlaceLink(runtime: RuntimeBindings): () => void {
       }
     };
     placeLinkStorageFields = ["link", "goto", "sent", "at"];
-    schedulePlaceLinkReport = (input?: Dynamic, options?: Dynamic): Dynamic =>
-      setTimeout(input, options);
-    cancelPlaceLinkReport = (input?: Dynamic): Dynamic => clearTimeout(input);
+    schedulePlaceLinkReport = (task?: Dynamic, delayMs?: Dynamic): Dynamic =>
+      setTimeout(task, delayMs);
+    cancelPlaceLinkReport = (timerId?: Dynamic): Dynamic => clearTimeout(timerId);
     placeLinkReportingEnabled = defaultPlaceLinkReportingEnabled;
   };
 }

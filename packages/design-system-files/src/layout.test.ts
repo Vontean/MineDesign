@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DocumentStore, watchExternalEdits, type DocumentChangeEvent } from '@minedesign/document-store';
+import { DocumentStore, watchExternalEdits } from '@minedesign/document-store';
+import type { DeckChangeEvent } from '@minedesign/contracts/file-protocol';
 import {
   BLOBS_DIR,
   DESIGN_SYSTEM_LAYOUT,
@@ -239,7 +240,7 @@ describe('设计系统的文件布局（DocumentStore + DESIGN_SYSTEM_LAYOUT）'
   it('外部改动的监听覆盖 assets/<组>/，不报 _blobs/', async () => {
     const dir = await tempDir({ 'design-system.json': INDEX, 'README.md': 'v1' });
     const store = new DocumentStore(dir, DESIGN_SYSTEM_LAYOUT);
-    const events: DocumentChangeEvent[] = [];
+    const events: DeckChangeEvent[] = [];
     const stop = watchExternalEdits(store, event => events.push(event));
     try {
       await new Promise(resolve => setTimeout(resolve, 100));

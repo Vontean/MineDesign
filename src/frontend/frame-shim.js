@@ -88,10 +88,31 @@
   }});
   var setAttribute=Element.prototype.setAttribute;
   Element.prototype.setAttribute=function(name,value){
-    if(this instanceof HTMLIFrameElement&&String(name).toLowerCase()==='src'&&bridge.adoptFrame(this,String(value),document.baseURI,window))return;
+    if(String(name).toLowerCase()==='src'){
+      if(this instanceof HTMLIFrameElement&&bridge.adoptFrame(this,String(value),document.baseURI,window))return;
+      if(MEDIA_TAGS[this.localName]===1&&adoptMedia(this,value))return;
+    }
     return setAttribute.apply(this,arguments);
   };
 
+  // 运行中给媒体元素设虚拟来源地址时，先不让浏览器按原地址请求（服务没有这条路由，会得到一次 404），
+  // 等桥把资源读成 blob URL 后再设 src；失败时回退原地址，与 MutationObserver 的改写一致。
+  var MEDIA_TAGS={img:1,video:1,audio:1,source:1,track:1};
+  function adoptMedia(el,value){
+    var path=bridge.toPath(String(value),el.ownerDocument.baseURI);
+    if(!path)return false;
+    var token=el.__mdnPending=String(value);
+    var apply=function(url){if(el.__mdnPending!==token)return;el.__mdnPending=null;setAttribute.call(el,'src',url);};
+    bridge.objectUrl(path).then(apply,function(){apply(token);});
+    return true;
+  }
+  [HTMLImageElement,HTMLMediaElement,HTMLSourceElement,HTMLTrackElement].forEach(function(type){
+    var desc=Object.getOwnPropertyDescriptor(type.prototype,'src');
+    if(!desc||!desc.set)return;
+    Object.defineProperty(type.prototype,'src',{configurable:true,enumerable:desc.enumerable,get:desc.get,set:function(value){
+      if(!adoptMedia(this,value))desc.set.call(this,value);
+    }});
+  });
   // 跟随本文档与同源子文档里新增或变化的资源引用，改写交给插件页的桥。
   // 遍历与监听必须在本文档的脚本里：节点的 JS 对象由第一个访问它的脚本所在窗口创建。插件页的函数若先碰到
   // head/body（编辑器在后台载入时会这样），它们就带上插件页的原型，定位库的 instanceof 判断失效，弹层全部落到左上角。

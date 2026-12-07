@@ -1,324 +1,247 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../runtime-types";
+/** 画板预览的挂载预算：按设备能力、与视口的距离和内容大小，决定哪些画板挂载真实预览。 */
+import type { Artboard } from "../contracts/canvas";
+import type { Rectangle } from "../contracts/geometry";
 
-export function installCanvasPreviewMounting(
-  runtime: RuntimeBindings,
-): () => void {
-  var reactCanvasPreviewMounting: Dynamic;
-  var CanvasPreviewMountingConstant: Dynamic;
-  var CanvasPreviewMountingConstant_2: Dynamic;
-  function getDevicePreviewCapabilities(): Dynamic {
-    if (typeof window === "undefined")
-      return {
-        coarsePointer: false,
-        shortSide: 1 / 0,
-        ios: false,
-      };
-    let value: Dynamic =
-        (window as Dynamic).matchMedia?.("(pointer: coarse)")?.matches === true,
-      screen: Dynamic = (window as Dynamic).screen,
-      value2: Dynamic =
-        screen && screen.width > 0 && screen.height > 0
-          ? Math.min(screen.width, screen.height)
-          : 1 / 0,
-      value3: Dynamic = typeof navigator !== "undefined" ? navigator : null,
-      value4: Dynamic =
-        value3 != null &&
-        (/iPad|iPhone|iPod/.test(value3.userAgent) ||
-          (value3.platform === "MacIntel" && (value3.maxTouchPoints ?? 0) > 1));
-    return {
-      coarsePointer: value,
-      shortSide: value2,
-      ios: value4,
-    };
+/** 参与挂载计算的画板几何。 */
+type PreviewBoard = Pick<Artboard, "file" | "x" | "y" | "w" | "h">;
+type MaybeFile = string | null | undefined;
+
+export interface DevicePreviewCapabilities {
+  coarsePointer: boolean;
+  /** 屏幕短边（CSS 像素）；无法得知时为 Infinity */
+  shortSide: number;
+  ios: boolean;
+}
+
+/** 带当前预览的挂载预算输入。 */
+export interface MountedPreviewParams {
+  artboards: readonly PreviewBoard[];
+  viewport: Rectangle;
+  /** 常规上限，默认 10 */
+  cap?: number;
+  /** 硬上限；高于 cap 时，最近在屏幕上出现过的预览可以超出 cap */
+  ceiling?: number;
+  /** 当前已挂载的画板 */
+  current?: ReadonlySet<string>;
+  /** 各画板最近在屏幕上的时间（与 now 同刻度）；缺省表示不按时间淘汰 */
+  lastOnScreen?: ReadonlyMap<string, number>;
+  now?: number;
+  /** 正在缩放：视口外的邻近画板不再享受邻近折扣 */
+  zoomed?: boolean;
+  /** 面积预算（画板宽×高之和）；缺省表示不限 */
+  areaBudget?: number;
+  /** 必须挂载的画板，按顺序优先 */
+  required?: readonly MaybeFile[];
+  /** 最近使用的画板，在视口内时优先 */
+  recent?: readonly string[];
+}
+
+/** 当前已挂载预览在排序时的距离折扣。 */
+const currentPreviewDistanceWeight = 0.7;
+/** 视口外多远（相对视口短边的比例）仍算“邻近”。 */
+const viewportSlackRatio = 0.15;
+/** 预览离开屏幕后保留挂载的时间（毫秒）。 */
+const offScreenKeepMs = 18e4;
+/** 手机画布上超过这个面积的画板延后挂载。 */
+const delayedMountArea = 15e5;
+
+export function getDevicePreviewCapabilities(): DevicePreviewCapabilities {
+  if (typeof window === "undefined") return { coarsePointer: false, shortSide: 1 / 0, ios: false };
+  const coarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches === true;
+  const { screen } = window;
+  const shortSide = screen && screen.width > 0 && screen.height > 0 ? Math.min(screen.width, screen.height) : 1 / 0;
+  const ios =
+    typeof navigator !== "undefined" &&
+    (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && (navigator.maxTouchPoints ?? 0) > 1));
+  return { coarsePointer, shortSide, ios };
+}
+
+/** 触屏且短边小于 768：按手机处理。 */
+export function isSmallTouchDevice(capabilities: DevicePreviewCapabilities = getDevicePreviewCapabilities()): boolean {
+  return capabilities.coarsePointer && capabilities.shortSide < 768;
+}
+
+/** 同时保持可交互的预览数：触屏手机 3，其他触屏 6，桌面 10。 */
+export function maxInteractivePreviews(capabilities: DevicePreviewCapabilities = getDevicePreviewCapabilities()): number {
+  return capabilities.coarsePointer ? (isSmallTouchDevice(capabilities) ? 3 : 6) : 10;
+}
+
+/** 同时挂载的预览数：触屏与 iOS 同可交互数，桌面 40。 */
+export function maxMountedPreviews(capabilities: DevicePreviewCapabilities = getDevicePreviewCapabilities()): number {
+  return capabilities.coarsePointer || capabilities.ios ? maxInteractivePreviews(capabilities) : 40;
+}
+
+/** 两个矩形的最短间距；相交或相接为 0。 */
+export function distanceBetweenRects(rectA: Rectangle, rectB: Rectangle): number {
+  const gapX = Math.max(0, rectA.x - (rectB.x + rectB.w), rectB.x - (rectA.x + rectA.w));
+  const gapY = Math.max(0, rectA.y - (rectB.y + rectB.h), rectB.y - (rectA.y + rectA.h));
+  return Math.hypot(gapX, gapY);
+}
+
+export function distanceBetweenRectCenters(rectA: Rectangle, rectB: Rectangle): number {
+  return Math.hypot(rectA.x + rectA.w / 2 - (rectB.x + rectB.w / 2), rectA.y + rectA.h / 2 - (rectB.y + rectB.h / 2));
+}
+
+/**
+ * 选出要挂载预览的画板文件。
+ * 画板数不超过 cap 且没有面积预算时全部入选；否则按 required、视口内最近使用、与视口的距离依次入选，
+ * 受 cap（最近出现在屏幕上的可到 ceiling）和 areaBudget 约束。required 不受面积预算限制。
+ */
+export function chooseMountedPreviews(params: MountedPreviewParams): Set<string> {
+  const baseCap = Math.max(0, Math.floor(params.cap ?? 10));
+  const hardCeiling = Math.max(baseCap, Math.floor(params.ceiling ?? baseCap) || 0);
+  const canExceedCap = hardCeiling > baseCap;
+  const { viewport, areaBudget } = params;
+  const artboardsByFile = new Map<string, PreviewBoard>();
+  for (const artboard of params.artboards) artboardsByFile.set(artboard.file, artboard);
+  const chosenFiles = new Set<string>();
+  if (artboardsByFile.size <= baseCap && areaBudget == null) {
+    for (const file of artboardsByFile.keys()) chosenFiles.add(file);
+    return chosenFiles;
   }
-  function isSmallTouchDevice(
-    input: Dynamic = getDevicePreviewCapabilities(),
-  ): Dynamic {
-    return input.coarsePointer && input.shortSide < 768;
-  }
-  function maxInteractivePreviews(
-    input: Dynamic = getDevicePreviewCapabilities(),
-  ): Dynamic {
-    return input.coarsePointer ? (isSmallTouchDevice(input) ? 3 : 6) : 10;
-  }
-  function maxMountedPreviews(
-    input: Dynamic = getDevicePreviewCapabilities(),
-  ): Dynamic {
-    return input.coarsePointer || input.ios === true
-      ? maxInteractivePreviews(input)
-      : 40;
-  }
-  function distanceBetweenRects(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = Math.max(
-        0,
-        input.x - (options.x + options.w),
-        options.x - (input.x + input.w),
-      ),
-      value2: Dynamic = Math.max(
-        0,
-        input.y - (options.y + options.h),
-        options.y - (input.y + input.h),
-      );
-    return Math.hypot(value, value2);
-  }
-  function distanceBetweenRectCenters(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    return Math.hypot(
-      input.x + input.w / 2 - (options.x + options.w / 2),
-      input.y + input.h / 2 - (options.y + options.h / 2),
-    );
-  }
-  function chooseMountedPreviews(input?: Dynamic): Dynamic {
-    let value: Dynamic = Math.max(0, Math.floor(input.cap ?? 10)),
-      value2: Dynamic = Math.max(
-        value,
-        Math.floor(input.ceiling ?? value) || 0,
-      ),
-      value3: Dynamic = value2 > value,
-      viewport: Dynamic = input.viewport,
-      entries: Dynamic = new Map();
-    for (let value8 of input.artboards as Dynamic)
-      entries.set(value8.file, value8);
-    let values: Dynamic = new Set(),
-      areaBudget: Dynamic = input.areaBudget;
-    if (entries.size <= value && areaBudget == null) {
-      for (let value8 of entries.keys() as Dynamic) values.add(value8);
-      return values;
-    }
-    let values2: Dynamic = new Set();
-    for (let value8 of (input.required ?? []) as Dynamic)
-      value8 != null && entries.has(value8) && values2.add(value8);
-    for (let value8 of input.artboards as Dynamic)
-      distanceBetweenRects(value8, viewport) === 0 && values2.add(value8.file);
-    let value4: Dynamic = Math.min(value2, Math.max(value, values2.size)),
-      value5: Dynamic = input.now ?? 0,
-      callback: Dynamic = (input2?: Dynamic): Dynamic =>
-        input.current?.has(input2) === true &&
-        (input.lastOnScreen == null ||
-          value5 - (input.lastOnScreen.get(input2) ?? -1 / 0) < 18e4),
-      index: Dynamic = 0,
-      callback2: Dynamic = (
-        input2?: Dynamic,
-        options: Dynamic = false,
-      ): Dynamic => {
-        let value8: Dynamic = input2 == null ? undefined : entries.get(input2);
-        input2 == null ||
-          value8 === undefined ||
-          values.has(input2) ||
-          (!options &&
-            areaBudget != null &&
-            index + value8.w * value8.h > areaBudget) ||
-          ((values.size < value4 ||
-            (values.size < value2 && callback(input2))) &&
-            (values.add(input2), (index += value8.w * value8.h)));
-      };
-    for (let value8 of (input.required ?? []) as Dynamic)
-      callback2(value8, true);
-    for (let value8 of (input.recent ?? []) as Dynamic) {
-      let entry: Dynamic = entries.get(value8);
-      entry && distanceBetweenRects(entry, viewport) === 0 && callback2(value8);
-    }
-    let value6: Dynamic =
-        CanvasPreviewMountingConstant_2 * Math.min(viewport.w, viewport.h),
-      callback3: Dynamic = (input2?: Dynamic): Dynamic =>
-        value3
-          ? input.zoomed === true
-            ? input2
-            : Math.max(0, input2 - value6)
-          : input2 * CanvasPreviewMountingConstant,
-      value7: Dynamic = input.artboards
-        .filter((input2?: Dynamic): Dynamic => !values.has(input2.file))
-        .map((input2?: Dynamic): Dynamic => {
-          let value8: Dynamic = distanceBetweenRects(input2, viewport),
-            value9: Dynamic =
-              value8 === 0 && input.current?.has(input2.file) === true;
-          return {
-            file: input2.file,
-            gap: value8,
-            centre: value9
-              ? callback3(distanceBetweenRectCenters(input2, viewport))
-              : distanceBetweenRectCenters(input2, viewport),
-          };
-        })
-        .sort(
-          (input2?: Dynamic, options?: Dynamic): Dynamic =>
-            input2.gap - options.gap || input2.centre - options.centre,
-        );
-    for (let value8 of value7 as Dynamic)
-      (areaBudget == null ||
-        value8.gap === 0 ||
-        (value8.gap <= value6 && input.current?.has(value8.file) === true)) &&
-        callback2(value8.file);
-    return values;
-  }
-  function shouldDelayPreviewMount(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    return !options.editing || options.runsNothing || input.w * input.h > 15e5;
-  }
-  function limitMountedPreviewPixels(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    let callback: Dynamic = (input2?: Dynamic): Dynamic => {
-        let value4: Dynamic = context.find(
-          (input3?: Dynamic): Dynamic => input3.file === input2,
-        );
-        return value4 && value4.w * value4.h;
-      },
-      value2: Dynamic = input.filter(
-        (input2?: Dynamic): Dynamic => callback(input2) !== undefined,
-      ),
-      value3: Dynamic = value2.reduce(
-        (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-          input2 + callback(options2),
-        0,
-      );
-    for (let value4 of options as Dynamic) {
-      let value5: Dynamic =
-        value4 == null || value2.includes(value4)
-          ? undefined
-          : callback(value4);
-      value5 === undefined ||
-        value3 + value5 > value ||
-        (value2.push(value4), (value3 += value5));
-    }
-    return value2;
-  }
-  function isPreviewHighlighted(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    return input === options || (context?.has(input) ?? false);
-  }
-  function previewScaleChanged(input?: Dynamic, options?: Dynamic): Dynamic {
-    return input != null && Math.abs(options / input - 1) > 0.05;
-  }
-  function recordVisiblePreviewTimes(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-    extra?: Dynamic,
-  ): Dynamic {
-    for (let value2 of options as Dynamic)
-      (distanceBetweenRects(value2, context) === 0 ||
-        (value != null && distanceBetweenRects(value2, value) === 0)) &&
-        input.set(value2.file, extra);
-  }
-  function nextPreviewExpiry(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-    extra?: Dynamic,
-  ): Dynamic {
-    let value2: Dynamic = null;
-    for (let value3 of options as Dynamic) {
-      let entry: Dynamic = value.get(value3.file);
-      !input.has(value3.file) ||
-        entry == null ||
-        entry + 18e4 <= extra ||
-        distanceBetweenRects(value3, context) === 0 ||
-        ((value2 == null || entry + 18e4 < value2) && (value2 = entry + 18e4));
-    }
-    return value2;
-  }
-  function previewMountPriority(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = distanceBetweenRects(input, options);
-    return value === 0
-      ? distanceBetweenRectCenters(input, options)
-      : 1e9 + value;
-  }
-  function samePreviewFiles(input?: Dynamic, options?: Dynamic): Dynamic {
-    if (input.size !== options.size) return false;
-    for (let value of input as Dynamic) if (!options.has(value)) return false;
-    return true;
-  }
-  bindRuntimeValue(
-    runtime,
-    "reactCanvasPreviewMounting",
-    () => reactCanvasPreviewMounting,
-    (value) => {
-      reactCanvasPreviewMounting = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "getDevicePreviewCapabilities",
-    () => getDevicePreviewCapabilities,
-  );
-  bindRuntimeValue(runtime, "isSmallTouchDevice", () => isSmallTouchDevice);
-  bindRuntimeValue(
-    runtime,
-    "maxInteractivePreviews",
-    () => maxInteractivePreviews,
-  );
-  bindRuntimeValue(runtime, "maxMountedPreviews", () => maxMountedPreviews);
-  bindRuntimeValue(
-    runtime,
-    "CanvasPreviewMountingConstant",
-    () => CanvasPreviewMountingConstant,
-    (value) => {
-      CanvasPreviewMountingConstant = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasPreviewMountingConstant_2",
-    () => CanvasPreviewMountingConstant_2,
-    (value) => {
-      CanvasPreviewMountingConstant_2 = value;
-    },
-  );
-  bindRuntimeValue(runtime, "distanceBetweenRects", () => distanceBetweenRects);
-  bindRuntimeValue(
-    runtime,
-    "distanceBetweenRectCenters",
-    () => distanceBetweenRectCenters,
-  );
-  bindRuntimeValue(
-    runtime,
-    "chooseMountedPreviews",
-    () => chooseMountedPreviews,
-  );
-  bindRuntimeValue(
-    runtime,
-    "shouldDelayPreviewMount",
-    () => shouldDelayPreviewMount,
-  );
-  bindRuntimeValue(
-    runtime,
-    "limitMountedPreviewPixels",
-    () => limitMountedPreviewPixels,
-  );
-  bindRuntimeValue(runtime, "isPreviewHighlighted", () => isPreviewHighlighted);
-  bindRuntimeValue(runtime, "previewScaleChanged", () => previewScaleChanged);
-  bindRuntimeValue(
-    runtime,
-    "recordVisiblePreviewTimes",
-    () => recordVisiblePreviewTimes,
-  );
-  bindRuntimeValue(runtime, "nextPreviewExpiry", () => nextPreviewExpiry);
-  bindRuntimeValue(runtime, "previewMountPriority", () => previewMountPriority);
-  bindRuntimeValue(runtime, "samePreviewFiles", () => samePreviewFiles);
-  return () => {
-    reactCanvasPreviewMounting = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
-      1,
-    );
-    CanvasPreviewMountingConstant = 0.7;
-    CanvasPreviewMountingConstant_2 = 0.15;
+  const requiredFiles = new Set<string>();
+  for (const file of params.required ?? []) file != null && artboardsByFile.has(file) && requiredFiles.add(file);
+  for (const artboard of params.artboards)
+    distanceBetweenRects(artboard, viewport) === 0 && requiredFiles.add(artboard.file);
+  const targetCount = Math.min(hardCeiling, Math.max(baseCap, requiredFiles.size));
+  const now = params.now ?? 0;
+  const isRecentlyOnScreen = (file: string): boolean =>
+    params.current?.has(file) === true &&
+    (params.lastOnScreen == null || now - (params.lastOnScreen.get(file) ?? -1 / 0) < offScreenKeepMs);
+  let usedArea = 0;
+  const addIfFits = (file: MaybeFile, isRequired = false): void => {
+    const artboard = file == null ? undefined : artboardsByFile.get(file);
+    file == null ||
+      artboard === undefined ||
+      chosenFiles.has(file) ||
+      (!isRequired && areaBudget != null && usedArea + artboard.w * artboard.h > areaBudget) ||
+      ((chosenFiles.size < targetCount || (chosenFiles.size < hardCeiling && isRecentlyOnScreen(file))) &&
+        (chosenFiles.add(file), (usedArea += artboard.w * artboard.h)));
   };
+  for (const file of params.required ?? []) addIfFits(file, true);
+  for (const file of params.recent ?? []) {
+    const entry = artboardsByFile.get(file);
+    entry && distanceBetweenRects(entry, viewport) === 0 && addIfFits(file);
+  }
+  const nearThreshold = viewportSlackRatio * Math.min(viewport.w, viewport.h);
+  const discountDistance = (distance: number): number =>
+    canExceedCap
+      ? params.zoomed === true
+        ? distance
+        : Math.max(0, distance - nearThreshold)
+      : distance * currentPreviewDistanceWeight;
+  const candidates = params.artboards
+    .filter((artboard) => !chosenFiles.has(artboard.file))
+    .map((artboard) => {
+      const gap = distanceBetweenRects(artboard, viewport);
+      const isCurrentAndVisible = gap === 0 && params.current?.has(artboard.file) === true;
+      return {
+        file: artboard.file,
+        gap,
+        centre: isCurrentAndVisible
+          ? discountDistance(distanceBetweenRectCenters(artboard, viewport))
+          : distanceBetweenRectCenters(artboard, viewport),
+      };
+    })
+    .sort((first, second) => first.gap - second.gap || first.centre - second.centre);
+  for (const candidate of candidates)
+    (areaBudget == null ||
+      candidate.gap === 0 ||
+      (candidate.gap <= nearThreshold && params.current?.has(candidate.file) === true)) &&
+      addIfFits(candidate.file);
+  return chosenFiles;
+}
+
+/** 手机画布上是否延后挂载该画板：不在编辑、预览不运行任何内容，或画板面积超过 150 万。 */
+export function shouldDelayPreviewMount(
+  artboard: Pick<Artboard, "w" | "h">,
+  state: { editing: boolean; runsNothing: boolean },
+): boolean {
+  return !state.editing || state.runsNothing || artboard.w * artboard.h > delayedMountArea;
+}
+
+/**
+ * 在像素预算内选出要保留的画板文件：先保留 currentFiles 中仍存在的，再按顺序补入 candidateFiles。
+ * 超出预算的候选被跳过；不在画板列表里的文件会被丢弃。
+ */
+export function limitMountedPreviewPixels(
+  currentFiles: readonly string[],
+  candidateFiles: readonly MaybeFile[],
+  artboards: readonly Pick<Artboard, "file" | "w" | "h">[],
+  pixelBudget: number,
+): string[] {
+  const pixelsOf = (file: string): number | undefined => {
+    const artboard = artboards.find((candidate) => candidate.file === file);
+    return artboard && artboard.w * artboard.h;
+  };
+  const keptFiles = currentFiles.filter((file) => pixelsOf(file) !== undefined);
+  let usedPixels = keptFiles.reduce((total, file) => total + pixelsOf(file)!, 0);
+  for (const candidateFile of candidateFiles) {
+    const candidatePixels = candidateFile == null || keptFiles.includes(candidateFile) ? undefined : pixelsOf(candidateFile);
+    candidatePixels === undefined ||
+      usedPixels + candidatePixels > pixelBudget ||
+      (keptFiles.push(candidateFile!), (usedPixels += candidatePixels));
+  }
+  return keptFiles;
+}
+
+/** 预览是否处于高亮：被悬停，或在高亮集合里。 */
+export function isPreviewHighlighted(
+  file: string | undefined,
+  hoveredFile: string | null | undefined,
+  highlightedFiles: ReadonlySet<string | undefined> | undefined,
+): boolean {
+  return file === hoveredFile || (highlightedFiles?.has(file) ?? false);
+}
+
+/** 缩放比例相对上次变化超过 5%。 */
+export function previewScaleChanged(previousScale: number | null | undefined, nextScale: number): boolean {
+  return previousScale != null && Math.abs(nextScale / previousScale - 1) > 0.05;
+}
+
+/** 把此刻在视口（或额外视口）内的画板记入“最近在屏幕上”表。 */
+export function recordVisiblePreviewTimes(
+  timesByFile: Map<string, number>,
+  artboards: readonly PreviewBoard[],
+  viewport: Rectangle,
+  extraViewport: Rectangle | null | undefined,
+  now: number,
+): void {
+  for (const artboard of artboards)
+    (distanceBetweenRects(artboard, viewport) === 0 ||
+      (extraViewport != null && distanceBetweenRects(artboard, extraViewport) === 0)) &&
+      timesByFile.set(artboard.file, now);
+}
+
+/** 已挂载但离开屏幕的预览中，最早到期（离开屏幕满 3 分钟）的时刻；没有则为 null。 */
+export function nextPreviewExpiry(
+  mountedFiles: ReadonlySet<string>,
+  artboards: readonly PreviewBoard[],
+  viewport: Rectangle,
+  lastOnScreen: ReadonlyMap<string, number>,
+  now: number,
+): number | null {
+  let earliestExpiry: number | null = null;
+  for (const artboard of artboards) {
+    const entry = lastOnScreen.get(artboard.file);
+    !mountedFiles.has(artboard.file) ||
+      entry == null ||
+      entry + offScreenKeepMs <= now ||
+      distanceBetweenRects(artboard, viewport) === 0 ||
+      ((earliestExpiry == null || entry + offScreenKeepMs < earliestExpiry) && (earliestExpiry = entry + offScreenKeepMs));
+  }
+  return earliestExpiry;
+}
+
+/** 挂载的先后顺序：视口内的按离视口中心的远近，视口外的排在后面按间距。越小越先。 */
+export function previewMountPriority(artboard: PreviewBoard, viewport: Rectangle): number {
+  const gap = distanceBetweenRects(artboard, viewport);
+  return gap === 0 ? distanceBetweenRectCenters(artboard, viewport) : 1e9 + gap;
+}
+
+export function samePreviewFiles(filesA: ReadonlySet<string>, filesB: ReadonlySet<string>): boolean {
+  if (filesA.size !== filesB.size) return false;
+  for (const file of filesA) if (!filesB.has(file)) return false;
+  return true;
 }

@@ -5,28 +5,54 @@ export type EditorLinkMode = "live" | "edit" | (string & {});
 export interface EditorLinkOptions {
   storedUrl?: boolean;
 }
+export type MarkdownLinkKind = "external" | "internal" | "anchor";
 export interface InlineMarkdownOptions {
   escapes?: boolean;
   literalUnsafeLinks?: boolean;
   linksTo?: ReadonlySet<string>;
   links?: EditorLinkMode;
   linkTabIndex?: number;
+  allowInternalLinks?: boolean;
+  onNavigateLink?: (href: string) => void;
 }
 export type InlineMarkdownToken =
-  | { kind: "text" | "bold" | "italic" | "code"; text: string }
-  | { kind: "link"; text: string; href: string };
+  | { kind: "text" | "code"; text: string }
+  | {
+      kind: "bold" | "italic" | "strike";
+      text: string;
+      children?: InlineMarkdownToken[];
+    }
+  | {
+      kind: "link";
+      text: string;
+      href: string;
+      linkKind?: MarkdownLinkKind;
+      children?: InlineMarkdownToken[];
+    };
 export interface MarkdownCodeSpan {
   start: number;
   end: number;
   from: number;
   to: number;
 }
+export type MarkdownTableAlignment = "left" | "center" | "right" | null;
 export type MarkdownBlock =
-  | { type: "p" | "h1" | "h2" | "h3" | "code" | "quote"; text: string }
+  | { type: "p" | "quote"; text: string }
+  | {
+      type: "h1" | "h2" | "h3";
+      level?: 1 | 2 | 3 | 4 | 5 | 6;
+      text: string;
+    }
+  | { type: "code"; text: string; lang?: string; fence?: string }
   | { type: "ul" | "ol"; items: string[] }
   | { type: "divider" }
   | { type: "img"; src: string; alt: string; size: "s" | "m" | "full" }
-  | { type: "table"; header: boolean; rows: string[][] };
+  | {
+      type: "table";
+      header: boolean;
+      rows: string[][];
+      align?: MarkdownTableAlignment[];
+    };
 export interface MarkdownBlockSource {
   text: string;
   lead: string;

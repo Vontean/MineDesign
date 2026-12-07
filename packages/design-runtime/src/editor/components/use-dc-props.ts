@@ -1,360 +1,453 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
+/** 画板组件属性（Tweaks）的读取、草稿、写回与动效编辑。 */
+import { adoptComponentPropDefaults, cacheUnsavedComponentProp, clearUnsavedComponentProps } from "./prop-cache";
+import { emptyDcPropsState, equalPropValues, isEditablePropMetadata, normalizePropString, normalizePropValues, omitUnchangedProps, parsePropsMetadata } from "./prop-validation";
+import { applyComponentPropDefaults, type PropMetadataMap } from "./props";
+import { getDcPropsJson, setDcPropsJson } from "../html/dc-props";
+import { markLocalFileChange } from "../model/file-echoes";
+import { applyMotionEdit, type MotionEdit } from "@minedesign/contracts/motion";
+import { projectFilesystem } from "../../platform/file-content";
+import { createPreviewHandle } from "../../preview/evaluation";
+import * as reactComponentsPropCache from "react";
 
-export function installEditorComponentsUseDcProps(
-  runtime: RuntimeBindings,
-): () => void {
-  function useDcProps(input?: Dynamic): Dynamic {
-    let {
-        webviewRef: value,
-        readyGen: value2,
-        projectPath: value3,
-        filePath: value4,
-        enabled: value5,
-      }: Dynamic = input,
-      [value6, value7]: Dynamic = (0,
-      runtime.reactComponentsPropCache.useState)({}),
-      value8: Dynamic = (0, runtime.reactComponentsPropCache.useRef)(value6);
-    value8.current = value6;
-    let [value9, value10]: Dynamic = (0,
-      runtime.reactComponentsPropCache.useState)(null),
-      [value11, value12]: Dynamic = (0,
-      runtime.reactComponentsPropCache.useState)(0),
-      [value13, value14]: Dynamic = (0,
-      runtime.reactComponentsPropCache.useState)({}),
-      [value15, value16]: Dynamic = (0,
-      runtime.reactComponentsPropCache.useState)(false),
-      value17: Dynamic = (0, runtime.reactComponentsPropCache.useRef)(value5);
-    value17.current = value5;
-    let value18: Dynamic = (0, runtime.reactComponentsPropCache.useRef)(
-      value11,
+/** 预览里画板启动后送回的信息。 */
+export interface DcBootInfo {
+  rootName?: unknown;
+  propsMeta?: unknown;
+  motion?: unknown;
+}
+
+/** useDcProps 的输入：预览引用、当前文件与是否启用。 */
+export interface UseDcPropsOptions {
+  previewFrameRef: { current: HTMLIFrameElement | null };
+  readyGen: number;
+  projectPath: string;
+  filePath: string;
+  enabled: boolean;
+  /** 文件被外部改动写回前，用读到的版本与内容更新编辑会话。 */
+  onAdopted?(filePath: string, version: unknown, content: string): void;
+  /** 写回成功后返回撤销这次回显的函数。 */
+  onWritten?(filePath: string, contents: string): (() => void) | undefined;
+}
+
+/** 组件属性面板与 Tweaks 共用的对外状态。 */
+export interface DcPropsState {
+  booted: boolean;
+  hasProps: boolean;
+  lifecycleCallbacks: {
+    onDcBooted(bootInfo: DcBootInfo): void;
+  };
+  propsMeta: PropMetadataMap;
+  motion: unknown;
+  /** 把一段动效的编辑写回文件；文件里已没有这段动效时返回 missing。 */
+  saveMotionEdit(motionId: string, edit: MotionEdit | null): Promise<"saved" | "missing" | "failed">;
+  values: Record<string, unknown>;
+  setProp(propName: string, value: unknown): void;
+  reset(): void;
+  dirty: boolean;
+  /** 把当前草稿保存为属性默认值；读写失败时保持原状态并打印错误。 */
+  saveAsDefaults(): Promise<void>;
+  adoptSavedDefaults(savedValues: Record<string, unknown>): void;
+  saving: boolean;
+  isSaving(): boolean;
+  currentDefault(propName: string): unknown;
+}
+
+interface FileRead {
+  content: string;
+  version?: unknown;
+  isBase64?: boolean;
+}
+
+/** 订阅预览里画板启动与属性变化，返回面板与 Tweaks 共用的属性状态。 */
+function useDcProps(hookOptions: UseDcPropsOptions): DcPropsState {
+  let {
+      previewFrameRef: previewFrameRef,
+      readyGen: readyGen,
+      projectPath: projectPath,
+      filePath: filePath,
+      enabled: enabled,
+    } = hookOptions,
+    [propsMeta, setPropsMeta] = reactComponentsPropCache.useState<PropMetadataMap>({}),
+    propsMetaRef = reactComponentsPropCache.useRef<PropMetadataMap>(propsMeta);
+  propsMetaRef.current = propsMeta;
+  let [rootName, setRootName] = reactComponentsPropCache.useState<string | null>(null),
+    [bootCount, setBootCount] = reactComponentsPropCache.useState(0),
+    [draftValues, setDraftValues] = reactComponentsPropCache.useState<Record<string, unknown>>({}),
+    [isSaving, setIsSaving] = reactComponentsPropCache.useState(false),
+    // data-props 的 `$motion` 原样：画板启动与文件更新时随 __dc_booted 送来
+    [motionDeclaration, setMotionDeclaration] = reactComponentsPropCache.useState<unknown>(null),
+    enabledRef = reactComponentsPropCache.useRef(enabled);
+  enabledRef.current = enabled;
+  let bootCountRef = reactComponentsPropCache.useRef(
+    bootCount,
+  );
+  bootCountRef.current = bootCount;
+  let handleDcBooted = reactComponentsPropCache.useCallback(
+    (bootInfo: DcBootInfo): void => {
+      if (!enabledRef.current) return;
+      let normalizedRootName = normalizePropString(
+        bootInfo.rootName,
+      );
+      setRootName(normalizedRootName);
+      propsMetaRef.current = normalizedRootName
+        ? parsePropsMetadata(bootInfo.propsMeta)
+        : {};
+      setPropsMeta(propsMetaRef.current);
+      setMotionDeclaration(normalizedRootName ? (bootInfo.motion ?? null) : null);
+      setBootCount((count: number): number => count + 1);
+    },
+    [],
+  );
+  reactComponentsPropCache.useEffect((): (() => void) | undefined => {
+    if (!enabled || readyGen === 0) {
+      propsMetaRef.current = {};
+      setPropsMeta({});
+      setMotionDeclaration(null);
+      setRootName(null);
+      return;
+    }
+    let previewHandle = createPreviewHandle(previewFrameRef.current);
+    if (!previewHandle) return;
+    let isCancelled = false,
+      bootCountAtStart = bootCountRef.current,
+      retryTimer: ReturnType<typeof setTimeout> | null = null,
+      pollRegistry = (): void => {
+        isCancelled ||
+          bootCountRef.current !== bootCountAtStart ||
+          previewHandle
+            .executeJavaScript(
+              "(function(){try{if(!window.__dcRootName)return null;var n=window.__dcRootName();var r=window.__dcRegistry&&window.__dcRegistry[n];if(!r)return null;return JSON.stringify({n:n,p:r.propsMeta||null,m:r.motion||null})}catch(e){return null}})()",
+            )
+            .then((registryJson: unknown): void => {
+              if (isCancelled || bootCountRef.current !== bootCountAtStart) return;
+              if (typeof registryJson != "string") {
+                retryTimer = setTimeout(pollRegistry, 1e3);
+                return;
+              }
+              let registry = JSON.parse(registryJson) as { n?: unknown; p?: unknown; m?: unknown };
+              handleDcBooted({
+                rootName: registry.n,
+                propsMeta: registry.p,
+                motion: registry.m,
+              });
+            })
+            .catch((): void => {
+              !isCancelled &&
+                bootCountRef.current === bootCountAtStart &&
+                (retryTimer = setTimeout(pollRegistry, 1e3));
+            });
+      };
+    retryTimer = setTimeout(pollRegistry, 1500);
+    return (): void => {
+      isCancelled = true;
+      retryTimer !== null && clearTimeout(retryTimer);
+    };
+  }, [enabled, readyGen, previewFrameRef, handleDcBooted]);
+  reactComponentsPropCache.useEffect((): void => {
+    setDraftValues({});
+    propsMetaRef.current = {};
+    setPropsMeta({});
+    setMotionDeclaration(null);
+    setRootName(null);
+    setBootCount(0);
+  }, [filePath]);
+  let draftValuesRef = reactComponentsPropCache.useRef(
+    draftValues,
+  );
+  draftValuesRef.current = draftValues;
+  reactComponentsPropCache.useEffect((): void => {
+    if (!enabled || bootCount === 0 || !rootName) return;
+    let previewHandle = createPreviewHandle(previewFrameRef.current);
+    if (!previewHandle) return;
+    let state: Record<string, unknown> = {};
+    for (let [propName, meta] of Object.entries(propsMetaRef.current))
+      isEditablePropMetadata(meta) &&
+        meta.default !== undefined &&
+        (state[propName] = meta.default);
+    for (let [propName, draftValue] of Object.entries(draftValuesRef.current))
+      propName in propsMetaRef.current && (state[propName] = draftValue);
+    let propsPayload: string = Object.keys(state).length
+      ? JSON.stringify(state)
+      : "null";
+    previewHandle.executeJavaScriptUnchecked(
+      `window.__dcSetProps&&window.__dcSetProps(${JSON.stringify(rootName)},${propsPayload})`,
     );
-    value18.current = value11;
-    let value19: Dynamic = (0, runtime.reactComponentsPropCache.useCallback)(
-      (input2?: Dynamic): Dynamic => {
-        if (!value17.current) return;
-        let value33: Dynamic = (0, runtime.normalizePropString)(
-          input2.rootName,
+  }, [enabled, bootCount, rootName, draftValues, previewFrameRef]);
+  let locationRef = reactComponentsPropCache.useRef({
+    projectPath: projectPath,
+    filePath: filePath,
+  });
+  locationRef.current = {
+    projectPath: projectPath,
+    filePath: filePath,
+  };
+  let isSavingRef = reactComponentsPropCache.useRef(false),
+    readIsSaving = reactComponentsPropCache.useCallback(
+      (): boolean => isSavingRef.current,
+      [],
+    ),
+    readCurrentDefault = reactComponentsPropCache.useCallback(
+      (propName: string): unknown => propsMetaRef.current[propName]?.default,
+      [],
+    ),
+    setProp = reactComponentsPropCache.useCallback(
+      (propName: string, propValue: unknown): void => {
+        let { projectPath: currentProject, filePath: currentFile } =
+          locationRef.current;
+        currentProject &&
+          currentFile &&
+          cacheUnsavedComponentProp(
+            currentProject,
+            currentFile,
+            propName,
+            propValue,
+          );
+        setDraftValues((previousDrafts: Record<string, unknown>): Record<string, unknown> => {
+          if (propValue === undefined) {
+            if (!(propName in previousDrafts)) return previousDrafts;
+            let state: Record<string, unknown> = {
+              ...previousDrafts,
+            };
+            delete state[propName];
+            return state;
+          }
+          return {
+            ...previousDrafts,
+            [propName]: propValue,
+          };
+        });
+      },
+      [],
+    ),
+    resetProps = reactComponentsPropCache.useCallback((): void => {
+      let { projectPath: currentProject, filePath: currentFile } =
+        locationRef.current;
+      currentProject &&
+        currentFile &&
+        clearUnsavedComponentProps(currentProject, currentFile);
+      setDraftValues({});
+    }, []),
+    hasProps = reactComponentsPropCache.useMemo(
+      (): boolean =>
+        Object.values(propsMeta).some(isEditablePropMetadata),
+      [propsMeta],
+    ),
+    isDirty = reactComponentsPropCache.useMemo((): boolean => {
+      for (let [propName, draftValue] of Object.entries(draftValues))
+        if (
+          propName in propsMeta &&
+          !equalPropValues(propsMeta[propName]?.default, draftValue)
+        )
+          return true;
+      return false;
+    }, [draftValues, propsMeta]),
+    onAdoptedRef = reactComponentsPropCache.useRef(
+      hookOptions.onAdopted,
+    );
+  onAdoptedRef.current = hookOptions.onAdopted;
+  let onWrittenRef = reactComponentsPropCache.useRef(
+    hookOptions.onWritten,
+  );
+  onWrittenRef.current = hookOptions.onWritten;
+  let saveAsDefaults = reactComponentsPropCache
+      .useCallback(async (): Promise<void> => {
+      let { projectPath: currentProject, filePath: currentFile } =
+        locationRef.current;
+      if (!currentProject || !currentFile) return;
+      isSavingRef.current = true;
+      setIsSaving(true);
+      let undoWriteEcho: (() => void) | undefined;
+      try {
+        let fullPath = `${currentProject}/${currentFile}`,
+          fileRead: FileRead = projectFilesystem.readFileWithVersion
+            ? await projectFilesystem.readFileWithVersion(fullPath)
+            : {
+                content: await projectFilesystem.readFile(fullPath),
+                version: undefined,
+              },
+          content = fileRead.content,
+          propsJson = getDcPropsJson(content);
+        if (propsJson == null) {
+          console.error(
+            "[dc-props] could not read data-props from",
+            currentFile,
+          );
+          return;
+        }
+        let parsedProps: Record<string, unknown>;
+        try {
+          parsedProps = JSON.parse(propsJson) as Record<string, unknown>;
+        } catch {
+          console.error(
+            "[dc-props] data-props is not valid JSON in",
+            currentFile,
+          );
+          return;
+        }
+        if (
+          parsedProps == null ||
+          typeof parsedProps != "object" ||
+          Array.isArray(parsedProps)
+        ) {
+          console.error(
+            "[dc-props] data-props is not an object in",
+            currentFile,
+          );
+          return;
+        }
+        let nextProps: Record<string, unknown> = parsedProps,
+          propsMetaSnapshot = propsMetaRef.current,
+          state: Record<string, unknown> = {
+            ...draftValuesRef.current,
+          };
+        for (let [propName, draftValue] of Object.entries(state)) {
+          if (!(propName in propsMetaSnapshot)) continue;
+          let baseMeta = nextProps[propName] ?? propsMetaSnapshot[propName],
+            metaRecord: Record<string, unknown> =
+              baseMeta && typeof baseMeta == "object" && !Array.isArray(baseMeta)
+                ? baseMeta as Record<string, unknown>
+                : {};
+          nextProps[propName] = {
+            ...metaRecord,
+            default: draftValue,
+          };
+        }
+        let newContent = setDcPropsJson(
+          content,
+          JSON.stringify(nextProps),
         );
-        value10(value33);
-        value8.current = value33
-          ? (0, runtime.parsePropsMetadata)(input2.propsMeta)
-          : {};
-        value7(value8.current);
-        value12((input3?: Dynamic): Dynamic => input3 + 1);
+        if (newContent == null) {
+          console.error(
+            "[dc-props] could not splice data-props in",
+            currentFile,
+          );
+          return;
+        }
+        fileRead.version !== undefined &&
+          !fileRead.isBase64 &&
+          onAdoptedRef.current?.(currentFile, fileRead.version, content);
+        undoWriteEcho = onWrittenRef.current?.(currentFile, newContent);
+        await projectFilesystem.writeFile(fullPath, newContent);
+        undoWriteEcho = undefined;
+        markLocalFileChange(currentProject, currentFile);
+        let knownDefaults: Record<string, unknown> = {};
+        for (let [propName, draftValue] of Object.entries(state))
+          propName in propsMetaSnapshot && (knownDefaults[propName] = draftValue);
+        adoptComponentPropDefaults(currentProject, currentFile, knownDefaults);
+        locationRef.current.projectPath === currentProject &&
+          locationRef.current.filePath === currentFile &&
+          ((propsMetaRef.current = applyComponentPropDefaults(
+            propsMetaRef.current,
+            state,
+          )),
+          setPropsMeta(
+            (previousMeta: PropMetadataMap): PropMetadataMap =>
+              applyComponentPropDefaults(previousMeta, state),
+          ),
+          setDraftValues(
+            (previousDrafts: Record<string, unknown>): Record<string, unknown> =>
+              omitUnchangedProps(previousDrafts, knownDefaults),
+          ));
+      } catch (error) {
+        undoWriteEcho?.();
+        console.error("[dc-props] save as defaults failed:", error);
+      } finally {
+        isSavingRef.current = false;
+        setIsSaving(false);
+      }
+    }, []),
+    // 把一段动效的 edited（null = 恢复默认）写回作品文件；返回 saved / missing（文件里已没有这段动效）/ failed
+    saveMotionEdit = reactComponentsPropCache.useCallback(
+      async (motionId: string, edit: MotionEdit | null): Promise<"saved" | "missing" | "failed"> => {
+        let { projectPath: currentProject, filePath: currentFile } =
+          locationRef.current;
+        if (!currentProject || !currentFile) return "failed";
+        let undoWriteEcho: (() => void) | undefined;
+        try {
+          let fullPath = `${currentProject}/${currentFile}`,
+            fileRead: FileRead = projectFilesystem.readFileWithVersion
+              ? await projectFilesystem.readFileWithVersion(fullPath)
+              : { content: await projectFilesystem.readFile(fullPath), version: undefined },
+            content = fileRead.content,
+            propsJson = getDcPropsJson(content),
+            parsedProps: Record<string, unknown> | null =
+              propsJson == null ? null : JSON.parse(propsJson) as Record<string, unknown>;
+          if (parsedProps == null || typeof parsedProps != "object" || Array.isArray(parsedProps)) return "failed";
+          // 文件里已没有这段动效（Agent 改过）时不写
+          let nextMotion = applyMotionEdit(parsedProps.$motion, motionId, edit);
+          if (!nextMotion) return "missing";
+          let newContent = setDcPropsJson(
+            content,
+            JSON.stringify({ ...parsedProps, $motion: nextMotion }),
+          );
+          if (newContent == null) return "failed";
+          fileRead.version !== undefined &&
+            !fileRead.isBase64 &&
+            onAdoptedRef.current?.(currentFile, fileRead.version, content);
+          undoWriteEcho = onWrittenRef.current?.(currentFile, newContent);
+          await projectFilesystem.writeFile(fullPath, newContent);
+          undoWriteEcho = undefined;
+          markLocalFileChange(currentProject, currentFile);
+          locationRef.current.filePath === currentFile && setMotionDeclaration(nextMotion);
+          return "saved";
+        } catch (error) {
+          undoWriteEcho?.();
+          console.error("[dc-props] saving motion failed:", error);
+          return "failed";
+        }
+      },
+      [],
+    ),
+    adoptSavedDefaults = reactComponentsPropCache.useCallback(
+      (savedValues: Record<string, unknown>): void => {
+        let propsMetaSnapshot = propsMetaRef.current,
+          normalizedValues = normalizePropValues(savedValues),
+          state: Record<string, unknown> = {};
+        for (let [propName, propValue] of Object.entries(normalizedValues))
+          Object.hasOwn(propsMetaSnapshot, propName) && (state[propName] = propValue);
+        if (Object.keys(state).length === 0) return;
+        let { projectPath: currentProject, filePath: currentFile } =
+          locationRef.current;
+        currentProject &&
+          currentFile &&
+          adoptComponentPropDefaults(currentProject, currentFile, state);
+        propsMetaRef.current = applyComponentPropDefaults(
+          propsMetaRef.current,
+          state,
+        );
+        setPropsMeta(
+          (previousMeta: PropMetadataMap): PropMetadataMap =>
+            applyComponentPropDefaults(previousMeta, state),
+        );
+        setDraftValues(
+          (previousDrafts: Record<string, unknown>): Record<string, unknown> =>
+            omitUnchangedProps(previousDrafts, state),
+        );
       },
       [],
     );
-    (0, runtime.reactComponentsPropCache.useEffect)((): Dynamic => {
-      if (!value5 || value2 === 0) {
-        value8.current = {};
-        value7({});
-        value10(null);
-        return;
+  return enabled
+    ? {
+        booted: bootCount > 0,
+        hasProps: hasProps,
+        lifecycleCallbacks: {
+          onDcBooted: handleDcBooted,
+        },
+        propsMeta: propsMeta,
+        motion: motionDeclaration,
+        saveMotionEdit: saveMotionEdit,
+        values: draftValues,
+        setProp: setProp,
+        reset: resetProps,
+        dirty: isDirty,
+        saveAsDefaults: saveAsDefaults,
+        adoptSavedDefaults: adoptSavedDefaults,
+        saving: isSaving,
+        isSaving: readIsSaving,
+        currentDefault: readCurrentDefault,
       }
-      let value33: Dynamic = (0, runtime.createPreviewHandle)(value.current);
-      if (!value33) return;
-      let flag: Dynamic = false,
-        current: Dynamic = value18.current,
-        value34: Dynamic = null,
-        callback: Dynamic = (): Dynamic => {
-          flag ||
-            value18.current !== current ||
-            value33
-              .executeJavaScript(
-                "(function(){try{if(!window.__dcRootName)return null;var n=window.__dcRootName();var r=window.__dcRegistry&&window.__dcRegistry[n];if(!r)return null;return JSON.stringify({n:n,p:r.propsMeta||null})}catch(e){return null}})()",
-              )
-              .then((input2?: Dynamic): Dynamic => {
-                if (flag || value18.current !== current) return;
-                if (typeof input2 != "string") {
-                  value34 = setTimeout(callback, 1e3);
-                  return;
-                }
-                let value35: Dynamic = JSON.parse(input2);
-                value19({
-                  rootName: value35.n,
-                  propsMeta: value35.p,
-                });
-              })
-              .catch((): Dynamic => {
-                !flag &&
-                  value18.current === current &&
-                  (value34 = setTimeout(callback, 1e3));
-              });
-        };
-      value34 = setTimeout(callback, 1500);
-      return (): Dynamic => {
-        flag = true;
-        value34 !== null && clearTimeout(value34);
-      };
-    }, [value5, value2, value, value19]);
-    (0, runtime.reactComponentsPropCache.useEffect)((): Dynamic => {
-      value14({});
-      value8.current = {};
-      value7({});
-      value10(null);
-      value12(0);
-    }, [value4]);
-    let value20: Dynamic = (0, runtime.reactComponentsPropCache.useRef)(
-      value13,
-    );
-    value20.current = value13;
-    (0, runtime.reactComponentsPropCache.useEffect)((): Dynamic => {
-      if (!value5 || value11 === 0 || !value9) return;
-      let value33: Dynamic = (0, runtime.createPreviewHandle)(value.current);
-      if (!value33) return;
-      let state: Dynamic = {};
-      for (let [value35, value36] of Object.entries(value8.current) as Dynamic)
-        (0, runtime.isEditablePropMetadata)(value36) &&
-          value36.default !== undefined &&
-          (state[value35] = value36.default);
-      for (let [value35, value36] of Object.entries(value20.current) as Dynamic)
-        value35 in value8.current && (state[value35] = value36);
-      let value34: Dynamic = Object.keys(state).length
-        ? JSON.stringify(state)
-        : "null";
-      value33.executeJavaScriptUnchecked(
-        `window.__dcSetProps&&window.__dcSetProps(${JSON.stringify(value9)},${value34})`,
-      );
-    }, [value5, value11, value9, value13, value]);
-    let value21: Dynamic = (0, runtime.reactComponentsPropCache.useRef)({
-      projectPath: value3,
-      filePath: value4,
-    });
-    value21.current = {
-      projectPath: value3,
-      filePath: value4,
-    };
-    let value22: Dynamic = (0, runtime.reactComponentsPropCache.useRef)(false),
-      value23: Dynamic = (0, runtime.reactComponentsPropCache.useCallback)(
-        (): Dynamic => value22.current,
-        [],
-      ),
-      value24: Dynamic = (0, runtime.reactComponentsPropCache.useCallback)(
-        (input2?: Dynamic): Dynamic => value8.current[input2]?.default,
-        [],
-      ),
-      value25: Dynamic = (0, runtime.reactComponentsPropCache.useCallback)(
-        (input2?: Dynamic, options?: Dynamic): Dynamic => {
-          let { projectPath: current, filePath: current2 }: Dynamic =
-            value21.current;
-          current &&
-            current2 &&
-            (0, runtime.cacheUnsavedComponentProp)(
-              current,
-              current2,
-              input2,
-              options,
-            );
-          value14((input3?: Dynamic): Dynamic => {
-            if (options === undefined) {
-              if (!(input2 in input3)) return input3;
-              let state: Dynamic = {
-                ...input3,
-              };
-              delete state[input2];
-              return state;
-            }
-            return {
-              ...input3,
-              [input2]: options,
-            };
-          });
-        },
-        [],
-      ),
-      value26: Dynamic = (0,
-      runtime.reactComponentsPropCache.useCallback)((): Dynamic => {
-        let { projectPath: current, filePath: current2 }: Dynamic =
-          value21.current;
-        current &&
-          current2 &&
-          (0, runtime.clearUnsavedComponentProps)(current, current2);
-        value14({});
-      }, []),
-      value27: Dynamic = (0, runtime.reactComponentsPropCache.useMemo)(
-        (): Dynamic =>
-          Object.values(value6).some(runtime.isEditablePropMetadata),
-        [value6],
-      ),
-      value28: Dynamic = (0,
-      runtime.reactComponentsPropCache.useMemo)((): Dynamic => {
-        for (let [value33, value34] of Object.entries(value13) as Dynamic)
-          if (
-            value33 in value6 &&
-            !(0, runtime.equalPropValues)(value6[value33]?.default, value34)
-          )
-            return true;
-        return false;
-      }, [value13, value6]),
-      value29: Dynamic = (0, runtime.reactComponentsPropCache.useRef)(
-        input.onAdopted,
-      );
-    value29.current = input.onAdopted;
-    let value30: Dynamic = (0, runtime.reactComponentsPropCache.useRef)(
-      input.onWritten,
-    );
-    value30.current = input.onWritten;
-    let value31: Dynamic = (0,
-      runtime.reactComponentsPropCache
-        .useCallback)(async (): Promise<Dynamic> => {
-        let { projectPath: current, filePath: current2 }: Dynamic =
-          value21.current;
-        if (!current || !current2) return;
-        value22.current = true;
-        value16(true);
-        let value33: Dynamic;
-        try {
-          let value34: Dynamic = `${current}/${current2}`,
-            value35: Dynamic = runtime.projectFilesystem.readFileWithVersion
-              ? await runtime.projectFilesystem.readFileWithVersion(value34)
-              : {
-                  content: await runtime.projectFilesystem.readFile(value34),
-                  version: undefined,
-                },
-            content: Dynamic = value35.content,
-            value36: Dynamic = (0, runtime.getDcPropsJson)(content);
-          if (value36 == null) {
-            console.error(
-              "[dc-props] could not read data-props from",
-              current2,
-            );
-            return;
-          }
-          let value37: Dynamic;
-          try {
-            value37 = JSON.parse(value36);
-          } catch {
-            console.error(
-              "[dc-props] data-props is not valid JSON in",
-              current2,
-            );
-            return;
-          }
-          if (
-            value37 == null ||
-            typeof value37 != "object" ||
-            Array.isArray(value37)
-          ) {
-            console.error(
-              "[dc-props] data-props is not an object in",
-              current2,
-            );
-            return;
-          }
-          let value38: Dynamic = value37,
-            current3: Dynamic = value8.current,
-            state: Dynamic = {
-              ...value20.current,
-            };
-          for (let [value40, value41] of Object.entries(state) as Dynamic) {
-            if (!(value40 in current3)) continue;
-            let value42: Dynamic = value38[value40] ?? current3[value40],
-              value43: Dynamic =
-                value42 && typeof value42 == "object" && !Array.isArray(value42)
-                  ? value42
-                  : {};
-            value38[value40] = {
-              ...value43,
-              default: value41,
-            };
-          }
-          let value39: Dynamic = (0, runtime.setDcPropsJson)(
-            content,
-            JSON.stringify(value38),
-          );
-          if (value39 == null) {
-            console.error(
-              "[dc-props] could not splice data-props in",
-              current2,
-            );
-            return;
-          }
-          value35.version !== undefined &&
-            !value35.isBase64 &&
-            value29.current?.(current2, value35.version, content);
-          value33 = value30.current?.(current2, value39);
-          await runtime.projectFilesystem.writeFile(value34, value39);
-          value33 = undefined;
-          (0, runtime.markLocalFileChange)(current, current2);
-          let state2: Dynamic = {};
-          for (let [value40, value41] of Object.entries(state) as Dynamic)
-            value40 in current3 && (state2[value40] = value41);
-          (0, runtime.adoptComponentPropDefaults)(current, current2, state2);
-          value21.current.projectPath === current &&
-            value21.current.filePath === current2 &&
-            ((value8.current = (0, runtime.applyComponentPropDefaults)(
-              value8.current,
-              state,
-            )),
-            value7(
-              (input2?: Dynamic): Dynamic =>
-                (0, runtime.applyComponentPropDefaults)(input2, state),
-            ),
-            value14(
-              (input2?: Dynamic): Dynamic =>
-                (0, runtime.omitUnchangedProps)(input2, state2),
-            ));
-        } catch (value34: Dynamic) {
-          value33?.();
-          console.error("[dc-props] save as defaults failed:", value34);
-        } finally {
-          value22.current = false;
-          value16(false);
-        }
-      }, []),
-      value32: Dynamic = (0, runtime.reactComponentsPropCache.useCallback)(
-        (input2?: Dynamic): Dynamic => {
-          let current: Dynamic = value8.current,
-            value33: Dynamic = (0, runtime.normalizePropValues)(input2),
-            state: Dynamic = {};
-          for (let [value34, value35] of Object.entries(value33) as Dynamic)
-            Object.hasOwn(current, value34) && (state[value34] = value35);
-          if (Object.keys(state).length === 0) return;
-          let { projectPath: current2, filePath: current3 }: Dynamic =
-            value21.current;
-          current2 &&
-            current3 &&
-            (0, runtime.adoptComponentPropDefaults)(current2, current3, state);
-          value8.current = (0, runtime.applyComponentPropDefaults)(
-            value8.current,
-            state,
-          );
-          value7(
-            (input3?: Dynamic): Dynamic =>
-              (0, runtime.applyComponentPropDefaults)(input3, state),
-          );
-          value14(
-            (input3?: Dynamic): Dynamic =>
-              (0, runtime.omitUnchangedProps)(input3, state),
-          );
-        },
-        [],
-      );
-    return value5
-      ? {
-          booted: value11 > 0,
-          hasProps: value27,
-          lifecycleCallbacks: {
-            onDcBooted: value19,
-          },
-          propsMeta: value6,
-          values: value13,
-          setProp: value25,
-          reset: value26,
-          dirty: value28,
-          saveAsDefaults: value31,
-          adoptSavedDefaults: value32,
-          saving: value15,
-          isSaving: value23,
-          currentDefault: value24,
-        }
-      : runtime.ComponentsPropValidationBootedHasPropsLifecycleCallbacksConfig;
-  }
-  bindRuntimeValue(runtime, "useDcProps", () => useDcProps);
-  return () => {};
+    : emptyDcPropsState;
 }
+export {
+  useDcProps,
+};

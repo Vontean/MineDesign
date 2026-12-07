@@ -122,6 +122,27 @@ export interface UploadResult {
   sizeBytes?: number;
 }
 
+/** 作品 `_blobs/` 里的一个素材（`GET __deck/assets` 列出）。 */
+export interface ListedBlob {
+  id: BlobId;
+  url: string;
+  contentType: string;
+  sizeBytes: number;
+  /** 文件修改时间（ISO）；运行时用它给刚上传的素材留出宽限期。 */
+  createdAt: string;
+}
+
+/** `GET __deck/assets` 的响应：用量按列出的素材合计。 */
+export interface BlobListing {
+  assets: ListedBlob[];
+  usage: { files: number; bytes: number };
+}
+
+/** `POST __deck/assets/<id>/delete` 的响应；素材本来就不在时 `deleted` 为 false。 */
+export interface BlobDeleteResult {
+  deleted: boolean;
+}
+
 // ---------- 开发服务器的 HTTP 形式：POST /__deck/publish ----------
 
 /** HTTP 上传不了 Blob，内容转成 base64。 */

@@ -1,254 +1,123 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
+import { mergeDcTemplates } from "./three-way-merge";
+import { resetUndoHistory, type UndoEntry, type UndoHistoryState } from "../undo/history";
 
-export function installEditorModelHistoryRebase(
-  runtime: RuntimeBindings,
-): () => void {
-  var ModelHistoryRebaseAlias: Dynamic;
-  var ModelHistoryRebaseAlias_2: Dynamic;
-  var ModelHistoryRebaseHandler: Dynamic;
-  var ModelHistoryRebaseHandler_2: Dynamic;
-  var ModelHistoryRebaseUndo: Dynamic;
-  var ModelHistoryRebaseCache: Dynamic;
-  var ModelHistoryRebaseLimit: Dynamic;
-  var ModelHistoryRebaseNow: Dynamic;
-  var ModelHistoryRebaseSet: Dynamic;
-  var ModelHistoryRebaseDelete: Dynamic;
-  var ModelHistoryRebaseNowValue: Dynamic;
-  var ModelHistoryRebaseHandler_3: Dynamic;
-  var ModelHistoryRebaseHandler_4: Dynamic;
-  function isRecentlyEditedFile(
-    input?: Dynamic,
-    options: Dynamic = ModelHistoryRebaseNow(),
-  ): Dynamic {
-    let entry: Dynamic = ModelHistoryRebaseCache.get(input);
-    entry !== undefined &&
-      options - entry > ModelHistoryRebaseLimit &&
-      ModelHistoryRebaseCache.delete(input);
-    return ModelHistoryRebaseCache.has(input);
-  }
-  function rebaseUndoEntries(
-    items?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    if (items.length === 0 || options === context)
-      return {
-        kept: [...items],
-        dropped: 0,
-      };
-    let items2: Dynamic = [],
-      value: Dynamic;
-    for (let value2: Dynamic = items.length - 1; value2 >= 0; value2--) {
-      let value3: Dynamic = items[value2];
-      if (typeof value3 != "string") {
-        value =
-          "an inline " +
-          value3.kind +
-          " entry does not outlive a reset of the base";
-        break;
-      }
-      let value4: Dynamic = (0, runtime.mergeDcTemplates)(
-        options,
-        value3,
-        context,
-      );
-      if (!value4.ok || value4.merged === undefined) {
-        value = value4.guard.baseTheirs
-          ? (value4.why ?? "not mergeable")
-          : "the change altered the element tree";
-        break;
-      }
-      items2.unshift(value4.merged);
+/** 一次重定基后撤销、重做两侧保留与丢弃的条目数；why 是第一次停下的原因。 */
+export interface HistoryRebaseSummary {
+  undo: number;
+  redo: number;
+  dropped: number;
+  why?: string;
+}
+
+/** 一侧栈重定基的结果。 */
+export interface UndoEntriesRebase {
+  kept: UndoEntry[];
+  dropped: number;
+  why?: string;
+}
+
+/** 文件被记作"刚编辑过"后多久内仍然有效（毫秒）。 */
+const recentEditWindow = 1e4;
+const recentEdits = new Map<string, number>();
+let rebaseEnabled = false;
+let onRebase: ((docKey: string, summary: HistoryRebaseSummary) => void) | undefined;
+let capturedEditTime = -Infinity;
+
+const clock = (): number => (typeof performance === "undefined" ? Date.now() : performance.now());
+
+/**
+ * 配置历史重定基：enabled 为 false 时，外部改动一律清空历史；
+ * onRebase 在重定基后有变化时收到摘要，抛出的错误会被忽略。
+ */
+export function configureHistoryRebase(enabled: boolean, onRebaseSummary?: (docKey: string, summary: HistoryRebaseSummary) => void): void {
+  rebaseEnabled = enabled;
+  onRebase = onRebaseSummary;
+}
+
+/** 历史重定基当前是否启用。 */
+export function isHistoryRebaseEnabled(): boolean {
+  return rebaseEnabled;
+}
+
+/** 把重定基摘要交给 configureHistoryRebase 设置的监听；没有任何变化时不通知。 */
+export function reportHistoryRebase(docKey: string, summary: HistoryRebaseSummary): void {
+  if (summary.undo + summary.redo + summary.dropped === 0) return;
+  try {
+    onRebase?.(docKey, summary);
+  } catch {}
+}
+
+/** 文件是否在窗口内被记作刚编辑过；过期的记录在查询时清除。 */
+export function isRecentlyEditedFile(filePath: string, now: number = clock()): boolean {
+  const markedAt = recentEdits.get(filePath);
+  if (markedAt !== undefined && now - markedAt > recentEditWindow) recentEdits.delete(filePath);
+  return recentEdits.has(filePath);
+}
+
+/** 记下文件刚被编辑（时间默认为当前）。 */
+export function markRecentFileEdit(filePath: string, timestamp: number = clock()): void {
+  recentEdits.set(filePath, timestamp);
+}
+
+/** 取走文件的"刚编辑过"记录；窗口内确有记录时返回 true。 */
+export function consumeRecentFileEdit(filePath: string, now: number = clock()): boolean {
+  return isRecentlyEditedFile(filePath, now) && recentEdits.delete(filePath);
+}
+
+/** 记下最近一次本地编辑的时间，供判断是否仍在交互中。 */
+export function captureHistoryRebaseNow(): void {
+  capturedEditTime = clock();
+}
+
+/** 最近一次 captureHistoryRebaseNow 的时间；从未记录时为负无穷。 */
+export function getCapturedHistoryRebaseNow(): number {
+  return capturedEditTime;
+}
+
+/**
+ * 把一侧撤销栈从旧底稿重定基到新底稿，从栈顶往下逐条三方合并，
+ * 遇到不能合并或内联条目就停下；dropped 是停下位置以下被丢弃的条目数。
+ */
+export function rebaseUndoEntries(entries: UndoEntry[], oldBase: string, newBase: string): UndoEntriesRebase {
+  if (entries.length === 0 || oldBase === newBase) return { kept: [...entries], dropped: 0 };
+  const rebased: string[] = [];
+  let stopReason: string | undefined;
+  for (let index = entries.length - 1; index >= 0; index--) {
+    const entry = entries[index];
+    if (typeof entry !== "string") {
+      stopReason = "an inline " + entry.kind + " entry does not outlive a reset of the base";
+      break;
     }
-    return {
-      kept: items2,
-      dropped: items.length - items2.length,
-      ...(value !== undefined
-        ? {
-            why: value,
-          }
-        : {}),
-    };
-  }
-  function rebaseModelHistory(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    if (!ModelHistoryRebaseAlias) {
-      let value4: Dynamic = input.undo.length + input.redo.length;
-      (0, runtime.resetUndoHistory)(input);
-      return {
-        undo: 0,
-        redo: 0,
-        dropped: value4,
-      };
+    const result = mergeDcTemplates(oldBase, entry, newBase);
+    if (!result.ok || result.merged === undefined) {
+      stopReason = result.guard.baseTheirs ? (result.why ?? "not mergeable") : "the change altered the element tree";
+      break;
     }
-    let value: Dynamic = rebaseUndoEntries(input.undo, options, context),
-      value2: Dynamic = rebaseUndoEntries(input.redo, options, context);
-    input.undoFloor = (input.undoFloor ?? 0) + value.dropped;
-    input.undo = value.kept;
-    input.redo = value2.kept;
-    let value3: Dynamic = value.why ?? value2.why;
-    return {
-      undo: value.kept.length,
-      redo: value2.kept.length,
-      dropped: value.dropped + value2.dropped,
-      ...(value3 !== undefined
-        ? {
-            why: value3,
-          }
-        : {}),
-    };
+    rebased.unshift(result.merged);
   }
-  bindRuntimeValue(
-    runtime,
-    "ModelHistoryRebaseAlias",
-    () => ModelHistoryRebaseAlias,
-    (value) => {
-      ModelHistoryRebaseAlias = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelHistoryRebaseAlias_2",
-    () => ModelHistoryRebaseAlias_2,
-    (value) => {
-      ModelHistoryRebaseAlias_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelHistoryRebaseHandler",
-    () => ModelHistoryRebaseHandler,
-    (value) => {
-      ModelHistoryRebaseHandler = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelHistoryRebaseHandler_2",
-    () => ModelHistoryRebaseHandler_2,
-    (value) => {
-      ModelHistoryRebaseHandler_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelHistoryRebaseUndo",
-    () => ModelHistoryRebaseUndo,
-    (value) => {
-      ModelHistoryRebaseUndo = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelHistoryRebaseCache",
-    () => ModelHistoryRebaseCache,
-    (value) => {
-      ModelHistoryRebaseCache = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelHistoryRebaseLimit",
-    () => ModelHistoryRebaseLimit,
-    (value) => {
-      ModelHistoryRebaseLimit = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelHistoryRebaseNow",
-    () => ModelHistoryRebaseNow,
-    (value) => {
-      ModelHistoryRebaseNow = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelHistoryRebaseSet",
-    () => ModelHistoryRebaseSet,
-    (value) => {
-      ModelHistoryRebaseSet = value;
-    },
-  );
-  bindRuntimeValue(runtime, "isRecentlyEditedFile", () => isRecentlyEditedFile);
-  bindRuntimeValue(
-    runtime,
-    "ModelHistoryRebaseDelete",
-    () => ModelHistoryRebaseDelete,
-    (value) => {
-      ModelHistoryRebaseDelete = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelHistoryRebaseNowValue",
-    () => ModelHistoryRebaseNowValue,
-    (value) => {
-      ModelHistoryRebaseNowValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelHistoryRebaseHandler_3",
-    () => ModelHistoryRebaseHandler_3,
-    (value) => {
-      ModelHistoryRebaseHandler_3 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelHistoryRebaseHandler_4",
-    () => ModelHistoryRebaseHandler_4,
-    (value) => {
-      ModelHistoryRebaseHandler_4 = value;
-    },
-  );
-  bindRuntimeValue(runtime, "rebaseUndoEntries", () => rebaseUndoEntries);
-  bindRuntimeValue(runtime, "rebaseModelHistory", () => rebaseModelHistory);
-  return () => {
-    ModelHistoryRebaseAlias = false;
-    ModelHistoryRebaseHandler = (
-      input?: Dynamic,
-      options?: Dynamic,
-    ): Dynamic => {
-      ModelHistoryRebaseAlias = input;
-      ModelHistoryRebaseAlias_2 = options;
-    };
-    ModelHistoryRebaseHandler_2 = (): Dynamic => ModelHistoryRebaseAlias;
-    ModelHistoryRebaseUndo = (input?: Dynamic, options?: Dynamic): Dynamic => {
-      if (options.undo + options.redo + options.dropped !== 0)
-        try {
-          ModelHistoryRebaseAlias_2?.(input, options);
-        } catch {}
-    };
-    ModelHistoryRebaseCache = new Map();
-    ModelHistoryRebaseLimit = 1e4;
-    ModelHistoryRebaseNow = (): Dynamic =>
-      typeof performance === "undefined" ? Date.now() : performance.now();
-    ModelHistoryRebaseSet = (
-      input?: Dynamic,
-      options: Dynamic = ModelHistoryRebaseNow(),
-    ): Dynamic => {
-      ModelHistoryRebaseCache.set(input, options);
-    };
-    ModelHistoryRebaseDelete = (
-      input?: Dynamic,
-      options: Dynamic = ModelHistoryRebaseNow(),
-    ): Dynamic =>
-      isRecentlyEditedFile(input, options) &&
-      ModelHistoryRebaseCache.delete(input);
-    ModelHistoryRebaseNowValue = -1 / 0;
-    ModelHistoryRebaseHandler_3 = (): Dynamic => {
-      ModelHistoryRebaseNowValue = ModelHistoryRebaseNow();
-    };
-    ModelHistoryRebaseHandler_4 = (): Dynamic => ModelHistoryRebaseNowValue;
+  return { kept: rebased, dropped: entries.length - rebased.length, ...(stopReason !== undefined ? { why: stopReason } : {}) };
+}
+
+/**
+ * 重定基一份会话的撤销与重做栈（就地修改 history）。
+ * 未启用重定基时直接清空并把全部条目计为丢弃；返回两侧保留与丢弃的数量。
+ */
+export function rebaseModelHistory(history: UndoHistoryState, oldBase: string, newBase: string): HistoryRebaseSummary {
+  if (!rebaseEnabled) {
+    const dropped = history.undo.length + history.redo.length;
+    resetUndoHistory(history);
+    return { undo: 0, redo: 0, dropped };
+  }
+  const undoResult = rebaseUndoEntries(history.undo, oldBase, newBase);
+  const redoResult = rebaseUndoEntries(history.redo, oldBase, newBase);
+  history.undoFloor = (history.undoFloor ?? 0) + undoResult.dropped;
+  history.undo = undoResult.kept;
+  history.redo = redoResult.kept;
+  const why = undoResult.why ?? redoResult.why;
+  return {
+    undo: undoResult.kept.length,
+    redo: redoResult.kept.length,
+    dropped: undoResult.dropped + redoResult.dropped,
+    ...(why !== undefined ? { why } : {}),
   };
 }

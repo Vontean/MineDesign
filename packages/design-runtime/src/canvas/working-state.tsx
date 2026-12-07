@@ -1,4264 +1,2644 @@
+import { resetCanvasFileUploads, setFilePublishHandler, uploadDesignFile, uploadDesignVideo, writeVersionedProjectFile } from "./file-uploads";
+import { releaseGuardMs, travelCommitTimeoutMs, createElementMoveSessions, pointerDelta, randomSessionToken } from "./element-move-sessions";
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../runtime-types";
+import { CanvasWorkingLabelAnimationLabel, reactCanvasWorkingLabelAnimation } from "./working-label-animation";
+import { load_react } from "../dependencies";
+import { announce } from "../editor/accessibility/announcer";
+import { canDecodeRasterImage } from "../editor/clipboard/image-validation";
+import { parseDcHtmlDocument, sameDcTemplate } from "../editor/html/dc-document";
+import { getDcPropsJson } from "../editor/html/dc-props";
+import { uploadedVideoHtml } from "../editor/media/video-upload";
+import { serializeStableModel } from "../editor/model/model-state";
+import { canvasBoardSelection, selectionFromParts } from "../editor/selection/canvas-selection";
+import { toModuleNamespace } from "../module-helpers";
+import { claudeActivityStore } from "../platform/claude-activity";
+import { truncateUtf16Safely } from "../platform/comments";
+import { moveAnnotation, maxCanvasCoordinate as coordinateLimit, updateAnnotationAlt, updateAnnotationVideo } from "../platform/file-content";
+import type { Artboard } from "../contracts/canvas";
+import type { CanvasAnnotation } from "../contracts/canvas";
 
-export function installCanvasWorkingState(
-  runtime: RuntimeBindings,
-): () => void {
-  var Value_5: Dynamic;
-  var CanvasWorkingStateConstant: Dynamic;
-  var CanvasWorkingStateConstant_2: Dynamic;
-  var CanvasWorkingStateRegistry: Dynamic;
-  var CanvasWorkingStateFloorValue: Dynamic;
-  var CanvasWorkingStateLimit: Dynamic;
-  var CanvasWorkingStatePxPtPcConfig: Dynamic;
-  var CanvasWorkingStateItems: Dynamic;
-  var CanvasWorkingStateCache: Dynamic;
-  var CanvasWorkingStateSubscribers: Dynamic;
-  var CanvasWorkingStateMapValue: Dynamic;
-  var CanvasWorkingStateConstant_3: Dynamic;
-  var CanvasWorkingStateHtml: Dynamic;
-  var imagePreviewWorker: Dynamic;
-  var imagePreviewWorkerUnavailable: Dynamic;
-  var CanvasWorkingStateItems_2: Dynamic;
-  var CanvasWorkingStateJobState: Dynamic;
-  var CanvasWorkingStateDelayMs: Dynamic;
-  var imagePreviewWorkerDeadline: Dynamic;
-  var CanvasWorkingStateConstant_4: Dynamic;
-  var CanvasWorkingStateLimit_2: Dynamic;
-  var CanvasWorkingStateOnload: Dynamic;
-  var CanvasWorkingStateAlias: Dynamic;
-  var filePublishInProgress: Dynamic;
-  var CanvasWorkingStateDataImagePattern: Dynamic;
-  var CanvasWorkingStateResolvedValue: Dynamic;
-  var CanvasWorkingStateWidth: Dynamic;
-  var CanvasWorkingStateReplace: Dynamic;
-  var CanvasWorkingStateHandler: Dynamic;
-  var CanvasWorkingStateConstant_5: Dynamic;
-  var CanvasWorkingStateQuotaOrStateRateLimitedStoreUnavailableSet: Dynamic;
-  var CanvasWorkingStateJoin: Dynamic;
-  var CanvasWorkingStatePrint: Dynamic;
-  var BoxcancelValue: Dynamic;
-  var CanvasWorkingStateLimit_3: Dynamic;
-  var reactCanvasWorkingState: Dynamic;
-  var CanvasWorkingStateLimit_4: Dynamic;
-  var CanvasWorkingStateConstant_6: Dynamic;
-  var CanvasWorkingStateConstant_7: Dynamic;
-  var CanvasWorkingStateKEEPFILESMAXWaitsConfig: Dynamic;
-  var CanvasWorkingStateChangedStaleUnsavedSet: Dynamic;
-  var CanvasWorkingStateHas: Dynamic;
-  var CanvasWorkingStateContext: Dynamic;
-  var CanvasWorkingStateHandler_2: Dynamic;
-  var CanvasWorkingStateAddDeletePageAddConfig: Dynamic;
-  var CanvasWorkingStateHandler_3: Dynamic;
-  var CanvasWorkingStateLimit_5: Dynamic;
-  var CanvasWorkingStateConstant_8: Dynamic;
-  var CanvasValue: Dynamic;
-  var CanvasWorkingStateCtrlKey: Dynamic;
-  var CanvasWorkingStateGetAltKey: Dynamic;
-  var CanvasWorkingStateCtrl: Dynamic;
-  var CanvasWorkingStateMetaKey: Dynamic;
-  function createCanvasWorkingState(input?: Dynamic): Dynamic {
-    let flag: Dynamic = false,
-      flag2: Dynamic = false,
-      value: Dynamic,
-      callback: Dynamic = (): Dynamic => new Map(),
-      flag3: Dynamic = false,
-      flag4: Dynamic = false,
-      flag5: Dynamic = false,
-      flag6: Dynamic = false,
-      flag7: Dynamic = false,
-      flag8: Dynamic = false,
-      flag9: Dynamic = false,
-      entries: Dynamic = new Map(),
-      values: Dynamic = new Set(),
-      callback2: Dynamic = (): Dynamic => (
-        (flag7 = false),
-        (flag5 = flag4),
-        flag4 || (flag6 = false),
-        flag4
-      ),
-      callback3: Dynamic = (input2?: Dynamic): Dynamic => {
-        let value2: Dynamic = (flag && flag3) || (flag2 && flag8);
-        value2 !== flag4 && ((flag4 = value2), input.onBusy(value2));
-        !(!flag4 || flag5 || flag7 || (input2 && flag6)) &&
-          (input2
-            ? (flag6 = true)
-            : ((flag7 = true),
-              input.after(
-                CanvasWorkingStateConstant_2,
-                (): Dynamic => (flag7 = false),
-              )),
-          input.say(
-            runtime.CanvasWorkingLabelAnimationLabel,
-            input2,
-            callback2,
-          ));
-      },
-      callback4: Dynamic = (): Dynamic => {
-        value = undefined;
-        let value2: Dynamic = callback7(callback);
-        flag2 = false;
-        entries = value2;
-        callback3(true);
-        if (!flag8 || (flag9 && callback6(value2) === 0)) {
-          (flag5 || flag6) && input.hush();
-          return;
-        }
-        let index: Dynamic = 0;
-        for (let value3 of values as Dynamic) value2.has(value3) && index++;
-        input.say(
-          flag9
-            ? input.words.ready(callback6(value2))
-            : index > 0
-              ? input.words.updated(index)
-              : input.words.changed(callback6(value2)),
-          false,
-        );
-      },
-      callback5: Dynamic = (input2?: Dynamic): Dynamic =>
-        input2.startsWith(Value_5),
-      callback6: Dynamic = (input2?: Dynamic): Dynamic => {
-        let index: Dynamic = 0;
-        for (let value2 of input2.keys() as Dynamic)
-          callback5(value2) || index++;
-        return index;
-      },
-      callback7: Dynamic = (input2?: Dynamic): Dynamic => {
-        try {
-          return input2();
-        } catch {
-          return entries;
-        }
-      };
-    return {
-      busy: (): Dynamic => flag4,
-      set(input2: Dynamic, options: Dynamic, context: Dynamic): Dynamic {
-        callback = context;
-        let value2: Dynamic = input2 && value !== undefined;
-        value2 && value();
-        value2 && (value = undefined);
-        let value3: Dynamic = input2 && !flag2,
-          value4: Dynamic = input2 || flag2 ? callback7(callback) : entries;
-        value3 &&
-          ((flag5 = false),
-          (flag6 = false),
-          (flag7 = false),
-          (flag8 = false),
-          values.clear(),
-          (flag9 = callback6(value4) === 0));
-        flag = input2;
-        input2 && (flag2 = true);
-        flag3 = options;
-        entries = value4;
-        callback3(!value3);
-        !input2 &&
-          flag2 &&
-          value === undefined &&
-          (value = input.after(CanvasWorkingStateConstant, callback4));
-      },
-      changed(input2: Dynamic, options: Dynamic): Dynamic {
-        if (!flag2) return;
-        callback = options;
-        let value2: Dynamic = callback7(callback),
-          flag10: Dynamic = false;
-        if (input2) {
-          for (let [value3, value4] of value2 as Dynamic)
-            (!entries.has(value3) || !Object.is(entries.get(value3), value4)) &&
-              ((flag10 = true), callback5(value3) || values.add(value3));
-          for (let value3 of entries.keys() as Dynamic)
-            value2.has(value3) || (flag10 = true);
-          flag10 && (flag8 = true);
-        }
-        entries = value2;
-        flag10 && callback3(false);
-      },
-      stop(): Dynamic {
-        value?.();
-        value = undefined;
-        flag = false;
-        flag2 = false;
-        flag4 = false;
-      },
-    };
-  }
-  function subscribeRemoteDocumentUpdates(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = input.loadState?.();
-    return input.subscribe((input2?: Dynamic): Dynamic => {
-      let value2: Dynamic = input.loadState?.(),
-        value3: Dynamic = value2 !== value;
-      value = value2;
-      options(input2?.remote === true && !value3);
-    });
-  }
-  function useCanvasWorkingState(input?: Dynamic): Dynamic {
-    let value: Dynamic = (0, runtime.reactCanvasWorkingLabelAnimation.useRef)(
-      input,
-    );
-    value.current = input;
-    let value2: Dynamic = (0, runtime.reactCanvasWorkingLabelAnimation.useRef)(
-      null,
-    );
-    value2.current ??= createCanvasWorkingState({
-      words: {
-        ready: (input2?: Dynamic): Dynamic => value.current.words.ready(input2),
-        updated: (input2?: Dynamic): Dynamic =>
-          value.current.words.updated(input2),
-        changed: (input2?: Dynamic): Dynamic =>
-          value.current.words.changed(input2),
-      },
-      after: (input2?: Dynamic, options?: Dynamic): Dynamic => {
-        let value5: Dynamic = setTimeout(
-          options,
-          input2 === CanvasWorkingStateConstant
-            ? (CanvasWorkingStateRegistry.graceMs ?? input2)
-            : input2,
-        );
-        return (): Dynamic => clearTimeout(value5);
-      },
-      say: (input2?: Dynamic, options?: Dynamic, context?: Dynamic): Dynamic =>
-        (0, runtime.announce)(
-          context ? (): Dynamic => (context() ? input2 : null) : input2,
-          options
-            ? {
-                ifIdle: true,
-              }
-            : {},
-        ),
-      hush: (): Dynamic =>
-        (0, runtime.announce)("", {
-          ifIdle: true,
-        }),
-      onBusy: (input2?: Dynamic): Dynamic => value.current.onBusy(input2),
-    });
-    let current: Dynamic = value2.current,
-      { doc: value3, empty: value4 }: Dynamic = input,
-      callback: Dynamic = (): Dynamic => value.current.items();
-    (0, runtime.reactCanvasWorkingLabelAnimation.useEffect)(
-      (): Dynamic =>
-        subscribeRemoteDocumentUpdates(
-          value3,
-          (input2?: Dynamic): Dynamic => current.changed(input2, callback),
-        ),
-      [value3, current],
-    );
-    (0, runtime.reactCanvasWorkingLabelAnimation.useEffect)(
-      (): Dynamic =>
-        runtime.claudeActivityStore.subscribe(
-          (): Dynamic =>
-            current.set(
-              runtime.claudeActivityStore.get() === "working",
-              value.current.empty,
-              callback,
-            ),
-        ),
-      [current],
-    );
-    (0, runtime.reactCanvasWorkingLabelAnimation.useEffect)(
-      (): Dynamic =>
-        current.set(
-          runtime.claudeActivityStore.get() === "working",
-          value4,
-          callback,
-        ),
-      [current, value4],
-    );
-    (0, runtime.reactCanvasWorkingLabelAnimation.useEffect)(
-      (): Dynamic => (
-        value.current.onBusy(current.busy()),
-        (): Dynamic => {
-          current.stop();
-          value.current.onBusy(false);
-        }
-      ),
-      [current],
-    );
-    return null;
-  }
-  function isSvgFile(input?: Dynamic): Dynamic {
-    return input.type === "image/svg+xml" || /\.svg$/i.test(input.name);
-  }
-  async function imageHeaderDimensions(input?: Dynamic): Promise<Dynamic> {
-    if (isSvgFile(input))
-      try {
-        return svgHeaderDimensions(await input.slice(0, 262144).text());
-      } catch {
-        return null;
+var internalKeyPrefix: Dynamic;
+var CanvasWorkingStateConstant: Dynamic;
+var announcementCooldownMs: Dynamic;
+var CanvasWorkingStateRegistry: Dynamic;
+var CanvasWorkingStateFloorValue: Dynamic;
+var CanvasWorkingStateLimit: Dynamic;
+var CanvasWorkingStatePxPtPcConfig: Dynamic;
+var CanvasWorkingStateItems: Dynamic;
+var CanvasWorkingStateCache: Dynamic;
+var CanvasWorkingStateSubscribers: Dynamic;
+var CanvasWorkingStateMapValue: Dynamic;
+var dropGhostCounter: Dynamic;
+var CanvasWorkingStateHtml: Dynamic;
+var imagePreviewWorker: Dynamic;
+var imagePreviewWorkerUnavailable: Dynamic;
+var imagePreviewQueue: Dynamic;
+var CanvasWorkingStateJobState: Dynamic;
+var CanvasWorkingStateDelayMs: Dynamic;
+var imagePreviewWorkerDeadline: Dynamic;
+var maxPreviewEdge: Dynamic;
+var maxPreviewChars: Dynamic;
+var CanvasWorkingStateOnload: Dynamic;
+var CanvasWorkingStateResolvedValue: Dynamic;
+var CanvasWorkingStateWidth: Dynamic;
+var CanvasWorkingStateReplace: Dynamic;
+var CanvasWorkingStateHandler: Dynamic;
+var maxVideosPerDrop: Dynamic;
+var CanvasWorkingStateJoin: Dynamic;
+var CanvasWorkingStatePrint: Dynamic;
+var BoxcancelValue: Dynamic;
+var pressStaleMs: Dynamic;
+var reactCanvasWorkingState: Dynamic;
+var keptFilesMax: Dynamic;
+var writeSettleMs: Dynamic;
+var loadLimitMs: Dynamic;
+var CanvasWorkingStateKEEPFILESMAXWaitsConfig: Dynamic;
+var CanvasWorkingStateChangedStaleUnsavedSet: Dynamic;
+var CanvasWorkingStateHas: Dynamic;
+var CanvasWorkingStateContext: Dynamic;
+var createWorkingCommitRecord: Dynamic;
+var CanvasWorkingStateAddDeletePageAddConfig: Dynamic;
+var isTextEditHistoryKind: Dynamic;
+function createCanvasWorkingState(deps?: Dynamic): Dynamic {
+  let isWorking: Dynamic = false,
+    isSessionActive: Dynamic = false,
+    cancelFinishTimer: Dynamic,
+    readItemsSource: Dynamic = (): Dynamic => new Map(),
+    isDocEmpty: Dynamic = false,
+    isBusy: Dynamic = false,
+    hasAnnouncedBusy: Dynamic = false,
+    hasIdleAnnouncement: Dynamic = false,
+    isAnnouncementPending: Dynamic = false,
+    hasChanges: Dynamic = false,
+    wasEmptyAtStart: Dynamic = false,
+    snapshotItems: Dynamic = new Map(),
+    changedKeys: Dynamic = new Set(),
+    confirmAnnouncement: Dynamic = (): Dynamic => (
+      (isAnnouncementPending = false),
+      (hasAnnouncedBusy = isBusy),
+      isBusy || (hasIdleAnnouncement = false),
+      isBusy
+    ),
+    updateBusyState: Dynamic = (isQuiet?: Dynamic): Dynamic => {
+      let nextBusy: Dynamic = (isWorking && isDocEmpty) || (isSessionActive && hasChanges);
+      nextBusy !== isBusy && ((isBusy = nextBusy), deps.onBusy(nextBusy));
+      !(!isBusy || hasAnnouncedBusy || isAnnouncementPending || (isQuiet && hasIdleAnnouncement)) &&
+        (isQuiet
+          ? (hasIdleAnnouncement = true)
+          : ((isAnnouncementPending = true),
+            deps.after(
+              announcementCooldownMs,
+              (): Dynamic => (isAnnouncementPending = false),
+            )),
+        deps.say(
+          CanvasWorkingLabelAnimationLabel(),
+          isQuiet,
+          confirmAnnouncement,
+        ));
+    },
+    finishSession: Dynamic = (): Dynamic => {
+      cancelFinishTimer = undefined;
+      let latestItems: Dynamic = readItemsSafely(readItemsSource);
+      isSessionActive = false;
+      snapshotItems = latestItems;
+      updateBusyState(true);
+      if (!hasChanges || (wasEmptyAtStart && countVisibleItems(latestItems) === 0)) {
+        (hasAnnouncedBusy || hasIdleAnnouncement) && deps.hush();
+        return;
       }
-    let value: Dynamic;
-    try {
-      value = new DataView(await input.slice(0, 262144).arrayBuffer());
-    } catch {
-      return null;
-    }
-    return rasterImageDimensions(value);
-  }
-  function pngPhysicalDimensions(input?: Dynamic): Dynamic {
-    if (
-      input.byteLength < 8 ||
-      input.getUint32(0) !== 2303741511 ||
-      input.getUint32(4) !== 218765834
-    )
-      return null;
-    for (
-      let count: Dynamic = 8;
-      count + 12 <= input.byteLength;
-      count += 12 + input.getUint32(count)
-    ) {
-      let value: Dynamic = input.getUint32(count + 4);
-      if (value === 1229209940) return null;
-      if (value === 1883789683 && count + 17 <= input.byteLength)
-        return input.getUint8(count + 16) === 1
-          ? input.getUint32(count + 8)
-          : null;
-    }
-    return null;
-  }
-  function rasterImageDimensions(input?: Dynamic): Dynamic {
-    let value: Dynamic =
-      input instanceof DataView
-        ? new DataView(
-            input.buffer,
-            input.byteOffset,
-            Math.min(input.byteLength, 262144),
-          )
-        : new DataView(input, 0, Math.min(input.byteLength, 262144));
-    try {
-      return parseRasterHeaderDimensions(value);
-    } catch {
-      return null;
-    }
-  }
-  function parseRasterHeaderDimensions(input?: Dynamic): Dynamic {
-    if (input.byteLength < 10) return null;
-    if (input.getUint32(0) === 2303741511 && input.getUint32(4) === 218765834)
-      return input.getUint32(12) !== 1229472850
-        ? null
-        : validImageDimensions(input.getUint32(16), input.getUint32(20));
-    if (input.getUint32(0) === 1195984440)
-      return validImageDimensions(
-        input.getUint16(6, true),
-        input.getUint16(8, true),
+      let index: Dynamic = 0;
+      for (let key of changedKeys as Dynamic) latestItems.has(key) && index++;
+      deps.say(
+        wasEmptyAtStart
+          ? deps.words.ready(countVisibleItems(latestItems))
+          : index > 0
+            ? deps.words.updated(index)
+            : deps.words.changed(countVisibleItems(latestItems)),
+        false,
       );
-    if (
-      input.getUint32(0) === 1380533830 &&
-      input.getUint32(8) === 1464156752
-    ) {
-      let value: Dynamic = input.getUint32(12);
-      if (value === 1448097880) {
-        let value2: Dynamic =
-            1 +
-            (input.getUint8(24) |
-              (input.getUint8(25) << 8) |
-              (input.getUint8(26) << 16)),
-          value3: Dynamic =
-            1 +
-            (input.getUint8(27) |
-              (input.getUint8(28) << 8) |
-              (input.getUint8(29) << 16));
-        return validImageDimensions(value2, value3);
-      }
-      if (value === 1448097824)
-        return input.getUint8(23) !== 157 ||
-          input.getUint8(24) !== 1 ||
-          input.getUint8(25) !== 42
-          ? null
-          : validImageDimensions(
-              input.getUint16(26, true) & 16383,
-              input.getUint16(28, true) & 16383,
-            );
-      if (value === 1448097868) {
-        if (input.getUint8(20) !== 47) return null;
-        let value2: Dynamic = input.getUint32(21, true);
-        return validImageDimensions(
-          1 + (value2 & 16383),
-          1 + ((value2 >> 14) & 16383),
-        );
-      }
-      return null;
-    }
-    return input.getUint16(0) === 65496 ? jpegHeaderDimensions(input) : null;
-  }
-  function validImageDimensions(input?: Dynamic, options?: Dynamic): Dynamic {
-    return input > 0 &&
-      options > 0 &&
-      input <= CanvasWorkingStateLimit &&
-      options <= CanvasWorkingStateLimit
-      ? {
-          width: input,
-          height: options,
-        }
-      : null;
-  }
-  function svgLengthToPixels(input?: Dynamic): Dynamic {
-    if (input == null) return null;
-    let value: Dynamic = /^\s*\+?(\d*\.?\d+)([a-z%]*)\s*$/i.exec(input);
-    if (!value) return null;
-    let value2: Dynamic =
-      CanvasWorkingStatePxPtPcConfig[(value[2] ?? "").toLowerCase()];
-    return value2 == null ? null : parseFloat(value[1] ?? "") * value2;
-  }
-  function svgAttributeValue(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = new RegExp(
-      "(?<![\\w-])" + options + `\\s*=\\s*("([^"]*)"|'([^']*)')`,
-      "i",
-    ).exec(input);
-    return value ? (value[2] ?? value[3]) : undefined;
-  }
-  function svgHeaderDimensions(input?: Dynamic): Dynamic {
-    let value: Dynamic = /<svg(?=[\s>])[^>]*/i.exec(input);
-    if (!value) return null;
-    let value2: Dynamic = value[0],
-      value3: Dynamic = svgLengthToPixels(svgAttributeValue(value2, "width")),
-      value4: Dynamic = svgLengthToPixels(svgAttributeValue(value2, "height"));
-    if (value3 != null && value4 != null)
-      return validImageDimensions(value3, value4);
-    let value5: Dynamic = svgAttributeValue(value2, "viewBox");
-    if (value5 == null) return null;
-    let value6: Dynamic = value5
-      .trim()
-      .split(/[\s,]+/)
-      .map(parseFloat);
-    return value6.length !== 4 ||
-      value6.some((input2?: Dynamic): Dynamic => !Number.isFinite(input2))
-      ? null
-      : validImageDimensions(value6[2], value6[3]);
-  }
-  function jpegHeaderDimensions(input?: Dynamic): Dynamic {
-    let count: Dynamic = 2,
-      count2: Dynamic = 1;
-    for (; count + 4 <= input.byteLength; ) {
-      if (input.getUint8(count) !== 255) return null;
-      let value: Dynamic = input.getUint8(count + 1);
-      for (; value === 255 && count + 2 < input.byteLength; ) {
-        count++;
-        value = input.getUint8(count + 1);
-      }
-      if (value === 1 || (value >= 208 && value <= 215)) {
-        count += 2;
-        continue;
-      }
-      if (value === 217 || value === 218) return null;
-      let value2: Dynamic = input.getUint16(count + 2);
-      if (value2 < 2) return null;
-      if (
-        value >= 192 &&
-        value <= 207 &&
-        value !== 196 &&
-        value !== 200 &&
-        value !== 204
-      ) {
-        let value3: Dynamic = input.getUint16(count + 5),
-          value4: Dynamic = input.getUint16(count + 7),
-          value5: Dynamic = count2 >= 5 && count2 <= 8;
-        return validImageDimensions(
-          value5 ? value3 : value4,
-          value5 ? value4 : value3,
-        );
-      }
-      if (
-        value === 225 &&
-        value2 >= 16 &&
-        input.getUint32(count + 4) === 1165519206
-      )
-        try {
-          count2 =
-            exifImageOrientation(input, count + 10, value2 - 8) ?? count2;
-        } catch {}
-      count += 2 + value2;
-    }
-    return null;
-  }
-  function exifImageOrientation(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let callback: Dynamic = (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-      input2 >= 0 && input2 + options2 <= context;
-    if (!callback(0, 8)) return null;
-    let value: Dynamic = input.getUint16(options),
-      value2: Dynamic = value === 18761;
-    if (
-      (!value2 && value !== 19789) ||
-      input.getUint16(options + 2, value2) !== 42
-    )
-      return null;
-    let value3: Dynamic = input.getUint32(options + 4, value2);
-    if (!callback(value3, 2)) return null;
-    let value4: Dynamic = input.getUint16(options + value3, value2);
-    for (let index: Dynamic = 0; index < value4; index++) {
-      let value5: Dynamic = value3 + 2 + index * 12;
-      if (!callback(value5, 12)) return null;
-      if (input.getUint16(options + value5, value2) === 274) {
-        let value6: Dynamic = input.getUint16(options + value5 + 8, value2);
-        return value6 >= 1 && value6 <= 8 ? value6 : null;
-      }
-    }
-    return null;
-  }
-  function notifyDropGhosts(): Dynamic {
-    CanvasWorkingStateMapValue = CanvasWorkingStateItems.map(
-      ({ need: need, ...props }: Dynamic): Dynamic => props,
-    );
-    for (let value of CanvasWorkingStateSubscribers as Dynamic) value();
-  }
-  function removeDropGhost(input?: Dynamic): Dynamic {
-    let value: Dynamic = CanvasWorkingStateItems.indexOf(input);
-    value < 0 || (CanvasWorkingStateItems.splice(value, 1), notifyDropGhosts());
-  }
-  function createDropGhost({ washless: washless, ...props }: Dynamic): Dynamic {
-    let length: Dynamic = CanvasWorkingStateItems.filter(
-        (input?: Dynamic): Dynamic =>
-          input.file != null &&
-          input.file === props.file &&
-          input.need !== 1 / 0,
-      ).length,
-      state: Dynamic = {
-        ...props,
-        key: "dg-" + String(++CanvasWorkingStateConstant_3),
-        need:
-          props.file == null || washless
-            ? 1 / 0
-            : (CanvasWorkingStateCache.get(props.file) ?? 0) + length + 1,
-      };
-    CanvasWorkingStateItems.push(state);
-    notifyDropGhosts();
-    return {
-      replaced: (): Dynamic =>
-        afterRendering((): Dynamic => removeDropGhost(state)),
-      cancel: (): Dynamic => {
-        if (CanvasWorkingStateItems.includes(state)) {
-          for (let value of CanvasWorkingStateItems as Dynamic)
-            value !== state &&
-              value.file != null &&
-              value.file === state.file &&
-              value.need > state.need &&
-              (value.need -= 1);
-          removeDropGhost(state);
-        }
-      },
-      landed: (): Dynamic => {
-        setTimeout((): Dynamic => removeDropGhost(state), 700);
-      },
-      move: (input?: Dynamic, options?: Dynamic): Dynamic => {
-        !CanvasWorkingStateItems.includes(state) ||
-          (state.x === input && state.y === options) ||
-          ((state.x = input), (state.y = options), notifyDropGhosts());
-      },
-      place: (input?: Dynamic): Dynamic => {
-        !CanvasWorkingStateItems.includes(state) ||
-          (state.x === input.x &&
-            state.y === input.y &&
-            state.w === input.w &&
-            state.h === input.h) ||
-          (Object.assign(state, input), notifyDropGhosts());
-      },
-    };
-  }
-  function updateDropGhostDemand(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = Math.max(
-      0,
-      (CanvasWorkingStateCache.get(input) ?? 0) - options,
-    );
-    CanvasWorkingStateCache.set(input, options);
-    value > 0 &&
-      CanvasWorkingStateItems.filter(
-        (input2?: Dynamic): Dynamic =>
-          input2.file === input && input2.need !== 1 / 0,
-      ).forEach((input2?: Dynamic, options2?: Dynamic): Dynamic => {
-        input2.need = Math.max(options2 + 1, input2.need - value);
-      });
-    for (let value2 of CanvasWorkingStateItems.filter(
-      (input2?: Dynamic): Dynamic => input2.file === input,
-    ) as Dynamic)
-      options >= value2.need &&
-        afterRendering((): Dynamic => removeDropGhost(value2));
-  }
-  function uploadingAnimationDelay(): Dynamic {
-    return "-" + String(Date.now() % 1600) + "ms";
-  }
-  function getDropGhosts(): Dynamic {
-    return CanvasWorkingStateMapValue;
-  }
-  function subscribeDropGhosts(input?: Dynamic): Dynamic {
-    CanvasWorkingStateSubscribers.add(input);
-    return (): Dynamic => {
-      CanvasWorkingStateSubscribers.delete(input);
-    };
-  }
-  function afterNextPaint(): Dynamic {
-    return new Promise((input?: Dynamic): Dynamic => {
-      typeof requestAnimationFrame == "function" &&
-        requestAnimationFrame((): Dynamic => setTimeout(input, 0));
-      setTimeout(input, 100);
-    });
-  }
-  function afterRendering(input?: Dynamic): Dynamic {
-    typeof requestAnimationFrame == "function"
-      ? afterNextPaint().then(input)
-      : input();
-  }
-  function markDropPerformance(input?: Dynamic): Dynamic {
-    try {
-      if (input === "received")
-        for (let value of performance.getEntriesByType("mark") as Dynamic)
-          value.name.startsWith("dc-drop:") &&
-            performance.clearMarks(value.name);
-      performance.mark("dc-drop:" + input);
-    } catch {}
-  }
-  function stopImagePreviewWorker(): Dynamic {
-    clearTimeout(imagePreviewWorkerDeadline);
-    imagePreviewWorkerUnavailable = true;
-    imagePreviewWorker?.terminate();
-    imagePreviewWorker = null;
-    for (let value of [
-      ...(CanvasWorkingStateJobState ? [CanvasWorkingStateJobState] : []),
-      ...CanvasWorkingStateItems_2.splice(0),
-    ] as Dynamic)
-      value.settle("unavailable");
-    CanvasWorkingStateJobState = null;
-  }
-  function runNextImagePreviewJob(): Dynamic {
-    if (
-      !(
-        CanvasWorkingStateJobState !== null ||
-        CanvasWorkingStateItems_2.length === 0
-      )
-    ) {
-      CanvasWorkingStateJobState = CanvasWorkingStateItems_2.shift();
+    },
+    isInternalKey: Dynamic = (key?: Dynamic): Dynamic =>
+      key.startsWith(internalKeyPrefix),
+    countVisibleItems: Dynamic = (items?: Dynamic): Dynamic => {
+      let index: Dynamic = 0;
+      for (let key of items.keys() as Dynamic)
+        isInternalKey(key) || index++;
+      return index;
+    },
+    readItemsSafely: Dynamic = (readItems?: Dynamic): Dynamic => {
       try {
-        imagePreviewWorker === null &&
-          ((imagePreviewWorker = new Worker(
-            URL.createObjectURL(
-              new Blob([CanvasWorkingStateHtml], {
-                type: "text/javascript",
-              }),
-            ),
-          )),
-          (imagePreviewWorker.onmessage = (input?: Dynamic): Dynamic => {
-            if (input.data.unavailable) return stopImagePreviewWorker();
-            clearTimeout(imagePreviewWorkerDeadline);
-            let value: Dynamic = CanvasWorkingStateJobState;
-            CanvasWorkingStateJobState = null;
-            value?.settle(
-              input.data.threw
-                ? "unavailable"
-                : {
-                    url: input.data.url ?? null,
-                    width: input.data.width ?? 0,
-                    height: input.data.height ?? 0,
-                  },
-            );
-            runNextImagePreviewJob();
-          }),
-          (imagePreviewWorker.onerror = stopImagePreviewWorker),
-          (imagePreviewWorker.onmessageerror = stopImagePreviewWorker));
-        imagePreviewWorker.postMessage(CanvasWorkingStateJobState.job);
-        imagePreviewWorkerDeadline = setTimeout(
-          stopImagePreviewWorker,
-          CanvasWorkingStateDelayMs,
-        );
+        return readItems();
       } catch {
-        stopImagePreviewWorker();
+        return snapshotItems;
       }
-    }
-  }
-  function previewImageInWorker(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    return imagePreviewWorkerUnavailable ||
-      typeof Worker === "undefined" ||
-      typeof OffscreenCanvas === "undefined"
-      ? Promise.resolve("unavailable")
-      : new Promise((input2?: Dynamic): Dynamic => {
-          CanvasWorkingStateItems_2.push({
-            job: {
-              file: input,
-              width: options,
-              edge: context,
-              maxChars: value,
-            },
-            settle: input2,
-          });
-          runNextImagePreviewJob();
-        });
-  }
-  function encodeImagePreview(
-    input?: Dynamic,
-    options?: Dynamic,
-    context: Dynamic = 0,
-  ): Dynamic {
-    let value: Dynamic = input,
-      text: Dynamic = "image/webp",
-      value2: Dynamic = options,
-      value3: Dynamic = value.toDataURL(text, value2);
-    if (!value3.startsWith("data:image/webp")) {
-      let value4: Dynamic = (document as Dynamic).createElement("canvas");
-      value4.width = value.width;
-      value4.height = value.height;
-      let value5: Dynamic = value4.getContext("2d");
-      value5 &&
-        ((value5.fillStyle = "#fff"),
-        value5.fillRect(0, 0, value4.width, value4.height),
-        value5.drawImage(value, 0, 0));
-      value = value4;
-      text = "image/jpeg";
-      value3 = value.toDataURL(text, value2);
-    }
-    for (; context && value3.length > context && value2 > 0.3; ) {
-      value2 -= 0.1;
-      value3 = value.toDataURL(text, value2);
-    }
-    if (context && value3.length > context) {
-      let value4: Dynamic = (document as Dynamic).createElement("canvas");
-      value4.width = value.width >> 1 || 1;
-      value4.height = value.height >> 1 || 1;
-      value4
-        .getContext("2d")
-        ?.drawImage(value, 0, 0, value4.width, value4.height);
-      value3 = value4.toDataURL(text, value2);
-    }
-    return value3;
-  }
-  function imagePreviewDecodeWidth(input?: Dynamic): Dynamic {
-    let value: Dynamic = input
-      ? Math.max(
-          1,
-          Math.ceil(
-            Math.max(input.width, input.height) / CanvasWorkingStateConstant_4,
+    };
+  return {
+    busy: (): Dynamic => isBusy,
+    set(isWorkingNow: Dynamic, isEmpty: Dynamic, itemsSource: Dynamic): Dynamic {
+      readItemsSource = itemsSource;
+      let hadPendingFinish: Dynamic = isWorkingNow && cancelFinishTimer !== undefined;
+      hadPendingFinish && cancelFinishTimer();
+      hadPendingFinish && (cancelFinishTimer = undefined);
+      let isNewSession: Dynamic = isWorkingNow && !isSessionActive,
+        freshItems: Dynamic = isWorkingNow || isSessionActive ? readItemsSafely(readItemsSource) : snapshotItems;
+      isNewSession &&
+        ((hasAnnouncedBusy = false),
+        (hasIdleAnnouncement = false),
+        (isAnnouncementPending = false),
+        (hasChanges = false),
+        changedKeys.clear(),
+        (wasEmptyAtStart = countVisibleItems(freshItems) === 0));
+      isWorking = isWorkingNow;
+      isWorkingNow && (isSessionActive = true);
+      isDocEmpty = isEmpty;
+      snapshotItems = freshItems;
+      updateBusyState(!isNewSession);
+      !isWorkingNow &&
+        isSessionActive &&
+        cancelFinishTimer === undefined &&
+        (cancelFinishTimer = deps.after(CanvasWorkingStateConstant, finishSession));
+    },
+    changed(shouldTrack: Dynamic, itemsSource: Dynamic): Dynamic {
+      if (!isSessionActive) return;
+      readItemsSource = itemsSource;
+      let latestItems: Dynamic = readItemsSafely(readItemsSource),
+        hasItemChange: Dynamic = false;
+      if (shouldTrack) {
+        for (let [key, itemValue] of latestItems as Dynamic)
+          (!snapshotItems.has(key) || !Object.is(snapshotItems.get(key), itemValue)) &&
+            ((hasItemChange = true), isInternalKey(key) || changedKeys.add(key));
+        for (let key of snapshotItems.keys() as Dynamic)
+          latestItems.has(key) || (hasItemChange = true);
+        hasItemChange && (hasChanges = true);
+      }
+      snapshotItems = latestItems;
+      hasItemChange && updateBusyState(false);
+    },
+    stop(): Dynamic {
+      cancelFinishTimer?.();
+      cancelFinishTimer = undefined;
+      isWorking = false;
+      isSessionActive = false;
+      isBusy = false;
+    },
+  };
+}
+function subscribeRemoteDocumentUpdates(
+  documentState?: Dynamic,
+  onRemoteUpdate?: Dynamic,
+): Dynamic {
+  let lastState: Dynamic = documentState.loadState?.();
+  return documentState.subscribe((event?: Dynamic): Dynamic => {
+    let currentState: Dynamic = documentState.loadState?.(),
+      hasStateChanged: Dynamic = currentState !== lastState;
+    lastState = currentState;
+    onRemoteUpdate(event?.remote === true && !hasStateChanged);
+  });
+}
+function useCanvasWorkingState(props?: Dynamic): Dynamic {
+  let propsRef: Dynamic = (0, reactCanvasWorkingLabelAnimation.useRef)(
+    props,
+  );
+  propsRef.current = props;
+  let stateRef: Dynamic = (0, reactCanvasWorkingLabelAnimation.useRef)(
+    null,
+  );
+  stateRef.current ??= createCanvasWorkingState({
+    words: {
+      ready: (count: number): Dynamic => propsRef.current.words.ready(count),
+      updated: (count: number): Dynamic =>
+        propsRef.current.words.updated(count),
+      changed: (count: number): Dynamic =>
+        propsRef.current.words.changed(count),
+    },
+    after: (delayMs?: number, onElapsed?: Dynamic): Dynamic => {
+      let timerId: Dynamic = setTimeout(
+        onElapsed,
+        delayMs === CanvasWorkingStateConstant
+          ? (CanvasWorkingStateRegistry.graceMs ?? delayMs)
+          : delayMs,
+      );
+      return (): Dynamic => clearTimeout(timerId);
+    },
+    say: (message?: Dynamic, ifIdle?: Dynamic, shouldAnnounce?: Dynamic): Dynamic =>
+      announce(
+        shouldAnnounce ? (): Dynamic => (shouldAnnounce() ? message : null) : message,
+        ifIdle
+          ? {
+              ifIdle: true,
+            }
+          : {},
+      ),
+    hush: (): Dynamic =>
+      announce("", {
+        ifIdle: true,
+      }),
+    onBusy: (isBusy?: Dynamic): Dynamic => propsRef.current.onBusy(isBusy),
+  });
+  let current: Dynamic = stateRef.current,
+    { doc: doc, empty: empty }: Dynamic = props,
+    readItems: Dynamic = (): Dynamic => propsRef.current.items();
+  (0, reactCanvasWorkingLabelAnimation.useEffect)(
+    (): Dynamic =>
+      subscribeRemoteDocumentUpdates(
+        doc,
+        (isRemote?: Dynamic): Dynamic => current.changed(isRemote, readItems),
+      ),
+    [doc, current],
+  );
+  (0, reactCanvasWorkingLabelAnimation.useEffect)(
+    (): Dynamic =>
+      claudeActivityStore.subscribe(
+        (): Dynamic =>
+          current.set(
+            claudeActivityStore.get() === "working",
+            propsRef.current.empty,
+            readItems,
           ),
+      ),
+    [current],
+  );
+  (0, reactCanvasWorkingLabelAnimation.useEffect)(
+    (): Dynamic =>
+      current.set(
+        claudeActivityStore.get() === "working",
+        empty,
+        readItems,
+      ),
+    [current, empty],
+  );
+  (0, reactCanvasWorkingLabelAnimation.useEffect)(
+    (): Dynamic => (
+      propsRef.current.onBusy(current.busy()),
+      (): Dynamic => {
+        current.stop();
+        propsRef.current.onBusy(false);
+      }
+    ),
+    [current],
+  );
+  return null;
+}
+function isSvgFile(file?: Dynamic): Dynamic {
+  return file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+}
+async function imageHeaderDimensions(file?: Dynamic): Promise<Dynamic> {
+  if (isSvgFile(file))
+    try {
+      return svgHeaderDimensions(await file.slice(0, 262144).text());
+    } catch {
+      return null;
+    }
+  let headerView: Dynamic;
+  try {
+    headerView = new DataView(await file.slice(0, 262144).arrayBuffer());
+  } catch {
+    return null;
+  }
+  return rasterImageDimensions(headerView);
+}
+function pngPhysicalDimensions(view?: Dynamic): Dynamic {
+  if (
+    view.byteLength < 8 ||
+    view.getUint32(0) !== 2303741511 ||
+    view.getUint32(4) !== 218765834
+  )
+    return null;
+  for (
+    let count: Dynamic = 8;
+    count + 12 <= view.byteLength;
+    count += 12 + view.getUint32(count)
+  ) {
+    let chunkType: Dynamic = view.getUint32(count + 4);
+    if (chunkType === 1229209940) return null;
+    if (chunkType === 1883789683 && count + 17 <= view.byteLength)
+      return view.getUint8(count + 16) === 1
+        ? view.getUint32(count + 8)
+        : null;
+  }
+  return null;
+}
+function rasterImageDimensions(source?: Dynamic): Dynamic {
+  let view: Dynamic =
+    source instanceof DataView
+      ? new DataView(
+          source.buffer,
+          source.byteOffset,
+          Math.min(source.byteLength, 262144),
         )
-      : 1;
-    if (input == null || value === 1) return 0;
-    let value2: Dynamic = Math.max(1, Math.round(input.width / value)),
-      value3: Dynamic = input.width / input.height;
-    return value2 * value2 * Math.max(value3, 1 / value3) > 67108864
-      ? 0
-      : value2;
+      : new DataView(source, 0, Math.min(source.byteLength, 262144));
+  try {
+    return parseRasterHeaderDimensions(view);
+  } catch {
+    return null;
   }
-  function reconcileImageDimensions(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    return input == null
-      ? {
-          width: options.width,
-          height: options.height,
-        }
-      : Math.abs(
-            Math.log(
-              (options.width / options.height) * (input.width / input.height),
-            ),
-          ) < 0.02 && Math.abs(Math.log(input.width / input.height)) > 0.04
-        ? {
-            width: input.height,
-            height: input.width,
-          }
-        : input;
-  }
-  async function previewImageFile(
-    input?: Dynamic,
-    options: Dynamic = {},
-  ): Promise<Dynamic> {
-    if (isSvgFile(input))
-      return input.size > CanvasWorkingStateFloorValue
-        ? null
-        : previewSvgFile(input);
-    let [value, value2]: Dynamic = await Promise.all([
-      options.sized ?? (0, runtime.canDecodeRasterImage)(input),
-      options.head !== undefined
-        ? options.head
-        : imageHeaderDimensions(input).catch((): Dynamic => null),
-    ]);
-    if (!value) return null;
-    let value3: Dynamic = imagePreviewDecodeWidth(value2),
-      value4: Dynamic = await previewImageInWorker(
-        input,
-        value3,
-        CanvasWorkingStateConstant_4,
-        CanvasWorkingStateLimit_2,
-      );
-    value4 === "unavailable"
-      ? (value4 = await decodeRasterPreview(input, value3))
-      : value4.url != null && markDropPerformance("worker");
-    return value4.url == null
+}
+function parseRasterHeaderDimensions(view?: Dynamic): Dynamic {
+  if (view.byteLength < 10) return null;
+  if (view.getUint32(0) === 2303741511 && view.getUint32(4) === 218765834)
+    return view.getUint32(12) !== 1229472850
       ? null
-      : {
-          url: value4.url,
-          ...reconcileImageDimensions(value2, value4),
-        };
-  }
-  async function decodeRasterPreview(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Promise<Dynamic> {
-    let value: Dynamic;
-    try {
-      value = await (options > 0
-        ? createImageBitmap(input, {
-            resizeWidth: options,
-            resizeQuality: "medium",
-          }).catch((): Dynamic => createImageBitmap(input))
-        : createImageBitmap(input));
-    } catch {
-      return {
-        url: null,
-        width: 0,
-        height: 0,
-      };
+      : validImageDimensions(view.getUint32(16), view.getUint32(20));
+  if (view.getUint32(0) === 1195984440)
+    return validImageDimensions(
+      view.getUint16(6, true),
+      view.getUint16(8, true),
+    );
+  if (
+    view.getUint32(0) === 1380533830 &&
+    view.getUint32(8) === 1464156752
+  ) {
+    let riffChunkType: Dynamic = view.getUint32(12);
+    if (riffChunkType === 1448097880) {
+      let canvasWidth: Dynamic =
+          1 +
+          (view.getUint8(24) |
+            (view.getUint8(25) << 8) |
+            (view.getUint8(26) << 16)),
+        canvasHeight: Dynamic =
+          1 +
+          (view.getUint8(27) |
+            (view.getUint8(28) << 8) |
+            (view.getUint8(29) << 16));
+      return validImageDimensions(canvasWidth, canvasHeight);
     }
-    try {
-      let value2: Dynamic = Math.max(
-          1,
-          Math.ceil(
-            Math.max(value.width, value.height) / CanvasWorkingStateConstant_4,
-          ),
-        ),
-        value3: Dynamic = Math.max(1, Math.round(value.width / value2)),
-        value4: Dynamic = Math.max(1, Math.round(value.height / value2)),
-        value5: Dynamic =
-          (await encodeOffscreenPreview(value, value3, value4)) ??
-          encodeCanvasPreview(value, value3, value4);
-      return {
-        url:
-          value5 != null && value5.length <= CanvasWorkingStateLimit_2
-            ? value5
-            : null,
-        width: value.width,
-        height: value.height,
-      };
-    } finally {
-      value.close();
+    if (riffChunkType === 1448097824)
+      return view.getUint8(23) !== 157 ||
+        view.getUint8(24) !== 1 ||
+        view.getUint8(25) !== 42
+        ? null
+        : validImageDimensions(
+            view.getUint16(26, true) & 16383,
+            view.getUint16(28, true) & 16383,
+          );
+    if (riffChunkType === 1448097868) {
+      if (view.getUint8(20) !== 47) return null;
+      let losslessBits: Dynamic = view.getUint32(21, true);
+      return validImageDimensions(
+        1 + (losslessBits & 16383),
+        1 + ((losslessBits >> 14) & 16383),
+      );
     }
+    return null;
   }
-  async function encodeOffscreenPreview(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Promise<Dynamic> {
-    if (typeof OffscreenCanvas === "undefined") return null;
-    try {
-      let value: Dynamic = new OffscreenCanvas(options, context);
-      value.getContext("2d")?.drawImage(input, 0, 0, options, context);
-      for (let count: Dynamic = 0.8; count > 0.25; count -= 0.1) {
-        let value3: Dynamic = await value.convertToBlob({
-          type: "image/webp",
-          quality: count,
-        });
-        if (value3.type !== "image/webp") return null;
-        let value4: Dynamic = await CanvasWorkingStateOnload(value3);
-        if (value4.length <= CanvasWorkingStateLimit_2) return value4;
+  return view.getUint16(0) === 65496 ? jpegHeaderDimensions(view) : null;
+}
+function validImageDimensions(width?: Dynamic, height?: Dynamic): Dynamic {
+  return width > 0 &&
+    height > 0 &&
+    width <= CanvasWorkingStateLimit &&
+    height <= CanvasWorkingStateLimit
+    ? {
+        width: width,
+        height: height,
       }
-      let value2: Dynamic = new OffscreenCanvas(
-        options >> 1 || 1,
-        context >> 1 || 1,
+    : null;
+}
+function svgLengthToPixels(lengthText?: Dynamic): Dynamic {
+  if (lengthText == null) return null;
+  let match: Dynamic = /^\s*\+?(\d*\.?\d+)([a-z%]*)\s*$/i.exec(lengthText);
+  if (!match) return null;
+  let unitScale: Dynamic =
+    CanvasWorkingStatePxPtPcConfig[(match[2] ?? "").toLowerCase()];
+  return unitScale == null ? null : parseFloat(match[1] ?? "") * unitScale;
+}
+function svgAttributeValue(svgTag?: Dynamic, attributeName?: Dynamic): Dynamic {
+  let match: Dynamic = new RegExp(
+    "(?<![\\w-])" + attributeName + `\\s*=\\s*("([^"]*)"|'([^']*)')`,
+    "i",
+  ).exec(svgTag);
+  return match ? (match[2] ?? match[3]) : undefined;
+}
+function svgHeaderDimensions(svgSource?: Dynamic): Dynamic {
+  let tagMatch: Dynamic = /<svg(?=[\s>])[^>]*/i.exec(svgSource);
+  if (!tagMatch) return null;
+  let tagText: Dynamic = tagMatch[0],
+    width: Dynamic = svgLengthToPixels(svgAttributeValue(tagText, "width")),
+    height: Dynamic = svgLengthToPixels(svgAttributeValue(tagText, "height"));
+  if (width != null && height != null)
+    return validImageDimensions(width, height);
+  let viewBoxText: Dynamic = svgAttributeValue(tagText, "viewBox");
+  if (viewBoxText == null) return null;
+  let viewBoxNumbers: Dynamic = viewBoxText
+    .trim()
+    .split(/[\s,]+/)
+    .map(parseFloat);
+  return viewBoxNumbers.length !== 4 ||
+    viewBoxNumbers.some((coordinate?: Dynamic): Dynamic => !Number.isFinite(coordinate))
+    ? null
+    : validImageDimensions(viewBoxNumbers[2], viewBoxNumbers[3]);
+}
+function jpegHeaderDimensions(view?: Dynamic): Dynamic {
+  let count: Dynamic = 2,
+    orientation: Dynamic = 1;
+  for (; count + 4 <= view.byteLength; ) {
+    if (view.getUint8(count) !== 255) return null;
+    let marker: Dynamic = view.getUint8(count + 1);
+    for (; marker === 255 && count + 2 < view.byteLength; ) {
+      count++;
+      marker = view.getUint8(count + 1);
+    }
+    if (marker === 1 || (marker >= 208 && marker <= 215)) {
+      count += 2;
+      continue;
+    }
+    if (marker === 217 || marker === 218) return null;
+    let segmentLength: Dynamic = view.getUint16(count + 2);
+    if (segmentLength < 2) return null;
+    if (
+      marker >= 192 &&
+      marker <= 207 &&
+      marker !== 196 &&
+      marker !== 200 &&
+      marker !== 204
+    ) {
+      let frameHeight: Dynamic = view.getUint16(count + 5),
+        frameWidth: Dynamic = view.getUint16(count + 7),
+        isRotated: Dynamic = orientation >= 5 && orientation <= 8;
+      return validImageDimensions(
+        isRotated ? frameHeight : frameWidth,
+        isRotated ? frameWidth : frameHeight,
       );
-      value2
-        .getContext("2d")
-        ?.drawImage(value, 0, 0, value2.width, value2.height);
-      return await CanvasWorkingStateOnload(
-        await value2.convertToBlob({
-          type: "image/webp",
-          quality: 0.3,
-        }),
-      );
-    } catch {
-      return null;
+    }
+    if (
+      marker === 225 &&
+      segmentLength >= 16 &&
+      view.getUint32(count + 4) === 1165519206
+    )
+      try {
+        orientation =
+          exifImageOrientation(view, count + 10, segmentLength - 8) ?? orientation;
+      } catch {}
+    count += 2 + segmentLength;
+  }
+  return null;
+}
+function exifImageOrientation(
+  view?: Dynamic,
+  tiffStart?: Dynamic,
+  availableLength?: Dynamic,
+): Dynamic {
+  let isInRange: Dynamic = (offset?: Dynamic, length?: Dynamic): Dynamic =>
+    offset >= 0 && offset + length <= availableLength;
+  if (!isInRange(0, 8)) return null;
+  let byteOrderMark: Dynamic = view.getUint16(tiffStart),
+    isLittleEndian: Dynamic = byteOrderMark === 18761;
+  if (
+    (!isLittleEndian && byteOrderMark !== 19789) ||
+    view.getUint16(tiffStart + 2, isLittleEndian) !== 42
+  )
+    return null;
+  let ifdOffset: Dynamic = view.getUint32(tiffStart + 4, isLittleEndian);
+  if (!isInRange(ifdOffset, 2)) return null;
+  let entryCount: Dynamic = view.getUint16(tiffStart + ifdOffset, isLittleEndian);
+  for (let index: Dynamic = 0; index < entryCount; index++) {
+    let entryOffset: Dynamic = ifdOffset + 2 + index * 12;
+    if (!isInRange(entryOffset, 12)) return null;
+    if (view.getUint16(tiffStart + entryOffset, isLittleEndian) === 274) {
+      let orientation: Dynamic = view.getUint16(tiffStart + entryOffset + 8, isLittleEndian);
+      return orientation >= 1 && orientation <= 8 ? orientation : null;
     }
   }
-  function encodeCanvasPreview(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = (document as Dynamic).createElement("canvas");
-    value.width = options;
-    value.height = context;
-    let value2: Dynamic = value.getContext("2d");
-    return value2
-      ? (value2.drawImage(input, 0, 0, options, context),
-        encodeImagePreview(value, 0.8, CanvasWorkingStateLimit_2))
-      : null;
-  }
-  async function previewSvgFile(input?: Dynamic): Promise<Dynamic> {
+  return null;
+}
+function notifyDropGhosts(): Dynamic {
+  CanvasWorkingStateMapValue = CanvasWorkingStateItems.map(
+    ({ need: need, ...props }: Dynamic): Dynamic => props,
+  );
+  for (let notify of CanvasWorkingStateSubscribers as Dynamic) notify();
+}
+function removeDropGhost(ghost?: Dynamic): Dynamic {
+  let ghostIndex: Dynamic = CanvasWorkingStateItems.indexOf(ghost);
+  ghostIndex < 0 || (CanvasWorkingStateItems.splice(ghostIndex, 1), notifyDropGhosts());
+}
+function createDropGhost({ washless: washless, ...props }: Dynamic): Dynamic {
+  let length: Dynamic = CanvasWorkingStateItems.filter(
+      (otherGhost?: Dynamic): Dynamic =>
+        otherGhost.file != null &&
+        otherGhost.file === props.file &&
+        otherGhost.need !== 1 / 0,
+    ).length,
+    state: Dynamic = {
+      ...props,
+      key: "dg-" + String(++dropGhostCounter),
+      need:
+        props.file == null || washless
+          ? 1 / 0
+          : (CanvasWorkingStateCache.get(props.file) ?? 0) + length + 1,
+    };
+  CanvasWorkingStateItems.push(state);
+  notifyDropGhosts();
+  return {
+    replaced: (): Dynamic =>
+      afterRendering((): Dynamic => removeDropGhost(state)),
+    cancel: (): Dynamic => {
+      if (CanvasWorkingStateItems.includes(state)) {
+        for (let otherGhost of CanvasWorkingStateItems as Dynamic)
+          otherGhost !== state &&
+            otherGhost.file != null &&
+            otherGhost.file === state.file &&
+            otherGhost.need > state.need &&
+            (otherGhost.need -= 1);
+        removeDropGhost(state);
+      }
+    },
+    landed: (): Dynamic => {
+      setTimeout((): Dynamic => removeDropGhost(state), 700);
+    },
+    move: (x?: Dynamic, y?: Dynamic): Dynamic => {
+      !CanvasWorkingStateItems.includes(state) ||
+        (state.x === x && state.y === y) ||
+        ((state.x = x), (state.y = y), notifyDropGhosts());
+    },
+    place: (rect?: Dynamic): Dynamic => {
+      !CanvasWorkingStateItems.includes(state) ||
+        (state.x === rect.x &&
+          state.y === rect.y &&
+          state.w === rect.w &&
+          state.h === rect.h) ||
+        (Object.assign(state, rect), notifyDropGhosts());
+    },
+  };
+}
+function updateDropGhostDemand(file?: string, pendingCount?: Dynamic): Dynamic {
+  let resolvedCount: Dynamic = Math.max(
+    0,
+    (CanvasWorkingStateCache.get(file) ?? 0) - pendingCount,
+  );
+  CanvasWorkingStateCache.set(file, pendingCount);
+  resolvedCount > 0 &&
+    CanvasWorkingStateItems.filter(
+      (ghost?: Dynamic): Dynamic =>
+        ghost.file === file && ghost.need !== 1 / 0,
+    ).forEach((ghost?: Dynamic, index?: Dynamic): Dynamic => {
+      ghost.need = Math.max(index + 1, ghost.need - resolvedCount);
+    });
+  for (let ghostToRemove of CanvasWorkingStateItems.filter(
+    (ghost?: Dynamic): Dynamic => ghost.file === file,
+  ) as Dynamic)
+    pendingCount >= ghostToRemove.need &&
+      afterRendering((): Dynamic => removeDropGhost(ghostToRemove));
+}
+function uploadingAnimationDelay(): Dynamic {
+  return "-" + String(Date.now() % 1600) + "ms";
+}
+function getDropGhosts(): Dynamic {
+  return CanvasWorkingStateMapValue;
+}
+function subscribeDropGhosts(listener?: Dynamic): Dynamic {
+  CanvasWorkingStateSubscribers.add(listener);
+  return (): Dynamic => {
+    CanvasWorkingStateSubscribers.delete(listener);
+  };
+}
+function afterNextPaint(): Dynamic {
+  return new Promise((resolve?: Dynamic): Dynamic => {
+    typeof requestAnimationFrame == "function" &&
+      requestAnimationFrame((): Dynamic => setTimeout(resolve, 0));
+    setTimeout(resolve, 100);
+  });
+}
+function afterRendering(render?: Dynamic): Dynamic {
+  typeof requestAnimationFrame == "function"
+    ? afterNextPaint().then(render)
+    : render();
+}
+function markDropPerformance(stage?: Dynamic): Dynamic {
+  try {
+    if (stage === "received")
+      for (let entry of performance.getEntriesByType("mark") as Dynamic)
+        entry.name.startsWith("dc-drop:") &&
+          performance.clearMarks(entry.name);
+    performance.mark("dc-drop:" + stage);
+  } catch {}
+}
+function stopImagePreviewWorker(): Dynamic {
+  clearTimeout(imagePreviewWorkerDeadline);
+  imagePreviewWorkerUnavailable = true;
+  imagePreviewWorker?.terminate();
+  imagePreviewWorker = null;
+  for (let job of [
+    ...(CanvasWorkingStateJobState ? [CanvasWorkingStateJobState] : []),
+    ...imagePreviewQueue.splice(0),
+  ] as Dynamic)
+    job.settle("unavailable");
+  CanvasWorkingStateJobState = null;
+}
+function runNextImagePreviewJob(): Dynamic {
+  if (
+    !(
+      CanvasWorkingStateJobState !== null ||
+      imagePreviewQueue.length === 0
+    )
+  ) {
+    CanvasWorkingStateJobState = imagePreviewQueue.shift();
     try {
-      let value: Dynamic = new Image();
-      value.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(await input.text())}`;
-      await value.decode();
-      let naturalWidth: Dynamic = value.naturalWidth,
-        naturalHeight: Dynamic = value.naturalHeight;
-      if (!(naturalWidth > 0) || !(naturalHeight > 0)) return null;
-      let value2: Dynamic = Math.max(
-          1,
-          Math.ceil(
-            Math.max(naturalWidth, naturalHeight) /
-              CanvasWorkingStateConstant_4,
+      imagePreviewWorker === null &&
+        ((imagePreviewWorker = new Worker(
+          URL.createObjectURL(
+            new Blob([CanvasWorkingStateHtml], {
+              type: "text/javascript",
+            }),
           ),
-        ),
-        value3: Dynamic = Math.max(1, Math.round(naturalWidth / value2)),
-        value4: Dynamic = Math.max(1, Math.round(naturalHeight / value2)),
-        value5: Dynamic = (document as Dynamic).createElement("canvas");
-      value5.width = value3;
-      value5.height = value4;
-      let value6: Dynamic = value5.getContext("2d");
-      if (!value6) return null;
-      value6.drawImage(value, 0, 0, value3, value4);
-      let value7: Dynamic = encodeImagePreview(
-        value5,
-        0.8,
-        CanvasWorkingStateLimit_2,
+        )),
+        (imagePreviewWorker.onmessage = (event?: Dynamic): Dynamic => {
+          if (event.data.unavailable) return stopImagePreviewWorker();
+          clearTimeout(imagePreviewWorkerDeadline);
+          let job: Dynamic = CanvasWorkingStateJobState;
+          CanvasWorkingStateJobState = null;
+          job?.settle(
+            event.data.threw
+              ? "unavailable"
+              : {
+                  url: event.data.url ?? null,
+                  width: event.data.width ?? 0,
+                  height: event.data.height ?? 0,
+                },
+          );
+          runNextImagePreviewJob();
+        }),
+        (imagePreviewWorker.onerror = stopImagePreviewWorker),
+        (imagePreviewWorker.onmessageerror = stopImagePreviewWorker));
+      imagePreviewWorker.postMessage(CanvasWorkingStateJobState.job);
+      imagePreviewWorkerDeadline = setTimeout(
+        stopImagePreviewWorker,
+        CanvasWorkingStateDelayMs,
       );
-      return value7.length <= CanvasWorkingStateLimit_2
+    } catch {
+      stopImagePreviewWorker();
+    }
+  }
+}
+function previewImageInWorker(
+  file?: string,
+  width?: Dynamic,
+  edge?: Dynamic,
+  maxChars?: Dynamic,
+): Dynamic {
+  return imagePreviewWorkerUnavailable ||
+    typeof Worker === "undefined" ||
+    typeof OffscreenCanvas === "undefined"
+    ? Promise.resolve("unavailable")
+    : new Promise((resolve?: Dynamic): Dynamic => {
+        imagePreviewQueue.push({
+          job: {
+            file: file,
+            width: width,
+            edge: edge,
+            maxChars: maxChars,
+          },
+          settle: resolve,
+        });
+        runNextImagePreviewJob();
+      });
+}
+function encodeImagePreview(
+  canvas?: Dynamic,
+  quality?: Dynamic,
+  maxChars: Dynamic = 0,
+): Dynamic {
+  let source: Dynamic = canvas,
+    text: Dynamic = "image/webp",
+    currentQuality: Dynamic = quality,
+    dataUrl: Dynamic = source.toDataURL(text, currentQuality);
+  if (!dataUrl.startsWith("data:image/webp")) {
+    let fallbackCanvas: Dynamic = (document as Dynamic).createElement("canvas");
+    fallbackCanvas.width = source.width;
+    fallbackCanvas.height = source.height;
+    let context2d: Dynamic = fallbackCanvas.getContext("2d");
+    context2d &&
+      ((context2d.fillStyle = "#fff"),
+      context2d.fillRect(0, 0, fallbackCanvas.width, fallbackCanvas.height),
+      context2d.drawImage(source, 0, 0));
+    source = fallbackCanvas;
+    text = "image/jpeg";
+    dataUrl = source.toDataURL(text, currentQuality);
+  }
+  for (; maxChars && dataUrl.length > maxChars && currentQuality > 0.3; ) {
+    currentQuality -= 0.1;
+    dataUrl = source.toDataURL(text, currentQuality);
+  }
+  if (maxChars && dataUrl.length > maxChars) {
+    let halfCanvas: Dynamic = (document as Dynamic).createElement("canvas");
+    halfCanvas.width = source.width >> 1 || 1;
+    halfCanvas.height = source.height >> 1 || 1;
+    halfCanvas
+      .getContext("2d")
+      ?.drawImage(source, 0, 0, halfCanvas.width, halfCanvas.height);
+    dataUrl = halfCanvas.toDataURL(text, currentQuality);
+  }
+  return dataUrl;
+}
+function imagePreviewDecodeWidth(dimensions?: Dynamic): Dynamic {
+  let downscaleFactor: Dynamic = dimensions
+    ? Math.max(
+        1,
+        Math.ceil(
+          Math.max(dimensions.width, dimensions.height) / maxPreviewEdge,
+        ),
+      )
+    : 1;
+  if (dimensions == null || downscaleFactor === 1) return 0;
+  let scaledWidth: Dynamic = Math.max(1, Math.round(dimensions.width / downscaleFactor)),
+    aspectRatio: Dynamic = dimensions.width / dimensions.height;
+  return scaledWidth * scaledWidth * Math.max(aspectRatio, 1 / aspectRatio) > 67108864
+    ? 0
+    : scaledWidth;
+}
+function reconcileImageDimensions(
+  headerSize?: Dynamic,
+  decodedSize?: Dynamic,
+): Dynamic {
+  return headerSize == null
+    ? {
+        width: decodedSize.width,
+        height: decodedSize.height,
+      }
+    : Math.abs(
+          Math.log(
+            (decodedSize.width / decodedSize.height) * (headerSize.width / headerSize.height),
+          ),
+        ) < 0.02 && Math.abs(Math.log(headerSize.width / headerSize.height)) > 0.04
+      ? {
+          width: headerSize.height,
+          height: headerSize.width,
+        }
+      : headerSize;
+}
+async function previewImageFile(
+  file?: Dynamic,
+  hints: Dynamic = {},
+): Promise<Dynamic> {
+  if (isSvgFile(file))
+    return file.size > CanvasWorkingStateFloorValue
+      ? null
+      : previewSvgFile(file);
+  let [canDecode, headerSize]: Dynamic = await Promise.all([
+    hints.sized ?? canDecodeRasterImage(file),
+    hints.head !== undefined
+      ? hints.head
+      : imageHeaderDimensions(file).catch((): Dynamic => null),
+  ]);
+  if (!canDecode) return null;
+  let decodeWidth: Dynamic = imagePreviewDecodeWidth(headerSize),
+    preview: Dynamic = await previewImageInWorker(
+      file,
+      decodeWidth,
+      maxPreviewEdge,
+      maxPreviewChars,
+    );
+  preview === "unavailable"
+    ? (preview = await decodeRasterPreview(file, decodeWidth))
+    : preview.url != null && markDropPerformance("worker");
+  return preview.url == null
+    ? null
+    : {
+        url: preview.url,
+        ...reconcileImageDimensions(headerSize, preview),
+      };
+}
+async function decodeRasterPreview(
+  file?: Dynamic,
+  decodeWidth?: Dynamic,
+): Promise<Dynamic> {
+  let bitmap: Dynamic;
+  try {
+    bitmap = await (decodeWidth > 0
+      ? createImageBitmap(file, {
+          resizeWidth: decodeWidth,
+          resizeQuality: "medium",
+        }).catch((): Dynamic => createImageBitmap(file))
+      : createImageBitmap(file));
+  } catch {
+    return {
+      url: null,
+      width: 0,
+      height: 0,
+    };
+  }
+  try {
+    let downscaleFactor: Dynamic = Math.max(
+        1,
+        Math.ceil(
+          Math.max(bitmap.width, bitmap.height) / maxPreviewEdge,
+        ),
+      ),
+      scaledWidth: Dynamic = Math.max(1, Math.round(bitmap.width / downscaleFactor)),
+      scaledHeight: Dynamic = Math.max(1, Math.round(bitmap.height / downscaleFactor)),
+      previewUrl: Dynamic =
+        (await encodeOffscreenPreview(bitmap, scaledWidth, scaledHeight)) ??
+        encodeCanvasPreview(bitmap, scaledWidth, scaledHeight);
+    return {
+      url:
+        previewUrl != null && previewUrl.length <= maxPreviewChars
+          ? previewUrl
+          : null,
+      width: bitmap.width,
+      height: bitmap.height,
+    };
+  } finally {
+    bitmap.close();
+  }
+}
+async function encodeOffscreenPreview(
+  bitmap?: Dynamic,
+  width?: Dynamic,
+  height?: Dynamic,
+): Promise<Dynamic> {
+  if (typeof OffscreenCanvas === "undefined") return null;
+  try {
+    let canvas: Dynamic = new OffscreenCanvas(width, height);
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, width, height);
+    for (let quality: Dynamic = 0.8; quality > 0.25; quality -= 0.1) {
+      let blob: Dynamic = await canvas.convertToBlob({
+        type: "image/webp",
+        quality: quality,
+      });
+      if (blob.type !== "image/webp") return null;
+      let dataUrl: Dynamic = await CanvasWorkingStateOnload(blob);
+      if (dataUrl.length <= maxPreviewChars) return dataUrl;
+    }
+    let halfCanvas: Dynamic = new OffscreenCanvas(
+      width >> 1 || 1,
+      height >> 1 || 1,
+    );
+    halfCanvas
+      .getContext("2d")
+      ?.drawImage(canvas, 0, 0, halfCanvas.width, halfCanvas.height);
+    return await CanvasWorkingStateOnload(
+      await halfCanvas.convertToBlob({
+        type: "image/webp",
+        quality: 0.3,
+      }),
+    );
+  } catch {
+    return null;
+  }
+}
+function encodeCanvasPreview(
+  bitmap?: Dynamic,
+  width?: Dynamic,
+  height?: Dynamic,
+): Dynamic {
+  let canvas: Dynamic = (document as Dynamic).createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  let context2d: Dynamic = canvas.getContext("2d");
+  return context2d
+    ? (context2d.drawImage(bitmap, 0, 0, width, height),
+      encodeImagePreview(canvas, 0.8, maxPreviewChars))
+    : null;
+}
+async function previewSvgFile(file?: Dynamic): Promise<Dynamic> {
+  try {
+    let image: Dynamic = new Image();
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(await file.text())}`;
+    await image.decode();
+    let naturalWidth: Dynamic = image.naturalWidth,
+      naturalHeight: Dynamic = image.naturalHeight;
+    if (!(naturalWidth > 0) || !(naturalHeight > 0)) return null;
+    let downscaleFactor: Dynamic = Math.max(
+        1,
+        Math.ceil(
+          Math.max(naturalWidth, naturalHeight) /
+            maxPreviewEdge,
+        ),
+      ),
+      scaledWidth: Dynamic = Math.max(1, Math.round(naturalWidth / downscaleFactor)),
+      scaledHeight: Dynamic = Math.max(1, Math.round(naturalHeight / downscaleFactor)),
+      canvas: Dynamic = (document as Dynamic).createElement("canvas");
+    canvas.width = scaledWidth;
+    canvas.height = scaledHeight;
+    let context2d: Dynamic = canvas.getContext("2d");
+    if (!context2d) return null;
+    context2d.drawImage(image, 0, 0, scaledWidth, scaledHeight);
+    let previewUrl: Dynamic = encodeImagePreview(
+      canvas,
+      0.8,
+      maxPreviewChars,
+    );
+    return previewUrl.length <= maxPreviewChars
+      ? {
+          url: previewUrl,
+          width: naturalWidth,
+          height: naturalHeight,
+        }
+      : null;
+  } catch {
+    return null;
+  }
+}
+function positionedVideoHtml(
+  src?: Dynamic,
+  attrs?: Dynamic,
+  rect?: Dynamic,
+  label?: Dynamic,
+): Dynamic {
+  return uploadedVideoHtml(src, {
+    ...attrs,
+    style: `position: absolute; left: ${String(rect.left)}px; top: ${String(rect.top)}px; width: ${String(rect.w)}px; height: auto`,
+    label: label,
+  });
+}
+function videoFileTitle(file?: Dynamic): Dynamic {
+  return (
+    truncateUtf16Safely(
+      file.name.replace(/\.[^.]*$/, "").trim(),
+      60,
+    ) || "Video"
+  );
+}
+function uploadedVideoAnnotation(
+  annotation?: Dynamic,
+  upload?: Dynamic,
+): Dynamic {
+  return updateAnnotationAlt(
+    updateAnnotationVideo(
+      {
+        ...annotation,
+        src: upload.src,
+        ...(upload.h !== undefined
+          ? {
+              h: upload.h,
+            }
+          : {}),
+      },
+      upload.video,
+    ),
+    upload.alt,
+  );
+}
+function isSessionCancelMessage(message?: Dynamic, key?: Dynamic): Dynamic {
+  return (
+    message != null && key != null && message === BoxcancelValue + key
+  );
+}
+function reduceSessionCancellation(
+  record?: Dynamic,
+  event?: Dynamic,
+  status?: Dynamic,
+): Dynamic {
+  let state: Dynamic = {
+    rec: record,
+    restore: null,
+    cancelKey: null,
+  };
+  return event.type === "escape"
+    ? !record || !record.live || record.cancelling || status.busy
+      ? state
+      : {
+          rec: {
+            ...record,
+            cancelling: true,
+          },
+          restore: null,
+          cancelKey: record.key,
+        }
+    : event.file !== status.focusedFile
+      ? state
+      : event.type === "press"
+        ? status.busy
+          ? state
+          : {
+              rec: {
+                file: event.file,
+                key: event.key,
+                live: false,
+                prior: status.selection,
+                at: status.now,
+              },
+              restore: null,
+              cancelKey: null,
+            }
+        : !record || record.file !== event.file || record.key !== event.key
+          ? state
+          : event.type === "live"
+            ? status.busy ||
+              status.now - record.at > pressStaleMs
+              ? {
+                  rec: null,
+                  restore: null,
+                  cancelKey: null,
+                }
+              : {
+                  rec: {
+                    ...record,
+                    live: true,
+                  },
+                  restore: null,
+                  cancelKey: null,
+                }
+            : event.type === "end"
+              ? {
+                  rec: null,
+                  restore: null,
+                  cancelKey: null,
+                }
+              : !record.live ||
+                  status.busy ||
+                  !(record.cancelling || status.frameFocused)
+                ? {
+                    rec: null,
+                    restore: null,
+                    cancelKey: null,
+                  }
+                : {
+                    rec: null,
+                    restore: record.prior,
+                    cancelKey: null,
+                  };
+}
+function createEditSessionManager(host?: Dynamic): Dynamic {
+  let undoStack: Dynamic = [],
+    redoStack: Dynamic = [],
+    isApplying: Dynamic = false,
+    index: Dynamic = 0,
+    pushCount: Dynamic = 0,
+    refusedEntries: Dynamic = new WeakSet(),
+    activeGroup: Dynamic = null,
+    isSettling: Dynamic = false,
+    markSettling: Dynamic = (): Dynamic => {
+      isSettling = true;
+      queueMicrotask((): Dynamic => {
+        isSettling = false;
+      });
+    },
+    listeners: Dynamic = new Set(),
+    notifyListeners: Dynamic = (): Dynamic => {
+      for (let listener of listeners as Dynamic) listener();
+    },
+    readFloor: Dynamic = (file: string): Dynamic =>
+      host.floor?.(file) ?? 0,
+    effectiveDepth: Dynamic = (part?: Dynamic): Dynamic => {
+      let floor: Dynamic = readFloor(part.file);
+      return floor < part.floor
+        ? 0
+        : Math.max(0, part.depth - (floor - part.floor));
+    },
+    isUndoable: Dynamic = (part?: Dynamic): Dynamic => {
+      let depth: Dynamic = host.depths(part.file);
+      return depth != null && depth > 0 && depth === effectiveDepth(part);
+    },
+    isRedoable: Dynamic = (part?: Dynamic): Dynamic => {
+      let depth: Dynamic = host.depths(part.file);
+      return (
+        depth != null &&
+        effectiveDepth(part) > 0 &&
+        depth === effectiveDepth(part) - 1 &&
+        (host.redos?.(part.file) ?? 1) > 0
+      );
+    },
+    entryMatches: Dynamic = (entry?: Dynamic, predicate?: Dynamic): Dynamic =>
+      entry.atomic
+        ? entry.parts.every(predicate)
+        : entry.parts.some(predicate),
+    reportAtomicRefusal: Dynamic = (
+      entry?: Dynamic,
+      reason?: Dynamic,
+      once: Dynamic = false,
+      outcome?: Dynamic,
+      holderFile?: Dynamic,
+    ): Dynamic => {
+      if (once && refusedEntries.has(entry)) return;
+      reason === "stale" && refusedEntries.add(entry);
+      let bound: Dynamic = entry.bound;
+      queueMicrotask(
+        (): Dynamic => host.onAtomicRefused?.(bound, reason, outcome, holderFile),
+      );
+    },
+    isEntryUsable: Dynamic = (entry?: Dynamic, predicate?: Dynamic): Dynamic =>
+      !refusedEntries.has(entry) && entryMatches(entry, predicate),
+    splitEntry: Dynamic = (
+      entry?: Dynamic,
+      direction?: Dynamic,
+      predicate?: Dynamic,
+    ): Dynamic => {
+      let livingParts: Dynamic = entry.parts.filter(predicate);
+      if (livingParts.length === entry.parts.length)
+        return {
+          parts: livingParts,
+          atomic: true,
+          ...(entry.holder !== undefined
+            ? {
+                holder: entry.holder,
+              }
+            : {}),
+        };
+      if (entry.holder === undefined) return null;
+      let remainingParts: Dynamic = livingParts.filter(
+        (part?: Dynamic): Dynamic =>
+          direction === "undo"
+            ? part.file !== entry.holder
+            : part.file === entry.holder,
+      );
+      return remainingParts.length > 0
         ? {
-            url: value7,
-            width: naturalWidth,
-            height: naturalHeight,
+            parts: remainingParts,
           }
         : null;
-    } catch {
-      return null;
-    }
-  }
-  async function writeVersionedProjectFile(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Promise<Dynamic> {
-    if (!runtime.projectFilesystem.writeFileVersioned) {
-      await runtime.projectFilesystem.writeFile(
-        input,
-        options,
-        context?.encoding,
-      );
-      return "unversioned";
-    }
-    try {
-      await runtime.projectFilesystem.writeFileVersioned(input, options, {
-        encoding: context?.encoding,
-        baseline: {
-          occToken: 0n,
-        },
-        conflictPolicy: "fail",
+    },
+    entryOutcome: Dynamic = (
+      entry?: Dynamic,
+      direction?: Dynamic,
+      predicate?: Dynamic,
+    ): Dynamic => {
+      let split: Dynamic = splitEntry(entry, direction, predicate);
+      return split
+        ? split.atomic
+          ? "whole"
+          : direction === "undo"
+            ? "others"
+            : "holder"
+        : "nothing";
+    },
+    findHolderPart: Dynamic = (entry?: Dynamic, predicate?: Dynamic): Dynamic => {
+      if (
+        entry.holder === undefined ||
+        splitEntry(entry, "undo", predicate)?.atomic
+      )
+        return;
+      let holder: Dynamic = entry.parts.find(
+          (part?: Dynamic): Dynamic => part.file === entry.holder,
+        ),
+        holderDepth: Dynamic = holder ? host.depths(holder.file) : null;
+      return holder &&
+        holderDepth != null &&
+        effectiveDepth(holder) > 0 &&
+        holderDepth >= effectiveDepth(holder)
+        ? holder
+        : undefined;
+    },
+    dropStaleRedo: Dynamic = (parts?: Dynamic): Dynamic => {
+      if (!host.dropRedo) return [];
+      let staleParts: Dynamic = parts.filter((part?: Dynamic): Dynamic => {
+        let depth: Dynamic = host.depths(part.file);
+        return depth != null && depth < effectiveDepth(part);
       });
-      return "created";
-    } catch (value: Dynamic) {
-      if (value?.code === 10) {
-        console.warn("[occ] create-assert collision:", input);
-        return "exists";
-      }
-      throw value;
-    }
-  }
-  function setFilePublishHandler(input?: Dynamic): Dynamic {
-    CanvasWorkingStateAlias = input;
-  }
-  async function uploadDesignFile(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Promise<Dynamic> {
-    let value: Dynamic =
-        (context.name.replace(/\.[^.]*$/, "") || "image")
-          .toLowerCase()
-          .replace(/[^a-z0-9_-]+/g, "-")
-          .replace(/^-+/, "")
-          .slice(0, 40) || "image",
-      value2: Dynamic = await (0, runtime.uploadImageWithFallback)(context, {}),
-      value3: Dynamic = (0, runtime.classifyUploadResult)(value2);
-    value3 && runtime.healthReporter.report(...value3);
-    if (value2.kind === "blob")
-      return {
-        relName: value2.src,
-        relPath: value2.src,
-        base: value,
-        src: value2.src,
-      };
-    filePublishInProgress ||
-      ((filePublishInProgress = true),
-      CanvasWorkingStateAlias?.(value2.reason));
-    let value4: Dynamic = CanvasWorkingStateDataImagePattern.exec(value2.src);
-    if (value4 === null) throw new Error("could not encode the image");
-    let value5: Dynamic = value4[1].toLowerCase(),
-      value6: Dynamic =
-        value5 === "jpeg"
-          ? "jpg"
-          : value5 === "svg+xml"
-            ? "svg"
-            : value5.replace(/[^a-z0-9]/g, "") || "png",
-      value7: Dynamic = value2.src.slice(value4[0].length),
-      callback: Dynamic = (input2?: Dynamic): Dynamic =>
-        `${value}-${Date.now().toString(36)}${input2}.${value6}`,
-      value8: Dynamic = callback(`-${Math.random().toString(36).slice(2, 6)}`),
-      value9: Dynamic = options ? `${options}/${value8}` : value8;
-    if (
-      (await writeVersionedProjectFile(`${input}/${value9}`, value7, {
-        encoding: "base64",
-      })) === "exists" &&
-      ((value8 = callback(`-${Math.random().toString(36).slice(2, 6)}`)),
-      (value9 = options ? `${options}/${value8}` : value8),
-      (await writeVersionedProjectFile(`${input}/${value9}`, value7, {
-        encoding: "base64",
-      })) === "exists")
-    )
-      throw new Error(`upload target already exists: ${value9}`);
-    (0, runtime.markLocalFileChange)(input, value9);
-    return {
-      relName: value8,
-      relPath: value9,
-      base: value,
-      src: "./" + value8,
-    };
-  }
-  async function uploadDesignVideo(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Promise<Dynamic> {
-    let value: Dynamic = await (0, runtime.uploadVideo)(input, {
-        probed: options,
-      }),
-      value2: Dynamic = (0, runtime.classifyUploadResult)(value);
-    value2 && runtime.healthReporter.report(...value2);
-    return value.kind === "refused"
-      ? {
-          refused: (0, runtime.videoUploadFailureMessage)(value.reason),
-          repeats:
-            CanvasWorkingStateQuotaOrStateRateLimitedStoreUnavailableSet.has(
-              value.reason,
+      for (let part of staleParts as Dynamic)
+        host.dropRedo(part.file, effectiveDepth(part));
+      return staleParts;
+    },
+    dropStaleRedoExcept: Dynamic = (parts?: Dynamic, file?: Dynamic): Dynamic =>
+      parts.length < 2
+        ? []
+        : dropStaleRedo(
+            parts.filter(
+              (part?: Dynamic): Dynamic => part.file !== file,
             ),
-        }
-      : (0, runtime.isBlobAssetUrl)(value.src)
-        ? {
-            src:
-              runtime.blobAssetPathPattern.test(value.src) &&
-              !value.src.startsWith("/")
-                ? "/" + value.src
-                : value.src,
-          }
-        : {
-            refused: (0, runtime.videoUploadFailureMessage)("bad_result"),
-            repeats: false,
-          };
-  }
-  function positionedVideoHtml(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    return (0, runtime.uploadedVideoHtml)(input, {
-      ...options,
-      style: `position: absolute; left: ${String(context.left)}px; top: ${String(context.top)}px; width: ${String(context.w)}px; height: auto`,
-      label: value,
-    });
-  }
-  function videoFileTitle(input?: Dynamic): Dynamic {
-    return (
-      (0, runtime.truncateUtf16Safely)(
-        input.name.replace(/\.[^.]*$/, "").trim(),
-        60,
-      ) || "Video"
-    );
-  }
-  function uploadedVideoAnnotation(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    return (0, runtime.updateAnnotationAlt)(
-      (0, runtime.updateAnnotationVideo)(
-        {
-          ...input,
-          src: options.src,
-          ...(options.h !== undefined
-            ? {
-                h: options.h,
-              }
-            : {}),
-        },
-        options.video,
-      ),
-      options.alt,
-    );
-  }
-  function isSessionCancelMessage(input?: Dynamic, options?: Dynamic): Dynamic {
-    return (
-      input != null && options != null && input === BoxcancelValue + options
-    );
-  }
-  function reduceSessionCancellation(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let state: Dynamic = {
-      rec: input,
-      restore: null,
-      cancelKey: null,
-    };
-    return options.type === "escape"
-      ? !input || !input.live || input.cancelling || context.busy
-        ? state
-        : {
-            rec: {
-              ...input,
-              cancelling: true,
-            },
-            restore: null,
-            cancelKey: input.key,
-          }
-      : options.file !== context.focusedFile
-        ? state
-        : options.type === "press"
-          ? context.busy
-            ? state
-            : {
-                rec: {
-                  file: options.file,
-                  key: options.key,
-                  live: false,
-                  prior: context.selection,
-                  at: context.now,
-                },
-                restore: null,
-                cancelKey: null,
-              }
-          : !input || input.file !== options.file || input.key !== options.key
-            ? state
-            : options.type === "live"
-              ? context.busy ||
-                context.now - input.at > CanvasWorkingStateLimit_3
-                ? {
-                    rec: null,
-                    restore: null,
-                    cancelKey: null,
-                  }
-                : {
-                    rec: {
-                      ...input,
-                      live: true,
-                    },
-                    restore: null,
-                    cancelKey: null,
-                  }
-              : options.type === "end"
-                ? {
-                    rec: null,
-                    restore: null,
-                    cancelKey: null,
-                  }
-                : !input.live ||
-                    context.busy ||
-                    !(input.cancelling || context.frameFocused)
-                  ? {
-                      rec: null,
-                      restore: null,
-                      cancelKey: null,
-                    }
-                  : {
-                      rec: null,
-                      restore: input.prior,
-                      cancelKey: null,
-                    };
-  }
-  function randomSessionToken(): Dynamic {
-    return Array.from(
-      crypto.getRandomValues(new Uint8Array(8)),
-      (input?: Dynamic): Dynamic => input.toString(16).padStart(2, "0"),
-    ).join("");
-  }
-  function createEditSessionManager(input?: Dynamic): Dynamic {
-    let items: Dynamic = [],
-      items2: Dynamic = [],
-      flag: Dynamic = false,
-      index: Dynamic = 0,
-      index2: Dynamic = 0,
-      value: Dynamic = new WeakSet(),
-      value2: Dynamic = null,
-      flag2: Dynamic = false,
-      callback: Dynamic = (): Dynamic => {
-        flag2 = true;
-        queueMicrotask((): Dynamic => {
-          flag2 = false;
-        });
-      },
-      values: Dynamic = new Set(),
-      callback2: Dynamic = (): Dynamic => {
-        for (let value3 of values as Dynamic) value3();
-      },
-      callback3: Dynamic = (input2?: Dynamic): Dynamic =>
-        input.floor?.(input2) ?? 0,
-      callback4: Dynamic = (input2?: Dynamic): Dynamic => {
-        let value3: Dynamic = callback3(input2.file);
-        return value3 < input2.floor
-          ? 0
-          : Math.max(0, input2.depth - (value3 - input2.floor));
-      },
-      callback5: Dynamic = (input2?: Dynamic): Dynamic => {
-        let value3: Dynamic = input.depths(input2.file);
-        return value3 != null && value3 > 0 && value3 === callback4(input2);
-      },
-      callback6: Dynamic = (input2?: Dynamic): Dynamic => {
-        let value3: Dynamic = input.depths(input2.file);
-        return (
-          value3 != null &&
-          callback4(input2) > 0 &&
-          value3 === callback4(input2) - 1 &&
-          (input.redos?.(input2.file) ?? 1) > 0
-        );
-      },
-      callback7: Dynamic = (input2?: Dynamic, options?: Dynamic): Dynamic =>
-        input2.atomic
-          ? input2.parts.every(options)
-          : input2.parts.some(options),
-      callback8: Dynamic = (
-        input2?: Dynamic,
-        options?: Dynamic,
-        context: Dynamic = false,
-        value3?: Dynamic,
-        extra?: Dynamic,
-      ): Dynamic => {
-        if (context && value.has(input2)) return;
-        options === "stale" && value.add(input2);
-        let bound: Dynamic = input2.bound;
-        queueMicrotask(
-          (): Dynamic => input.onAtomicRefused?.(bound, options, value3, extra),
-        );
-      },
-      callback9: Dynamic = (input2?: Dynamic, options?: Dynamic): Dynamic =>
-        !value.has(input2) && callback7(input2, options),
-      callback10: Dynamic = (
-        input2?: Dynamic,
-        options?: Dynamic,
-        context?: Dynamic,
-      ): Dynamic => {
-        let value3: Dynamic = input2.parts.filter(context);
-        if (value3.length === input2.parts.length)
-          return {
-            parts: value3,
-            atomic: true,
-            ...(input2.holder !== undefined
-              ? {
-                  holder: input2.holder,
-                }
-              : {}),
-          };
-        if (input2.holder === undefined) return null;
-        let value4: Dynamic = value3.filter(
-          (input3?: Dynamic): Dynamic =>
-            options === "undo"
-              ? input3.file !== input2.holder
-              : input3.file === input2.holder,
-        );
-        return value4.length > 0
-          ? {
-              parts: value4,
-            }
-          : null;
-      },
-      callback11: Dynamic = (
-        input2?: Dynamic,
-        options?: Dynamic,
-        context?: Dynamic,
-      ): Dynamic => {
-        let value3: Dynamic = callback10(input2, options, context);
-        return value3
-          ? value3.atomic
-            ? "whole"
-            : options === "undo"
-              ? "others"
-              : "holder"
-          : "nothing";
-      },
-      callback12: Dynamic = (input2?: Dynamic, options?: Dynamic): Dynamic => {
-        if (
-          input2.holder === undefined ||
-          callback10(input2, "undo", options)?.atomic
-        )
-          return;
-        let value3: Dynamic = input2.parts.find(
-            (input3?: Dynamic): Dynamic => input3.file === input2.holder,
           ),
-          value4: Dynamic = value3 ? input.depths(value3.file) : null;
-        return value3 &&
-          value4 != null &&
-          callback4(value3) > 0 &&
-          value4 >= callback4(value3)
-          ? value3
-          : undefined;
-      },
-      callback13: Dynamic = (input2?: Dynamic): Dynamic => {
-        if (!input.dropRedo) return [];
-        let value3: Dynamic = input2.filter((input3?: Dynamic): Dynamic => {
-          let value4: Dynamic = input.depths(input3.file);
-          return value4 != null && value4 < callback4(input3);
-        });
-        for (let value4 of value3 as Dynamic)
-          input.dropRedo(value4.file, callback4(value4));
-        return value3;
-      },
-      callback14: Dynamic = (items3?: Dynamic, options?: Dynamic): Dynamic =>
-        items3.length < 2
-          ? []
-          : callback13(
-              items3.filter(
-                (input2?: Dynamic): Dynamic => input2.file !== options,
-              ),
+    pruneRedoEntries: Dynamic = (parts?: Dynamic): Dynamic => {
+      let pendingParts: Dynamic = [...parts];
+      for (; pendingParts.length > 0; ) {
+        let currentParts: Dynamic = pendingParts,
+          isCovered: Dynamic = (part?: Dynamic): Dynamic =>
+            currentParts.some(
+              (other?: Dynamic): Dynamic =>
+                other.file === part.file &&
+                effectiveDepth(part) >= effectiveDepth(other),
             ),
-      callback15: Dynamic = (input2?: Dynamic): Dynamic => {
-        let items3: Dynamic = [...input2];
-        for (; items3.length > 0; ) {
-          let value3: Dynamic = items3,
-            callback19: Dynamic = (input3?: Dynamic): Dynamic =>
-              value3.some(
-                (input4?: Dynamic): Dynamic =>
-                  input4.file === input3.file &&
-                  callback4(input3) >= callback4(input4),
-              ),
-            items4: Dynamic = [],
-            items5: Dynamic = [];
-          for (let value4 of items2 as Dynamic)
-            value4.parts.some(callback19)
-              ? value4.atomic
-                ? (callback8(value4, "stale", false, "nothing"),
-                  items4.push(
-                    ...callback13(
-                      value4.parts.filter(
-                        (input3?: Dynamic): Dynamic => !callback19(input3),
-                      ),
+          nextPending: Dynamic = [],
+          keptEntries: Dynamic = [];
+        for (let entry of redoStack as Dynamic)
+          entry.parts.some(isCovered)
+            ? entry.atomic
+              ? (reportAtomicRefusal(entry, "stale", false, "nothing"),
+                nextPending.push(
+                  ...dropStaleRedo(
+                    entry.parts.filter(
+                      (part?: Dynamic): Dynamic => !isCovered(part),
                     ),
-                  ))
-                : ((value4.parts = value4.parts.filter(
-                    (input3?: Dynamic): Dynamic => !callback19(input3),
-                  )),
-                  value4.parts.length > 0 && items5.push(value4))
-              : items5.push(value4);
-          items2 = items5;
-          items3 = items4;
-        }
-      },
-      callback16: Dynamic = (): Dynamic => {
-        if (flag || index > 0) return;
-        let length: Dynamic = items.length;
-        for (
-          ;
-          length > 0 &&
-          !items[length - 1].atomic &&
-          !callback7(items[length - 1], callback5);
+                  ),
+                ))
+              : ((entry.parts = entry.parts.filter(
+                  (part?: Dynamic): Dynamic => !isCovered(part),
+                )),
+                entry.parts.length > 0 && keptEntries.push(entry))
+            : keptEntries.push(entry);
+        redoStack = keptEntries;
+        pendingParts = nextPending;
+      }
+    },
+    trimStaleEntries: Dynamic = (): Dynamic => {
+      if (isApplying || index > 0) return;
+      let length: Dynamic = undoStack.length;
+      for (
+        ;
+        length > 0 &&
+        !undoStack[length - 1].atomic &&
+        !entryMatches(undoStack[length - 1], isUndoable);
 
-        )
-          length--;
-        length !== items.length && (items = items.slice(0, length));
-        let value3: Dynamic = items[items.length - 1];
-        value3?.atomic &&
-          !callback7(value3, callback5) &&
-          callback8(
-            value3,
-            "stale",
-            true,
-            callback11(value3, "undo", callback5),
-          );
-        let length2: Dynamic = items2.length;
-        for (
-          ;
-          length2 > 0 &&
-          !items2[length2 - 1].atomic &&
-          !callback7(items2[length2 - 1], callback6);
-
-        )
-          length2--;
-        length2 !== items2.length && (items2 = items2.slice(0, length2));
-        let value4: Dynamic = items2[items2.length - 1];
-        value4?.atomic &&
-          !callback7(value4, callback6) &&
-          callback8(
-            value4,
-            "stale",
-            true,
-            callback11(value4, "redo", callback6),
-          );
-      },
-      callback17: Dynamic = (
-        input2?: Dynamic,
-        options?: Dynamic,
-        context?: Dynamic,
-      ): Dynamic => {
-        let callback19: Dynamic = (input3?: Dynamic): Dynamic => (
-          (flag = true),
-          input3
-            .then(
-              (): Dynamic => true,
-              (): Dynamic => false,
-            )
-            .finally((): Dynamic => {
-              flag = false;
-              callback2();
-            })
+      )
+        length--;
+      length !== undoStack.length && (undoStack = undoStack.slice(0, length));
+      let topUndo: Dynamic = undoStack[undoStack.length - 1];
+      topUndo?.atomic &&
+        !entryMatches(topUndo, isUndoable) &&
+        reportAtomicRefusal(
+          topUndo,
+          "stale",
+          true,
+          entryOutcome(topUndo, "undo", isUndoable),
         );
-        if (input2.parts.length === 1) {
-          let value5: Dynamic = input.apply(input2.parts[0].file, options);
-          return value5
-            ? callback19(Promise.resolve(value5))
-            : Promise.resolve(true);
-        }
-        let value3: Dynamic =
-          options === "undo" ? [...input2.parts].reverse() : input2.parts;
-        if (!input2.atomic)
-          return callback19(
-            (async (): Promise<Dynamic> => {
-              for (let value5 of value3 as Dynamic)
-                context(value5) &&
-                  (await input.apply(value5.file, options, true));
-            })(),
-          );
-        let value4: Dynamic = options === "undo" ? "redo" : "undo",
-          items3: Dynamic = [];
-        return callback19(
+      let redoLength: Dynamic = redoStack.length;
+      for (
+        ;
+        redoLength > 0 &&
+        !redoStack[redoLength - 1].atomic &&
+        !entryMatches(redoStack[redoLength - 1], isRedoable);
+
+      )
+        redoLength--;
+      redoLength !== redoStack.length && (redoStack = redoStack.slice(0, redoLength));
+      let topRedo: Dynamic = redoStack[redoStack.length - 1];
+      topRedo?.atomic &&
+        !entryMatches(topRedo, isRedoable) &&
+        reportAtomicRefusal(
+          topRedo,
+          "stale",
+          true,
+          entryOutcome(topRedo, "redo", isRedoable),
+        );
+    },
+    applyEntry: Dynamic = (
+      entry?: Dynamic,
+      direction?: Dynamic,
+      isUsable?: Dynamic,
+    ): Dynamic => {
+      let trackApply: Dynamic = (promise?: Dynamic): Dynamic => (
+        (isApplying = true),
+        promise
+          .then(
+            (): Dynamic => true,
+            (): Dynamic => false,
+          )
+          .finally((): Dynamic => {
+            isApplying = false;
+            notifyListeners();
+          })
+      );
+      if (entry.parts.length === 1) {
+        let applyResult: Dynamic = host.apply(entry.parts[0].file, direction);
+        return applyResult
+          ? trackApply(Promise.resolve(applyResult))
+          : Promise.resolve(true);
+      }
+      let orderedParts: Dynamic =
+        direction === "undo" ? [...entry.parts].reverse() : entry.parts;
+      if (!entry.atomic)
+        return trackApply(
           (async (): Promise<Dynamic> => {
-            for (let value5 of value3 as Dynamic) {
-              let value6: Dynamic = input.depths(value5.file);
-              if (!context(value5)) {
-                for (let value8 of [...items3].reverse() as Dynamic)
-                  await input.apply(value8.file, value4);
-                throw new Error("atomic part went stale: " + value5.file);
-              }
-              await input.apply(value5.file, options, true);
-              let value7: Dynamic = input.depths(value5.file);
-              if (
-                value6 == null ||
-                value7 == null ||
-                value7 !== value6 + (options === "undo" ? -1 : 1)
-              ) {
-                for (let value8 of [...items3].reverse() as Dynamic)
-                  await input.apply(value8.file, value4);
-                throw new Error("atomic part did not land: " + value5.file);
-              }
-              items3.push(value5);
-            }
+            for (let part of orderedParts as Dynamic)
+              isUsable(part) &&
+                (await host.apply(part.file, direction, true));
           })(),
         );
-      },
-      callback18: Dynamic = (
-        input2?: Dynamic,
-        options?: Dynamic,
-        context?: Dynamic,
-      ): Dynamic => {
-        let bound: Dynamic = input2.bound;
-        bound === undefined ||
-          !input.onBoundApplied ||
-          context.then((input3?: Dynamic): Dynamic => {
-            input3 &&
-              setTimeout(
-                (): Dynamic => input.onBoundApplied?.(bound, options),
-                0,
-              );
-          });
-      };
-    return {
-      reportPush(input2: Dynamic): Dynamic {
-        let value3: Dynamic = input.depths(input2);
-        if (value3 == null || value3 <= 0) return;
-        value2 &&
-          !value2.atomic &&
-          !value2.files.has(input2) &&
-          !value2.taken.has(input2) &&
-          (value2 = null);
-        index2 += 1;
-        let state: Dynamic = {
-            file: input2,
-            depth: value3,
-            floor: callback3(input2),
-          },
-          value4: Dynamic =
-            value2 != null &&
-            value2.files.has(input2) &&
-            !value2.taken.has(input2) &&
-            !value2.waiting.has(input2);
-        if (value4 && value2?.entry && items.includes(value2.entry)) {
-          let entry: Dynamic = value2.entry;
-          entry.parts.push(state);
-          let value5: Dynamic = items.indexOf(entry),
-            value6: Dynamic = items.slice(value5 + 1);
-          if (
-            value6.some(
-              (input3?: Dynamic): Dynamic =>
-                input3.parts.some(
-                  (input4?: Dynamic): Dynamic => input4.file === input2,
-                ),
-            )
-          ) {
-            let values2: Dynamic = new Set(
-                entry.parts
-                  .map((input3?: Dynamic): Dynamic => input3.file)
-                  .filter((input3?: Dynamic): Dynamic => input3 !== input2),
-              ),
-              value7: Dynamic = value6.filter(
-                (input3?: Dynamic): Dynamic =>
-                  input3.parts.some(
-                    (input4?: Dynamic): Dynamic => values2.has(input4.file),
-                  ),
-              ),
-              value8: Dynamic = value6.filter(
-                (input3?: Dynamic): Dynamic => !value7.includes(input3),
-              ),
-              values3: Dynamic = new Set(
-                value7.flatMap(
-                  (input3?: Dynamic): Dynamic =>
-                    input3.parts.map(
-                      (input4?: Dynamic): Dynamic => input4.file,
-                    ),
-                ),
-              );
-            !values3.has(input2) &&
-              !value8.some(
-                (input3?: Dynamic): Dynamic =>
-                  input3.parts.some(
-                    (input4?: Dynamic): Dynamic => values3.has(input4.file),
-                  ),
-              ) &&
-              (items = [
-                ...items.slice(0, value5),
-                ...value8,
-                entry,
-                ...value7,
-              ]);
+      let reverseDirection: Dynamic = direction === "undo" ? "redo" : "undo",
+        appliedParts: Dynamic = [];
+      return trackApply(
+        (async (): Promise<Dynamic> => {
+          for (let part of orderedParts as Dynamic) {
+            let depthBefore: Dynamic = host.depths(part.file);
+            if (!isUsable(part)) {
+              for (let appliedPart of [...appliedParts].reverse() as Dynamic)
+                await host.apply(appliedPart.file, reverseDirection);
+              throw new Error("atomic part went stale: " + part.file);
+            }
+            await host.apply(part.file, direction, true);
+            let depthAfter: Dynamic = host.depths(part.file);
+            if (
+              depthBefore == null ||
+              depthAfter == null ||
+              depthAfter !== depthBefore + (direction === "undo" ? -1 : 1)
+            ) {
+              for (let appliedPart of [...appliedParts].reverse() as Dynamic)
+                await host.apply(appliedPart.file, reverseDirection);
+              throw new Error("atomic part did not land: " + part.file);
+            }
+            appliedParts.push(part);
           }
-        } else {
-          let state2: Dynamic = {
-            parts: [state],
-            ...(value4 && value2?.bound !== undefined
-              ? {
-                  bound: value2.bound,
-                }
-              : {}),
-            ...(value4 && value2?.atomic
-              ? {
-                  atomic: true,
-                }
-              : {}),
-            ...(value4 && value2?.atomic && value2.holder !== undefined
-              ? {
-                  holder: value2.holder,
-                }
-              : {}),
-          };
-          value4 && value2 && (value2.entry = state2);
-          let items3: Dynamic = [...items, state2];
-          for (let value5 of items3.slice(
-            0,
-            Math.max(0, items3.length - 50),
-          ) as Dynamic)
-            value5.atomic && callback8(value5, "capped");
-          items = items3.slice(-50);
+        })(),
+      );
+    },
+    notifyBoundApplied: Dynamic = (
+      entry?: Dynamic,
+      direction?: Dynamic,
+      applyPromise?: Dynamic,
+    ): Dynamic => {
+      let bound: Dynamic = entry.bound;
+      bound === undefined ||
+        !host.onBoundApplied ||
+        applyPromise.then((didApply?: Dynamic): Dynamic => {
+          didApply &&
+            setTimeout(
+              (): Dynamic => host.onBoundApplied?.(bound, direction),
+              0,
+            );
+        });
+    };
+  return {
+    reportPush(file: string): Dynamic {
+      let depth: Dynamic = host.depths(file);
+      if (depth == null || depth <= 0) return;
+      activeGroup &&
+        !activeGroup.atomic &&
+        !activeGroup.files.has(file) &&
+        !activeGroup.taken.has(file) &&
+        (activeGroup = null);
+      pushCount += 1;
+      let state: Dynamic = {
+          file: file,
+          depth: depth,
+          floor: readFloor(file),
+        },
+        joinsGroup: Dynamic =
+          activeGroup != null &&
+          activeGroup.files.has(file) &&
+          !activeGroup.taken.has(file) &&
+          !activeGroup.waiting.has(file);
+      if (joinsGroup && activeGroup?.entry && undoStack.includes(activeGroup.entry)) {
+        let entry: Dynamic = activeGroup.entry;
+        entry.parts.push(state);
+        let entryIndex: Dynamic = undoStack.indexOf(entry),
+          laterEntries: Dynamic = undoStack.slice(entryIndex + 1);
+        if (
+          laterEntries.some(
+            (laterEntry?: Dynamic): Dynamic =>
+              laterEntry.parts.some(
+                (part?: Dynamic): Dynamic => part.file === file,
+              ),
+          )
+        ) {
+          let otherFiles: Dynamic = new Set(
+              entry.parts
+                .map((part?: Dynamic): Dynamic => part.file)
+                .filter((otherFile?: Dynamic): Dynamic => otherFile !== file),
+            ),
+            dependentEntries: Dynamic = laterEntries.filter(
+              (laterEntry?: Dynamic): Dynamic =>
+                laterEntry.parts.some(
+                  (part?: Dynamic): Dynamic => otherFiles.has(part.file),
+                ),
+            ),
+            independentEntries: Dynamic = laterEntries.filter(
+              (laterEntry?: Dynamic): Dynamic => !dependentEntries.includes(laterEntry),
+            ),
+            dependentFiles: Dynamic = new Set(
+              dependentEntries.flatMap(
+                (laterEntry?: Dynamic): Dynamic =>
+                  laterEntry.parts.map(
+                    (part?: Dynamic): Dynamic => part.file,
+                  ),
+              ),
+            );
+          !dependentFiles.has(file) &&
+            !independentEntries.some(
+              (laterEntry?: Dynamic): Dynamic =>
+                laterEntry.parts.some(
+                  (part?: Dynamic): Dynamic => dependentFiles.has(part.file),
+                ),
+            ) &&
+            (undoStack = [
+              ...undoStack.slice(0, entryIndex),
+              ...independentEntries,
+              entry,
+              ...dependentEntries,
+            ]);
         }
-        value4 &&
-          value2 &&
-          (value2.taken.add(input2),
-          value2.taken.size === value2.files.size && (value2 = null));
-        items2 = [];
-        callback2();
-      },
-      group(input2: Dynamic, options: Dynamic): Dynamic {
-        let state: Dynamic = {
-          files: new Set(input2),
-          taken: new Set(),
-          waiting: new Set(options?.waiting ?? []),
-          entry: null,
-          ...(options?.bound !== undefined
+      } else {
+        let newEntry: Dynamic = {
+          parts: [state],
+          ...(joinsGroup && activeGroup?.bound !== undefined
             ? {
-                bound: options.bound,
+                bound: activeGroup.bound,
               }
             : {}),
-          ...(options?.atomic
+          ...(joinsGroup && activeGroup?.atomic
             ? {
                 atomic: true,
               }
             : {}),
-          ...(options?.atomic && options.holder !== undefined
+          ...(joinsGroup && activeGroup?.atomic && activeGroup.holder !== undefined
             ? {
-                holder: options.holder,
+                holder: activeGroup.holder,
               }
             : {}),
         };
-        value2 = state;
-        return {
-          end(): Dynamic {
-            value2 === state && (value2 = null);
-          },
-          admit(input3: Dynamic): Dynamic {
-            state.waiting.delete(input3);
-          },
-          settled(input3: Dynamic): Dynamic {
-            value2 !== state ||
-              !state.files.has(input3) ||
-              (state.taken.add(input3),
-              state.taken.size === state.files.size && (value2 = null));
-          },
-          discard(input3: Dynamic): Dynamic {
-            let entry: Dynamic = state.entry,
-              value3: Dynamic =
-                entry && items.includes(entry)
-                  ? entry.parts.find(
-                      (input4?: Dynamic): Dynamic => input4.file === input3,
-                    )
-                  : undefined;
-            if (!entry || !value3 || !callback5(value3)) return null;
-            let state2: Dynamic = {
-              parts: entry.parts,
-              atomic: entry.atomic,
-              holder: entry.holder,
-            };
-            entry.parts = entry.parts.filter(
-              (input4?: Dynamic): Dynamic => input4.file !== input3,
-            );
-            input3 === entry.holder &&
-              (delete entry.atomic, delete entry.holder);
-            entry.parts.length === 0 &&
-              (items = items.filter(
-                (input4?: Dynamic): Dynamic => input4 !== entry,
-              ));
-            callback2();
-            return (): Dynamic => {
-              entry.parts = state2.parts;
-              state2.atomic && (entry.atomic = state2.atomic);
-              state2.holder !== undefined && (entry.holder = state2.holder);
-              items.includes(entry) || (items = [...items, entry].slice(-50));
-              callback2();
-            };
-          },
-        };
-      },
-      canUndo(): Dynamic {
-        callback16();
-        return items.length > 0;
-      },
-      canRedo(): Dynamic {
-        callback16();
-        return items2.length > 0;
-      },
-      undoFile(): Dynamic {
-        callback16();
-        let value3: Dynamic = items[items.length - 1];
-        return (
-          [
-            ...((value3?.atomic && !callback9(value3, callback5)
-              ? callback10(value3, "undo", callback5)
-              : value3
-            )?.parts ?? []),
-          ]
-            .reverse()
-            .find(callback5)?.file ?? null
-        );
-      },
-      redoFile(): Dynamic {
-        callback16();
-        let value3: Dynamic = items2[items2.length - 1];
-        return (
-          (value3?.atomic && !callback9(value3, callback6)
-            ? callback10(value3, "redo", callback6)
-            : value3
-          )?.parts.find(callback6)?.file ?? null
-        );
-      },
-      undo(): Dynamic {
-        if (flag || flag2) return "applied";
-        let value3: Dynamic = items.length > 0;
-        for (; items.length > 0; ) {
-          let value4: Dynamic = items[items.length - 1];
-          items = items.slice(0, -1);
-          if (
-            value4.atomic
-              ? !callback9(value4, callback5)
-              : !callback7(value4, callback5)
-          ) {
-            if (value4.atomic) {
-              let value7: Dynamic = callback12(value4, callback5);
-              callback8(
-                value4,
-                "stale",
-                false,
-                callback11(value4, "undo", callback5),
-                value7?.file,
-              );
-              let value8: Dynamic = callback10(value4, "undo", callback5);
-              value7 && input.cutUndo?.(value7.file, callback4(value7));
-              if (value8) {
-                items = [...items, value8];
-                continue;
-              }
-              callback2();
-              return "refused-atomic";
-            }
-            continue;
-          }
-          callback();
-          let value5: Dynamic = index2,
-            value6: Dynamic = callback17(value4, "undo", callback5);
-          value4.atomic && index++;
-          callback18(value4, "undo", value6);
-          value4.atomic
-            ? value6
-                .catch((): Dynamic => false)
-                .then((input2?: Dynamic): Dynamic => {
-                  index--;
-                  input2
-                    ? index2 === value5
-                      ? (items2 = [...items2, value4].slice(-50))
-                      : callback8(value4, "stale", false, "nothing")
-                    : index2 === value5
-                      ? ((items = [...items, value4].slice(-50)),
-                        callback8(value4, "failed"))
-                      : callback8(value4, "stale", false, "nothing");
-                  callback2();
-                })
-            : (items2 = [...items2, value4].slice(-50));
-          callback2();
-          return "applied";
-        }
-        callback2();
-        return value3 ? "skipped-all" : "empty";
-      },
-      redo(): Dynamic {
-        if (flag || flag2) return "applied";
-        let value3: Dynamic = items2.length > 0;
-        for (; items2.length > 0; ) {
-          let value4: Dynamic = items2[items2.length - 1];
-          items2 = items2.slice(0, -1);
-          if (
-            value4.atomic
-              ? !callback9(value4, callback6)
-              : !callback7(value4, callback6)
-          ) {
-            if (value4.atomic) {
-              callback8(
-                value4,
-                "stale",
-                false,
-                callback11(value4, "redo", callback6),
-              );
-              let value7: Dynamic = callback10(value4, "redo", callback6);
-              if (value7) {
-                items2 = [...items2, value7];
-                continue;
-              }
-              callback15(callback14(value4.parts));
-              callback2();
-              return "refused-atomic";
-            }
-            continue;
-          }
-          callback();
-          let value5: Dynamic = index2,
-            value6: Dynamic = callback17(value4, "redo", callback6);
-          value4.atomic && index++;
-          callback18(value4, "redo", value6);
-          value4.atomic
-            ? value6
-                .catch((): Dynamic => false)
-                .then((input2?: Dynamic): Dynamic => {
-                  index--;
-                  input2
-                    ? index2 === value5
-                      ? (items = [...items, value4].slice(-50))
-                      : callback8(value4, "stale", false, "nothing")
-                    : index2 === value5
-                      ? ((items2 = [...items2, value4].slice(-50)),
-                        callback8(value4, "failed"))
-                      : callback8(value4, "stale", false, "nothing");
-                  callback2();
-                })
-            : (items = [...items, value4].slice(-50));
-          callback2();
-          return "applied";
-        }
-        callback2();
-        return value3 ? "skipped-all" : "empty";
-      },
-      busy: (): Dynamic => flag || index > 0,
-      settle: callback16,
-      staleBound(input2: Dynamic): Dynamic {
-        let value3: Dynamic = input2 === "undo" ? items : items2,
-          value4: Dynamic = value3[value3.length - 1];
-        return value4?.atomic &&
-          !callback9(value4, input2 === "undo" ? callback5 : callback6)
-          ? (value4.bound ?? null)
-          : null;
-      },
-      headBound(input2: Dynamic): Dynamic {
-        callback16();
-        let value3: Dynamic = input2 === "undo" ? items : items2;
-        return value3[value3.length - 1]?.bound ?? null;
-      },
-      forget(input2: Dynamic): Dynamic {
-        let items3: Dynamic = [],
-          callback19: Dynamic = (
-            input3?: Dynamic,
-            options?: Dynamic,
-          ): Dynamic => {
-            for (let value3 of input3 as Dynamic)
-              if (
-                value3.atomic &&
-                value3.parts.some(
-                  (input4?: Dynamic): Dynamic => input4.file === input2,
-                )
-              ) {
-                let value4: Dynamic = callback10(
-                    value3,
-                    options,
-                    (input4?: Dynamic): Dynamic => input4.file !== input2,
-                  ),
-                  value5: Dynamic =
-                    options === "undo"
-                      ? callback12(
-                          value3,
-                          (input4?: Dynamic): Dynamic => input4.file !== input2,
-                        )
-                      : undefined;
-                callback8(
-                  value3,
-                  "stale",
-                  false,
-                  value4
-                    ? options === "undo"
-                      ? "others"
-                      : "holder"
-                    : "nothing",
-                  value5?.file,
-                );
-                !value4 &&
-                  options === "redo" &&
-                  items3.push(...callback14(value3.parts, input2));
-                value5 && input.cutUndo?.(value5.file, callback4(value5));
-                value3.parts = value4?.parts ?? [];
-                delete value3.atomic;
-                delete value3.bound;
-                delete value3.holder;
-              } else
-                value3.parts = value3.parts.filter(
-                  (input4?: Dynamic): Dynamic => input4.file !== input2,
-                );
-            return input3.filter(
-              (input4?: Dynamic): Dynamic => input4.parts.length > 0,
-            );
-          };
-        items = callback19(items, "undo");
-        items2 = callback19(items2, "redo");
-        callback15(items3);
-        value2?.entry &&
-          value2.entry.parts.length === 0 &&
-          (value2.entry = null);
-        callback2();
-      },
-      clearRedo(): Dynamic {
-        let value3: Dynamic = items2;
-        return value3.length === 0
-          ? (): Dynamic => {}
-          : ((items2 = []),
-            callback2(),
-            (): Dynamic => {
-              items2.length > 0 || ((items2 = value3), callback2());
-            });
-      },
-      subscribe(input2: Dynamic): Dynamic {
-        values.add(input2);
-        return (): Dynamic => {
-          values.delete(input2);
-        };
-      },
-    };
-  }
-  function createSessionHistory(input?: Dynamic): Dynamic {
-    let entries: Dynamic = new Map(),
-      values: Dynamic = new Set(),
-      value: Dynamic,
-      callback: Dynamic = (input2?: Dynamic, options?: Dynamic): Dynamic => {
-        entries.delete(input2) && input.onDrop(input2, options);
-      },
-      callback2: Dynamic = (items?: Dynamic, items2?: Dynamic): Dynamic =>
-        items === items2.entries && items.length === items2.length,
-      callback3: Dynamic = (input2?: Dynamic): Dynamic =>
-        [...input2.undo, ...input2.redo].some(
-          (source?: Dynamic): Dynamic =>
-            typeof source != "string" && source.kind === "prop",
-        ),
-      callback4: Dynamic = (input2?: Dynamic, options?: Dynamic): Dynamic => {
-        try {
-          return JSON.parse(input2 ?? "")?.[options]?.default;
-        } catch {
-          return;
-        }
-      },
-      callback5: Dynamic = (input2?: Dynamic, options?: Dynamic): Dynamic => {
-        let value2: Dynamic = (0, runtime.getDcPropsJson)(options),
-          values2: Dynamic = new Set();
-        for (let value3 of [...input2.redo].reverse() as Dynamic)
-          if (!(typeof value3 == "string" || value3.kind !== "prop")) {
-            if (value3.before === undefined && !values2.has(value3.prop)) {
-              let value4: Dynamic = callback4(value2, value3.prop);
-              if (
-                typeof value4 != "string" ||
-                value4 !== callback4(value3.base, value3.prop)
-              )
-                return false;
-            }
-            values2.add(value3.prop);
-          }
-        return true;
-      },
-      callback6: Dynamic = (
-        input2?: Dynamic,
-        options?: Dynamic,
-        context?: Dynamic,
-      ): Dynamic => {
-        let state: Dynamic = options.state;
-        if (!options.settled) return "unsaved";
-        if (state.adoptedMerge) return "merged";
-        if (
-          state.dirty ||
-          state.pendingScript !== undefined ||
-          Object.keys(state.pendingProps ?? {}).length > 0
-        )
-          return "unsaved";
-        try {
-          if (
-            !callback2(state.undo, options.undo) ||
-            !callback2(state.redo, options.redo)
-          )
-            return "stale";
-          if (context === undefined) return "changed";
-          let value2: Dynamic = (0, runtime.parseDcHtmlDocument)(context);
-          if (
-            !value2 ||
-            !(0, runtime.sameDcTemplate)(context, state.src) ||
-            (callback3(state) &&
-              (0, runtime.getDcPropsJson)(context) !==
-                (0, runtime.getDcPropsJson)(state.src))
-          )
-            return "changed";
-          if (!callback5(state, context)) return "stale";
-          let value3: Dynamic = (0, runtime.serializeStableModel)(state);
-          return value2.template === value3 ||
-            state.model.rebuild(value2.template).serialize() ===
-              state.model.rebuild(value3).serialize()
-            ? "same"
-            : "changed";
-        } catch (value2: Dynamic) {
-          console.warn(
-            "[history-keeper] could not compare the kept history of " + input2,
-            value2,
-          );
-          return "stale";
-        }
-      };
-    return {
-      setEpoch(input2: Dynamic): Dynamic {
-        value = input2;
-      },
-      keep(
-        input2: Dynamic,
-        options: Dynamic,
-        context: Dynamic,
-        value2: Dynamic,
-      ): Dynamic {
-        if (
-          entries.has(input2) ||
-          values.has(input2) ||
-          !input.inDocument(input2) ||
-          value2 === undefined ||
-          value2 !== value ||
-          (options.undo.length === 0 && options.redo.length === 0) ||
-          options.adoptedMerge
-        )
-          return false;
-        let state: Dynamic = {
-            state: options,
-            undo: {
-              entries: options.undo,
-              length: options.undo.length,
-            },
-            redo: {
-              entries: options.redo,
-              length: options.redo.length,
-            },
-            epoch: value2,
-            settled: false,
-            chain: Promise.resolve(),
-            loadStarted: false,
-          },
-          callback7: Dynamic = (): Dynamic => {
-            state.settled = true;
-          };
-        for (
-          state.chain = context.then(callback7, callback7),
-            entries.set(input2, state);
-          entries.size > CanvasWorkingStateLimit_4;
-
-        ) {
-          let value3: Dynamic = [...entries.keys()].find(
-            (input3?: Dynamic): Dynamic =>
-              input3 !== input2 && !input.isProtected(input3),
-          );
-          if (value3 === undefined) {
-            entries.delete(input2);
-            return false;
-          }
-          callback(value3, "cap");
-        }
-        return true;
-      },
-      decline(input2: Dynamic): Dynamic {
-        let entry: Dynamic = entries.get(input2);
-        if (!entry) return input.onDrop(input2, "declined");
-        entry.loadStarted = false;
-        entry.waitingSince = undefined;
-      },
-      holds: (input2?: Dynamic): Dynamic => entries.has(input2),
-      heldFiles: (): Dynamic => [...entries.keys()],
-      read(input2: Dynamic, options: Dynamic): Dynamic {
-        let value2: Dynamic = entries.get(input2)?.state;
-        return value2
-          ? options === "depth"
-            ? value2.undo.length
-            : options === "redos"
-              ? value2.redo.length
-              : (value2.undoFloor ?? 0)
-          : null;
-      },
-      peekEpoch: (input2?: Dynamic): Dynamic => entries.get(input2)?.epoch,
-      settledOf: (input2?: Dynamic): Dynamic =>
-        entries.get(input2)?.settled ?? false,
-      whenSettled(input2: Dynamic): Dynamic {
-        let entry: Dynamic = entries.get(input2);
-        return entry
-          ? new Promise((input3?: Dynamic): Dynamic => {
-              let value2: Dynamic = setTimeout(
-                (): Dynamic => input3(false),
-                input.writeSettleMs ??
-                  CanvasWorkingStateKEEPFILESMAXWaitsConfig.waits.writeSettleMs,
-              );
-              entry.chain.then((): Dynamic => {
-                clearTimeout(value2);
-                input3(true);
-              });
-            })
-          : Promise.resolve(true);
-      },
-      check(input2: Dynamic, options: Dynamic): Dynamic {
-        let entry: Dynamic = entries.get(input2);
-        return entry ? callback6(input2, entry, options) : "gone";
-      },
-      take(input2: Dynamic, options: Dynamic, context: Dynamic): Dynamic {
-        let entry: Dynamic = entries.get(input2);
-        if (!entry) return null;
-        let value2: Dynamic = callback6(input2, entry, options),
-          value3: Dynamic =
-            value2 !== "same"
-              ? value2
-              : context !== entry.epoch
-                ? "epoch"
-                : null;
-        return value3 !== null
-          ? (callback(input2, value3), null)
-          : (entries.delete(input2),
-            {
-              undo: [...entry.state.undo],
-              redo: [...entry.state.redo],
-              undoFloor: entry.state.undoFloor ?? 0,
-            });
-      },
-      drop: callback,
-      taint(input2: Dynamic): Dynamic {
-        for (let value2 of input2 as Dynamic) values.add(value2);
-      },
-      prune(): Dynamic {
-        for (let value2 of [...entries.keys()] as Dynamic)
-          input.inDocument(value2) || callback(value2, "gone");
-      },
-      clearAll(): Dynamic {
-        for (let value2 of [...entries.keys()] as Dynamic)
-          callback(value2, "session");
-      },
-      clearRedo(): Dynamic {
-        let items: Dynamic = [],
-          callback7: Dynamic = (
-            input2?: Dynamic,
-            items2?: Dynamic,
-          ): Dynamic => {
-            input2.state.redo = items2;
-            input2.redo = {
-              entries: items2,
-              length: items2.length,
-            };
-          };
-        for (let [value2, value3] of entries as Dynamic)
-          value3.state.redo.length === 0 ||
-            !callback2(value3.state.redo, value3.redo) ||
-            (items.push([value2, value3, value3.state.redo]),
-            callback7(value3, []));
-        return (): Dynamic => {
-          for (let [value2, value3, value4] of items as Dynamic)
-            entries.get(value2) === value3 &&
-              callback2(value3.state.redo, value3.redo) &&
-              value3.state.redo.length === 0 &&
-              callback7(value3, value4);
-        };
-      },
-      noteAbsorbed(input2: Dynamic): Dynamic {
-        let entry: Dynamic = entries.get(input2);
-        entry && (entry.waitingSince ??= input.now());
-      },
-      noteLoadStart(input2: Dynamic): Dynamic {
-        let entry: Dynamic = entries.get(input2);
-        entry &&
-          ((entry.loadStarted = true), (entry.waitingSince ??= input.now()));
-      },
-      loadStarted: (input2?: Dynamic): Dynamic =>
-        entries.get(input2)?.loadStarted ?? false,
-      waitedTooLong(input2: Dynamic): Dynamic {
-        let value2: Dynamic = entries.get(input2)?.waitingSince;
-        return (
-          value2 !== undefined &&
-          input.now() - value2 >
-            CanvasWorkingStateKEEPFILESMAXWaitsConfig.waits.loadLimitMs
-        );
-      },
-    };
-  }
-  function textEditHistoryEpoch(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    return input
-      ? {
-          epoch: options ? context : undefined,
-          clear: false,
-        }
-      : {
-          epoch: undefined,
-          clear: true,
-        };
-  }
-  function createInlineHistoryBridge(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let flag: Dynamic = false,
-      flag2: Dynamic = false,
-      callback: Dynamic = (input2?: Dynamic): Dynamic => {
-        let value: Dynamic = input2 === "undo" ? input.undo() : input.redo();
-        value === "applied" &&
-          ((flag = true),
-          queueMicrotask((): Dynamic => {
-            flag = false;
-          }));
-        return value;
-      },
-      callback2: Dynamic = (input2?: Dynamic): Dynamic =>
-        input2 === "undo" ? input.undoFile() : input.redoFile(),
-      callback3: Dynamic = (input2?: Dynamic): Dynamic => {
-        if (!context.inDocument(input2)) return "gone";
-        let value: Dynamic = options.check(input2, context.currentSrc(input2));
-        return value === "same" ? null : value;
-      },
-      callback4: Dynamic = (
-        input2?: Dynamic,
-        options2?: Dynamic,
-        context2?: Dynamic,
-      ): Dynamic => {
-        flag2 = true;
-        context.afterExitGuard((): Dynamic => {
-          flag2 = false;
-          let value: Dynamic = context.pageOfFile(options2);
-          !context.mayShowPage() ||
-            context.openPage() !== context2 ||
-            callback2(input2) !== options2 ||
-            !options.holds(options2) ||
-            value === undefined ||
-            !context.inDocument(options2) ||
-            (context.switchPage(
-              value,
-              context.isFramed(options2) ? options2 : undefined,
-            ),
-            context.say({
-              kind: "first-press",
-              dir: input2,
-              file: options2,
-              page: value,
-            }));
-        });
-      },
-      callback5: Dynamic = (input2?: Dynamic): Dynamic => {
-        if (flag) return "applied";
-        for (;;) {
-          let value: Dynamic = callback2(input2);
-          if (value === null || !options.holds(value)) return callback(input2);
-          if (!context.inDocument(value)) {
-            options.drop(value, "gone");
-            input.forget(value);
-            continue;
-          }
-          let value2: Dynamic = context.openPage();
-          if (context.pageOfFile(value) === value2) {
-            options.waitedTooLong(value)
-              ? options.drop(value, "load")
-              : (options.noteAbsorbed(value),
-                context.startLoad(value),
-                context.say({
-                  kind: "loading",
-                  dir: input2,
-                  file: value,
-                }));
-            return "deferred";
-          }
-          if (flag2 || !context.mayShowPage()) return "deferred";
-          let value3: Dynamic = options.settledOf(value)
-            ? callback3(value)
-            : null;
-          if (value3 !== null) {
-            options.drop(value, value3);
-            for (let value4 of options.heldFiles() as Dynamic) {
-              let value5: Dynamic = options.settledOf(value4)
-                ? callback3(value4)
-                : null;
-              value5 !== null && options.drop(value4, value5);
-            }
-            return "deferred";
-          }
-          callback4(input2, value, value2);
-          return "deferred";
-        }
-      };
-    return {
-      ...input,
-      group(input2: Dynamic, options2: Dynamic): Dynamic {
-        let items: Dynamic = [...input2];
-        (items.length > 1 ||
-          options2?.bound !== undefined ||
-          options2?.atomic) &&
-          options.taint(items);
-        return input.group(items, options2);
-      },
-      reportPush(input2: Dynamic): Dynamic {
-        options.holds(input2) || input.reportPush(input2);
-      },
-      undo: (): Dynamic => callback5("undo"),
-      redo: (): Dynamic => callback5("redo"),
-    };
-  }
-  function recordSessionLoadStart(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    !context ||
-      input.loadStarted(options) ||
-      (input.noteLoadStart(options), context());
-  }
-  function readHeldSessionState(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-    extra?: Dynamic,
-  ): Dynamic {
-    return input.holds(context)
-      ? options(context)
-        ? input.read(context, value)
-        : null
-      : extra();
-  }
-  function updateTextEditHistoryCounts(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    input.counts &&
-      (options === "push"
-        ? ((input.redoableBeforePush = input.redoable),
-          (input.applied += 1),
-          (input.redoable = 0))
-        : options === "revoke"
-          ? input.applied > 0 &&
-            ((input.applied -= 1), (input.redoable = input.redoableBeforePush))
-          : options === "undo"
-            ? input.applied > 0 && ((input.applied -= 1), (input.redoable += 1))
-            : options === "redo"
-              ? input.redoable > 0 &&
-                ((input.redoable -= 1), (input.applied += 1))
-              : options === "drop-undo"
-                ? input.applied > 0 && (input.applied -= 1)
-                : options === "clear-redo"
-                  ? ((input.redoable = 0), (input.redoableBeforePush = 0))
-                  : options === "drop-redo" &&
-                    input.redoable > 0 &&
-                    (input.redoable -= 1));
-  }
-  function canApplyTextEditHistory(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value: Dynamic = null,
-  ): Dynamic {
-    return value !== null
-      ? input.counts && value.duringTextEdit === input
-      : ((context === null || context < input.applied) &&
-          ((input.applied = 0),
-          (input.redoable = 0),
-          (input.redoableBeforePush = 0)),
-        options === "undo" ? input.applied > 0 : input.redoable > 0);
-  }
-  function stepInlineHistory({
-    blocked: blocked,
-    stillOk: stillOk,
-    liveUndoDepth: liveUndoDepth,
-    canvasStep: canvasStep,
-    textEdit: textEdit,
-    pending: pending,
-    dir: dir,
-    step: step,
-  }: Dynamic): Dynamic {
-    if (!(blocked() || pending.current)) {
-      if (
-        textEdit === null ||
-        canApplyTextEditHistory(
-          textEdit,
-          dir,
-          liveUndoDepth(),
-          canvasStep?.(dir) ?? null,
-        )
-      ) {
-        step();
-        return;
+        joinsGroup && activeGroup && (activeGroup.entry = newEntry);
+        let nextStack: Dynamic = [...undoStack, newEntry];
+        for (let droppedEntry of nextStack.slice(
+          0,
+          Math.max(0, nextStack.length - 50),
+        ) as Dynamic)
+          droppedEntry.atomic && reportAtomicRefusal(droppedEntry, "capped");
+        undoStack = nextStack.slice(-50);
       }
-      pending.current = true;
-      return (async (): Promise<Dynamic> => {
-        let flag: Dynamic = false;
-        try {
-          flag = await textEdit.commit();
-        } catch (value: Dynamic) {
-          console.error(
-            "[design/undo] could not commit the open text edit before undo or redo; nothing was undone or redone:",
-            value,
-          );
-        } finally {
-          pending.current = false;
-        }
-        flag === true && !blocked() && stillOk() && step();
-      })();
-    }
-  }
-  function handleInlineUndoKey(input?: Dynamic, options?: Dynamic): Dynamic {
-    if (
-      !(input.metaKey || input.ctrlKey) ||
-      typeof input.key != "string" ||
-      input.key.toLowerCase() !== "z" ||
-      input.defaultPrevented ||
-      !options.editing ||
-      options.filesOpen ||
-      (!options.textEditOpen && !options.pending) ||
-      options.targetOwnsKey()
-    )
-      return "ignore";
-    if (options.pending) return "drop";
-    let value: Dynamic = input.shiftKey ? "redo" : "undo";
-    return input.repeat && options.canvasStepOnTop(value)
-      ? "drop"
-      : options.stepMadeDuringEdit(value)
-        ? "ignore"
-        : input.repeat
-          ? "drop"
-          : value;
-  }
-  function hasMultipleEditingGroups(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let length: Dynamic = Object.values(input ?? {}).filter(
-      (items?: Dynamic): Dynamic => items.length > 0,
-    ).length;
-    return length >= 2 || (length >= 1 && options >= 1);
-  }
-  function sessionAllowsMutation(input?: Dynamic): Dynamic {
-    return !input.gesturing && input.setMoveCommits <= 0;
-  }
-  function pointerDelta(input?: Dynamic, options?: Dynamic): Dynamic {
-    return {
-      x: input.x - options.x,
-      y: input.y - options.y,
-    };
-  }
-  function createElementMoveSessions(input?: Dynamic): Dynamic {
-    let value: Dynamic = null,
-      callback: Dynamic = (input2?: Dynamic, options?: Dynamic): Dynamic => {
-        if (!options.pure || options.canvas) return;
-        let value4: Dynamic = (options.opened ?? Promise.resolve(true))
-          .then(
-            (): Dynamic =>
-              input.handle(options.file)?.moveHost(input2.key, "close"),
-          )
-          .catch((): Dynamic => false);
-        input2.closing.set(options.file, value4);
-      },
-      callback2: Dynamic = (event?: Dynamic): Dynamic => {
-        let target: Dynamic = event.target;
-        target &&
-          (input.handle(target.file)?.dropPlanClear(event.key),
-          callback(event, target),
-          (event.target = null));
-        for (let [value4, value5] of event.files as Dynamic)
-          value5.started && input.handle(value4)?.moveCancel(event.key);
-        event.live &&
-          !event.canvasCommitted &&
-          (event.canvas.files.size > 0 || event.canvas.notes.size > 0) &&
-          input.canvas.cancel(event.key, event.pointerId);
-        event.committed = true;
-        value3 === event && (value3 = null);
-        callback3(event);
-      },
-      callback3: Dynamic = (input2?: Dynamic): Dynamic => {
-        let value4: Dynamic = input2 ?? value;
-        if (!value4) return;
-        let value5: Dynamic = value === value4;
-        value5 && (value = null);
-        value4.done = true;
-        value4.off();
-        clearInterval(value4.keepalive);
-        for (let value6 of value4.files.values() as Dynamic)
-          value6.raf && cancelAnimationFrame(value6.raf);
-        input.showGhost(null);
-        if (!!value5) {
-          input.setGestureSource("set-move", false);
-          input.setHeldCover(null);
-          try {
-            value4.captureEl?.releasePointerCapture(value4.pointerId);
-          } catch {}
-        }
-      },
-      callback4: Dynamic = (): Dynamic => {
-        !value || value.releasing || callback2(value);
-      },
-      callback5: Dynamic = async (input2?: Dynamic): Promise<Dynamic> => {
-        let value4: Dynamic = input.canvasPoint(
-          input2.press.clientX,
-          input2.press.clientY,
-        );
-        await Promise.all(
-          [...input2.files].map(
-            async ([input3, input4]: Dynamic): Promise<Dynamic> => {
-              let value5: Dynamic = input.handle(input3),
-                value6: Dynamic = input.origin(input3),
-                value7: Dynamic =
-                  "file" in input2.leader && input2.leader.file === input3,
-                value8: Dynamic =
-                  value7 && "tid" in input2.leader
-                    ? input2.leader.tid
-                    : input4.tids[0];
-              if (
-                !value5 ||
-                !value6 ||
-                !value5.isReady() ||
-                value8 === undefined
-              ) {
-                input2.dropped.push(input3);
-                return;
-              }
-              let value9: Dynamic = value7
-                  ? pointerDelta(value4, value6)
-                  : null,
-                value10: Dynamic = await value5
-                  .moveStart(
-                    input2.key,
-                    value8,
-                    value9,
-                    input2.last.mods,
-                    input4.tids,
-                  )
-                  .catch((): Dynamic => null);
-              if (!value10) {
-                input2.dropped.push(input3);
-                return;
-              }
-              if (input2.done) {
-                value5.moveCancel(input2.key);
-                return;
-              }
-              if (!value7 && value10.tids.length < input4.tids.length) {
-                value5.moveCancel(input2.key);
-                input2.dropped.push(input3);
-                return;
-              }
-              input4.started = true;
-              input4.tids = value10.tids;
-              input4.members = value10.members ?? [];
-              input4.anchor = value9 ?? {
-                x: value10.rect.x + value10.rect.w / 2,
-                y: value10.rect.y + value10.rect.h / 2,
-              };
-              callback9(input2);
-            },
-          ),
-        );
-      },
-      callback6: Dynamic = (event?: Dynamic): Dynamic => {
-        let value4: Dynamic = input.targetAt(
-          event.last.clientX,
-          event.last.clientY,
-        );
-        event.blockedTarget = value4?.blocked ? value4.file : null;
-        let value5: Dynamic = value4?.blocked ? null : value4,
-          value6: Dynamic = value5
-            ? event.files.get(value5.file)?.started
-              ? {
-                  file: value5.file,
-                  pure: false,
-                }
-              : {
-                  file: value5.file,
-                  pure: true,
-                }
-            : !value4 && event.files.size > 0 && input.piecesAllowed()
-              ? {
-                  file: CanvasValue,
-                  pure: true,
-                  canvas: true,
-                }
-              : null,
-          target: Dynamic = event.target;
-        target &&
-          (!value6 || value6.file !== target.file) &&
-          (target.canvas || input.handle(target.file)?.dropPlanClear(event.key),
-          callback(event, target),
-          (event.dropPlan = null));
-        if (value6 && (!target || target.file !== value6.file)) {
-          let value9: Dynamic =
-            value6.pure && !value6.canvas
-              ? (event.closing.get(value6.file) ?? Promise.resolve()).then(
-                  (): Dynamic =>
-                    input.handle(value6.file)?.moveHost(event.key, "open") ??
-                    false,
-                )
-              : null;
-          event.target = {
-            ...value6,
-            opened: value9,
-          };
-        } else value6 || (event.target = null);
-        let value7: Dynamic = input.canvasPoint(
-            event.last.clientX,
-            event.last.clientY,
-          ),
-          value8: Dynamic = input.canvasPoint(
-            event.press.clientX,
-            event.press.clientY,
-          );
-        for (let [value9, value10] of event.files as Dynamic) {
-          if (!value10.started) continue;
-          let callback12: Dynamic = (): Dynamic => {
-              let value12: Dynamic = input.origin(value9),
-                value13: Dynamic = input.bounds(value9);
-              if (!value12 || !value13) return true;
-              let callback13: Dynamic = (
-                input2?: Dynamic,
-                options?: Dynamic,
-              ): Dynamic =>
-                input2 >= value13.x &&
-                options >= value13.y &&
-                input2 <= value13.x + value13.w &&
-                options <= value13.y + value13.h;
-              return value10.members.some((input2?: Dynamic): Dynamic => {
-                let value14: Dynamic =
-                    value12.x + input2.rect.x + input2.rect.w / 2,
-                  value15: Dynamic =
-                    value12.y + input2.rect.y + input2.rect.h / 2;
-                return (
-                  callback13(value14, value15) &&
-                  !callback13(
-                    value14 + (value7.x - value8.x),
-                    value15 + (value7.y - value8.y),
-                  )
-                );
-              });
-            },
-            value11: Dynamic =
-              value6 != null &&
-              (value6.canvas
-                ? event.last.alt || callback12()
-                : value6.file !== value9 || event.last.alt);
-          value11 && !value10.travelling
-            ? ((value10.travelling = true),
-              input.handle(value9)?.moveExit(event.key))
-            : !value11 &&
-              value10.travelling &&
-              ((value10.travelling = false),
-              input.handle(value9)?.moveReturn(event.key));
-        }
-      },
-      callback7: Dynamic = (input2?: Dynamic): Dynamic => {
-        let value4: Dynamic = input.canvasPoint(
-            input2.press.clientX,
-            input2.press.clientY,
-          ),
-          items: Dynamic = [],
-          items2: Dynamic = [];
-        for (let [value5, value6] of input2.files as Dynamic) {
-          if (!value6.travelling) continue;
-          let value7: Dynamic = input.origin(value5);
-          if (value7)
-            for (let value8 of value6.members as Dynamic) {
-              let length: Dynamic = items.length;
-              items.push({
-                tid: length,
-                tag: value8.tag,
-                w: value8.rect.w,
-                h: value8.rect.h,
-                dx: value7.x + value8.rect.x - value4.x,
-                dy: value7.y + value8.rect.y - value4.y,
-              });
-              items2.push({
-                file: value5,
-                tid: value8.tid,
-                index: length,
-              });
+      joinsGroup &&
+        activeGroup &&
+        (activeGroup.taken.add(file),
+        activeGroup.taken.size === activeGroup.files.size && (activeGroup = null));
+      redoStack = [];
+      notifyListeners();
+    },
+    group(files: Dynamic, groupOptions: Dynamic): Dynamic {
+      let state: Dynamic = {
+        files: new Set(files),
+        taken: new Set(),
+        waiting: new Set(groupOptions?.waiting ?? []),
+        entry: null,
+        ...(groupOptions?.bound !== undefined
+          ? {
+              bound: groupOptions.bound,
             }
-        }
-        return {
-          members: items,
-          map: items2,
-        };
-      },
-      callback8: Dynamic = (
-        event?: Dynamic,
-        options: Dynamic = false,
-      ): Dynamic => {
-        let target: Dynamic = event.target;
-        if (!target || target.canvas) return null;
-        if (event.planInFlight) {
-          event.planPending = true;
-          return event.planInFlight;
-        }
-        let { members: value4, map: value5 }: Dynamic = callback7(event);
-        if (value4.length === 0) return null;
-        let value6: Dynamic = input.origin(target.file),
-          value7: Dynamic = input.handle(target.file);
-        if (!value6 || !value7) return null;
-        let state: Dynamic = {
-            clientX: event.last.clientX,
-            clientY: event.last.clientY,
-          },
-          value8: Dynamic = CanvasWorkingStateCtrl(event.last.mods),
-          alt2: Dynamic = event.last.alt,
-          value9: Dynamic = pointerDelta(
-            input.canvasPoint(state.clientX, state.clientY),
-            value6,
-          );
-        event.planInFlight = (target.opened ?? Promise.resolve(true))
-          .then(
-            (input2?: Dynamic): Dynamic =>
-              input2
-                ? value7.dropPlanAt(event.key, value9, value4, value8)
-                : null,
-          )
-          .then((input2?: Dynamic): Dynamic => {
-            event.target?.file === target.file &&
-              (event.dropPlan = input2
-                ? {
-                    file: target.file,
-                    plan: input2,
-                    members: value5,
-                    at: state,
-                    mode: value8,
-                    alt: alt2,
-                  }
-                : null);
-          })
-          .catch((): Dynamic => {
-            event.target?.file === target.file && (event.dropPlan = null);
-          })
-          .finally((): Dynamic => {
-            event.planInFlight = null;
-            event.planPending &&
-              !event.done &&
-              !options &&
-              !event.releasing &&
-              ((event.planPending = false), callback8(event));
-          });
-        return event.planInFlight;
-      },
-      callback9: Dynamic = (event?: Dynamic): Dynamic => {
-        if (event.done) return;
-        callback6(event);
-        let value4: Dynamic = input.canvasPoint(
-            event.last.clientX,
-            event.last.clientY,
-          ),
-          value5: Dynamic = input.canvasPoint(
-            event.press.clientX,
-            event.press.clientY,
-          );
-        for (let [value6, value7] of event.files as Dynamic) {
-          if (!value7.started || !value7.anchor) continue;
-          if (value7.travelling) {
-            input.handle(value6)?.moveTouch(event.key);
-            continue;
-          }
-          let state: Dynamic = {
-            x: value7.anchor.x + (value4.x - value5.x),
-            y: value7.anchor.y + (value4.y - value5.y),
-          };
-          value7.pending = {
-            ...state,
-            mods: event.last.mods,
-          };
-          !value7.raf &&
-            (value7.raf = requestAnimationFrame((): Dynamic => {
-              value7.raf = 0;
-              let pending: Dynamic = value7.pending;
-              value7.pending = null;
-              !(!pending || event.done) &&
-                input.handle(value6)?.moveMove(
-                  event.key,
-                  {
-                    x: pending.x,
-                    y: pending.y,
-                  },
-                  pending.mods,
-                );
-            }));
-        }
-        if (event.target) {
-          let target: Dynamic = event.target;
-          target.pure &&
-            (target.opened ?? Promise.resolve(true)).then(
-              (input2?: Dynamic): Dynamic => {
-                input2 &&
-                  event.target === target &&
-                  !event.done &&
-                  input.handle(target.file)?.moveTouch(event.key);
-              },
-            );
-          callback8(event);
-          let { members: value6 }: Dynamic = callback7(event);
-          if (value6.length === 0) input.showGhost(null);
-          else if (
-            CanvasWorkingStateCtrl(event.last.mods) === "keep" ||
-            event.target?.canvas
-          )
-            input.showGhost(
-              value6.map(
-                (input2?: Dynamic): Dynamic => ({
-                  x: value4.x + input2.dx,
-                  y: value4.y + input2.dy,
-                  w: input2.w,
-                  h: input2.h,
-                }),
-              ),
-            );
-          else {
-            let y: Dynamic = value4.y;
-            input.showGhost(
-              value6.map((input2?: Dynamic): Dynamic => {
-                let state: Dynamic = {
-                  x: value4.x - input2.w / 2,
-                  y: y,
-                  w: input2.w,
-                  h: input2.h,
-                };
-                y += input2.h + 8;
-                return state;
-              }),
-            );
-          }
-        } else input.showGhost(null);
-      },
-      callback10: Dynamic = (input2?: Dynamic): Dynamic => {
-        if (!(input2.live || input2.done)) {
-          input2.live = true;
-          if (input2.canvas.files.size > 0 || input2.canvas.notes.size > 0) {
-            let callback12: Dynamic = (): Dynamic => {
-                let [files]: Dynamic = input2.canvas.files,
-                  [notes]: Dynamic = input2.canvas.notes;
-                return files !== undefined
-                  ? {
-                      file: files,
-                    }
-                  : {
-                      note: notes,
-                    };
-              },
-              value4: Dynamic =
-                "canvas" in input2.leader
-                  ? input2.leader.canvas
-                  : "file" in input2.leader
-                    ? {
-                        file: input2.leader.file,
-                      }
-                    : callback12();
-            input.canvas.start(
-              input2.key,
-              input2.pointerId,
-              value4,
-              input2.canvas,
-              input2.press.clientX,
-              input2.press.clientY,
-            );
-          }
-          input2.starting = (input2.armWait ?? Promise.resolve(true)).then(
-            async (input3?: Dynamic): Promise<Dynamic> => {
-              if (!input2.done) {
-                if (!input3) {
-                  callback2(input2);
-                  return;
-                }
-                await callback5(input2);
-              }
-            },
-          );
-          input2.keepalive = (window as Dynamic).setInterval((): Dynamic => {
-            input2.done || callback9(input2);
-          }, 2e4);
-        }
-      },
-      callback11: Dynamic = async (): Promise<Dynamic> => {
-        if (!value) return;
-        let value4: Dynamic = value;
-        if (!value4.live) {
-          let stillAction: Dynamic = value4.stillAction;
-          callback3();
-          stillAction?.();
-          return;
-        }
-        value4.releasing = true;
-        value3 = value4;
-        index = Date.now();
-        let value5: Dynamic = index;
-        value4.offPointer();
-        input.showGhost(null);
-        if (input.readOnly()) {
-          callback2(value4);
-          return;
-        }
-        let value6: Dynamic =
-            value4.canvas.files.size > 0 || value4.canvas.notes.size > 0,
-          value7: Dynamic =
-            value4.target?.canvas === true &&
-            [...value4.files.values()].some(
-              (input2?: Dynamic): Dynamic =>
-                input2.started && input2.travelling,
-            ),
-          callback12: Dynamic = (): Dynamic =>
-            value6
-              ? input.canvas.update(
-                  value4.key,
-                  value4.pointerId,
-                  value4.last.clientX,
-                  value4.last.clientY,
-                  value4.last.free,
-                  true,
-                  value4.key,
-                  value4.last.alt,
-                )
-              : true,
-          value8: Dynamic = value7 || value4.last.alt ? true : callback12();
-        value4.canvasCommitted = true;
-        value4.blockedTarget &&
-          value4.files.size > 0 &&
-          !value4.last.alt &&
-          input.say(
-            uiMessage("canvas.workingState.thatArtboardIsPlayingStop"),
-          );
-        await value4.starting;
-        if (value4.done) return;
-        let value9: Dynamic = input.canvasPoint(
-            value4.last.clientX,
-            value4.last.clientY,
-          ),
-          value10: Dynamic = input.canvasPoint(
-            value4.press.clientX,
-            value4.press.clientY,
-          ),
-          entries: Dynamic = new Map(),
-          items: Dynamic = [],
-          target: Dynamic = value4.target;
-        if (target && !target.canvas) {
-          let callback14: Dynamic = (input2?: Dynamic): Dynamic =>
-            input2
-              ? Promise.race([
-                  input2,
-                  new Promise(
-                    (input3?: Dynamic): Dynamic => setTimeout(input3, 1500),
-                  ),
-                ])
-              : Promise.resolve();
-          await callback14(value4.planInFlight);
-          let dropPlan: Dynamic = value4.dropPlan;
-          (!dropPlan ||
-            dropPlan.file !== target.file ||
-            dropPlan.at.clientX !== value4.last.clientX ||
-            dropPlan.at.clientY !== value4.last.clientY ||
-            dropPlan.mode !== CanvasWorkingStateCtrl(value4.last.mods) ||
-            dropPlan.alt !== value4.last.alt) &&
-            ((value4.planPending = false),
-            await callback14(callback8(value4, true)));
-        }
-        let value11: Dynamic =
-            target &&
-            value4.dropPlan &&
-            value4.dropPlan.file === target.file &&
-            value4.dropPlan.at.clientX === value4.last.clientX &&
-            value4.dropPlan.at.clientY === value4.last.clientY &&
-            value4.dropPlan.mode === CanvasWorkingStateCtrl(value4.last.mods) &&
-            value4.dropPlan.alt === value4.last.alt
-              ? value4.dropPlan
-              : null,
-          value12: Dynamic = null;
-        if (target && value11) {
-          let entries2: Dynamic = new Map();
-          for (let value15 of value11.members as Dynamic) {
-            if (!value4.files.get(value15.file)?.travelling) continue;
-            let value16: Dynamic = entries2.get(value15.file) ?? [];
-            value16.push({
-              tid: value15.tid,
-              index: value15.index,
-            });
-            entries2.set(value15.file, value16);
-          }
-          entries2.size > 0 &&
-            (value12 = {
-              target: target.file,
-              pureTarget: target.pure,
-              plan: value11.plan,
-              travellers: [...entries2].map(
-                ([input2, input3]: Dynamic): Dynamic => ({
-                  file: input2,
-                  members: input3,
-                }),
-              ),
-              endHome: (input2?: Dynamic): Dynamic =>
-                input.handle(input2)?.moveCancel(value4.key),
-              ...(value4.last.alt
-                ? {
-                    copy: true,
-                  }
-                : {}),
-            });
-        } else if (target?.canvas && value7) {
-          let { members: value15, map: value16 }: Dynamic = callback7(value4),
-            entries2: Dynamic = new Map();
-          for (let value17 of value16 as Dynamic) {
-            let value18: Dynamic = entries2.get(value17.file) ?? [];
-            value18.push({
-              tid: value17.tid,
-              index: value17.index,
-            });
-            entries2.set(value17.file, value18);
-          }
-          value12 = {
-            target: CanvasValue,
-            pureTarget: true,
-            plan: {
-              container: null,
-              landing: [],
-              refused: [],
-            },
-            travellers: [...entries2].map(
-              ([input2, input3]: Dynamic): Dynamic => ({
-                file: input2,
-                members: input3,
-              }),
-            ),
-            pieces: value16.map((input2?: Dynamic): Dynamic => {
-              let value17: Dynamic = value15[input2.index];
-              return {
-                file: input2.file,
-                tid: input2.tid,
-                index: input2.index,
-                box: {
-                  x: value9.x + value17.dx,
-                  y: value9.y + value17.dy,
-                  w: value17.w,
-                  h: value17.h,
-                },
-              };
-            }),
-            endHome: (input2?: Dynamic): Dynamic =>
-              input.handle(input2)?.moveCancel(value4.key),
-            ...(value4.last.alt
-              ? {
-                  copy: true,
-                }
-              : {}),
-          };
-        }
-        let value13: Dynamic = value4.last.alt && !value12;
-        if (value13) {
-          value6 && input.canvas.cancel(value4.key, value4.pointerId);
-          for (let [value16, value17] of value4.files as Dynamic)
-            value17.started &&
-              (value17.raf &&
-                (cancelAnimationFrame(value17.raf), (value17.raf = 0)),
-              input.handle(value16)?.moveCancel(value4.key));
-          let value15: Dynamic = value4.blockedTarget
-            ? uiMessage("canvas.workingState.thatArtboardIsPlaying")
-            : target && !target.canvas
-              ? uiMessage("canvas.workingState.thatArtboardDidNotAnswer")
-              : target
-                ? uiMessage("canvas.workingState.nothingCouldTravelTryAgain")
-                : input.piecesAllowed()
-                  ? uiMessage("canvas.workingState.releaseOverAnArtboardOr")
-                  : uiMessage("canvas.workingState.releaseOverAnArtboard");
-          input.say(uiMessage("canvas.workingState.nothingCopied") + value15);
-          target &&
-            !target.canvas &&
-            (input.handle(target.file)?.dropPlanClear(value4.key),
-            callback(value4, target));
-          for (let value16 of value4.files.keys() as Dynamic)
-            input.handle(value16)?.moveSettle();
-          callback3(value4);
-          value4.committed = true;
-          value4.offKeys();
-          value3 === value4 && (value3 = null);
-          return;
-        } else value4.last.alt && !value7 && (value8 = callback12());
-        await Promise.all(
-          [...value4.files].map(
-            async ([input2, input3]: Dynamic): Promise<Dynamic> => {
-              if (!input3.started || !input3.anchor) return;
-              let value15: Dynamic = input.handle(input2);
-              if (!value15) return;
-              input3.raf &&
-                (cancelAnimationFrame(input3.raf), (input3.raf = 0));
-              if (input3.travelling) {
-                if (
-                  value12 &&
-                  value12.travellers.some(
-                    (input4?: Dynamic): Dynamic => input4.file === input2,
+          : {}),
+        ...(groupOptions?.atomic
+          ? {
+              atomic: true,
+            }
+          : {}),
+        ...(groupOptions?.atomic && groupOptions.holder !== undefined
+          ? {
+              holder: groupOptions.holder,
+            }
+          : {}),
+      };
+      activeGroup = state;
+      return {
+        end(): Dynamic {
+          activeGroup === state && (activeGroup = null);
+        },
+        admit(file: string): Dynamic {
+          state.waiting.delete(file);
+        },
+        settled(file: string): Dynamic {
+          activeGroup !== state ||
+            !state.files.has(file) ||
+            (state.taken.add(file),
+            state.taken.size === state.files.size && (activeGroup = null));
+        },
+        discard(file: string): Dynamic {
+          let entry: Dynamic = state.entry,
+            entryPart: Dynamic =
+              entry && undoStack.includes(entry)
+                ? entry.parts.find(
+                    (part?: Dynamic): Dynamic => part.file === file,
                   )
-                )
-                  return;
-                value15.moveCancel(value4.key);
-                items.push(input2);
-                return;
-              }
-              let state: Dynamic = {
-                  x: input3.anchor.x + (value9.x - value10.x),
-                  y: input3.anchor.y + (value9.y - value10.y),
-                },
-                value16: Dynamic = await Promise.race([
-                  value15
-                    .moveEnd(value4.key, state, value4.last.mods, input3.tids)
-                    .catch((): Dynamic => null),
-                  new Promise(
-                    (input4?: Dynamic): Dynamic =>
-                      setTimeout((): Dynamic => input4(null), 1500),
-                  ),
-                ]);
-              value16
-                ? entries.set(input2, [value16])
-                : (value15.moveCancel(value4.key), items.push(input2));
-            },
-          ),
-        );
-        callback3(value4);
-        let callback13: Dynamic = (): Dynamic => {
-            value4.committed ||
-              ((value4.committed = true),
-              value4.offKeys(),
-              value3 === value4 && (value3 = null));
-          },
-          value14: Dynamic = setTimeout(
-            callback13,
-            value12
-              ? CanvasWorkingStateConstant_8
-              : Math.max(0, CanvasWorkingStateLimit_5 - (Date.now() - index)),
-          ),
-          flag: Dynamic = false;
-        try {
-          let value15: Dynamic = await input.commit({
-            token: value4.key,
-            releasedAt: value5,
-            plans: entries,
-            unanswered: [...items, ...value4.dropped],
-            canvasMoved: value6 && !value13,
-            canvasDropped: value6 && !value13 && !value8,
-            copy: value4.last.alt,
-            canvas: value7 ? callback12 : (): Dynamic => {},
-            travel: value12,
-          });
-          flag =
-            !!value12 &&
-            !!value15 &&
-            !!value15.written &&
-            value15.written.includes(value12.target);
-        } finally {
-          clearTimeout(value14);
-          callback13();
-          target &&
-            !target.canvas &&
-            (flag && value12 && target.file === value12.target
-              ? (input.handle(target.file)?.dropPlanClear(value4.key, true),
-                setTimeout((): Dynamic => callback(value4, target), 150))
-              : (input.handle(target.file)?.dropPlanClear(value4.key),
-                callback(value4, target)));
-        }
-      },
-      value2: Dynamic = null,
-      value3: Dynamic = null,
-      index: Dynamic = 0;
-    return {
-      active: (): Dynamic => value !== null,
-      begin(input2: Dynamic): Dynamic {
+                : undefined;
+          if (!entry || !entryPart || !isUndoable(entryPart)) return null;
+          let savedEntry: Dynamic = {
+            parts: entry.parts,
+            atomic: entry.atomic,
+            holder: entry.holder,
+          };
+          entry.parts = entry.parts.filter(
+            (part?: Dynamic): Dynamic => part.file !== file,
+          );
+          file === entry.holder &&
+            (delete entry.atomic, delete entry.holder);
+          entry.parts.length === 0 &&
+            (undoStack = undoStack.filter(
+              (item?: Dynamic): Dynamic => item !== entry,
+            ));
+          notifyListeners();
+          return (): Dynamic => {
+            entry.parts = savedEntry.parts;
+            savedEntry.atomic && (entry.atomic = savedEntry.atomic);
+            savedEntry.holder !== undefined && (entry.holder = savedEntry.holder);
+            undoStack.includes(entry) || (undoStack = [...undoStack, entry].slice(-50));
+            notifyListeners();
+          };
+        },
+      };
+    },
+    canUndo(): Dynamic {
+      trimStaleEntries();
+      return undoStack.length > 0;
+    },
+    canRedo(): Dynamic {
+      trimStaleEntries();
+      return redoStack.length > 0;
+    },
+    undoFile(): Dynamic {
+      trimStaleEntries();
+      let topEntry: Dynamic = undoStack[undoStack.length - 1];
+      return (
+        [
+          ...((topEntry?.atomic && !isEntryUsable(topEntry, isUndoable)
+            ? splitEntry(topEntry, "undo", isUndoable)
+            : topEntry
+          )?.parts ?? []),
+        ]
+          .reverse()
+          .find(isUndoable)?.file ?? null
+      );
+    },
+    redoFile(): Dynamic {
+      trimStaleEntries();
+      let topEntry: Dynamic = redoStack[redoStack.length - 1];
+      return (
+        (topEntry?.atomic && !isEntryUsable(topEntry, isRedoable)
+          ? splitEntry(topEntry, "redo", isRedoable)
+          : topEntry
+        )?.parts.find(isRedoable)?.file ?? null
+      );
+    },
+    undo(): Dynamic {
+      if (isApplying || isSettling) return "applied";
+      let hadEntries: Dynamic = undoStack.length > 0;
+      for (; undoStack.length > 0; ) {
+        let entry: Dynamic = undoStack[undoStack.length - 1];
+        undoStack = undoStack.slice(0, -1);
         if (
-          value3 &&
-          !value3.committed &&
-          Date.now() - index < CanvasWorkingStateLimit_5
-        )
-          return false;
-        value && callback4();
-        value2?.();
-        value2 = null;
-        let value4: Dynamic = randomSessionToken(),
-          entries: Dynamic = new Map();
-        for (let [value5, value6] of input2.files as Dynamic)
-          value6.length > 0 &&
-            entries.set(value5, {
-              tids: [...value6],
-              started: false,
-              anchor: null,
-              pending: null,
-              raf: 0,
-              members: [],
-              travelling: false,
-            });
-        let callback12: Dynamic = (input3?: Dynamic): Dynamic => {
-            if (
-              !(!value || input3.pointerId !== value.pointerId) &&
-              ((value.last = {
-                clientX: input3.clientX,
-                clientY: input3.clientY,
-                mods: CanvasWorkingStateCtrlKey(input3),
-                free: CanvasWorkingStateMetaKey(input3),
-                alt: CanvasWorkingStateGetAltKey(input3),
-              }),
-              !(
-                !value.live &&
-                Math.hypot(
-                  input3.clientX - value.press.clientX,
-                  input3.clientY - value.press.clientY,
-                ) < input.slopPx
-              ))
-            ) {
-              if (input.readOnly()) {
-                callback4();
-                return;
-              }
-              callback10(value);
-              (value.canvas.files.size > 0 || value.canvas.notes.size > 0) &&
-                input.canvas.update(
-                  value.key,
-                  value.pointerId,
-                  input3.clientX,
-                  input3.clientY,
-                  CanvasWorkingStateMetaKey(input3),
-                  false,
-                  undefined,
-                  CanvasWorkingStateGetAltKey(input3),
-                );
-              callback9(value);
-            }
-          },
-          callback13: Dynamic = (input3?: Dynamic): Dynamic => {
-            if (!value || input3.pointerId !== value.pointerId) return;
-            let alt2: Dynamic = value.last.alt;
-            value.last = {
-              clientX: input3.clientX,
-              clientY: input3.clientY,
-              mods: CanvasWorkingStateCtrlKey(input3),
-              free: CanvasWorkingStateMetaKey(input3),
-              alt: CanvasWorkingStateGetAltKey(input3),
-            };
-            value.live && value.last.alt !== alt2 && callback6(value);
-            callback11();
-          },
-          callback14: Dynamic = (input3?: Dynamic): Dynamic => {
-            !value || input3.pointerId !== value.pointerId || callback4();
-          },
-          callback15: Dynamic = (): Dynamic => {
-            flag = false;
-            callback4();
-            callback18();
-          },
-          flag: Dynamic = false,
-          callback16: Dynamic = (input3?: Dynamic): Dynamic =>
-            (input3.metaKey || input3.ctrlKey) &&
-            !input3.shiftKey &&
-            input3.key.toLowerCase() === "x",
-          callback17: Dynamic = (event?: Dynamic): Dynamic => {
-            if (state2.releasing && !state2.committed) {
-              (event.key === "Escape" ||
-                event.key === "Delete" ||
-                event.key === "Backspace" ||
-                callback16(event) ||
-                ((event.metaKey || event.ctrlKey) &&
-                  (event.key === "z" ||
-                    event.key === "Z" ||
-                    event.key === "y"))) &&
-                (event.preventDefault(),
-                event.stopImmediatePropagation(),
-                event.key === "Escape" && (flag = event.type === "keydown"));
-              return;
-            }
-            if (event.key === "Escape" && event.type === "keyup") {
-              flag = false;
-              value || callback18();
-              return;
-            }
-            if (event.key === "Escape" && event.type === "keydown" && flag) {
-              event.preventDefault();
-              event.stopImmediatePropagation();
-              return;
-            }
-            if (value) {
-              if (event.key === "Escape" && event.type === "keydown") {
-                event.preventDefault();
-                event.stopImmediatePropagation();
-                flag = true;
-                callback4();
-                return;
-              }
-              if (
-                value.live &&
-                (event.key === "Delete" ||
-                  event.key === "Backspace" ||
-                  callback16(event))
-              ) {
-                event.preventDefault();
-                event.stopImmediatePropagation();
-                return;
-              }
-              value.live &&
-                !event.repeat &&
-                (event.key === "Meta" ||
-                  event.key === "Control" ||
-                  event.key === "Alt" ||
-                  event.key === "Shift") &&
-                ((value.last = {
-                  ...value.last,
-                  mods: CanvasWorkingStateCtrlKey(event),
-                  free: CanvasWorkingStateMetaKey(event),
-                  alt: CanvasWorkingStateGetAltKey(event),
-                }),
-                (value.canvas.files.size > 0 || value.canvas.notes.size > 0) &&
-                  input.canvas.update(
-                    value.key,
-                    value.pointerId,
-                    value.last.clientX,
-                    value.last.clientY,
-                    CanvasWorkingStateMetaKey(event),
-                    false,
-                    undefined,
-                    CanvasWorkingStateGetAltKey(event),
-                  ),
-                callback9(value));
-            }
-          },
-          callback18: Dynamic = (): Dynamic => {
-            (window as Dynamic).removeEventListener(
-              "keydown",
-              callback17,
-              true,
-            );
-            (window as Dynamic).removeEventListener("keyup", callback17, true);
-            value2 === callback18 && (value2 = null);
-          };
-        (window as Dynamic).addEventListener("pointermove", callback12);
-        (window as Dynamic).addEventListener("pointerup", callback13);
-        (window as Dynamic).addEventListener("pointercancel", callback14);
-        (window as Dynamic).addEventListener("blur", callback15);
-        (window as Dynamic).addEventListener("keydown", callback17, true);
-        (window as Dynamic).addEventListener("keyup", callback17, true);
-        let state: Dynamic = {
-            clientX: input2.clientX,
-            clientY: input2.clientY,
-          },
-          callback19: Dynamic = (): Dynamic => {
-            (window as Dynamic).removeEventListener("pointermove", callback12);
-            (window as Dynamic).removeEventListener("pointerup", callback13);
-            (window as Dynamic).removeEventListener(
-              "pointercancel",
-              callback14,
-            );
-            (window as Dynamic).removeEventListener("blur", callback15);
-          },
-          state2: Dynamic = {
-            key: value4,
-            pointerId: input2.pointerId,
-            captureEl: input2.captureEl,
-            press: state,
-            last: {
-              clientX: input2.from?.clientX ?? input2.clientX,
-              clientY: input2.from?.clientY ?? input2.clientY,
-              mods: {
-                alt: false,
-                ctrl: false,
-                meta: false,
-                shift: false,
-              },
-              free: false,
-              alt: false,
-            },
-            leader: input2.leader,
-            files: entries,
-            canvas: input2.canvas,
-            live: false,
-            starting: null,
-            keepalive: 0,
-            dropped: [],
-            armWait: input2.armWait,
-            stillAction: input2.stillAction,
-            heldCover: input2.heldCover,
-            done: false,
-            releasing: false,
-            canvasCommitted: false,
-            committed: false,
-            offPointer: callback19,
-            offKeys: (): Dynamic => {
-              flag ? (value2 = callback18) : callback18();
-            },
-            target: null,
-            blockedTarget: null,
-            dropPlan: null,
-            closing: new Map(),
-            planInFlight: null,
-            planPending: false,
-            off: (): Dynamic => {
-              callback19();
-              (state2.releasing && !state2.committed) || state2.offKeys();
-            },
-          };
-        value = state2;
-        input.claimKeyboard();
-        input.setGestureSource("set-move", true);
-        input.setHeldCover(input2.heldCover);
-        try {
-          input2.captureEl?.setPointerCapture(input2.pointerId);
-        } catch {}
-        input2.from &&
-          Math.hypot(
-            input2.from.clientX - input2.clientX,
-            input2.from.clientY - input2.clientY,
-          ) >= input.slopPx &&
-          (callback10(value),
-          (value.canvas.files.size > 0 || value.canvas.notes.size > 0) &&
-            input.canvas.update(
-              value.key,
-              value.pointerId,
-              value.last.clientX,
-              value.last.clientY,
+          entry.atomic
+            ? !isEntryUsable(entry, isUndoable)
+            : !entryMatches(entry, isUndoable)
+        ) {
+          if (entry.atomic) {
+            let holder: Dynamic = findHolderPart(entry, isUndoable);
+            reportAtomicRefusal(
+              entry,
+              "stale",
               false,
-              false,
-            ),
-          callback9(value));
-        return true;
-      },
-    };
-  }
-  function selectionAfterElementEdits(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-    extra?: Dynamic,
-  ): Dynamic {
-    let values: Dynamic = new Set(input.artboards),
-      entries: Dynamic = new Map(),
-      flag: Dynamic = false,
-      items: Dynamic = [];
-    for (let [value2, value3] of context as Dynamic)
-      if (values.has(value2)) {
-        if (value3.length === 0) {
-          items.push(value2);
+              entryOutcome(entry, "undo", isUndoable),
+              holder?.file,
+            );
+            let remaining: Dynamic = splitEntry(entry, "undo", isUndoable);
+            holder && host.cutUndo?.(holder.file, effectiveDepth(holder));
+            if (remaining) {
+              undoStack = [...undoStack, remaining];
+              continue;
+            }
+            notifyListeners();
+            return "refused-atomic";
+          }
           continue;
         }
-        values.delete(value2);
-        entries.set(value2, {
-          name: extra(value2),
-          tids: [...value3],
-          rect: null,
-          count: value3.length,
-        });
-        flag = true;
+        markSettling();
+        let epoch: Dynamic = pushCount,
+          applyPromise: Dynamic = applyEntry(entry, "undo", isUndoable);
+        entry.atomic && index++;
+        notifyBoundApplied(entry, "undo", applyPromise);
+        entry.atomic
+          ? applyPromise
+              .catch((): Dynamic => false)
+              .then((didApply?: Dynamic): Dynamic => {
+                index--;
+                didApply
+                  ? pushCount === epoch
+                    ? (redoStack = [...redoStack, entry].slice(-50))
+                    : reportAtomicRefusal(entry, "stale", false, "nothing")
+                  : pushCount === epoch
+                    ? ((undoStack = [...undoStack, entry].slice(-50)),
+                      reportAtomicRefusal(entry, "failed"))
+                    : reportAtomicRefusal(entry, "stale", false, "nothing");
+                notifyListeners();
+              })
+          : (redoStack = [...redoStack, entry].slice(-50));
+        notifyListeners();
+        return "applied";
       }
-    for (let [value2, value3] of input.elements as Dynamic) {
-      let entry: Dynamic = value.get(value2);
-      if (entry === "artboard") {
-        values.add(value2);
-        flag = true;
-        continue;
+      notifyListeners();
+      return hadEntries ? "skipped-all" : "empty";
+    },
+    redo(): Dynamic {
+      if (isApplying || isSettling) return "applied";
+      let hadEntries: Dynamic = redoStack.length > 0;
+      for (; redoStack.length > 0; ) {
+        let entry: Dynamic = redoStack[redoStack.length - 1];
+        redoStack = redoStack.slice(0, -1);
+        if (
+          entry.atomic
+            ? !isEntryUsable(entry, isRedoable)
+            : !entryMatches(entry, isRedoable)
+        ) {
+          if (entry.atomic) {
+            reportAtomicRefusal(
+              entry,
+              "stale",
+              false,
+              entryOutcome(entry, "redo", isRedoable),
+            );
+            let remaining: Dynamic = splitEntry(entry, "redo", isRedoable);
+            if (remaining) {
+              redoStack = [...redoStack, remaining];
+              continue;
+            }
+            pruneRedoEntries(dropStaleRedoExcept(entry.parts));
+            notifyListeners();
+            return "refused-atomic";
+          }
+          continue;
+        }
+        markSettling();
+        let epoch: Dynamic = pushCount,
+          applyPromise: Dynamic = applyEntry(entry, "redo", isRedoable);
+        entry.atomic && index++;
+        notifyBoundApplied(entry, "redo", applyPromise);
+        entry.atomic
+          ? applyPromise
+              .catch((): Dynamic => false)
+              .then((didApply?: Dynamic): Dynamic => {
+                index--;
+                didApply
+                  ? pushCount === epoch
+                    ? (undoStack = [...undoStack, entry].slice(-50))
+                    : reportAtomicRefusal(entry, "stale", false, "nothing")
+                  : pushCount === epoch
+                    ? ((redoStack = [...redoStack, entry].slice(-50)),
+                      reportAtomicRefusal(entry, "failed"))
+                    : reportAtomicRefusal(entry, "stale", false, "nothing");
+                notifyListeners();
+              })
+          : (undoStack = [...undoStack, entry].slice(-50));
+        notifyListeners();
+        return "applied";
       }
-      if (entry == null || entry.length === 0) {
-        entry != null && items.push(value2);
-        entries.set(value2, value3);
-        continue;
+      notifyListeners();
+      return hadEntries ? "skipped-all" : "empty";
+    },
+    busy: (): Dynamic => isApplying || index > 0,
+    settle: trimStaleEntries,
+    staleBound(direction: Dynamic): Dynamic {
+      let stack: Dynamic = direction === "undo" ? undoStack : redoStack,
+        topEntry: Dynamic = stack[stack.length - 1];
+      return topEntry?.atomic &&
+        !isEntryUsable(topEntry, direction === "undo" ? isUndoable : isRedoable)
+        ? (topEntry.bound ?? null)
+        : null;
+    },
+    headBound(direction: Dynamic): Dynamic {
+      trimStaleEntries();
+      let stack: Dynamic = direction === "undo" ? undoStack : redoStack;
+      return stack[stack.length - 1]?.bound ?? null;
+    },
+    forget(file: string): Dynamic {
+      let staleRedoParts: Dynamic = [],
+        dropFile: Dynamic = (
+          entries?: Dynamic,
+          direction?: Dynamic,
+        ): Dynamic => {
+          for (let entry of entries as Dynamic)
+            if (
+              entry.atomic &&
+              entry.parts.some(
+                (part?: Dynamic): Dynamic => part.file === file,
+              )
+            ) {
+              let remaining: Dynamic = splitEntry(
+                  entry,
+                  direction,
+                  (part?: Dynamic): Dynamic => part.file !== file,
+                ),
+                holder: Dynamic =
+                  direction === "undo"
+                    ? findHolderPart(
+                        entry,
+                        (part?: Dynamic): Dynamic => part.file !== file,
+                      )
+                    : undefined;
+              reportAtomicRefusal(
+                entry,
+                "stale",
+                false,
+                remaining
+                  ? direction === "undo"
+                    ? "others"
+                    : "holder"
+                  : "nothing",
+                holder?.file,
+              );
+              !remaining &&
+                direction === "redo" &&
+                staleRedoParts.push(...dropStaleRedoExcept(entry.parts, file));
+              holder && host.cutUndo?.(holder.file, effectiveDepth(holder));
+              entry.parts = remaining?.parts ?? [];
+              delete entry.atomic;
+              delete entry.bound;
+              delete entry.holder;
+            } else
+              entry.parts = entry.parts.filter(
+                (part?: Dynamic): Dynamic => part.file !== file,
+              );
+          return entries.filter(
+            (part?: Dynamic): Dynamic => part.parts.length > 0,
+          );
+        };
+      undoStack = dropFile(undoStack, "undo");
+      redoStack = dropFile(redoStack, "redo");
+      pruneRedoEntries(staleRedoParts);
+      activeGroup?.entry &&
+        activeGroup.entry.parts.length === 0 &&
+        (activeGroup.entry = null);
+      notifyListeners();
+    },
+    clearRedo(): Dynamic {
+      let savedRedo: Dynamic = redoStack;
+      return savedRedo.length === 0
+        ? (): Dynamic => {}
+        : ((redoStack = []),
+          notifyListeners(),
+          (): Dynamic => {
+            redoStack.length > 0 || ((redoStack = savedRedo), notifyListeners());
+          });
+    },
+    subscribe(listener: Dynamic): Dynamic {
+      listeners.add(listener);
+      return (): Dynamic => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+function createSessionHistory(host?: Dynamic): Dynamic {
+  let entries: Dynamic = new Map(),
+    values: Dynamic = new Set(),
+    epoch: Dynamic,
+    dropEntry: Dynamic = (key?: Dynamic, reason?: Dynamic): Dynamic => {
+      entries.delete(key) && host.onDrop(key, reason);
+    },
+    isSameStack: Dynamic = (items?: Dynamic, snapshot?: Dynamic): Dynamic =>
+      items === snapshot.entries && items.length === snapshot.length,
+    hasPropEntries: Dynamic = (state?: Dynamic): Dynamic =>
+      [...state.undo, ...state.redo].some(
+        (source?: Dynamic): Dynamic =>
+          typeof source != "string" && source.kind === "prop",
+      ),
+    readPropDefault: Dynamic = (propsJson?: Dynamic, propName?: Dynamic): Dynamic => {
+      try {
+        return JSON.parse(propsJson ?? "")?.[propName]?.default;
+      } catch {
+        return;
       }
-      let value4: Dynamic =
-        entry.length === value3.tids.length &&
-        entry.every(
-          (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-            input2 === value3.tids[options2],
+    },
+    canReplayRedo: Dynamic = (state?: Dynamic, source?: Dynamic): Dynamic => {
+      let currentProps: Dynamic = getDcPropsJson(source),
+        seenProps: Dynamic = new Set();
+      for (let item of [...state.redo].reverse() as Dynamic)
+        if (!(typeof item == "string" || item.kind !== "prop")) {
+          if (item.before === undefined && !seenProps.has(item.prop)) {
+            let currentDefault: Dynamic = readPropDefault(currentProps, item.prop);
+            if (
+              typeof currentDefault != "string" ||
+              currentDefault !== readPropDefault(item.base, item.prop)
+            )
+              return false;
+          }
+          seenProps.add(item.prop);
+        }
+      return true;
+    },
+    compareKeptHistory: Dynamic = (
+      file?: string,
+      kept?: Dynamic,
+      currentSource?: Dynamic,
+    ): Dynamic => {
+      let state: Dynamic = kept.state;
+      if (!kept.settled) return "unsaved";
+      if (state.adoptedMerge) return "merged";
+      if (
+        state.dirty ||
+        state.pendingScript !== undefined ||
+        Object.keys(state.pendingProps ?? {}).length > 0
+      )
+        return "unsaved";
+      try {
+        if (
+          !isSameStack(state.undo, kept.undo) ||
+          !isSameStack(state.redo, kept.redo)
+        )
+          return "stale";
+        if (currentSource === undefined) return "changed";
+        let parsedDoc: Dynamic = parseDcHtmlDocument(currentSource);
+        if (
+          !parsedDoc ||
+          !sameDcTemplate(currentSource, state.src) ||
+          (hasPropEntries(state) &&
+            getDcPropsJson(currentSource) !==
+              getDcPropsJson(state.src))
+        )
+          return "changed";
+        if (!canReplayRedo(state, currentSource)) return "stale";
+        let stableModel: Dynamic = serializeStableModel(state);
+        return parsedDoc.template === stableModel ||
+          state.model.rebuild(parsedDoc.template).serialize() ===
+            state.model.rebuild(stableModel).serialize()
+          ? "same"
+          : "changed";
+      } catch (error: Dynamic) {
+        console.warn(
+          "[history-keeper] could not compare the kept history of " + file,
+          error,
         );
-      entries.set(
-        value2,
-        value4
-          ? value3
-          : {
-              name: value3.name ?? extra(value2),
-              tids: [...entry],
-              rect: null,
-              count: entry.length,
-            },
-      );
-      value4 || (flag = true);
-    }
-    if (!flag) return input;
-    let notes: Dynamic = input.notes;
-    if (options === "children") {
-      for (let value2 of items as Dynamic) {
-        values.delete(value2);
-        entries.delete(value2);
+        return "stale";
       }
-      notes = new Set();
-    }
-    return (0, runtime.selectionFromParts)(
-      values,
-      notes,
-      entries,
-      input.primary,
-    );
-  }
-  function nudgeCanvasObjects(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    if (
-      !Number.isFinite(context) ||
-      !Number.isFinite(value) ||
-      (context === 0 && value === 0)
-    )
-      return null;
-    let callback: Dynamic = (input2?: Dynamic): Dynamic =>
-        Math.max(
-          -runtime.PlatformFileContentConstant_18,
-          Math.min(runtime.PlatformFileContentConstant_18, Math.round(input2)),
-        ),
-      items: Dynamic = [],
-      value2: Dynamic = input.artboards.map((input2?: Dynamic): Dynamic => {
-        if (!options.files.has(input2.file)) return input2;
-        let state: Dynamic = {
-          x: callback(input2.x + context),
-          y: callback(input2.y + value),
-        };
-        return state.x === input2.x && state.y === input2.y
-          ? input2
-          : (items.push({
-              file: input2.file,
-              from: {
-                x: input2.x,
-                y: input2.y,
-              },
-              to: state,
-            }),
-            {
-              ...input2,
-              ...state,
-            });
-      }),
-      items2: Dynamic = [],
-      value3: Dynamic = input.annotations?.map((input2?: Dynamic): Dynamic => {
-        if (!options.notes.has(input2.id)) return input2;
-        let state: Dynamic = {
-          x: callback(input2.x + context),
-          y: callback(input2.y + value),
-        };
-        return state.x === input2.x && state.y === input2.y
-          ? input2
-          : (items2.push({
-              id: input2.id,
-              from: {
-                x: input2.x,
-                y: input2.y,
-              },
-              to: state,
-            }),
-            (0, runtime.moveAnnotation)(input2, state.x, state.y));
-      });
-    return items.length === 0 && items2.length === 0
-      ? null
-      : {
-          moves: items,
-          anns: items2,
-          manifest: {
-            ...input,
-            artboards: value2,
-            ...(value3
-              ? {
-                  annotations: value3,
-                }
-              : {}),
+    };
+  return {
+    setEpoch(newEpoch: Dynamic): Dynamic {
+      epoch = newEpoch;
+    },
+    keep(
+      file: string,
+      historyState: Dynamic,
+      loadPromise: Dynamic,
+      keptEpoch: Dynamic,
+    ): Dynamic {
+      if (
+        entries.has(file) ||
+        values.has(file) ||
+        !host.inDocument(file) ||
+        keptEpoch === undefined ||
+        keptEpoch !== epoch ||
+        (historyState.undo.length === 0 && historyState.redo.length === 0) ||
+        historyState.adoptedMerge
+      )
+        return false;
+      let state: Dynamic = {
+          state: historyState,
+          undo: {
+            entries: historyState.undo,
+            length: historyState.undo.length,
           },
+          redo: {
+            entries: historyState.redo,
+            length: historyState.redo.length,
+          },
+          epoch: keptEpoch,
+          settled: false,
+          chain: Promise.resolve(),
+          loadStarted: false,
+        },
+        markSettled: Dynamic = (): Dynamic => {
+          state.settled = true;
         };
+      for (
+        state.chain = loadPromise.then(markSettled, markSettled),
+          entries.set(file, state);
+        entries.size > keptFilesMax;
+
+      ) {
+        let evictKey: Dynamic = [...entries.keys()].find(
+          (key?: Dynamic): Dynamic =>
+            key !== file && !host.isProtected(key),
+        );
+        if (evictKey === undefined) {
+          entries.delete(file);
+          return false;
+        }
+        dropEntry(evictKey, "cap");
+      }
+      return true;
+    },
+    decline(file: string): Dynamic {
+      let entry: Dynamic = entries.get(file);
+      if (!entry) return host.onDrop(file, "declined");
+      entry.loadStarted = false;
+      entry.waitingSince = undefined;
+    },
+    holds: (file: string): Dynamic => entries.has(file),
+    heldFiles: (): Dynamic => [...entries.keys()],
+    read(file: string, field: Dynamic): Dynamic {
+      let keptState: Dynamic = entries.get(file)?.state;
+      return keptState
+        ? field === "depth"
+          ? keptState.undo.length
+          : field === "redos"
+            ? keptState.redo.length
+            : (keptState.undoFloor ?? 0)
+        : null;
+    },
+    peekEpoch: (file: string): Dynamic => entries.get(file)?.epoch,
+    settledOf: (file: string): Dynamic =>
+      entries.get(file)?.settled ?? false,
+    whenSettled(file: string): Dynamic {
+      let entry: Dynamic = entries.get(file);
+      return entry
+        ? new Promise((resolve?: Dynamic): Dynamic => {
+            let timerId: Dynamic = setTimeout(
+              (): Dynamic => resolve(false),
+              host.writeSettleMs ??
+                CanvasWorkingStateKEEPFILESMAXWaitsConfig.waits.writeSettleMs,
+            );
+            entry.chain.then((): Dynamic => {
+              clearTimeout(timerId);
+              resolve(true);
+            });
+          })
+        : Promise.resolve(true);
+    },
+    check(file: string, currentSource: Dynamic): Dynamic {
+      let entry: Dynamic = entries.get(file);
+      return entry ? compareKeptHistory(file, entry, currentSource) : "gone";
+    },
+    take(file: string, currentSource: Dynamic, currentEpoch: Dynamic): Dynamic {
+      let entry: Dynamic = entries.get(file);
+      if (!entry) return null;
+      let comparison: Dynamic = compareKeptHistory(file, entry, currentSource),
+        dropReason: Dynamic =
+          comparison !== "same"
+            ? comparison
+            : currentEpoch !== entry.epoch
+              ? "epoch"
+              : null;
+      return dropReason !== null
+        ? (dropEntry(file, dropReason), null)
+        : (entries.delete(file),
+          {
+            undo: [...entry.state.undo],
+            redo: [...entry.state.redo],
+            undoFloor: entry.state.undoFloor ?? 0,
+          });
+    },
+    drop: dropEntry,
+    taint(files: Dynamic): Dynamic {
+      for (let file of files as Dynamic) values.add(file);
+    },
+    prune(): Dynamic {
+      for (let file of [...entries.keys()] as Dynamic)
+        host.inDocument(file) || dropEntry(file, "gone");
+    },
+    clearAll(): Dynamic {
+      for (let file of [...entries.keys()] as Dynamic)
+        dropEntry(file, "session");
+    },
+    clearRedo(): Dynamic {
+      let items: Dynamic = [],
+        setRedo: Dynamic = (
+          entry?: Dynamic,
+          redoEntries?: Dynamic,
+        ): Dynamic => {
+          entry.state.redo = redoEntries;
+          entry.redo = {
+            entries: redoEntries,
+            length: redoEntries.length,
+          };
+        };
+      for (let [file, entry] of entries as Dynamic)
+        entry.state.redo.length === 0 ||
+          !isSameStack(entry.state.redo, entry.redo) ||
+          (items.push([file, entry, entry.state.redo]),
+          setRedo(entry, []));
+      return (): Dynamic => {
+        for (let [file, entry, savedRedo] of items as Dynamic)
+          entries.get(file) === entry &&
+            isSameStack(entry.state.redo, entry.redo) &&
+            entry.state.redo.length === 0 &&
+            setRedo(entry, savedRedo);
+      };
+    },
+    noteAbsorbed(file: string): Dynamic {
+      let entry: Dynamic = entries.get(file);
+      entry && (entry.waitingSince ??= host.now());
+    },
+    noteLoadStart(file: string): Dynamic {
+      let entry: Dynamic = entries.get(file);
+      entry &&
+        ((entry.loadStarted = true), (entry.waitingSince ??= host.now()));
+    },
+    loadStarted: (file: string): Dynamic =>
+      entries.get(file)?.loadStarted ?? false,
+    waitedTooLong(file: string): Dynamic {
+      let waitingSince: Dynamic = entries.get(file)?.waitingSince;
+      return (
+        waitingSince !== undefined &&
+        host.now() - waitingSince >
+          CanvasWorkingStateKEEPFILESMAXWaitsConfig.waits.loadLimitMs
+      );
+    },
+  };
+}
+function textEditHistoryEpoch(
+  isEditing?: Dynamic,
+  keepsEpoch?: Dynamic,
+  epoch?: Dynamic,
+): Dynamic {
+  return isEditing
+    ? {
+        epoch: keepsEpoch ? epoch : undefined,
+        clear: false,
+      }
+    : {
+        epoch: undefined,
+        clear: true,
+      };
+}
+function createInlineHistoryBridge(
+  canvasHistory?: Dynamic,
+  keptHistory?: Dynamic,
+  page?: Dynamic,
+): Dynamic {
+  let justApplied: Dynamic = false,
+    isSwitching: Dynamic = false,
+    stepCanvasHistory: Dynamic = (direction?: Dynamic): Dynamic => {
+      let status: Dynamic = direction === "undo" ? canvasHistory.undo() : canvasHistory.redo();
+      status === "applied" &&
+        ((justApplied = true),
+        queueMicrotask((): Dynamic => {
+          justApplied = false;
+        }));
+      return status;
+    },
+    peekFile: Dynamic = (direction?: Dynamic): Dynamic =>
+      direction === "undo" ? canvasHistory.undoFile() : canvasHistory.redoFile(),
+    checkKept: Dynamic = (file: string): Dynamic => {
+      if (!page.inDocument(file)) return "gone";
+      let verdict: Dynamic = keptHistory.check(file, page.currentSrc(file));
+      return verdict === "same" ? null : verdict;
+    },
+    scheduleFirstPress: Dynamic = (
+      direction?: Dynamic,
+      file?: string,
+      openPage?: Dynamic,
+    ): Dynamic => {
+      isSwitching = true;
+      page.afterExitGuard((): Dynamic => {
+        isSwitching = false;
+        let targetPage: Dynamic = page.pageOfFile(file);
+        !page.mayShowPage() ||
+          page.openPage() !== openPage ||
+          peekFile(direction) !== file ||
+          !keptHistory.holds(file) ||
+          targetPage === undefined ||
+          !page.inDocument(file) ||
+          (page.switchPage(
+            targetPage,
+            page.isFramed(file) ? file : undefined,
+          ),
+          page.say({
+            kind: "first-press",
+            dir: direction,
+            file: file,
+            page: targetPage,
+          }));
+      });
+    },
+    stepHistory: Dynamic = (direction?: Dynamic): Dynamic => {
+      if (justApplied) return "applied";
+      for (;;) {
+        let nextFile: Dynamic = peekFile(direction);
+        if (nextFile === null || !keptHistory.holds(nextFile)) return stepCanvasHistory(direction);
+        if (!page.inDocument(nextFile)) {
+          keptHistory.drop(nextFile, "gone");
+          canvasHistory.forget(nextFile);
+          continue;
+        }
+        let openPage: Dynamic = page.openPage();
+        if (page.pageOfFile(nextFile) === openPage) {
+          keptHistory.waitedTooLong(nextFile)
+            ? keptHistory.drop(nextFile, "load")
+            : (keptHistory.noteAbsorbed(nextFile),
+              page.startLoad(nextFile),
+              page.say({
+                kind: "loading",
+                dir: direction,
+                file: nextFile,
+              }));
+          return "deferred";
+        }
+        if (isSwitching || !page.mayShowPage()) return "deferred";
+        let staleReason: Dynamic = keptHistory.settledOf(nextFile)
+          ? checkKept(nextFile)
+          : null;
+        if (staleReason !== null) {
+          keptHistory.drop(nextFile, staleReason);
+          for (let heldFile of keptHistory.heldFiles() as Dynamic) {
+            let heldReason: Dynamic = keptHistory.settledOf(heldFile)
+              ? checkKept(heldFile)
+              : null;
+            heldReason !== null && keptHistory.drop(heldFile, heldReason);
+          }
+          return "deferred";
+        }
+        scheduleFirstPress(direction, nextFile, openPage);
+        return "deferred";
+      }
+    };
+  return {
+    ...canvasHistory,
+    group(files: Dynamic, groupOptions: Dynamic): Dynamic {
+      let items: Dynamic = [...files];
+      (items.length > 1 ||
+        groupOptions?.bound !== undefined ||
+        groupOptions?.atomic) &&
+        keptHistory.taint(items);
+      return canvasHistory.group(items, groupOptions);
+    },
+    reportPush(file: string): Dynamic {
+      keptHistory.holds(file) || canvasHistory.reportPush(file);
+    },
+    undo: (): Dynamic => stepHistory("undo"),
+    redo: (): Dynamic => stepHistory("redo"),
+  };
+}
+function recordSessionLoadStart(
+  session?: Dynamic,
+  file?: string,
+  startLoad?: Dynamic,
+): Dynamic {
+  !startLoad ||
+    session.loadStarted(file) ||
+    (session.noteLoadStart(file), startLoad());
+}
+function readHeldSessionState(
+  session?: Dynamic,
+  isReady?: Dynamic,
+  file?: string,
+  field?: Dynamic,
+  fallback?: Dynamic,
+): Dynamic {
+  return session.holds(file)
+    ? isReady(file)
+      ? session.read(file, field)
+      : null
+    : fallback();
+}
+function updateTextEditHistoryCounts(
+  counts?: Dynamic,
+  action?: Dynamic,
+): Dynamic {
+  counts.counts &&
+    (action === "push"
+      ? ((counts.redoableBeforePush = counts.redoable),
+        (counts.applied += 1),
+        (counts.redoable = 0))
+      : action === "revoke"
+        ? counts.applied > 0 &&
+          ((counts.applied -= 1), (counts.redoable = counts.redoableBeforePush))
+        : action === "undo"
+          ? counts.applied > 0 && ((counts.applied -= 1), (counts.redoable += 1))
+          : action === "redo"
+            ? counts.redoable > 0 &&
+              ((counts.redoable -= 1), (counts.applied += 1))
+            : action === "drop-undo"
+              ? counts.applied > 0 && (counts.applied -= 1)
+              : action === "clear-redo"
+                ? ((counts.redoable = 0), (counts.redoableBeforePush = 0))
+                : action === "drop-redo" &&
+                  counts.redoable > 0 &&
+                  (counts.redoable -= 1));
+}
+function canApplyTextEditHistory(
+  counts?: Dynamic,
+  direction?: Dynamic,
+  liveDepth?: Dynamic,
+  canvasStep: Dynamic = null,
+): Dynamic {
+  return canvasStep !== null
+    ? counts.counts && canvasStep.duringTextEdit === counts
+    : ((liveDepth === null || liveDepth < counts.applied) &&
+        ((counts.applied = 0),
+        (counts.redoable = 0),
+        (counts.redoableBeforePush = 0)),
+      direction === "undo" ? counts.applied > 0 : counts.redoable > 0);
+}
+function stepInlineHistory({
+  blocked: blocked,
+  stillOk: stillOk,
+  liveUndoDepth: liveUndoDepth,
+  canvasStep: canvasStep,
+  textEdit: textEdit,
+  pending: pending,
+  dir: dir,
+  step: step,
+}: Dynamic): Dynamic {
+  if (!(blocked() || pending.current)) {
+    if (
+      textEdit === null ||
+      canApplyTextEditHistory(
+        textEdit,
+        dir,
+        liveUndoDepth(),
+        canvasStep?.(dir) ?? null,
+      )
+    ) {
+      step();
+      return;
+    }
+    pending.current = true;
+    return (async (): Promise<Dynamic> => {
+      let didCommit: Dynamic = false;
+      try {
+        didCommit = await textEdit.commit();
+      } catch (error: Dynamic) {
+        console.error(
+          "[design/undo] could not commit the open text edit before undo or redo; nothing was undone or redone:",
+          error,
+        );
+      } finally {
+        pending.current = false;
+      }
+      didCommit === true && !blocked() && stillOk() && step();
+    })();
   }
-  function boardSelectionKey(input?: Dynamic): Dynamic {
-    return (
-      [...input.files].sort().join(`
+}
+function handleInlineUndoKey(event?: Dynamic, state?: Dynamic): Dynamic {
+  if (
+    !(event.metaKey || event.ctrlKey) ||
+    typeof event.key != "string" ||
+    event.key.toLowerCase() !== "z" ||
+    event.defaultPrevented ||
+    !state.editing ||
+    state.filesOpen ||
+    (!state.textEditOpen && !state.pending) ||
+    state.targetOwnsKey()
+  )
+    return "ignore";
+  if (state.pending) return "drop";
+  let direction: Dynamic = event.shiftKey ? "redo" : "undo";
+  return event.repeat && state.canvasStepOnTop(direction)
+    ? "drop"
+    : state.stepMadeDuringEdit(direction)
+      ? "ignore"
+      : event.repeat
+        ? "drop"
+        : direction;
+}
+function hasMultipleEditingGroups(
+  groups?: Dynamic,
+  extraCount?: Dynamic,
+): Dynamic {
+  let length: Dynamic = Object.values(groups ?? {}).filter(
+    (group?: Dynamic): Dynamic => group.length > 0,
+  ).length;
+  return length >= 2 || (length >= 1 && extraCount >= 1);
+}
+function sessionAllowsMutation(session?: Dynamic): Dynamic {
+  return !session.gesturing && session.setMoveCommits <= 0;
+}
+function selectionAfterElementEdits(
+  selection?: Dynamic,
+  scope?: Dynamic,
+  artboardTids?: Dynamic,
+  elementTids?: Dynamic,
+  getArtboardName?: Dynamic,
+): Dynamic {
+  let values: Dynamic = new Set(selection.artboards),
+    entries: Dynamic = new Map(),
+    hasChange: Dynamic = false,
+    items: Dynamic = [];
+  for (let [file, tids] of artboardTids as Dynamic)
+    if (values.has(file)) {
+      if (tids.length === 0) {
+        items.push(file);
+        continue;
+      }
+      values.delete(file);
+      entries.set(file, {
+        name: getArtboardName(file),
+        tids: [...tids],
+        rect: null,
+        count: tids.length,
+      });
+      hasChange = true;
+    }
+  for (let [file, element] of selection.elements as Dynamic) {
+    let entry: Dynamic = elementTids.get(file);
+    if (entry === "artboard") {
+      values.add(file);
+      hasChange = true;
+      continue;
+    }
+    if (entry == null || entry.length === 0) {
+      entry != null && items.push(file);
+      entries.set(file, element);
+      continue;
+    }
+    let isSameTids: Dynamic =
+      entry.length === element.tids.length &&
+      entry.every(
+        (tid?: number, index?: Dynamic): Dynamic =>
+          tid === element.tids[index],
+      );
+    entries.set(
+      file,
+      isSameTids
+        ? element
+        : {
+            name: element.name ?? getArtboardName(file),
+            tids: [...entry],
+            rect: null,
+            count: entry.length,
+          },
+    );
+    isSameTids || (hasChange = true);
+  }
+  if (!hasChange) return selection;
+  let notes: Dynamic = selection.notes;
+  if (scope === "children") {
+    for (let file of items as Dynamic) {
+      values.delete(file);
+      entries.delete(file);
+    }
+    notes = new Set();
+  }
+  return selectionFromParts(
+    values,
+    notes,
+    entries,
+    selection.primary,
+  );
+}
+function nudgeCanvasObjects(
+  manifest?: Dynamic,
+  selection?: Dynamic,
+  dx?: Dynamic,
+  dy?: Dynamic,
+): Dynamic {
+  if (
+    !Number.isFinite(dx) ||
+    !Number.isFinite(dy) ||
+    (dx === 0 && dy === 0)
+  )
+    return null;
+  let clampCoordinate: Dynamic = (coordinate?: Dynamic): Dynamic =>
+      Math.max(
+        -coordinateLimit,
+        Math.min(coordinateLimit, Math.round(coordinate)),
+      ),
+    artboardMoves: Dynamic = [],
+    artboards: Dynamic = manifest.artboards.map((artboard: Artboard): Dynamic => {
+      if (!selection.files.has(artboard.file)) return artboard;
+      let state: Dynamic = {
+        x: clampCoordinate(artboard.x + dx),
+        y: clampCoordinate(artboard.y + dy),
+      };
+      return state.x === artboard.x && state.y === artboard.y
+        ? artboard
+        : (artboardMoves.push({
+            file: artboard.file,
+            from: {
+              x: artboard.x,
+              y: artboard.y,
+            },
+            to: state,
+          }),
+          {
+            ...artboard,
+            ...state,
+          });
+    }),
+    noteMoves: Dynamic = [],
+    annotations: Dynamic = manifest.annotations?.map((annotation: CanvasAnnotation): Dynamic => {
+      if (!selection.notes.has(annotation.id)) return annotation;
+      let state: Dynamic = {
+        x: clampCoordinate(annotation.x + dx),
+        y: clampCoordinate(annotation.y + dy),
+      };
+      return state.x === annotation.x && state.y === annotation.y
+        ? annotation
+        : (noteMoves.push({
+            id: annotation.id,
+            from: {
+              x: annotation.x,
+              y: annotation.y,
+            },
+            to: state,
+          }),
+          moveAnnotation(annotation, state.x, state.y));
+    });
+  return artboardMoves.length === 0 && noteMoves.length === 0
+    ? null
+    : {
+        moves: artboardMoves,
+        anns: noteMoves,
+        manifest: {
+          ...manifest,
+          artboards: artboards,
+          ...(annotations
+            ? {
+                annotations: annotations,
+              }
+            : {}),
+        },
+      };
+}
+function boardSelectionKey(selection?: Dynamic): Dynamic {
+  return (
+    [...selection.files].sort().join(`
 `) +
-      `
+    `
 
 ` +
-      [...input.notes].sort().join(`
+    [...selection.notes].sort().join(`
 `)
-    );
+  );
+}
+function selectionNavigationScope(
+  selection?: Dynamic,
+  isPanel?: Dynamic,
+): Dynamic {
+  return isPanel
+    ? "panel"
+    : selection.elements.size === 0 ||
+        selection.artboards.size > 0 ||
+        selection.notes.size > 0
+      ? "canvas"
+      : "siblings";
+}
+function canNavigateSelection(session?: Dynamic): Dynamic {
+  return !session.gesturing && session.setMoveCommits <= 0;
+}
+function sameSelectionStructure(previous?: Dynamic, next?: Dynamic): Dynamic {
+  let previousBoards: Dynamic = canvasBoardSelection(previous),
+    nextBoards: Dynamic = canvasBoardSelection(next);
+  return (
+    next.elements.size === previous.elements.size &&
+    [...next.elements.keys()].every(
+      (item?: Dynamic): Dynamic => previous.elements.has(item),
+    ) &&
+    nextBoards.files.size === previousBoards.files.size &&
+    [...nextBoards.files].every(
+      (item?: Dynamic): Dynamic => previousBoards.files.has(item),
+    ) &&
+    nextBoards.notes.size === previousBoards.notes.size &&
+    [...nextBoards.notes].every(
+      (item?: Dynamic): Dynamic => previousBoards.notes.has(item),
+    )
+  );
+}
+function sameSelectedObjectFiles(
+  previous?: Dynamic,
+  next?: Dynamic,
+): Dynamic {
+  let collectObjectFiles: Dynamic = (selection?: Dynamic): Dynamic =>
+      new Set([...selection.artboards, ...selection.elements.keys()]),
+    previousFiles: Dynamic = collectObjectFiles(previous),
+    nextFiles: Dynamic = collectObjectFiles(next);
+  return (
+    nextFiles.size === previousFiles.size &&
+    [...nextFiles].every((file: string): Dynamic => previousFiles.has(file)) &&
+    next.notes.size === previous.notes.size &&
+    [...next.notes].every(
+      (file: string): Dynamic => previous.notes.has(file),
+    )
+  );
+}
+function keyboardNudgeDelta(key?: Dynamic, isShift?: Dynamic): Dynamic {
+  let step: Dynamic = isShift ? 10 : 1;
+  switch (key) {
+    case "ArrowLeft":
+      return {
+        dx: -step,
+        dy: 0,
+      };
+    case "ArrowRight":
+      return {
+        dx: step,
+        dy: 0,
+      };
+    case "ArrowUp":
+      return {
+        dx: 0,
+        dy: -step,
+      };
+    case "ArrowDown":
+      return {
+        dx: 0,
+        dy: step,
+      };
+    default:
+      return null;
   }
-  function selectionNavigationScope(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    return options
-      ? "panel"
-      : input.elements.size === 0 ||
-          input.artboards.size > 0 ||
-          input.notes.size > 0
-        ? "canvas"
-        : "siblings";
+}
+function activeDesignColorTokens(
+  tokens?: Dynamic,
+  scopes?: Dynamic,
+  activeScope?: Dynamic,
+): Dynamic {
+  let values: Dynamic = new Set(
+      scopes.map((scope?: Dynamic): Dynamic => scope.selector),
+    ),
+    entries: Dynamic = new Map(),
+    activeNames: Dynamic = new Set();
+  for (let token of tokens as Dynamic) {
+    let isActiveScope: Dynamic = activeScope !== undefined && token.scope === activeScope,
+      isUnscoped: Dynamic = token.scope === undefined || !values.has(token.scope);
+    (!isActiveScope && !isUnscoped) ||
+      ((isActiveScope || !activeNames.has(token.name)) && entries.set(token.name, token),
+      isActiveScope && activeNames.add(token.name));
   }
-  function canNavigateSelection(input?: Dynamic): Dynamic {
-    return !input.gesturing && input.setMoveCommits <= 0;
-  }
-  function sameSelectionStructure(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = (0, runtime.canvasBoardSelection)(input),
-      value2: Dynamic = (0, runtime.canvasBoardSelection)(options);
-    return (
-      options.elements.size === input.elements.size &&
-      [...options.elements.keys()].every(
-        (input2?: Dynamic): Dynamic => input.elements.has(input2),
-      ) &&
-      value2.files.size === value.files.size &&
-      [...value2.files].every(
-        (input2?: Dynamic): Dynamic => value.files.has(input2),
-      ) &&
-      value2.notes.size === value.notes.size &&
-      [...value2.notes].every(
-        (input2?: Dynamic): Dynamic => value.notes.has(input2),
-      )
-    );
-  }
-  function sameSelectedObjectFiles(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let callback: Dynamic = (input2?: Dynamic): Dynamic =>
-        new Set([...input2.artboards, ...input2.elements.keys()]),
-      value: Dynamic = callback(input),
-      value2: Dynamic = callback(options);
-    return (
-      value2.size === value.size &&
-      [...value2].every((input2?: Dynamic): Dynamic => value.has(input2)) &&
-      options.notes.size === input.notes.size &&
-      [...options.notes].every(
-        (input2?: Dynamic): Dynamic => input.notes.has(input2),
-      )
-    );
-  }
-  function keyboardNudgeDelta(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = options ? 10 : 1;
-    switch (input) {
-      case "ArrowLeft":
-        return {
-          dx: -value,
-          dy: 0,
-        };
-      case "ArrowRight":
-        return {
-          dx: value,
-          dy: 0,
-        };
-      case "ArrowUp":
-        return {
-          dx: 0,
-          dy: -value,
-        };
-      case "ArrowDown":
-        return {
-          dx: 0,
-          dy: value,
-        };
-      default:
-        return null;
-    }
-  }
-  function activeDesignColorTokens(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let values: Dynamic = new Set(
-        options.map((input2?: Dynamic): Dynamic => input2.selector),
-      ),
-      entries: Dynamic = new Map(),
-      values2: Dynamic = new Set();
-    for (let value of input as Dynamic) {
-      let value2: Dynamic = context !== undefined && value.scope === context,
-        value3: Dynamic = value.scope === undefined || !values.has(value.scope);
-      (!value2 && !value3) ||
-        ((value2 || !values2.has(value.name)) && entries.set(value.name, value),
-        value2 && values2.add(value.name));
-    }
-    return [...entries.values()];
-  }
-  function cssVariableValue(name?: Dynamic): Dynamic {
-    return `var(${name.startsWith("--") ? name : `--${name}`})`;
-  }
-  function cssVariableName(value?: Dynamic): Dynamic {
-    return value?.match(/^var\(\s*(--[\w-]+)\s*\)$/)?.[1] ?? null;
-  }
-  bindRuntimeValue(
-    runtime,
-    "Value_5",
-    () => Value_5,
-    (value) => {
-      Value_5 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateConstant",
-    () => CanvasWorkingStateConstant,
-    (value) => {
-      CanvasWorkingStateConstant = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateConstant_2",
-    () => CanvasWorkingStateConstant_2,
-    (value) => {
-      CanvasWorkingStateConstant_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "createCanvasWorkingState",
-    () => createCanvasWorkingState,
-  );
-  bindRuntimeValue(
-    runtime,
-    "subscribeRemoteDocumentUpdates",
-    () => subscribeRemoteDocumentUpdates,
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateRegistry",
-    () => CanvasWorkingStateRegistry,
-    (value) => {
-      CanvasWorkingStateRegistry = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "useCanvasWorkingState",
-    () => useCanvasWorkingState,
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateFloorValue",
-    () => CanvasWorkingStateFloorValue,
-    (value) => {
-      CanvasWorkingStateFloorValue = value;
-    },
-  );
-  bindRuntimeValue(runtime, "isSvgFile", () => isSvgFile);
-  bindRuntimeValue(
-    runtime,
-    "imageHeaderDimensions",
-    () => imageHeaderDimensions,
-  );
-  bindRuntimeValue(
-    runtime,
-    "pngPhysicalDimensions",
-    () => pngPhysicalDimensions,
-  );
-  bindRuntimeValue(
-    runtime,
-    "rasterImageDimensions",
-    () => rasterImageDimensions,
-  );
-  bindRuntimeValue(
-    runtime,
-    "parseRasterHeaderDimensions",
-    () => parseRasterHeaderDimensions,
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateLimit",
-    () => CanvasWorkingStateLimit,
-    (value) => {
-      CanvasWorkingStateLimit = value;
-    },
-  );
-  bindRuntimeValue(runtime, "validImageDimensions", () => validImageDimensions);
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStatePxPtPcConfig",
-    () => CanvasWorkingStatePxPtPcConfig,
-    (value) => {
-      CanvasWorkingStatePxPtPcConfig = value;
-    },
-  );
-  bindRuntimeValue(runtime, "svgLengthToPixels", () => svgLengthToPixels);
-  bindRuntimeValue(runtime, "svgAttributeValue", () => svgAttributeValue);
-  bindRuntimeValue(runtime, "svgHeaderDimensions", () => svgHeaderDimensions);
-  bindRuntimeValue(runtime, "jpegHeaderDimensions", () => jpegHeaderDimensions);
-  bindRuntimeValue(runtime, "exifImageOrientation", () => exifImageOrientation);
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateItems",
-    () => CanvasWorkingStateItems,
-    (value) => {
-      CanvasWorkingStateItems = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateCache",
-    () => CanvasWorkingStateCache,
-    (value) => {
-      CanvasWorkingStateCache = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateSubscribers",
-    () => CanvasWorkingStateSubscribers,
-    (value) => {
-      CanvasWorkingStateSubscribers = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateMapValue",
-    () => CanvasWorkingStateMapValue,
-    (value) => {
-      CanvasWorkingStateMapValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateConstant_3",
-    () => CanvasWorkingStateConstant_3,
-    (value) => {
-      CanvasWorkingStateConstant_3 = value;
-    },
-  );
-  bindRuntimeValue(runtime, "notifyDropGhosts", () => notifyDropGhosts);
-  bindRuntimeValue(runtime, "removeDropGhost", () => removeDropGhost);
-  bindRuntimeValue(runtime, "createDropGhost", () => createDropGhost);
-  bindRuntimeValue(
-    runtime,
-    "updateDropGhostDemand",
-    () => updateDropGhostDemand,
-  );
-  bindRuntimeValue(
-    runtime,
-    "uploadingAnimationDelay",
-    () => uploadingAnimationDelay,
-  );
-  bindRuntimeValue(runtime, "getDropGhosts", () => getDropGhosts);
-  bindRuntimeValue(runtime, "subscribeDropGhosts", () => subscribeDropGhosts);
-  bindRuntimeValue(runtime, "afterNextPaint", () => afterNextPaint);
-  bindRuntimeValue(runtime, "afterRendering", () => afterRendering);
-  bindRuntimeValue(runtime, "markDropPerformance", () => markDropPerformance);
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateHtml",
-    () => CanvasWorkingStateHtml,
-    (value) => {
-      CanvasWorkingStateHtml = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "imagePreviewWorker",
-    () => imagePreviewWorker,
-    (value) => {
-      imagePreviewWorker = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "imagePreviewWorkerUnavailable",
-    () => imagePreviewWorkerUnavailable,
-    (value) => {
-      imagePreviewWorkerUnavailable = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateItems_2",
-    () => CanvasWorkingStateItems_2,
-    (value) => {
-      CanvasWorkingStateItems_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateJobState",
-    () => CanvasWorkingStateJobState,
-    (value) => {
-      CanvasWorkingStateJobState = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateDelayMs",
-    () => CanvasWorkingStateDelayMs,
-    (value) => {
-      CanvasWorkingStateDelayMs = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "imagePreviewWorkerDeadline",
-    () => imagePreviewWorkerDeadline,
-    (value) => {
-      imagePreviewWorkerDeadline = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "stopImagePreviewWorker",
-    () => stopImagePreviewWorker,
-  );
-  bindRuntimeValue(
-    runtime,
-    "runNextImagePreviewJob",
-    () => runNextImagePreviewJob,
-  );
-  bindRuntimeValue(runtime, "previewImageInWorker", () => previewImageInWorker);
-  bindRuntimeValue(runtime, "encodeImagePreview", () => encodeImagePreview);
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateConstant_4",
-    () => CanvasWorkingStateConstant_4,
-    (value) => {
-      CanvasWorkingStateConstant_4 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateLimit_2",
-    () => CanvasWorkingStateLimit_2,
-    (value) => {
-      CanvasWorkingStateLimit_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "imagePreviewDecodeWidth",
-    () => imagePreviewDecodeWidth,
-  );
-  bindRuntimeValue(
-    runtime,
-    "reconcileImageDimensions",
-    () => reconcileImageDimensions,
-  );
-  bindRuntimeValue(runtime, "previewImageFile", () => previewImageFile);
-  bindRuntimeValue(runtime, "decodeRasterPreview", () => decodeRasterPreview);
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateOnload",
-    () => CanvasWorkingStateOnload,
-    (value) => {
-      CanvasWorkingStateOnload = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "encodeOffscreenPreview",
-    () => encodeOffscreenPreview,
-  );
-  bindRuntimeValue(runtime, "encodeCanvasPreview", () => encodeCanvasPreview);
-  bindRuntimeValue(runtime, "previewSvgFile", () => previewSvgFile);
-  bindRuntimeValue(
-    runtime,
-    "writeVersionedProjectFile",
-    () => writeVersionedProjectFile,
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateAlias",
-    () => CanvasWorkingStateAlias,
-    (value) => {
-      CanvasWorkingStateAlias = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "filePublishInProgress",
-    () => filePublishInProgress,
-    (value) => {
-      filePublishInProgress = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "setFilePublishHandler",
-    () => setFilePublishHandler,
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateDataImagePattern",
-    () => CanvasWorkingStateDataImagePattern,
-    (value) => {
-      CanvasWorkingStateDataImagePattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateResolvedValue",
-    () => CanvasWorkingStateResolvedValue,
-    (value) => {
-      CanvasWorkingStateResolvedValue = value;
-    },
-  );
-  bindRuntimeValue(runtime, "uploadDesignFile", () => uploadDesignFile);
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateWidth",
-    () => CanvasWorkingStateWidth,
-    (value) => {
-      CanvasWorkingStateWidth = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateReplace",
-    () => CanvasWorkingStateReplace,
-    (value) => {
-      CanvasWorkingStateReplace = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateHandler",
-    () => CanvasWorkingStateHandler,
-    (value) => {
-      CanvasWorkingStateHandler = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateConstant_5",
-    () => CanvasWorkingStateConstant_5,
-    (value) => {
-      CanvasWorkingStateConstant_5 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateQuotaOrStateRateLimitedStoreUnavailableSet",
-    () => CanvasWorkingStateQuotaOrStateRateLimitedStoreUnavailableSet,
-    (value) => {
-      CanvasWorkingStateQuotaOrStateRateLimitedStoreUnavailableSet = value;
-    },
-  );
-  bindRuntimeValue(runtime, "uploadDesignVideo", () => uploadDesignVideo);
-  bindRuntimeValue(runtime, "positionedVideoHtml", () => positionedVideoHtml);
-  bindRuntimeValue(runtime, "videoFileTitle", () => videoFileTitle);
-  bindRuntimeValue(
-    runtime,
-    "uploadedVideoAnnotation",
-    () => uploadedVideoAnnotation,
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateJoin",
-    () => CanvasWorkingStateJoin,
-    (value) => {
-      CanvasWorkingStateJoin = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStatePrint",
-    () => CanvasWorkingStatePrint,
-    (value) => {
-      CanvasWorkingStatePrint = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "BoxcancelValue",
-    () => BoxcancelValue,
-    (value) => {
-      BoxcancelValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "isSessionCancelMessage",
-    () => isSessionCancelMessage,
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateLimit_3",
-    () => CanvasWorkingStateLimit_3,
-    (value) => {
-      CanvasWorkingStateLimit_3 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "reduceSessionCancellation",
-    () => reduceSessionCancellation,
-  );
-  bindRuntimeValue(runtime, "randomSessionToken", () => randomSessionToken);
-  bindRuntimeValue(
-    runtime,
-    "createEditSessionManager",
-    () => createEditSessionManager,
-  );
-  bindRuntimeValue(
-    runtime,
-    "reactCanvasWorkingState",
-    () => reactCanvasWorkingState,
-    (value) => {
-      reactCanvasWorkingState = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateLimit_4",
-    () => CanvasWorkingStateLimit_4,
-    (value) => {
-      CanvasWorkingStateLimit_4 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateConstant_6",
-    () => CanvasWorkingStateConstant_6,
-    (value) => {
-      CanvasWorkingStateConstant_6 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateConstant_7",
-    () => CanvasWorkingStateConstant_7,
-    (value) => {
-      CanvasWorkingStateConstant_7 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateKEEPFILESMAXWaitsConfig",
-    () => CanvasWorkingStateKEEPFILESMAXWaitsConfig,
-    (value) => {
-      CanvasWorkingStateKEEPFILESMAXWaitsConfig = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateChangedStaleUnsavedSet",
-    () => CanvasWorkingStateChangedStaleUnsavedSet,
-    (value) => {
-      CanvasWorkingStateChangedStaleUnsavedSet = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateHas",
-    () => CanvasWorkingStateHas,
-    (value) => {
-      CanvasWorkingStateHas = value;
-    },
-  );
-  bindRuntimeValue(runtime, "createSessionHistory", () => createSessionHistory);
-  bindRuntimeValue(runtime, "textEditHistoryEpoch", () => textEditHistoryEpoch);
-  bindRuntimeValue(
-    runtime,
-    "createInlineHistoryBridge",
-    () => createInlineHistoryBridge,
-  );
-  bindRuntimeValue(
-    runtime,
-    "recordSessionLoadStart",
-    () => recordSessionLoadStart,
-  );
-  bindRuntimeValue(runtime, "readHeldSessionState", () => readHeldSessionState);
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateContext",
-    () => CanvasWorkingStateContext,
-    (value) => {
-      CanvasWorkingStateContext = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateHandler_2",
-    () => CanvasWorkingStateHandler_2,
-    (value) => {
-      CanvasWorkingStateHandler_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "updateTextEditHistoryCounts",
-    () => updateTextEditHistoryCounts,
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateAddDeletePageAddConfig",
-    () => CanvasWorkingStateAddDeletePageAddConfig,
-    (value) => {
-      CanvasWorkingStateAddDeletePageAddConfig = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateHandler_3",
-    () => CanvasWorkingStateHandler_3,
-    (value) => {
-      CanvasWorkingStateHandler_3 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "canApplyTextEditHistory",
-    () => canApplyTextEditHistory,
-  );
-  bindRuntimeValue(runtime, "stepInlineHistory", () => stepInlineHistory);
-  bindRuntimeValue(runtime, "handleInlineUndoKey", () => handleInlineUndoKey);
-  bindRuntimeValue(
-    runtime,
-    "hasMultipleEditingGroups",
-    () => hasMultipleEditingGroups,
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateLimit_5",
-    () => CanvasWorkingStateLimit_5,
-    (value) => {
-      CanvasWorkingStateLimit_5 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateConstant_8",
-    () => CanvasWorkingStateConstant_8,
-    (value) => {
-      CanvasWorkingStateConstant_8 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasValue",
-    () => CanvasValue,
-    (value) => {
-      CanvasValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "sessionAllowsMutation",
-    () => sessionAllowsMutation,
-  );
-  bindRuntimeValue(runtime, "pointerDelta", () => pointerDelta);
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateCtrlKey",
-    () => CanvasWorkingStateCtrlKey,
-    (value) => {
-      CanvasWorkingStateCtrlKey = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateGetAltKey",
-    () => CanvasWorkingStateGetAltKey,
-    (value) => {
-      CanvasWorkingStateGetAltKey = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateCtrl",
-    () => CanvasWorkingStateCtrl,
-    (value) => {
-      CanvasWorkingStateCtrl = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CanvasWorkingStateMetaKey",
-    () => CanvasWorkingStateMetaKey,
-    (value) => {
-      CanvasWorkingStateMetaKey = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "createElementMoveSessions",
-    () => createElementMoveSessions,
-  );
-  bindRuntimeValue(
-    runtime,
-    "selectionAfterElementEdits",
-    () => selectionAfterElementEdits,
-  );
-  bindRuntimeValue(runtime, "nudgeCanvasObjects", () => nudgeCanvasObjects);
-  bindRuntimeValue(runtime, "boardSelectionKey", () => boardSelectionKey);
-  bindRuntimeValue(
-    runtime,
-    "selectionNavigationScope",
-    () => selectionNavigationScope,
-  );
-  bindRuntimeValue(runtime, "canNavigateSelection", () => canNavigateSelection);
-  bindRuntimeValue(
-    runtime,
-    "sameSelectionStructure",
-    () => sameSelectionStructure,
-  );
-  bindRuntimeValue(
-    runtime,
-    "sameSelectedObjectFiles",
-    () => sameSelectedObjectFiles,
-  );
-  bindRuntimeValue(runtime, "keyboardNudgeDelta", () => keyboardNudgeDelta);
-  bindRuntimeValue(
-    runtime,
-    "activeDesignColorTokens",
-    () => activeDesignColorTokens,
-  );
-  bindRuntimeValue(runtime, "cssVariableValue", () => cssVariableValue);
-  bindRuntimeValue(runtime, "cssVariableName", () => cssVariableName);
+  return [...entries.values()];
+}
+function cssVariableValue(name: string): Dynamic {
+  return `var(${name.startsWith("--") ? name : `--${name}`})`;
+}
+function cssVariableName(text: string): Dynamic {
+  return text?.match(/^var\(\s*(--[\w-]+)\s*\)$/)?.[1] ?? null;
+}
+export {
+  activeDesignColorTokens,
+  afterNextPaint,
+  afterRendering,
+  boardSelectionKey,
+  BoxcancelValue,
+  canApplyTextEditHistory,
+  canNavigateSelection,
+  CanvasWorkingStateAddDeletePageAddConfig,
+  CanvasWorkingStateCache,
+  CanvasWorkingStateChangedStaleUnsavedSet,
+  CanvasWorkingStateConstant,
+  maxVideosPerDrop,
+  travelCommitTimeoutMs,
+  CanvasWorkingStateContext,
+  CanvasWorkingStateDelayMs,
+  CanvasWorkingStateFloorValue,
+  CanvasWorkingStateHandler,
+  createWorkingCommitRecord,
+  isTextEditHistoryKind,
+  CanvasWorkingStateHas,
+  CanvasWorkingStateHtml,
+  CanvasWorkingStateItems,
+  CanvasWorkingStateJobState,
+  CanvasWorkingStateJoin,
+  CanvasWorkingStateKEEPFILESMAXWaitsConfig,
+  CanvasWorkingStateLimit,
+  releaseGuardMs,
+  CanvasWorkingStateMapValue,
+  CanvasWorkingStateOnload,
+  CanvasWorkingStatePrint,
+  CanvasWorkingStatePxPtPcConfig,
+  CanvasWorkingStateRegistry,
+  CanvasWorkingStateReplace,
+  CanvasWorkingStateResolvedValue,
+  CanvasWorkingStateSubscribers,
+  CanvasWorkingStateWidth,
+  createCanvasWorkingState,
+  createDropGhost,
+  createEditSessionManager,
+  createElementMoveSessions,
+  createInlineHistoryBridge,
+  createSessionHistory,
+  cssVariableName,
+  cssVariableValue,
+  decodeRasterPreview,
+  encodeCanvasPreview,
+  encodeImagePreview,
+  encodeOffscreenPreview,
+  exifImageOrientation,
+  getDropGhosts,
+  handleInlineUndoKey,
+  hasMultipleEditingGroups,
+  imageHeaderDimensions,
+  imagePreviewDecodeWidth,
+  imagePreviewWorker,
+  imagePreviewWorkerDeadline,
+  imagePreviewWorkerUnavailable,
+  isSessionCancelMessage,
+  isSvgFile,
+  jpegHeaderDimensions,
+  keyboardNudgeDelta,
+  markDropPerformance,
+  notifyDropGhosts,
+  nudgeCanvasObjects,
+  parseRasterHeaderDimensions,
+  pngPhysicalDimensions,
+  pointerDelta,
+  positionedVideoHtml,
+  previewImageFile,
+  previewImageInWorker,
+  previewSvgFile,
+  randomSessionToken,
+  rasterImageDimensions,
+  reactCanvasWorkingState,
+  readHeldSessionState,
+  reconcileImageDimensions,
+  recordSessionLoadStart,
+  reduceSessionCancellation,
+  removeDropGhost,
+  runNextImagePreviewJob,
+  sameSelectedObjectFiles,
+  sameSelectionStructure,
+  selectionAfterElementEdits,
+  selectionNavigationScope,
+  sessionAllowsMutation,
+  setFilePublishHandler,
+  stepInlineHistory,
+  stopImagePreviewWorker,
+  subscribeDropGhosts,
+  subscribeRemoteDocumentUpdates,
+  svgAttributeValue,
+  svgHeaderDimensions,
+  svgLengthToPixels,
+  textEditHistoryEpoch,
+  updateDropGhostDemand,
+  updateTextEditHistoryCounts,
+  uploadDesignFile,
+  uploadDesignVideo,
+  uploadedVideoAnnotation,
+  uploadingAnimationDelay,
+  useCanvasWorkingState,
+  validImageDimensions,
+  internalKeyPrefix,
+  videoFileTitle,
+  writeVersionedProjectFile,
+};
+export function installCanvasWorkingState(): () => void {
   return () => {
-    Value_5 = "\0";
+    internalKeyPrefix = "\0";
     CanvasWorkingStateConstant = 2e3;
-    CanvasWorkingStateConstant_2 = 500;
+    announcementCooldownMs = 500;
     CanvasWorkingStateRegistry = {};
     CanvasWorkingStateFloorValue = Math.floor(1572864);
     CanvasWorkingStateLimit = 65535;
@@ -4276,7 +2656,7 @@ export function installCanvasWorkingState(
     CanvasWorkingStateCache = new Map();
     CanvasWorkingStateSubscribers = new Set();
     CanvasWorkingStateMapValue = [];
-    CanvasWorkingStateConstant_3 = 0;
+    dropGhostCounter = 0;
     CanvasWorkingStateHtml = `self.onmessage = async function (e) {
   var d = e.data, bm = null;
   try {
@@ -4305,41 +2685,39 @@ export function installCanvasWorkingState(
 };`;
     imagePreviewWorker = null;
     imagePreviewWorkerUnavailable = false;
-    CanvasWorkingStateItems_2 = [];
+    imagePreviewQueue = [];
     CanvasWorkingStateJobState = null;
     CanvasWorkingStateDelayMs = 12e3;
-    CanvasWorkingStateConstant_4 = 1600;
-    CanvasWorkingStateLimit_2 = 4e5;
-    CanvasWorkingStateOnload = (input?: Dynamic): Dynamic =>
-      new Promise((input2?: Dynamic, options?: Dynamic): Dynamic => {
-        let value: Dynamic = new FileReader();
-        value.onload = (): Dynamic => input2(String(value.result));
-        value.onerror = (): Dynamic =>
-          options(value.error ?? new Error("could not read the preview"));
-        value.readAsDataURL(input);
+    maxPreviewEdge = 1600;
+    maxPreviewChars = 4e5;
+    CanvasWorkingStateOnload = (blob?: Dynamic): Dynamic =>
+      new Promise((resolve?: Dynamic, reject?: Dynamic): Dynamic => {
+        let reader: Dynamic = new FileReader();
+        reader.onload = (): Dynamic => resolve(String(reader.result));
+        reader.onerror = (): Dynamic =>
+          reject(reader.error ?? new Error("could not read the preview"));
+        reader.readAsDataURL(blob);
       });
-    CanvasWorkingStateAlias = null;
-    filePublishInProgress = false;
-    CanvasWorkingStateDataImagePattern = /^data:image\/([a-z0-9.+-]+);base64,/i;
+    resetCanvasFileUploads();
     CanvasWorkingStateResolvedValue = 512 * 1024;
     CanvasWorkingStateWidth = (
-      input?: Dynamic,
-      options?: Dynamic,
-      context?: Dynamic,
-      value?: Dynamic,
-      extra?: Dynamic,
+      targetWidth?: Dynamic,
+      imageSize?: Dynamic,
+      fallback?: Dynamic,
+      minHeight?: Dynamic,
+      maxHeight?: Dynamic,
     ): Dynamic =>
-      options && options.width > 0 && options.height > 0
+      imageSize && imageSize.width > 0 && imageSize.height > 0
         ? Math.min(
-            extra,
+            maxHeight,
             Math.max(
-              value,
-              Math.round((input * options.height) / options.width),
+              minHeight,
+              Math.round((targetWidth * imageSize.height) / imageSize.width),
             ),
           )
-        : context;
-    CanvasWorkingStateReplace = (input?: Dynamic): Dynamic =>
-      input
+        : fallback;
+    CanvasWorkingStateReplace = (message?: Dynamic): Dynamic =>
+      message
         .replace(uiMessage("canvas.workingState.soVideosCanTBe"), uiMessage("canvas.workingState.soTheVideoCanT"))
         .replace(uiMessage("canvas.workingState.soItWasnTAdded"), uiMessage("canvas.workingState.soTheVideoWasnT"))
         .replace(uiMessage("canvas.workingState.videosCanBeAdded"), uiMessage("canvas.workingState.videosCanBeUsed"))
@@ -4348,43 +2726,34 @@ export function installCanvasWorkingState(
           uiMessage("canvas.workingState.noMoreFilesCanBe"),
         )
         .replace(uiMessage("canvas.workingState.canTBeAdded"), uiMessage("canvas.workingState.canTBeUsed"));
-    CanvasWorkingStateHandler = (input?: Dynamic): Dynamic =>
-      `A slide deck can't take videos yet. Add the video to another ${input}.`;
-    CanvasWorkingStateConstant_5 = 4;
-    CanvasWorkingStateQuotaOrStateRateLimitedStoreUnavailableSet = new Set([
-      "quota_or_state",
-      "rate_limited",
-      "store_unavailable",
-      "unavailable",
-      "not_granted",
-      "capability_disabled",
-      "capability_removed",
-    ]);
-    CanvasWorkingStateJoin = (input?: Dynamic): Dynamic =>
-      [input.name, input.size, input.lastModified].join("|");
+    CanvasWorkingStateHandler = (surface?: Dynamic): Dynamic =>
+      `A slide deck can't take videos yet. Add the video to another ${surface}.`;
+    maxVideosPerDrop = 4;
+    CanvasWorkingStateJoin = (file?: Dynamic): Dynamic =>
+      [file.name, file.size, file.lastModified].join("|");
     CanvasWorkingStatePrint = (
-      input?: Dynamic,
-      options?: Dynamic,
-      context?: Dynamic,
+      current?: Dynamic,
+      printKey?: Dynamic,
+      next?: Dynamic,
     ): Dynamic =>
-      input !== undefined &&
-      input.print === options &&
-      input.src === context.src &&
-      input.video === context.video;
+      current !== undefined &&
+      current.print === printKey &&
+      current.src === next.src &&
+      current.video === next.video;
     BoxcancelValue = "boxcancel:";
-    CanvasWorkingStateLimit_3 = 1e4;
-    reactCanvasWorkingState = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
+    pressStaleMs = 1e4;
+    reactCanvasWorkingState = toModuleNamespace(
+      load_react(),
       1,
     );
-    CanvasWorkingStateLimit_4 = 24;
-    CanvasWorkingStateConstant_6 = 3e3;
-    CanvasWorkingStateConstant_7 = 5e3;
+    keptFilesMax = 24;
+    writeSettleMs = 3e3;
+    loadLimitMs = 5e3;
     CanvasWorkingStateKEEPFILESMAXWaitsConfig = {
-      KEEP_FILES_MAX: CanvasWorkingStateLimit_4,
+      KEEP_FILES_MAX: keptFilesMax,
       waits: {
-        writeSettleMs: CanvasWorkingStateConstant_6,
-        loadLimitMs: CanvasWorkingStateConstant_7,
+        writeSettleMs: writeSettleMs,
+        loadLimitMs: loadLimitMs,
       },
     };
     CanvasWorkingStateChangedStaleUnsavedSet = new Set([
@@ -4395,17 +2764,17 @@ export function installCanvasWorkingState(
       "load",
       "cap",
     ]);
-    CanvasWorkingStateHas = (input?: Dynamic): Dynamic =>
-      CanvasWorkingStateChangedStaleUnsavedSet.has(input);
+    CanvasWorkingStateHas = (reason?: Dynamic): Dynamic =>
+      CanvasWorkingStateChangedStaleUnsavedSet.has(reason);
     CanvasWorkingStateContext = (0, reactCanvasWorkingState.createContext)(
       null,
     );
-    CanvasWorkingStateHandler_2 = (
-      input?: Dynamic,
-      options: Dynamic = true,
+    createWorkingCommitRecord = (
+      commit?: Dynamic,
+      counts: Dynamic = true,
     ): Dynamic => ({
-      commit: input,
-      counts: options,
+      commit: commit,
+      counts: counts,
       applied: 0,
       redoable: 0,
       redoableBeforePush: 0,
@@ -4431,6 +2800,7 @@ export function installCanvasWorkingState(
       "ann-move": true,
       "ann-resize": true,
       "ann-text": true,
+      "ann-spec": true,
       "ann-style": true,
       "ann-box": true,
       "ann-path": true,
@@ -4440,21 +2810,7 @@ export function installCanvasWorkingState(
       "ann-crop": true,
       "ann-heads": true,
     };
-    CanvasWorkingStateHandler_3 = (input?: Dynamic): Dynamic =>
-      CanvasWorkingStateAddDeletePageAddConfig[input];
-    CanvasWorkingStateLimit_5 = 5e3;
-    CanvasWorkingStateConstant_8 = 3e4;
-    CanvasValue = "<canvas>";
-    CanvasWorkingStateCtrlKey = (input?: Dynamic): Dynamic => ({
-      alt: false,
-      ctrl: input.ctrlKey,
-      meta: input.metaKey,
-      shift: input.shiftKey,
-    });
-    CanvasWorkingStateGetAltKey = (input?: Dynamic): Dynamic => input.altKey;
-    CanvasWorkingStateCtrl = (input?: Dynamic): Dynamic =>
-      input.ctrl ? "keep" : "flow";
-    CanvasWorkingStateMetaKey = (input?: Dynamic): Dynamic =>
-      input.metaKey || input.ctrlKey;
+    isTextEditHistoryKind = (action?: Dynamic): Dynamic =>
+      CanvasWorkingStateAddDeletePageAddConfig[action];
   };
 }

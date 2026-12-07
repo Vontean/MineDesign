@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trail Journal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet><style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f8f7f0; color: #1d332a; font: 16px system-ui, sans-serif; }
+  .trips { min-height: 100vh; display: flex; flex-direction: column; padding: calc(24px + var(--mdn-safe-top, 0px)) clamp(22px, 6vw, 92px) calc(22px + var(--mdn-safe-bottom, 0px)); }
+  header { display:flex; justify-content:space-between; align-items:center; gap:16px; padding-bottom: 18px; border-bottom: 1px solid #ccd4c8; }
+  header p, .meta { margin: 0; color:#4c6356; font-size:13px; }
+  h1 { font: normal clamp(42px, 6.5vw, 96px)/.97 Georgia, serif; margin: 0; letter-spacing:-.055em; }
+  h2 { margin: 12px 0 6px; font: 24px Georgia, serif; }
+  p { color: #385447; }
+  section { display:grid; grid-template-columns: 1fr; align-items:center; gap:24px; flex:1; padding:32px 0 22px; }
+  .map { padding: 12px; min-height: 200px; background: #dae6cd; border-radius: 24px; }
+  .map svg { display:block; width:100%; height:100%; max-height:400px; }
+  footer { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap: 12px; border-top:1px solid #ccd4c8; padding-top:14px; }
+  a { color:#234d38; font-size:14px; }
+  button { background:#244d3b; color:#fff; border:0; border-radius:100px; padding:12px 20px; font:600 14px system-ui; cursor:pointer; }
+  @media (min-width: 700px) { section { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } }
+</style></helmet>
+<main class="trips">
+  <header><strong>Trail Journal</strong><p>Pacific Northwest</p></header>
+  <section>
+    <article>
+      <div class="meta">Saturday · 8:30 AM</div>
+      <h1>Fern<br>Ridge Loop</h1>
+      <h2>Forest and lookout</h2>
+      <p>6.4 km · 260 m ascent · 2 hr</p>
+    </article>
+    <div class="map">
+      <svg viewBox="0 0 400 255" aria-label="Fern Ridge route">
+        <path d="M10 65Q158 155 210 56T389 38 M10 82Q146 190 226 67T389 60 M10 104Q128 230 246 80T389 84 M10 127Q166 241 267 98T389 115 M2 152Q164 265 276 137T399 143 M26 191Q202 265 299 148T398 166 M105 227Q241 265 327 168T399 193" fill="none" stroke="#a8bd9d" stroke-width="1.6"></path>
+        <path d="M72 187C95 110 105 70 187 98S241 144 285 70C311 79 339 114 320 154S240 166 206 188 118 209 72 187Z" fill="none" stroke="#267350" stroke-width="4" stroke-linecap="round" stroke-dasharray="7 8"></path>
+        <circle cx="72" cy="187" r="7" fill="#f6f9ec" stroke="#267350" stroke-width="3"></circle>
+        <circle cx="285" cy="70" r="6" fill="#267350"></circle>
+        <circle cx="209" cy="188" r="5" fill="#267350"></circle>
+      </svg>
+    </div>
+  </section>
+  <footer><a href="Detail.dc.html">Route details</a><button type="button" onclick="{{remember}}">{{label}}</button></footer>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":580}}'>
+class Component extends DCLogic {
+  state = { saved: false };
+  renderVals() {
+    return { label: this.state.saved ? 'Route saved' : 'Save route', remember: () => this.setState({ saved: !this.state.saved }) };
+  }
+}
+</script>
+</body>
+</html>

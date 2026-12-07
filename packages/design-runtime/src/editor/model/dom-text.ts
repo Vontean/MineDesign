@@ -1,189 +1,123 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
 
-export function installEditorModelDomText(
-  runtime: RuntimeBindings,
-): () => void {
-  var isDirectiveElement: Dynamic;
-  var directiveParent: Dynamic;
-  var ModelDomTextSubscribers: Dynamic;
-  var ModelDomTextSplitValue: Dynamic;
-  var ModelDomTextSplitValue_2: Dynamic;
-  var ModelDomTextH1H2H3Config: Dynamic;
-  var ModelDomTextButtonInputPattern: Dynamic;
-  var ModelDomTextRegistry: Dynamic;
-  function editorAssert(
-    input?: Dynamic,
-    options?: Dynamic,
-    ...context: Dynamic[]
-  ): Dynamic {
-    input || console.error(`[dc-editor] ${options}`, ...context);
+var isDirectiveElement: Dynamic;
+var directiveParent: Dynamic;
+var ModelDomTextSubscribers: Dynamic;
+var ModelDomTextSplitValue: Dynamic;
+var fontInheritanceProperties: Dynamic;
+var ModelDomTextH1H2H3Config: Dynamic;
+var ModelDomTextButtonInputPattern: Dynamic;
+var ModelDomTextRegistry: Dynamic;
+function editorAssert(
+  condition?: Dynamic,
+  message?: Dynamic,
+  ...details: Dynamic[]
+): Dynamic {
+  condition || console.error(`[dc-editor] ${message}`, ...details);
+}
+function hasOnlyDirectText(element: Element): Dynamic {
+  let hasText: Dynamic = false;
+  for (let childNode of element.childNodes as Dynamic) {
+    if (childNode.nodeType === Node.ELEMENT_NODE) return false;
+    childNode.nodeType === Node.TEXT_NODE &&
+      (childNode.nodeValue ?? "").trim().length > 0 &&
+      (hasText = true);
   }
-  function hasOnlyDirectText(input?: Dynamic): Dynamic {
-    let flag: Dynamic = false;
-    for (let value of input.childNodes as Dynamic) {
-      if (value.nodeType === Node.ELEMENT_NODE) return false;
-      value.nodeType === Node.TEXT_NODE &&
-        (value.nodeValue ?? "").trim().length > 0 &&
-        (flag = true);
-    }
-    return flag;
+  return hasText;
+}
+function elementTextPreview(element?: Element, maxLength: Dynamic = 40): Dynamic {
+  let text: Dynamic = "",
+    collectPreview: Dynamic = (parent?: Dynamic): Dynamic => {
+      for (let childNode of parent.childNodes as Dynamic) {
+        if (text.length >= maxLength) return;
+        if (childNode.nodeType === Node.TEXT_NODE) {
+          let trimmedText: Dynamic = (childNode.nodeValue ?? "").trim();
+          trimmedText && (text += (text ? " " : "") + trimmedText);
+        } else
+          childNode.nodeType === Node.ELEMENT_NODE &&
+            !/^(style|script|template|sc-helmet)$/i.test(childNode.tagName) &&
+            collectPreview(childNode);
+      }
+    };
+  collectPreview(element);
+  return text;
+}
+function siblingsSeparatedOnlyByWhitespace(
+  startNode?: Dynamic,
+  endNode?: Dynamic,
+): Dynamic {
+  let nextSibling: Dynamic = startNode.nextSibling;
+  for (; nextSibling && nextSibling !== endNode; ) {
+    if (
+      nextSibling.nodeType !== Node.TEXT_NODE ||
+      (nextSibling.nodeValue ?? "").trim().length > 0
+    )
+      return false;
+    nextSibling = nextSibling.nextSibling;
   }
-  function elementTextPreview(input?: Dynamic, options: Dynamic = 40): Dynamic {
-    let text: Dynamic = "",
-      callback: Dynamic = (input2?: Dynamic): Dynamic => {
-        for (let value of input2.childNodes as Dynamic) {
-          if (text.length >= options) return;
-          if (value.nodeType === Node.TEXT_NODE) {
-            let value2: Dynamic = (value.nodeValue ?? "").trim();
-            value2 && (text += (text ? " " : "") + value2);
-          } else
-            value.nodeType === Node.ELEMENT_NODE &&
-              !/^(style|script|template|sc-helmet)$/i.test(value.tagName) &&
-              callback(value);
-        }
-      };
-    callback(input);
-    return text;
+  return nextSibling === endNode;
+}
+function nextDirectiveSibling(node: Node): Dynamic {
+  let cursor: Dynamic = node;
+  for (;;) {
+    for (; !cursor.nextSibling && isDirectiveElement(cursor.parentNode); )
+      cursor = cursor.parentNode;
+    let nextSibling: Dynamic = cursor.nextSibling;
+    for (; isDirectiveElement(nextSibling) && nextSibling.firstChild; )
+      nextSibling = nextSibling.firstChild;
+    if (!isDirectiveElement(nextSibling)) return nextSibling;
+    cursor = nextSibling;
   }
-  function siblingsSeparatedOnlyByWhitespace(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let nextSibling: Dynamic = input.nextSibling;
-    for (; nextSibling && nextSibling !== options; ) {
-      if (
-        nextSibling.nodeType !== Node.TEXT_NODE ||
-        (nextSibling.nodeValue ?? "").trim().length > 0
-      )
-        return false;
-      nextSibling = nextSibling.nextSibling;
-    }
-    return nextSibling === options;
+}
+function directiveSiblingsAdjacent(
+  startNode?: Dynamic,
+  endNode?: Dynamic,
+): Dynamic {
+  let cursor: Dynamic = nextDirectiveSibling(startNode);
+  for (; cursor && cursor !== endNode; ) {
+    if (
+      cursor.nodeType !== Node.TEXT_NODE ||
+      (cursor.nodeValue ?? "").trim().length > 0
+    )
+      return false;
+    cursor = nextDirectiveSibling(cursor);
   }
-  function nextDirectiveSibling(input?: Dynamic): Dynamic {
-    let value: Dynamic = input;
-    for (;;) {
-      for (; !value.nextSibling && isDirectiveElement(value.parentNode); )
-        value = value.parentNode;
-      let nextSibling: Dynamic = value.nextSibling;
-      for (; isDirectiveElement(nextSibling) && nextSibling.firstChild; )
-        nextSibling = nextSibling.firstChild;
-      if (!isDirectiveElement(nextSibling)) return nextSibling;
-      value = nextSibling;
-    }
-  }
-  function directiveSiblingsAdjacent(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = nextDirectiveSibling(input);
-    for (; value && value !== options; ) {
-      if (
-        value.nodeType !== Node.TEXT_NODE ||
-        (value.nodeValue ?? "").trim().length > 0
-      )
-        return false;
-      value = nextDirectiveSibling(value);
-    }
-    return value === options;
-  }
-  function containsTemplateText(input?: Dynamic): Dynamic {
-    if (input.nodeType === Node.TEXT_NODE)
-      return (input.nodeValue ?? "").includes("{{");
-    for (let value of input.childNodes as Dynamic)
-      if (containsTemplateText(value)) return true;
-    return false;
-  }
-  bindRuntimeValue(runtime, "editorAssert", () => editorAssert);
-  bindRuntimeValue(runtime, "hasOnlyDirectText", () => hasOnlyDirectText);
-  bindRuntimeValue(runtime, "elementTextPreview", () => elementTextPreview);
-  bindRuntimeValue(
-    runtime,
-    "siblingsSeparatedOnlyByWhitespace",
-    () => siblingsSeparatedOnlyByWhitespace,
-  );
-  bindRuntimeValue(
-    runtime,
-    "isDirectiveElement",
-    () => isDirectiveElement,
-    (value) => {
-      isDirectiveElement = value;
-    },
-  );
-  bindRuntimeValue(runtime, "nextDirectiveSibling", () => nextDirectiveSibling);
-  bindRuntimeValue(
-    runtime,
-    "directiveSiblingsAdjacent",
-    () => directiveSiblingsAdjacent,
-  );
-  bindRuntimeValue(
-    runtime,
-    "directiveParent",
-    () => directiveParent,
-    (value) => {
-      directiveParent = value;
-    },
-  );
-  bindRuntimeValue(runtime, "containsTemplateText", () => containsTemplateText);
-  bindRuntimeValue(
-    runtime,
-    "ModelDomTextSubscribers",
-    () => ModelDomTextSubscribers,
-    (value) => {
-      ModelDomTextSubscribers = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelDomTextSplitValue",
-    () => ModelDomTextSplitValue,
-    (value) => {
-      ModelDomTextSplitValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelDomTextSplitValue_2",
-    () => ModelDomTextSplitValue_2,
-    (value) => {
-      ModelDomTextSplitValue_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelDomTextH1H2H3Config",
-    () => ModelDomTextH1H2H3Config,
-    (value) => {
-      ModelDomTextH1H2H3Config = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelDomTextButtonInputPattern",
-    () => ModelDomTextButtonInputPattern,
-    (value) => {
-      ModelDomTextButtonInputPattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelDomTextRegistry",
-    () => ModelDomTextRegistry,
-    (value) => {
-      ModelDomTextRegistry = value;
-    },
-  );
+  return cursor === endNode;
+}
+function containsTemplateText(node: Node): Dynamic {
+  if (node.nodeType === Node.TEXT_NODE)
+    return (node.nodeValue ?? "").includes("{{");
+  for (let childNode of node.childNodes as Dynamic)
+    if (containsTemplateText(childNode)) return true;
+  return false;
+}
+export {
+  containsTemplateText,
+  directiveParent,
+  directiveSiblingsAdjacent,
+  editorAssert,
+  elementTextPreview,
+  hasOnlyDirectText,
+  isDirectiveElement,
+  ModelDomTextButtonInputPattern,
+  ModelDomTextH1H2H3Config,
+  ModelDomTextRegistry,
+  ModelDomTextSplitValue,
+  fontInheritanceProperties,
+  ModelDomTextSubscribers,
+  nextDirectiveSibling,
+  siblingsSeparatedOnlyByWhitespace,
+};
+export function installEditorModelDomText(): () => void {
   return () => {
-    isDirectiveElement = (input?: Dynamic): Dynamic =>
-      input?.nodeType === Node.ELEMENT_NODE &&
-      /^(sc-if|sc-for)$/i.test(input.tagName);
-    directiveParent = (input?: Dynamic): Dynamic => {
-      let parentNode: Dynamic = input.parentNode;
+    isDirectiveElement = (node?: Dynamic): Dynamic =>
+      node?.nodeType === Node.ELEMENT_NODE &&
+      /^(sc-if|sc-for)$/i.test(node.tagName);
+    directiveParent = (node: Node): Dynamic => {
+      let parentNode: Dynamic = node.parentNode;
       for (; isDirectiveElement(parentNode); )
         parentNode = parentNode.parentNode;
       return parentNode;
@@ -197,7 +131,7 @@ export function installEditorModelDomText(
       "font font-family font-size font-weight font-style line-height letter-spacing color text-align text-transform".split(
         " ",
       );
-    ModelDomTextSplitValue_2 =
+    fontInheritanceProperties =
       "font-family font-size font-weight font-style line-height".split(" ");
     ModelDomTextH1H2H3Config = {
       h1: "font-size font-weight",

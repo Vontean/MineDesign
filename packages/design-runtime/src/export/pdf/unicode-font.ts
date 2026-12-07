@@ -1,111 +1,143 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
+/** PDF 的 Unicode 字体：把文本编码成字形码，并生成 ToUnicode 与字体对象。 */
+import { encodeAsciiBytes } from "./document";
+import { decodeBase64Bytes } from "./jpeg";
+import { helveticaCharacterWidths } from "./winansi";
 
-export function installExportPdfUnicodeFont(
-  runtime: RuntimeBindings,
-): () => void {
-  var PdfUnicodeFontLimit: Dynamic;
-  var PdfUnicodeFontLimit_2: Dynamic;
-  var PdfUnicodeFontConstant: Dynamic;
-  var pdfFallbackFontBase64: Dynamic;
-  var pdfFallbackGlyphData: Dynamic;
-  var PdfUnicodeFontItems: Dynamic;
-  var PdfUnicodeFontConstant_2: Dynamic;
-  function unicodeGlyphWidth(input?: Dynamic): Dynamic {
-    return input >= 32 && input <= 126
-      ? runtime.helveticaCharacterWidths[input - 32]
-      : PdfUnicodeFontItems.some(
-            ([input2, input3]: Dynamic): Dynamic =>
-              input >= input2 && input <= input3,
-          )
-        ? 1e3
-        : PdfUnicodeFontConstant_2;
-  }
-  function pdfHexCodeUnit(input?: Dynamic): Dynamic {
-    return input.toString(16).padStart(4, "0");
-  }
-  function encodePdfUnicode(input?: Dynamic, options?: Dynamic): Dynamic {
-    let items: Dynamic = [],
-      flag: Dynamic = false;
-    for (let value of input as Dynamic) {
-      let value2: Dynamic = value.codePointAt(0),
-        value3: Dynamic;
-      if (value2 < 32 || (value2 >= 127 && value2 <= 159)) value3 = 32;
-      else if (value2 >= 55296 && value2 <= 57343) {
-        value3 = PdfUnicodeFontConstant;
-        flag = true;
-      } else if (value2 > 65535) {
-        let entry: Dynamic = options.astral.get(value2);
-        entry === undefined &&
-          options.astral.size < PdfUnicodeFontLimit_2 &&
-          ((entry = PdfUnicodeFontLimit + options.astral.size),
-          options.astral.set(value2, entry));
-        value3 = entry ?? PdfUnicodeFontConstant;
-        flag = true;
-      } else {
-        value3 = value2;
-        value.trim() !== "" && (flag = true);
-      }
-      items.push(value3);
-      (value3 < PdfUnicodeFontLimit ||
-        value3 >= PdfUnicodeFontLimit + PdfUnicodeFontLimit_2) &&
-        options.highBytes.add(value3 >> 8);
-    }
-    return flag ? items : undefined;
-  }
-  function buildCmapEntries(input?: Dynamic, items?: Dynamic): Dynamic {
-    let text: Dynamic = "";
-    for (let index: Dynamic = 0; index < items.length; index += 100) {
-      let value: Dynamic = items.slice(index, index + 100);
-      text +=
-        String(value.length) +
-        " begin" +
-        input +
-        `
-` +
-        value.join("") +
-        "end" +
-        input +
-        `
-`;
-    }
-    return text;
-  }
-  function buildUnicodeCmap(input?: Dynamic): Dynamic {
-    let value: Dynamic = [...input.highBytes]
-        .sort(
-          (input2?: Dynamic, options?: Dynamic): Dynamic => input2 - options,
+/** 字形码从代理区之后开始分配。 */
+export const PdfUnicodeFontLimit = 55296;
+/** 代理区大小，也是可分配的星形平面字形数。 */
+const surrogateRangeSize = 2048;
+/** 无法表示的字（含孤立代理项）统一映射到这个字形码。 */
+export const PdfUnicodeFontConstant = 65533;
+/** 内置的无字形字体（TrueType）。 */
+export const pdfFallbackFontBase64 =
+  "AAEAAAAKAIAAAwAgT1MvMkSQQzcAAAEoAAAAYGNtYXAADABGAAABkAAAACxnbHlmVRS2+AAAAcQAAAAaaGVhZGELQt8AAACsAAAANmhoZWEExAEoAAAA5AAAACRobXR4AfQAAAAAAYgAAAAIbG9jYQANAAAAAAG8AAAABm1heHAABAAGAAABCAAAACBuYW1lA4cLdQAAAeAAAAA+cG9zdAADAAAAAAIgAAAAIAABAAAAAQAAm3oJWV8PPPUAAwPoAAAAAAAAAAAAAAAAAAAAAAAA/zEB9ALOAAAAAwACAAAAAAAAAAEAAALO/zEAAAH0AAAAAAH0AAEAAAAAAAAAAAAAAAAAAAACAAEAAAACAAQAAQAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwH0AZAABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPz8/PwAAAAAAAALO/zEAAALOAM8AAAAAAAAAAAAAAAAAAAAgAAAAAAAAAfQAAAAAAAIAAAADAAAAFAADAAEAAAAUAAQAGAAAAAIAAgAAAAD//wAA//8AAQAAAAAAAAANAAAAAQAA/zEB9ALOAAMAABURIREB9M8DnfxjAAAAAAAAAgAeAAMAAQQJAAEAEgAAAAMAAQQJAAIADgASAEcAbAB5AHAAaABsAGUAcwBzAFIAZQBnAHUAbABhAHIAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+/** 字体的压缩字形数据。 */
+export const pdfFallbackGlyphData =
+  "eNrtwgEJAAAAAqD6fzpoh2gaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgBsA/wAQ";
+/** 内置字体覆盖的字形区间：起止码点与字宽。 */
+export const PdfUnicodeFontItems: ReadonlyArray<readonly [number, number]> = [
+  [11904, 40959],
+  [44032, 55203],
+  [55296, 57343],
+  [63744, 64255],
+  [65281, 65376],
+];
+/** 内置字体的默认字宽。 */
+const fallbackFontWidth = 556;
+
+/** 文档的 Unicode 字体状态：星形平面码点 → 字形码，出现的高字节。 */
+export interface PdfUnicodeFontState {
+  astral: Map<number, number>;
+  highBytes: Set<number>;
+}
+
+/** 一个字形码的宽度（千分之一 em）：ASCII 用 Helvetica 字宽，其他覆盖字符用 1000，其余用默认字宽。 */
+export function unicodeGlyphWidth(codePoint: number): number {
+  return codePoint >= 32 && codePoint <= 126
+    ? helveticaCharacterWidths[codePoint - 32]
+    : PdfUnicodeFontItems.some(
+          ([start, end]) => codePoint >= start && codePoint <= end,
         )
-        .map(
-          (input2?: Dynamic): Dynamic =>
-            "<" +
-            pdfHexCodeUnit(input2 << 8) +
-            "> <" +
-            pdfHexCodeUnit((input2 << 8) | 255) +
-            "> <" +
-            pdfHexCodeUnit(input2 << 8) +
-            `>
-`,
-        ),
-      items: Dynamic = [];
-    for (let [value2, value3] of input.astral as Dynamic) {
-      let value4: Dynamic = value2 - 65536;
-      items.push(
-        "<" +
-          pdfHexCodeUnit(value3) +
+      ? 1e3
+      : fallbackFontWidth;
+}
+
+/** 把 UTF-16 码元写成四位十六进制。 */
+export function pdfHexCodeUnit(codeUnit: number): string {
+  return codeUnit.toString(16).padStart(4, "0");
+}
+
+/**
+ * 把文本编码成 Unicode 字形码；全由空白或控制字符组成时返回 undefined（交给 WinAnsi）。
+ * 同时登记星形平面映射与出现的高字节。
+ */
+export function encodePdfUnicode(
+  text: string,
+  fontMap: PdfUnicodeFontState,
+): number[] | undefined {
+  let items: number[] = [],
+    hasNonAscii = false;
+  for (let value of text) {
+    let codePoint = value.codePointAt(0)!,
+      encodedCodePoint: number;
+    if (codePoint < 32 || (codePoint >= 127 && codePoint <= 159)) encodedCodePoint = 32;
+    else if (codePoint >= 55296 && codePoint <= 57343) {
+      encodedCodePoint = PdfUnicodeFontConstant;
+      hasNonAscii = true;
+    } else if (codePoint > 65535) {
+      let entry = fontMap.astral.get(codePoint);
+      entry === undefined &&
+        fontMap.astral.size < surrogateRangeSize &&
+        ((entry = PdfUnicodeFontLimit + fontMap.astral.size),
+        fontMap.astral.set(codePoint, entry));
+      encodedCodePoint = entry ?? PdfUnicodeFontConstant;
+      hasNonAscii = true;
+    } else {
+      encodedCodePoint = codePoint;
+      value.trim() !== "" && (hasNonAscii = true);
+    }
+    items.push(encodedCodePoint);
+    (encodedCodePoint < PdfUnicodeFontLimit ||
+      encodedCodePoint >= PdfUnicodeFontLimit + surrogateRangeSize) &&
+      fontMap.highBytes.add(encodedCodePoint >> 8);
+  }
+  return hasNonAscii ? items : undefined;
+}
+
+/** 把字形码按 CMap 的段格式分组，每段最多 100 项。 */
+export function buildCmapEntries(
+  startCode: string,
+  items: readonly string[],
+): string {
+  let text = "";
+  for (let index = 0; index < items.length; index += 100) {
+    let value = items.slice(index, index + 100);
+    text +=
+      String(value.length) +
+      " begin" +
+      startCode +
+      `
+` +
+      value.join("") +
+      "end" +
+      startCode +
+      `
+`;
+  }
+  return text;
+}
+
+/** 生成 ToUnicode CMap：高字节的 bfrange 与星形平面的 bfchar。 */
+export function buildUnicodeCmap(cmap: PdfUnicodeFontState): string {
+  let value = [...cmap.highBytes]
+      .sort((left: number, right: number) => left - right)
+      .map(
+        (highByte: number) =>
+          "<" +
+          pdfHexCodeUnit(highByte << 8) +
           "> <" +
-          pdfHexCodeUnit(55296 + (value4 >> 10)) +
-          pdfHexCodeUnit(56320 + (value4 & 1023)) +
+          pdfHexCodeUnit((highByte << 8) | 255) +
+          "> <" +
+          pdfHexCodeUnit(highByte << 8) +
           `>
 `,
-      );
-    }
-    return (
-      `/CIDInit /ProcSet findresource begin
+      ),
+    items: string[] = [];
+  for (let [codePoint, glyphCode] of cmap.astral) {
+    let astralOffset = codePoint - 65536;
+    items.push(
+      "<" +
+        pdfHexCodeUnit(glyphCode) +
+        "> <" +
+        pdfHexCodeUnit(55296 + (astralOffset >> 10)) +
+        pdfHexCodeUnit(56320 + (astralOffset & 1023)) +
+        `>
+`,
+    );
+  }
+  return (
+    `/CIDInit /ProcSet findresource begin
 12 dict begin
 begincmap
 /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
@@ -115,156 +147,83 @@ begincmap
 <0000> <ffff>
 endcodespacerange
 ` +
-      buildCmapEntries("bfrange", value) +
-      buildCmapEntries("bfchar", items) +
-      `endcmap
+    buildCmapEntries("bfrange", value) +
+    buildCmapEntries("bfchar", items) +
+    `endcmap
 CMapName currentdict /CMap defineresource pop
 end
 end
 `
-    );
-  }
-  function buildPdfFontObjects(input?: Dynamic, options?: Dynamic): Dynamic {
-    let callback: Dynamic = (input2?: Dynamic): Dynamic =>
-        String(input + input2) + " 0 R",
-      callback2: Dynamic = (input2?: Dynamic, items?: Dynamic): Dynamic => [
-        (0, runtime.encodeAsciiBytes)(
-          input2 +
-            " /Length " +
-            String(items.length) +
-            ` >>
+  );
+}
+
+/** 生成 Unicode 字体对象（字体、CID 字体、描述、字体文件、ToUnicode），供文档按对象号引用。 */
+export function buildPdfFontObjects(
+  fontIndex: number,
+  fontData: PdfUnicodeFontState,
+): Uint8Array[][] {
+  let callback = (objectOffset: number): string =>
+      String(fontIndex + objectOffset) + " 0 R",
+    makeStreamObject = (
+      dictionary: string,
+      items: Uint8Array,
+    ): Uint8Array[] => [
+      encodeAsciiBytes(
+        dictionary +
+          " /Length " +
+          String(items.length) +
+          ` >>
 stream
 `,
-        ),
-        items,
-        (0, runtime.encodeAsciiBytes)(`
-endstream`),
-      ],
-      value: Dynamic = (0, runtime.decodeBase64Bytes)(pdfFallbackFontBase64),
-      value2: Dynamic =
-        "/DW " +
-        String(PdfUnicodeFontConstant_2) +
-        " /W [32 [" +
-        runtime.helveticaCharacterWidths.join(" ") +
-        "] " +
-        PdfUnicodeFontItems.map(
-          ([input2, input3]: Dynamic): Dynamic =>
-            String(input2) + " " + String(input3) + " 1000",
-        ).join(" ") +
-        "]";
-    return [
-      [
-        (0, runtime.encodeAsciiBytes)(
-          "<< /Type /Font /Subtype /Type0 /BaseFont /Glyphless /Encoding /Identity-H /DescendantFonts [" +
-            callback(1) +
-            "] /ToUnicode " +
-            callback(5) +
-            " >>",
-        ),
-      ],
-      [
-        (0, runtime.encodeAsciiBytes)(
-          "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Glyphless /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor " +
-            callback(2) +
-            " " +
-            value2 +
-            " /CIDToGIDMap " +
-            callback(4) +
-            " >>",
-        ),
-      ],
-      [
-        (0, runtime.encodeAsciiBytes)(
-          "<< /Type /FontDescriptor /FontName /Glyphless /Flags 4 /FontBBox [0 -207 500 718] /ItalicAngle 0 /Ascent 718 /Descent -207 /CapHeight 718 /StemV 80 /FontFile2 " +
-            callback(3) +
-            " >>",
-        ),
-      ],
-      callback2("<< /Length1 " + String(value.length), value),
-      callback2(
-        "<< /Filter /FlateDecode",
-        (0, runtime.decodeBase64Bytes)(pdfFallbackGlyphData),
       ),
-      callback2("<<", (0, runtime.encodeAsciiBytes)(buildUnicodeCmap(options))),
-    ];
-  }
-  bindRuntimeValue(
-    runtime,
-    "PdfUnicodeFontLimit",
-    () => PdfUnicodeFontLimit,
-    (value) => {
-      PdfUnicodeFontLimit = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfUnicodeFontLimit_2",
-    () => PdfUnicodeFontLimit_2,
-    (value) => {
-      PdfUnicodeFontLimit_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfUnicodeFontConstant",
-    () => PdfUnicodeFontConstant,
-    (value) => {
-      PdfUnicodeFontConstant = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "pdfFallbackFontBase64",
-    () => pdfFallbackFontBase64,
-    (value) => {
-      pdfFallbackFontBase64 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "pdfFallbackGlyphData",
-    () => pdfFallbackGlyphData,
-    (value) => {
-      pdfFallbackGlyphData = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfUnicodeFontItems",
-    () => PdfUnicodeFontItems,
-    (value) => {
-      PdfUnicodeFontItems = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PdfUnicodeFontConstant_2",
-    () => PdfUnicodeFontConstant_2,
-    (value) => {
-      PdfUnicodeFontConstant_2 = value;
-    },
-  );
-  bindRuntimeValue(runtime, "unicodeGlyphWidth", () => unicodeGlyphWidth);
-  bindRuntimeValue(runtime, "pdfHexCodeUnit", () => pdfHexCodeUnit);
-  bindRuntimeValue(runtime, "encodePdfUnicode", () => encodePdfUnicode);
-  bindRuntimeValue(runtime, "buildCmapEntries", () => buildCmapEntries);
-  bindRuntimeValue(runtime, "buildUnicodeCmap", () => buildUnicodeCmap);
-  bindRuntimeValue(runtime, "buildPdfFontObjects", () => buildPdfFontObjects);
-  return () => {
-    PdfUnicodeFontLimit = 55296;
-    PdfUnicodeFontLimit_2 = 2048;
-    PdfUnicodeFontConstant = 65533;
-    pdfFallbackFontBase64 =
-      "AAEAAAAKAIAAAwAgT1MvMkSQQzcAAAEoAAAAYGNtYXAADABGAAABkAAAACxnbHlmVRS2+AAAAcQAAAAaaGVhZGELQt8AAACsAAAANmhoZWEExAEoAAAA5AAAACRobXR4AfQAAAAAAYgAAAAIbG9jYQANAAAAAAG8AAAABm1heHAABAAGAAABCAAAACBuYW1lA4cLdQAAAeAAAAA+cG9zdAADAAAAAAIgAAAAIAABAAAAAQAAm3oJWV8PPPUAAwPoAAAAAAAAAAAAAAAAAAAAAAAA/zEB9ALOAAAAAwACAAAAAAAAAAEAAALO/zEAAAH0AAAAAAH0AAEAAAAAAAAAAAAAAAAAAAACAAEAAAACAAQAAQAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwH0AZAABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPz8/PwAAAAAAAALO/zEAAALOAM8AAAAAAAAAAAAAAAAAAAAgAAAAAAAAAfQAAAAAAAIAAAADAAAAFAADAAEAAAAUAAQAGAAAAAIAAgAAAAD//wAA//8AAQAAAAAAAAANAAAAAQAA/zEB9ALOAAMAABURIREB9M8DnfxjAAAAAAAAAgAeAAMAAQQJAAEAEgAAAAMAAQQJAAIADgASAEcAbAB5AHAAaABsAGUAcwBzAFIAZQBnAHUAbABhAHIAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
-    pdfFallbackGlyphData =
-      "eNrtwgEJAAAAAqD6fzpoh2gaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgBsA/wAQ";
-    PdfUnicodeFontItems = [
-      [11904, 40959],
-      [44032, 55203],
-      [55296, 57343],
-      [63744, 64255],
-      [65281, 65376],
-    ];
-    PdfUnicodeFontConstant_2 = 556;
-  };
+      items,
+      encodeAsciiBytes(`
+endstream`),
+    ],
+    value = decodeBase64Bytes(pdfFallbackFontBase64),
+    fontObjects =
+      "/DW " +
+      String(fallbackFontWidth) +
+      " /W [32 [" +
+      helveticaCharacterWidths.join(" ") +
+      "] " +
+      PdfUnicodeFontItems.map(
+        ([glyphCode, width]) => String(glyphCode) + " " + String(width) + " 1000",
+      ).join(" ") +
+      "]";
+  return [
+    [
+      encodeAsciiBytes(
+        "<< /Type /Font /Subtype /Type0 /BaseFont /Glyphless /Encoding /Identity-H /DescendantFonts [" +
+          callback(1) +
+          "] /ToUnicode " +
+          callback(5) +
+          " >>",
+      ),
+    ],
+    [
+      encodeAsciiBytes(
+        "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Glyphless /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor " +
+          callback(2) +
+          " " +
+          fontObjects +
+          " /CIDToGIDMap " +
+          callback(4) +
+          " >>",
+      ),
+    ],
+    [
+      encodeAsciiBytes(
+        "<< /Type /FontDescriptor /FontName /Glyphless /Flags 4 /FontBBox [0 -207 500 718] /ItalicAngle 0 /Ascent 718 /Descent -207 /CapHeight 718 /StemV 80 /FontFile2 " +
+          callback(3) +
+          " >>",
+      ),
+    ],
+    makeStreamObject("<< /Length1 " + String(value.length), value),
+    makeStreamObject(
+      "<< /Filter /FlateDecode",
+      decodeBase64Bytes(pdfFallbackGlyphData),
+    ),
+    makeStreamObject("<<", encodeAsciiBytes(buildUnicodeCmap(fontData))),
+  ];
 }

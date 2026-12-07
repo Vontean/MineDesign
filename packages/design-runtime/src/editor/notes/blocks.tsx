@@ -1,235 +1,172 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
-export function installEditorNotesBlocks(runtime: RuntimeBindings): () => void {
-  var jsxNotesBlocks: Dynamic;
-  var NotesBlocksPattern: Dynamic;
-  var NotesBlocksPattern_2: Dynamic;
-  var NotesBlocksPattern_3: Dynamic;
-  var NotesBlocksReplace: Dynamic;
-  var NotesBlocksReplace_2: Dynamic;
-  var NotesBlocksEscapesLiteralUnsafeLinksConfig: Dynamic;
-  var NotesBlocksHandler: Dynamic;
-  var NotesBlocksMap: Dynamic;
-  function parseNoteBlocks(input?: Dynamic, options?: Dynamic): Dynamic {
-    let items: Dynamic = [],
-      value: Dynamic = options?.lists !== false;
-    for (let value2 of input
-      .replace(/\u00a0/g, " ")
-      .replace(/[\uFDD0-\uFDD4]/g, "")
-      .replace(/\n$/, "").split(`
+import { load_react_jsx_runtime } from "../../dependencies";
+import { parseNoteInlineMarkdown } from "./inline-markdown";
+import { toModuleNamespace } from "../../module-helpers";
+
+var jsxNotesBlocks: Dynamic;
+var bulletListPattern: Dynamic;
+var orderedListPattern: Dynamic;
+var escapedMarkerPattern: Dynamic;
+var NotesBlocksReplace: Dynamic;
+var normalizeBlocksText: Dynamic;
+var NotesBlocksEscapesLiteralUnsafeLinksConfig: Dynamic;
+var NotesBlocksHandler: Dynamic;
+var NotesBlocksMap: Dynamic;
+function parseNoteBlocks(text?: Dynamic, parseOptions?: Dynamic): Dynamic {
+  let blocks: Dynamic = [],
+    listsEnabled: Dynamic = parseOptions?.lists !== false;
+  for (let line of text
+    .replace(/\u00a0/g, " ")
+    .replace(/[\uFDD0-\uFDD4]/g, "")
+    .replace(/\n$/, "").split(`
 `) as Dynamic) {
-      let value3: Dynamic = items[items.length - 1],
-        value4: Dynamic = value ? NotesBlocksPattern.exec(value2) : null,
-        value5: Dynamic =
-          value4 || !value ? null : NotesBlocksPattern_2.exec(value2);
-      value4
-        ? value3?.kind === "ul"
-          ? value3.items.push(value4[1] ?? "")
-          : items.push({
-              kind: "ul",
-              items: [value4[1] ?? ""],
+    let lastBlock: Dynamic = blocks[blocks.length - 1],
+      bulletMatch: Dynamic = listsEnabled ? bulletListPattern.exec(line) : null,
+      orderedMatch: Dynamic =
+        bulletMatch || !listsEnabled ? null : orderedListPattern.exec(line);
+    bulletMatch
+      ? lastBlock?.kind === "ul"
+        ? lastBlock.items.push(bulletMatch[1] ?? "")
+        : blocks.push({
+            kind: "ul",
+            items: [bulletMatch[1] ?? ""],
+          })
+      : orderedMatch
+        ? lastBlock?.kind === "ol"
+          ? lastBlock.items.push(orderedMatch[2] ?? "")
+          : blocks.push({
+              kind: "ol",
+              start: Number(orderedMatch[1]),
+              items: [orderedMatch[2] ?? ""],
             })
-        : value5
-          ? value3?.kind === "ol"
-            ? value3.items.push(value5[2] ?? "")
-            : items.push({
-                kind: "ol",
-                start: Number(value5[1]),
-                items: [value5[2] ?? ""],
-              })
-          : items.push({
-              kind: "p",
-              text: value
-                ? value2.replace(NotesBlocksPattern_3, "$1$2")
-                : value2,
-            });
-    }
-    return items;
+        : blocks.push({
+            kind: "p",
+            text: listsEnabled
+              ? line.replace(escapedMarkerPattern, "$1$2")
+              : line,
+          });
   }
-  function serializeNoteBlocks(input?: Dynamic): Dynamic {
-    let items: Dynamic = [];
-    for (let value of input as Dynamic)
-      if (value.kind === "p") items.push(NotesBlocksReplace(value.text));
-      else if (value.kind === "ul")
-        for (let value2 of value.items as Dynamic) items.push("- " + value2);
-      else
-        value.items.forEach(
-          (input2?: Dynamic, options?: Dynamic): Dynamic =>
-            items.push(
-              String(Math.min(value.start + options, 999)) + ". " + input2,
-            ),
-        );
-    return items.join(`
+  return blocks;
+}
+function serializeNoteBlocks(blocks?: Dynamic): Dynamic {
+  let lines: Dynamic = [];
+  for (let block of blocks as Dynamic)
+    if (block.kind === "p") lines.push(NotesBlocksReplace(block.text));
+    else if (block.kind === "ul")
+      for (let item of block.items as Dynamic) lines.push("- " + item);
+    else
+      block.items.forEach(
+        (item?: Dynamic, itemIndex?: Dynamic): Dynamic =>
+          lines.push(
+            String(Math.min(block.start + itemIndex, 999)) + ". " + item,
+          ),
+      );
+  return lines.join(`
 `);
-  }
-  function renderNoteInlineMarkdown(input?: Dynamic): Dynamic {
-    return NotesBlocksHandler(input).map(
-      (source?: Dynamic, options?: Dynamic): Dynamic =>
-        source.kind === "bold" ? (
-          <strong key={options}>{source.text}</strong>
-        ) : source.kind === "italic" ? (
-          <em key={options}>{source.text}</em>
-        ) : source.kind === "code" ? (
-          <code key={options}>{source.text}</code>
-        ) : source.kind === "link" ? (
-          <a key={options} data-href={source.href} title={source.href}>
-            {source.text}
-          </a>
-        ) : (
-          source.text
-        ),
-    );
-  }
-  function noteRichTextCost(input?: Dynamic): Dynamic {
-    let index: Dynamic = 0;
-    for (let value of parseNoteBlocks(input) as Dynamic)
-      for (let value2 of (value.kind === "p"
-        ? [value.text]
-        : value.items) as Dynamic)
-        index +=
-          1 +
-          NotesBlocksHandler(value2).filter(
-            (source?: Dynamic): Dynamic => source.kind !== "text",
-          ).length;
-    return index;
-  }
-  function renderNoteMarkdown(input?: Dynamic): Dynamic {
-    return parseNoteBlocks(input).map(
-      (source?: Dynamic, options?: Dynamic): Dynamic =>
-        source.kind === "p" ? (
-          <div key={options}>
-            {source.text === "" ? (<br />) : (renderNoteInlineMarkdown(source.text))}
-          </div>
-        ) : source.kind === "ul" ? (
-          <ul key={options}>{NotesBlocksMap(source.items)}</ul>
-        ) : (
-          <ol key={options} start={source.start}>
-            {NotesBlocksMap(source.items)}
-          </ol>
-        ),
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "jsxNotesBlocks",
-    () => jsxNotesBlocks,
-    (value) => {
-      jsxNotesBlocks = value;
-    },
+}
+function renderNoteInlineMarkdown(text: string): Dynamic {
+  return NotesBlocksHandler(text).map(
+    (source?: Dynamic, index?: Dynamic): Dynamic =>
+      source.kind === "bold" ? (
+        <strong key={index}>{source.text}</strong>
+      ) : source.kind === "italic" ? (
+        <em key={index}>{source.text}</em>
+      ) : source.kind === "code" ? (
+        <code key={index}>{source.text}</code>
+      ) : source.kind === "link" ? (
+        <a key={index} data-href={source.href} title={source.href}>
+          {source.text}
+        </a>
+      ) : (
+        source.text
+      ),
   );
-  bindRuntimeValue(
-    runtime,
-    "NotesBlocksPattern",
-    () => NotesBlocksPattern,
-    (value) => {
-      NotesBlocksPattern = value;
-    },
+}
+function noteRichTextCost(text: string): Dynamic {
+  let cost: Dynamic = 0;
+  for (let block of parseNoteBlocks(text) as Dynamic)
+    for (let item of (block.kind === "p"
+      ? [block.text]
+      : block.items) as Dynamic)
+      cost +=
+        1 +
+        NotesBlocksHandler(item).filter(
+          (source?: Dynamic): Dynamic => source.kind !== "text",
+        ).length;
+  return cost;
+}
+function renderNoteMarkdown(text: string): Dynamic {
+  return parseNoteBlocks(text).map(
+    (source?: Dynamic, index?: Dynamic): Dynamic =>
+      source.kind === "p" ? (
+        <div key={index}>
+          {source.text === "" ? (<br />) : (renderNoteInlineMarkdown(source.text))}
+        </div>
+      ) : source.kind === "ul" ? (
+        <ul key={index}>{NotesBlocksMap(source.items)}</ul>
+      ) : (
+        <ol key={index} start={source.start}>
+          {NotesBlocksMap(source.items)}
+        </ol>
+      ),
   );
-  bindRuntimeValue(
-    runtime,
-    "NotesBlocksPattern_2",
-    () => NotesBlocksPattern_2,
-    (value) => {
-      NotesBlocksPattern_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "NotesBlocksPattern_3",
-    () => NotesBlocksPattern_3,
-    (value) => {
-      NotesBlocksPattern_3 = value;
-    },
-  );
-  bindRuntimeValue(runtime, "parseNoteBlocks", () => parseNoteBlocks);
-  bindRuntimeValue(
-    runtime,
-    "NotesBlocksReplace",
-    () => NotesBlocksReplace,
-    (value) => {
-      NotesBlocksReplace = value;
-    },
-  );
-  bindRuntimeValue(runtime, "serializeNoteBlocks", () => serializeNoteBlocks);
-  bindRuntimeValue(
-    runtime,
-    "NotesBlocksReplace_2",
-    () => NotesBlocksReplace_2,
-    (value) => {
-      NotesBlocksReplace_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "NotesBlocksEscapesLiteralUnsafeLinksConfig",
-    () => NotesBlocksEscapesLiteralUnsafeLinksConfig,
-    (value) => {
-      NotesBlocksEscapesLiteralUnsafeLinksConfig = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "NotesBlocksHandler",
-    () => NotesBlocksHandler,
-    (value) => {
-      NotesBlocksHandler = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "renderNoteInlineMarkdown",
-    () => renderNoteInlineMarkdown,
-  );
-  bindRuntimeValue(
-    runtime,
-    "NotesBlocksMap",
-    () => NotesBlocksMap,
-    (value) => {
-      NotesBlocksMap = value;
-    },
-  );
-  bindRuntimeValue(runtime, "noteRichTextCost", () => noteRichTextCost);
-  bindRuntimeValue(runtime, "renderNoteMarkdown", () => renderNoteMarkdown);
+}
+export {
+  jsxNotesBlocks,
+  noteRichTextCost,
+  NotesBlocksEscapesLiteralUnsafeLinksConfig,
+  NotesBlocksHandler,
+  NotesBlocksMap,
+  bulletListPattern as NotesBlocksPattern,
+  orderedListPattern,
+  escapedMarkerPattern,
+  NotesBlocksReplace,
+  normalizeBlocksText,
+  parseNoteBlocks,
+  renderNoteInlineMarkdown,
+  renderNoteMarkdown,
+  serializeNoteBlocks,
+};
+export function installEditorNotesBlocks(): () => void {
   return () => {
-    jsxNotesBlocks = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react_jsx_runtime)(),
+    jsxNotesBlocks = toModuleNamespace(
+      load_react_jsx_runtime(),
       1,
     );
-    NotesBlocksPattern = /^ *[-•*] (.*)$/;
-    NotesBlocksPattern_2 = /^ *(\d{1,3})\. (.*)$/;
-    NotesBlocksPattern_3 = /^( *(?:\d{1,3})?)\\([-•.](?= ))/;
-    NotesBlocksReplace = (input?: Dynamic): Dynamic =>
-      input
+    bulletListPattern = /^ *[-•*] (.*)$/;
+    orderedListPattern = /^ *(\d{1,3})\. (.*)$/;
+    escapedMarkerPattern = /^( *(?:\d{1,3})?)\\([-•.](?= ))/;
+    NotesBlocksReplace = (text: string): Dynamic =>
+      text
         .replace(/^( *)([-•])(?= )/, "$1\\$2")
         .replace(/^( *\d{1,3})\.(?= )/, "$1\\.");
-    NotesBlocksReplace_2 = (input?: Dynamic): Dynamic =>
-      serializeNoteBlocks(parseNoteBlocks(input))
+    normalizeBlocksText = (text: string): Dynamic =>
+      serializeNoteBlocks(parseNoteBlocks(text))
         .replace(/(?:\n(?:- |\d{1,3}\. )?)+$/, "")
         .replace(/^(?:- |\d{1,3}\. )$/, "");
     NotesBlocksEscapesLiteralUnsafeLinksConfig = {
       escapes: true,
       literalUnsafeLinks: true,
     };
-    NotesBlocksHandler = (input?: Dynamic, options?: Dynamic): Dynamic =>
-      (0, runtime.parseNoteInlineMarkdown)(
-        input,
-        options
+    NotesBlocksHandler = (text?: string, linksTo?: Dynamic): Dynamic =>
+      parseNoteInlineMarkdown(
+        text,
+        linksTo
           ? {
               ...NotesBlocksEscapesLiteralUnsafeLinksConfig,
-              linksTo: options,
+              linksTo: linksTo,
             }
           : NotesBlocksEscapesLiteralUnsafeLinksConfig,
       );
-    NotesBlocksMap = (input?: Dynamic): Dynamic =>
-      input.map(
-        (input2?: Dynamic, options?: Dynamic): Dynamic => (
-          <li key={options}>
-            {input2 === "" ? (<br />) : (renderNoteInlineMarkdown(input2))}
+    NotesBlocksMap = (items?: Dynamic): Dynamic =>
+      items.map(
+        (item?: Dynamic, index?: Dynamic): Dynamic => (
+          <li key={index}>
+            {item === "" ? (<br />) : (renderNoteInlineMarkdown(item))}
           </li>
         ),
       );

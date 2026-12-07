@@ -1,318 +1,324 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../runtime-types";
+import type { Point, Rectangle } from "../contracts/geometry";
+import { ClipboardHtmlSanitizationScriptDataDcScriptPattern } from "../editor/clipboard/html-sanitization";
+import { escapeHtmlAttributeValue } from "../editor/html/escaping";
+import { truncateUtf16Safely } from "../platform/comments";
+import { PlatformFileContentSlice } from "../platform/file-content";
 
-export function installCanvasPastePlacement(
-  runtime: RuntimeBindings,
-): () => void {
-  var pasteCascadePixels: Dynamic;
-  var maxPlacedImageWidth: Dynamic;
-  var hasMalformedUnicode: Dynamic;
-  function pastedObjectsOrigin(objects?: Dynamic, point?: Dynamic): Dynamic {
-    let value: Dynamic = Math.max(
-        0,
-        ...objects.map((input?: Dynamic): Dynamic => input.dx + input.w),
-      ),
-      value2: Dynamic = Math.max(
-        0,
-        ...objects.map((input?: Dynamic): Dynamic => input.dy + input.h),
-      );
-    return {
-      x: point.x - value / 2,
-      y: point.y - value2 / 2,
-    };
-  }
-  function pointerCoordinates(pointer2?: Dynamic): Dynamic {
-    return pointer2
-      ? {
-          x: pointer2.x,
-          y: pointer2.y,
-        }
-      : null;
-  }
-  function resolveInsertionPointer(
-    pointer2?: Dynamic,
-    cachedPointer?: Dynamic,
-    file?: Dynamic,
-    allowCanvas?: Dynamic,
-  ): Dynamic {
-    return !pointer2 ||
-      pointer2.stale ||
-      file == null ||
-      !(pointer2.inFrame ? pointer2.frameFile === file : allowCanvas)
-      ? null
-      : cachedPointer?.file === file
-        ? cachedPointer
-        : pointer2;
-  }
-  function insertionPointerMatchesContent(
-    kind?: Dynamic,
-    file?: Dynamic,
-    currentFile?: Dynamic,
-    enteredFile?: Dynamic,
-  ): Dynamic {
-    return kind === "content" && (file === currentFile || file === enteredFile);
-  }
-  function clampPointToRect(point?: Dynamic, box?: Dynamic): Dynamic {
-    return {
-      x: Math.min(box.x + box.w, Math.max(box.x, point.x)),
-      y: Math.min(box.y + box.h, Math.max(box.y, point.y)),
-    };
-  }
-  function pasteCascadeStep(scale?: Dynamic): Dynamic {
-    return scale > 0 && Number.isFinite(scale)
-      ? Math.max(pasteCascadePixels, Math.round(pasteCascadePixels / scale))
-      : pasteCascadePixels;
-  }
-  function avoidPastedObjectCollisions(
-    origin?: Dynamic,
-    objects?: Dynamic,
-    existingPositions?: Dynamic,
-    step: Dynamic = pasteCascadePixels,
-  ): Dynamic {
-    let value: Dynamic = step / 2,
-      callback: Dynamic = (input?: Dynamic): Dynamic =>
-        objects.some(
-          (input2?: Dynamic): Dynamic =>
-            existingPositions.some(
-              (input3?: Dynamic): Dynamic =>
-                Math.abs(input3.x - (input.x + input2.dx)) < value &&
-                Math.abs(input3.y - (input.y + input2.dy)) < value,
-            ),
-        ),
-      value2: Dynamic = origin;
-    for (let index: Dynamic = 0; index < 40 && callback(value2); index++)
-      value2 = {
-        x: value2.x + step,
-        y: value2.y + step,
-      };
-    return value2;
-  }
-  function pastedObjectsBounds(objects?: Dynamic): Dynamic {
-    let [minX, minY]: Dynamic = [
-      Math.min(...objects.map((input?: Dynamic): Dynamic => input.x)),
-      Math.min(...objects.map((input?: Dynamic): Dynamic => input.y)),
-    ];
-    return {
-      x: minX,
-      y: minY,
-      w:
-        Math.max(
-          ...objects.map((input?: Dynamic): Dynamic => input.x + input.w),
-        ) - minX,
-      h:
-        Math.max(
-          ...objects.map((input?: Dynamic): Dynamic => input.y + input.h),
-        ) - minY,
-    };
-  }
-  function insertBlankArtboardMarkup(
-    source?: Dynamic,
-    markup?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = source.indexOf("></section>");
-    if (value < 0) throw new Error("blank artboard source has no empty stage");
-    return (
-      source.slice(0, value + 1) +
-      `
-` +
-      markup +
-      `
-` +
-      source.slice(value + 1)
-    );
-  }
-  function visibleArtboardCenter(
-    artboard?: Dynamic,
-    camera?: Dynamic,
-  ): Dynamic {
-    if (camera) {
-      let value: Dynamic = Math.max(artboard.x, camera.x),
-        value2: Dynamic = Math.min(
-          artboard.x + artboard.w,
-          camera.x + camera.width / camera.scale,
-        ),
-        value3: Dynamic = Math.max(artboard.y, camera.y),
-        value4: Dynamic = Math.min(
-          artboard.y + artboard.h,
-          camera.y + camera.height / camera.scale,
-        );
-      if (value2 > value && value4 > value3)
-        return {
-          x: (value + value2) / 2,
-          y: (value3 + value4) / 2,
-        };
-    }
-    return {
-      x: artboard.x + artboard.w / 2,
-      y: artboard.y + artboard.h / 2,
-    };
-  }
-  function defaultPlacedImageSize(
-    naturalSize?: Dynamic,
-    pixelDensity?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic =
-        naturalSize && naturalSize.width > 0 && naturalSize.height > 0
-          ? naturalSize
-          : {
-              width: 320,
-              height: 240,
-            },
-      value2: Dynamic =
-        pixelDensity != null && pixelDensity >= 5600
-          ? Math.min(3, Math.round(pixelDensity / 2835))
-          : 1,
-      value3: Dynamic = Math.max(
-        48,
-        Math.min(maxPlacedImageWidth, Math.round(value.width / value2)),
-      );
-    return {
-      w: value3,
-      h: Math.max(48, Math.ceil((value3 * value.height) / value.width)),
-    };
-  }
-  function droppedImagePlacement(
-    point?: Dynamic,
-    artboard?: Dynamic,
-    naturalSize?: Dynamic,
-    index?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = Math.round(
-        Math.min(naturalSize.width, Math.max(48, artboard.w * 0.6)),
-      ),
-      value2: Dynamic = Math.round(
-        (value * naturalSize.height) / naturalSize.width,
-      );
-    return {
-      x:
-        Math.max(
-          0,
-          Math.min(
-            Math.round(point.x - artboard.x - value / 2),
-            artboard.w - value,
-          ),
-        ) +
-        index * 24,
-      y:
-        Math.max(
-          0,
-          Math.min(
-            Math.round(point.y - artboard.y - value2 / 2),
-            artboard.h - value2,
-          ),
-        ) +
-        index * 24,
-      w: value,
-      h: value2,
-    };
-  }
-  function safeDroppedImageAltText(
-    name?: Dynamic,
-    fallback?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = (0, runtime.PlatformFileContentSlice)(name);
-    return value === undefined ||
-      /[{}<]/.test(value) ||
-      hasMalformedUnicode(value) ||
-      runtime.ClipboardHtmlSanitizationScriptDataDcScriptPattern.test(value)
-      ? fallback
-      : value;
-  }
-  function droppedImageMarkup(image?: Dynamic): Dynamic {
-    let value: Dynamic = `position: absolute; left: ${String(image.left)}px; top: ${String(image.top)}px; width: ${String(image.w)}px; height: auto`;
-    return `<img src="${(0, runtime.escapeHtmlAttributeValue)(image.src)}" alt="${(0, runtime.escapeHtmlAttributeValue)(image.alt)}" data-dc-drop="${image.mark}" width="${String(image.natural.width)}" height="${String(image.natural.height)}" style="${value}">`;
-  }
-  function droppedImageLabel(file?: Dynamic, origin?: Dynamic): Dynamic {
-    let value: Dynamic = file.name.replace(/\.[^.]*$/, "").trim();
-    return value && value.toLowerCase() !== "image"
-      ? (0, runtime.truncateUtf16Safely)(value, 60)
-      : origin === "pasted"
-        ? uiMessage("canvas.pastePlacement.pastedImage")
-        : uiMessage("canvas.pastePlacement.droppedImage");
-  }
-  bindRuntimeValue(runtime, "pastedObjectsOrigin", () => pastedObjectsOrigin);
-  bindRuntimeValue(runtime, "pointerCoordinates", () => pointerCoordinates);
-  bindRuntimeValue(
-    runtime,
-    "resolveInsertionPointer",
-    () => resolveInsertionPointer,
+const pasteCascadePixels = 24;
+const maxPlacedImageWidth = 1200;
+
+/** 粘贴级联的横向与纵向间距，按画布缩放换算成屏幕坐标。 */
+function pasteCascadeStep(scale: number): number {
+  return scale > 0 && Number.isFinite(scale)
+    ? Math.max(pasteCascadePixels, Math.round(pasteCascadePixels / scale))
+    : pasteCascadePixels;
+}
+
+/**
+ * 新粘贴内容相对粘贴点的左上角：让整组内容的中心落在粘贴点上。
+ * objects 使用粘贴剪贴板里的相对坐标（dx/dy 加尺寸）。
+ */
+function pastedObjectsOrigin(
+  objects: readonly { dx: number; dy: number; w: number; h: number }[],
+  point: Point,
+): Point {
+  const groupWidth = Math.max(
+    0,
+    ...objects.map((pastedObject) => pastedObject.dx + pastedObject.w),
   );
-  bindRuntimeValue(
-    runtime,
-    "insertionPointerMatchesContent",
-    () => insertionPointerMatchesContent,
+  const groupHeight = Math.max(
+    0,
+    ...objects.map((pastedObject) => pastedObject.dy + pastedObject.h),
   );
-  bindRuntimeValue(runtime, "clampPointToRect", () => clampPointToRect);
-  bindRuntimeValue(
-    runtime,
-    "pasteCascadePixels",
-    () => pasteCascadePixels,
-    (value) => {
-      pasteCascadePixels = value;
-    },
-  );
-  bindRuntimeValue(runtime, "pasteCascadeStep", () => pasteCascadeStep);
-  bindRuntimeValue(
-    runtime,
-    "avoidPastedObjectCollisions",
-    () => avoidPastedObjectCollisions,
-  );
-  bindRuntimeValue(runtime, "pastedObjectsBounds", () => pastedObjectsBounds);
-  bindRuntimeValue(
-    runtime,
-    "insertBlankArtboardMarkup",
-    () => insertBlankArtboardMarkup,
-  );
-  bindRuntimeValue(
-    runtime,
-    "visibleArtboardCenter",
-    () => visibleArtboardCenter,
-  );
-  bindRuntimeValue(
-    runtime,
-    "maxPlacedImageWidth",
-    () => maxPlacedImageWidth,
-    (value) => {
-      maxPlacedImageWidth = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "defaultPlacedImageSize",
-    () => defaultPlacedImageSize,
-  );
-  bindRuntimeValue(
-    runtime,
-    "droppedImagePlacement",
-    () => droppedImagePlacement,
-  );
-  bindRuntimeValue(
-    runtime,
-    "hasMalformedUnicode",
-    () => hasMalformedUnicode,
-    (value) => {
-      hasMalformedUnicode = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "safeDroppedImageAltText",
-    () => safeDroppedImageAltText,
-  );
-  bindRuntimeValue(runtime, "droppedImageMarkup", () => droppedImageMarkup);
-  bindRuntimeValue(runtime, "droppedImageLabel", () => droppedImageLabel);
-  return () => {
-    pasteCascadePixels = 24;
-    maxPlacedImageWidth = 1200;
-    hasMalformedUnicode = (input?: Dynamic): Dynamic =>
-      /\p{Cs}/u.test(input) ||
-      [...input].some(
-        (input2?: Dynamic): Dynamic => input2.codePointAt(0) === 65533,
-      );
+  return {
+    x: point.x - groupWidth / 2,
+    y: point.y - groupHeight / 2,
   };
 }
+
+/** 指针坐标的纯位置副本；没有指针时为 null。 */
+function pointerCoordinates(
+  pointer?: (Point & { file?: string | null; stale?: boolean; inFrame?: boolean; frameFile?: string | null; overAnnotation?: boolean }) | null,
+): Point | null {
+  return pointer
+    ? {
+        x: pointer.x,
+        y: pointer.y,
+      }
+    : null;
+}
+
+/**
+ * 决定插入落点指针：过期的指针直接作废；画板内指针只在同一个画板或允许画布时生效。
+ * 同一画板已有缓存指针时复用缓存，避免拖动期间落点抖动。
+ */
+function resolveInsertionPointer<
+  T extends Point & { file?: string | null; stale?: boolean; inFrame?: boolean; frameFile?: string | null },
+>(pointer: T | null | undefined, cachedPointer: T | null | undefined, file: string, allowCanvas: boolean): T | null {
+  return !pointer ||
+    pointer.stale ||
+    file == null ||
+    !(pointer.inFrame ? pointer.frameFile === file : allowCanvas)
+    ? null
+    : cachedPointer?.file === file
+      ? cachedPointer
+      : pointer;
+}
+
+/** 缓存指针是否仍指向当前画板或刚进入的画板。 */
+function insertionPointerMatchesContent(
+  kind: string | null | undefined,
+  file: string | null,
+  currentFile: string | null | undefined,
+  enteredFile: string | null | undefined,
+): boolean {
+  return kind === "content" && (file === currentFile || file === enteredFile);
+}
+
+/** 把点限制在矩形内。 */
+function clampPointToRect(point: Point, box: Rectangle): Point {
+  return {
+    x: Math.min(box.x + box.w, Math.max(box.x, point.x)),
+    y: Math.min(box.y + box.h, Math.max(box.y, point.y)),
+  };
+}
+
+/**
+ * 粘贴点已占用时按级联步长向右下移动，最多尝试 40 次；超过后保持最后一次位置。
+ * objects 使用粘贴内容的相对坐标。
+ */
+function avoidPastedObjectCollisions(
+  origin: Point,
+  objects: readonly { dx: number; dy: number }[],
+  existingPositions: readonly Point[],
+  step: number = pasteCascadePixels,
+): Point {
+  const minGap = step / 2;
+  const collidesAt = (candidate: Point): boolean =>
+    objects.some((pastedObject) =>
+      existingPositions.some(
+        (existingPosition) =>
+          Math.abs(existingPosition.x - (candidate.x + pastedObject.dx)) < minGap &&
+          Math.abs(existingPosition.y - (candidate.y + pastedObject.dy)) < minGap,
+      ),
+    );
+  let position = origin;
+  for (let index = 0; index < 40 && collidesAt(position); index++)
+    position = {
+      x: position.x + step,
+      y: position.y + step,
+    };
+  return position;
+}
+
+/** 一组对象的整体包围盒（用绝对坐标 x/y/w/h）。 */
+function pastedObjectsBounds(
+  objects: readonly Rectangle[],
+): Rectangle {
+  const [minX, minY] = [
+    Math.min(...objects.map((pastedObject) => pastedObject.x)),
+    Math.min(...objects.map((pastedObject) => pastedObject.y)),
+  ];
+  return {
+    x: minX,
+    y: minY,
+    w:
+      Math.max(
+        ...objects.map((pastedObject) => pastedObject.x + pastedObject.w),
+      ) - minX,
+    h:
+      Math.max(
+        ...objects.map((pastedObject) => pastedObject.y + pastedObject.h),
+      ) - minY,
+  };
+}
+
+/** 在空白画板的空 stage 里插入标记；源文件缺少空 stage 时抛错。 */
+function insertBlankArtboardMarkup(
+  source: string,
+  markup: string,
+): string {
+  const stageIndex = source.indexOf("></section>");
+  if (stageIndex < 0) throw new Error("blank artboard source has no empty stage");
+  return (
+    source.slice(0, stageIndex + 1) +
+    `
+` +
+    markup +
+    `
+` +
+    source.slice(stageIndex + 1)
+  );
+}
+
+/** 画板可见部分的中心；画板在镜头外时退回画板中心。 */
+function visibleArtboardCenter(
+  artboard: Rectangle,
+  camera?: { x: number; y: number; width: number; height: number; scale: number } | null,
+): Point {
+  if (camera) {
+    const overlapLeft = Math.max(artboard.x, camera.x);
+    const overlapRight = Math.min(
+      artboard.x + artboard.w,
+      camera.x + camera.width / camera.scale,
+    );
+    const overlapTop = Math.max(artboard.y, camera.y);
+    const overlapBottom = Math.min(
+      artboard.y + artboard.h,
+      camera.y + camera.height / camera.scale,
+    );
+    if (overlapRight > overlapLeft && overlapBottom > overlapTop)
+      return {
+        x: (overlapLeft + overlapRight) / 2,
+        y: (overlapTop + overlapBottom) / 2,
+      };
+  }
+  return {
+    x: artboard.x + artboard.w / 2,
+    y: artboard.y + artboard.h / 2,
+  };
+}
+
+/**
+ * 新图片在画布上的默认尺寸：按图片物理密度缩小，宽度不超过 1200，高度按比例且不小于 48。
+ * naturalSize 缺失或无效时用 320×240。
+ */
+function defaultPlacedImageSize(
+  naturalSize: { width: number; height: number } | null | undefined,
+  pixelDensity?: number | null,
+): { w: number; h: number } {
+  const imageSize =
+    naturalSize && naturalSize.width > 0 && naturalSize.height > 0
+      ? naturalSize
+      : {
+          width: 320,
+          height: 240,
+        };
+  const densityScale =
+    pixelDensity != null && pixelDensity >= 5600
+      ? Math.min(3, Math.round(pixelDensity / 2835))
+      : 1;
+  const placedWidth = Math.max(
+    48,
+    Math.min(maxPlacedImageWidth, Math.round(imageSize.width / densityScale)),
+  );
+  return {
+    w: placedWidth,
+    h: Math.max(48, Math.ceil((placedWidth * imageSize.height) / imageSize.width)),
+  };
+}
+
+/** 图片放进画板时以落点为中心、限制在画板内，并按序号向右下偏移形成级联。 */
+function droppedImagePlacement(
+  point: Point,
+  artboard: Rectangle,
+  naturalSize: { width: number; height: number },
+  index: number,
+): Rectangle {
+  const placedWidth = Math.round(
+    Math.min(naturalSize.width, Math.max(48, artboard.w * 0.6)),
+  );
+  const placedHeight = Math.round(
+    (placedWidth * naturalSize.height) / naturalSize.width,
+  );
+  return {
+    x:
+      Math.max(
+        0,
+        Math.min(
+          Math.round(point.x - artboard.x - placedWidth / 2),
+          artboard.w - placedWidth,
+        ),
+      ) +
+      index * 24,
+    y:
+      Math.max(
+        0,
+        Math.min(
+          Math.round(point.y - artboard.y - placedHeight / 2),
+          artboard.h - placedHeight,
+        ),
+      ) +
+      index * 24,
+    w: placedWidth,
+    h: placedHeight,
+  };
+}
+
+/** 文字里含有不成对的代理项或替换字符时，不能作为可读替代文本。 */
+function hasMalformedUnicode(text: string): boolean {
+  return (
+    /\p{Cs}/u.test(text) ||
+    [...text].some((character) => character.codePointAt(0) === 65533)
+  );
+}
+
+/** 生成图片替代文本；名称空白、含标记字符或编码异常时用回退文案。 */
+function safeDroppedImageAltText(
+  name: string,
+  fallback: string,
+): string {
+  const altText: string | undefined = PlatformFileContentSlice(name);
+  return altText === undefined ||
+    /[{}<]/.test(altText) ||
+    hasMalformedUnicode(altText) ||
+    ClipboardHtmlSanitizationScriptDataDcScriptPattern.test(altText)
+    ? fallback
+    : altText;
+}
+
+/** 拖入图片在画板里的初始标记：预览地址、替代文本、编辑标记与绝对定位尺寸。 */
+function droppedImageMarkup(image: {
+  src: string;
+  alt: string;
+  mark: string;
+  natural: { width: number; height: number };
+  left: number;
+  top: number;
+  w: number;
+}): string {
+  const styleText = `position: absolute; left: ${String(image.left)}px; top: ${String(image.top)}px; width: ${String(image.w)}px; height: auto`;
+  return `<img src="${escapeHtmlAttributeValue(image.src)}" alt="${escapeHtmlAttributeValue(image.alt)}" data-dc-drop="${image.mark}" width="${String(image.natural.width)}" height="${String(image.natural.height)}" style="${styleText}">`;
+}
+
+/** 图片说明的名称：优先文件主名，占位名按来源显示“粘贴的图片/拖入的图片”。 */
+function droppedImageLabel(file: { name: string }, origin: "pasted" | "dropped"): string {
+  const baseName = file.name.replace(/\.[^.]*$/, "").trim();
+  return baseName && baseName.toLowerCase() !== "image"
+    ? truncateUtf16Safely(baseName, 60)
+    : origin === "pasted"
+      ? uiMessage("canvas.pastePlacement.pastedImage")
+      : uiMessage("canvas.pastePlacement.droppedImage");
+}
+
+/** 新画板放在现有画板右侧 80px、与最上方画板对齐。 */
+function nextArtboardPlacementPoint(artboards: { x: number; y: number; w: number }[]): Point {
+  if (artboards.length === 0) return { x: 0, y: 0 };
+  return {
+    x: Math.max(...artboards.map((board) => board.x + board.w)) + 80,
+    y: Math.min(...artboards.map((board) => board.y)),
+  };
+}
+
+export {
+  avoidPastedObjectCollisions,
+  clampPointToRect,
+  defaultPlacedImageSize,
+  droppedImageLabel,
+  droppedImageMarkup,
+  droppedImagePlacement,
+  hasMalformedUnicode,
+  insertBlankArtboardMarkup,
+  insertionPointerMatchesContent,
+  maxPlacedImageWidth,
+  nextArtboardPlacementPoint,
+  pasteCascadePixels,
+  pasteCascadeStep,
+  pastedObjectsBounds,
+  pastedObjectsOrigin,
+  pointerCoordinates,
+  resolveInsertionPointer,
+  safeDroppedImageAltText,
+  visibleArtboardCenter,
+};

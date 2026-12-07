@@ -7,8 +7,11 @@
  * - iframe → 父窗口用 `targetOrigin: "*"`（桌面端父页面是 file://，origin 为 null），父窗口按
  *   `event.source === iframe.contentWindow` 认消息；父窗口 → iframe 指定编辑器地址的 origin，shim 按
  *   `event.source === window.parent` 认消息。
+ * - 评论 @ 引用的目录与引用由 mentions.ts 核对。
  * - 本文件不依赖 DOM 与 Node，界面与编辑器两边都能导入（`@minedesign/slides/editor-messages`）。
  */
+
+import { readMentionCatalog, readMentionRefs, type MentionCatalog, type MentionRef } from './mentions.ts';
 
 /** 批注框旁边要的位置：iframe 视口里的坐标（CSS 像素）。 */
 export interface EditorPoint {
@@ -35,16 +38,25 @@ export interface EditorThread {
   section?: string;
 }
 
-/** 编辑器右侧面板里显示的一条评论（MineDesign 的反馈草稿）：`n` 是序号，`label` 是定位目标，`text` 是意见。 */
+export type FeedbackItemStatus = 'draft' | 'sent';
+
+/** 编辑器右侧面板里显示的一条评论（MineDesign 的反馈批注）：`n` 是序号，`label` 是定位目标，`text` 是意见，`status` 是草稿或已发送。 */
 export interface FeedbackItem {
   id: string;
   n: number;
   label: string;
   text: string;
+  status: FeedbackItemStatus;
+  /** 正文里 @名称 对应的引用；没有时省略。 */
+  refs?: MentionRef[];
 }
+export type ResolvedFeedbackItem = Pick<FeedbackItem, 'id' | 'label' | 'text' | 'refs'> & { anchor?: string; resolvedAt?: string };
 
-/** 编辑器右侧面板对反馈的操作：定位、删除一条，或连同补充说明复制、发送整轮反馈。 */
-export type FeedbackAction = { action: 'reveal' | 'remove'; id: string } | { action: 'send' | 'copy'; message: string };
+/** 编辑器右侧面板对反馈的操作：定位、删除、标为已解决一条，改一条的文字，或连同补充说明复制、发送整轮反馈。 */
+export type FeedbackAction =
+  | { action: 'reveal' | 'remove' | 'resolve' | 'restore'; id: string }
+  | { action: 'edit'; id: string; text: string; refs?: MentionRef[] }
+  | { action: 'send' | 'copy'; message: string };
 
 /** MineDesign：外壳顶栏的缩放与播放控件需要的编辑器视图状态。比例是倍数（1 为 100%）。 */
 export interface EditorView {
@@ -77,6 +89,7 @@ export type EditorToHostMessage =
   | ({ type: 'editor:compose'; requestId: string; anchor: string; point: EditorPoint } & AnchorDescription)
   /** 回应 `editor:flush`：未保存的改动都发布完了（`saved` 为 false 表示有改动没能保存）。 */
   | { type: 'editor:flushed'; requestId: string; saved: boolean }
+  | { type: 'editor:comment-anchor-checked'; requestId: string; found: boolean }
   /** deck 被编辑器以外的东西改了，编辑器要重新载入。 */
   | { type: 'editor:external-change'; paths: string[] }
   /** 运行时请父窗口把一段提示放进这个会话的输入框（「让智能体修好这页」等），父窗口回 `editor:suggest-prompt-result`。 */
@@ -87,6 +100,7 @@ export type EditorToHostMessage =
   | ({ type: 'editor:feedback-action' } & FeedbackAction)
   /** MineDesign：编辑器右侧面板是否显示（属性面板打开或处于评论模式）。 */
   | { type: 'editor:panel'; open: boolean }
+  | { type: 'editor:toast'; text: string; variant: 'info' | 'error' }
   /** MineDesign：视图状态变了（比例、可播放画板、撤销状态等），外壳顶栏据此更新。 */
   | ({ type: 'editor:view' } & EditorView);
 
@@ -100,6 +114,7 @@ export type HostToEditorMessage =
   | { type: 'editor:composer-closed'; requestId: string }
   /** 跳到这条标注所在的页。 */
   | { type: 'editor:reveal'; id: string }
+  | { type: 'editor:check-comment-anchor'; requestId: string; anchor: string; sameVersion: boolean }
   /** 打开或关上标注模式（标签条上的标注开关）。 */
   | { type: 'editor:set-mode'; on: boolean }
   /** 发送消息前：把编辑器里未保存的改动发布完再回 `editor:flushed`。 */
@@ -109,13 +124,15 @@ export type HostToEditorMessage =
   /** 回应 `editor:save-file`：`saved` 交出去了，`declined` 用户在存储对话框里取消了，`failed` 没能保存。 */
   | { type: 'editor:save-file-result'; requestId: string; outcome: SaveFileOutcome }
   /** MineDesign：反馈草稿与发送状态，编辑器在评论模式的右侧面板里显示。 */
-  | { type: 'editor:feedback'; items: FeedbackItem[]; status: string; canSend: boolean; busy: boolean }
+  | { type: 'editor:feedback'; items: FeedbackItem[]; resolved?: ResolvedFeedbackItem[]; status: string; canSend: boolean; busy: boolean }
   /** MineDesign：父窗口顶栏的面板开关。 */
   | { type: 'editor:set-panel'; open: boolean }
   /** MineDesign：外壳顶栏的缩放、播放等操作。 */
   | ({ type: 'editor:view-action' } & ViewAction)
   /** MineDesign：界面语言（About 里设置，缺省跟随 Codex），编辑器里由 MineDesign 接管的界面据此切换中英文。 */
-  | { type: 'editor:locale'; locale: 'zh-Hans' | 'en' };
+  | { type: 'editor:locale'; locale: 'zh-Hans' | 'en' }
+  /** MineDesign：评论 @ 面板可引用的对象（当前作品与关联设计系统），编辑评论时用。 */
+  | { type: 'editor:mention-catalog'; catalog: MentionCatalog };
 
 /** 父窗口保存导出文件的结果（`editor:save-file-result`）。 */
 export type SaveFileOutcome = 'saved' | 'declined' | 'failed';
@@ -125,11 +142,13 @@ const EDITOR_TYPES = new Set<EditorToHostMessage['type']>([
   'editor:mode',
   'editor:compose',
   'editor:flushed',
+  'editor:comment-anchor-checked',
   'editor:external-change',
   'editor:suggest-prompt',
   'editor:save-file',
   'editor:feedback-action',
   'editor:panel',
+  'editor:toast',
   'editor:view',
 ]);
 const HOST_TYPES = new Set<HostToEditorMessage['type']>([
@@ -137,6 +156,7 @@ const HOST_TYPES = new Set<HostToEditorMessage['type']>([
   'editor:compose-result',
   'editor:composer-closed',
   'editor:reveal',
+  'editor:check-comment-anchor',
   'editor:set-mode',
   'editor:flush',
   'editor:suggest-prompt-result',
@@ -145,6 +165,7 @@ const HOST_TYPES = new Set<HostToEditorMessage['type']>([
   'editor:set-panel',
   'editor:view-action',
   'editor:locale',
+  'editor:mention-catalog',
 ]);
 const SAVE_FILE_OUTCOMES = new Set<SaveFileOutcome>(['saved', 'declined', 'failed']);
 
@@ -153,13 +174,14 @@ export const SUGGESTED_PROMPT_MAX = 20_000;
 
 /** 评论意见与补充说明的长度上限，与父窗口批注框的 maxlength 一致或更宽。 */
 export const FEEDBACK_TEXT_MAX = 4000;
+const FEEDBACK_ITEM_STATUSES = new Set<FeedbackItemStatus>(['draft', 'sent']);
 export const FEEDBACK_MESSAGE_MAX = 20_000;
 
 /** `editor:save-file` 的文件最大多少字节（整份设计稿的 HTML 内嵌画板运行时与素材，远小于这个数）。 */
 export const SAVE_FILE_MAX_BYTES = 512 * 1024 * 1024;
 
 /**
- * 父窗口肯保存的扩展名与对应的文件类型：设计稿运行时允许交给宿主保存的那些（packages/design-runtime/src/export/downloads.tsx）。
+ * 父窗口肯保存的扩展名与对应的文件类型：设计稿运行时允许交给宿主保存的那些（packages/design-runtime/src/platform/host-downloads.ts）。
  * 文件名的其余部分由父窗口清理（`saveFileName`）；浏览器下载时按扩展名给类型，运行时交来的类型不一定对。
  */
 export const SAVE_FILE_TYPES: Readonly<Record<string, string>> = {
@@ -207,6 +229,12 @@ const isFiniteNumber = (value: unknown): value is number => typeof value === 'nu
 const SECTION_MAX = 200;
 const isSection = (value: unknown): value is string | undefined => value === undefined || isString(value, SECTION_MAX);
 
+/** 评论引用只保留核对通过的项，没有时不带这个字段。 */
+function withRefs(value: unknown): { refs?: MentionRef[] } {
+  const refs = readMentionRefs(value);
+  return refs.length ? { refs } : {};
+}
+
 /** 父窗口收到的数据是不是一条合法的编辑器消息（字段类型与长度都核对，不信任 iframe）。 */
 export function readEditorMessage(data: unknown): EditorToHostMessage | null {
   if (!isRecord(data) || !EDITOR_TYPES.has(data.type as EditorToHostMessage['type'])) return null;
@@ -248,9 +276,20 @@ export function readEditorMessage(data: unknown): EditorToHostMessage | null {
         ? { type: data.type, requestId: data.requestId, filename: data.filename, data: data.data }
         : null;
     case 'editor:feedback-action':
-      if ((data.action === 'reveal' || data.action === 'remove') && isString(data.id, 100)) return { type: data.type, action: data.action, id: data.id };
+      if ((data.action === 'reveal' || data.action === 'remove' || data.action === 'resolve' || data.action === 'restore') && isString(data.id, 100)) return { type: data.type, action: data.action, id: data.id };
+      if (data.action === 'edit' && isString(data.id, 100) && isString(data.text, FEEDBACK_TEXT_MAX) && data.text.trim() !== '') {
+        return { type: data.type, action: data.action, id: data.id, text: data.text, ...(data.refs !== undefined ? { refs: readMentionRefs(data.refs) } : {}) };
+      }
       if ((data.action === 'send' || data.action === 'copy') && isString(data.message, FEEDBACK_MESSAGE_MAX)) return { type: data.type, action: data.action, message: data.message };
       return null;
+    case 'editor:comment-anchor-checked':
+      return isString(data.requestId, 100) && typeof data.found === 'boolean'
+        ? { type: data.type, requestId: data.requestId, found: data.found }
+        : null;
+    case 'editor:toast':
+      return isString(data.text) && data.text.trim() !== '' && (data.variant === 'info' || data.variant === 'error')
+        ? { type: data.type, text: data.text, variant: data.variant }
+        : null;
     case 'editor:panel':
       return typeof data.open === 'boolean' ? { type: data.type, open: data.open } : null;
     case 'editor:view': {
@@ -304,6 +343,10 @@ export function readHostMessage(data: unknown): HostToEditorMessage | null {
       return isString(data.requestId, 100) ? { type: data.type, requestId: data.requestId } : null;
     case 'editor:reveal':
       return isString(data.id, 100) ? { type: data.type, id: data.id } : null;
+    case 'editor:check-comment-anchor':
+      return isString(data.requestId, 100) && isString(data.anchor, 1024) && typeof data.sameVersion === 'boolean'
+        ? { type: data.type, requestId: data.requestId, anchor: data.anchor, sameVersion: data.sameVersion }
+        : null;
     case 'editor:set-mode':
       return typeof data.on === 'boolean' ? { type: data.type, on: data.on } : null;
     case 'editor:suggest-prompt-result':
@@ -315,13 +358,21 @@ export function readHostMessage(data: unknown): HostToEditorMessage | null {
     case 'editor:feedback':
       return Array.isArray(data.items) &&
         data.items.length <= 1000 &&
-        data.items.every(i => isRecord(i) && isString(i.id, 100) && isFiniteNumber(i.n) && isString(i.label, 1000) && isString(i.text, FEEDBACK_TEXT_MAX)) &&
+        data.items.every(i => isRecord(i) && isString(i.id, 100) && isFiniteNumber(i.n) && isString(i.label, 1000) && isString(i.text, FEEDBACK_TEXT_MAX) && FEEDBACK_ITEM_STATUSES.has(i.status as FeedbackItemStatus)) &&
+        (data.resolved === undefined || (Array.isArray(data.resolved) &&
+          data.resolved.every(i => isRecord(i) && isString(i.id, 100) && isString(i.label, 1000) &&
+            isString(i.text, FEEDBACK_TEXT_MAX) && (i.anchor === undefined || isString(i.anchor, 1024)) &&
+            (i.resolvedAt === undefined || isString(i.resolvedAt, 100))))) &&
         isString(data.status, 1000) &&
         typeof data.canSend === 'boolean' &&
         typeof data.busy === 'boolean'
         ? {
             type: data.type,
-            items: (data.items as FeedbackItem[]).map(i => ({ id: i.id, n: i.n, label: i.label, text: i.text })),
+            items: (data.items as FeedbackItem[]).map(i => ({ id: i.id, n: i.n, label: i.label, text: i.text, status: i.status, ...withRefs(i.refs) })),
+            ...(Array.isArray(data.resolved) ? { resolved: (data.resolved as ResolvedFeedbackItem[]).map(i => ({
+              id: i.id, label: i.label, text: i.text, ...withRefs(i.refs), ...(i.anchor ? { anchor: i.anchor } : {}),
+              ...(i.resolvedAt ? { resolvedAt: i.resolvedAt } : {}),
+            })) } : {}),
             status: data.status,
             canSend: data.canSend,
             busy: data.busy,
@@ -331,6 +382,10 @@ export function readHostMessage(data: unknown): HostToEditorMessage | null {
       return typeof data.open === 'boolean' ? { type: data.type, open: data.open } : null;
     case 'editor:locale':
       return data.locale === 'zh-Hans' || data.locale === 'en' ? { type: data.type, locale: data.locale } : null;
+    case 'editor:mention-catalog': {
+      const catalog = readMentionCatalog(data.catalog);
+      return catalog ? { type: data.type, catalog } : null;
+    }
     case 'editor:view-action':
       switch (data.action) {
         case 'zoom-in':

@@ -1,541 +1,511 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
+import { styleFieldBoundsValue, transformFieldBounds, StyleSchemaShadowXYBlurConfig } from "../style-schema/shadow";
+import { styleSchema } from "../style-schema/validation";
 
-export function installEditorPropertiesStyleBag(
-  runtime: RuntimeBindings,
-): () => void {
-  var reactPropertiesStyleBag: Dynamic;
-  var jsxPropertiesStyleBag: Dynamic;
-  var PropertiesStyleBagBorderWidthBorderRadiusConfig: Dynamic;
-  var PropertiesStyleBagItems: Dynamic;
-  var styleRangeFieldValue: Dynamic;
-  var PropertiesStyleBagItems_2: Dynamic;
-  var PropertiesStyleBagItems_3: Dynamic;
-  var PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig: Dynamic;
-  var PropertiesStyleBagFilterBackdropFilterConfig: Dynamic;
-  var PropertiesStyleBagConstant: Dynamic;
-  var InnerShadowNeedsAFillOrMessage: Dynamic;
-  var NotOnDiamondOrArrowShapesMessage: Dynamic;
-  function styleValidatorKind(source?: Dynamic): Dynamic {
-    let kind: Dynamic = source.kind;
-    return typeof kind == "string" ? kind : "";
+/** 一组可写回画板的样式属性。 */
+export type StyleBag = Record<string, unknown>;
+
+/** style-schema 里的字段校验器；字段按类型使用。 */
+export interface StyleValidator {
+  kind?: string;
+  lo?: unknown;
+  hi?: unknown;
+  step?: unknown;
+  values?: unknown;
+  shapeValue?: StyleValidator;
+  slidesValue?: StyleValidator;
+  value?: StyleValidator;
+  [key: string]: unknown;
+}
+
+/** 属性面板里一个可拖动 / 输入的范围字段。 */
+export interface StyleRangeField {
+  field: string;
+  readonly label: string;
+  min: number;
+  max: number;
+  step: number;
+  kind: string;
+  unit?: string;
+}
+
+export interface StyleBagEditorOptions {
+  kind: string;
+  bag: StyleBag;
+  onCommit(bag: StyleBag | undefined, patch: Record<string, unknown>): void;
+  onLive?: (bag: StyleBag | undefined, patch: Record<string, unknown>) => void;
+  onLiveEnd?: () => void;
+  disabled?: boolean;
+  disabledKeys?: Set<string>;
+  swatches?: readonly unknown[];
+  clearKeys?: Set<string>;
+  mixedKeys?: Set<string>;
+  unifiedColorPopover?: boolean;
+}
+
+export interface StyleBagEditor {
+  kind: string;
+  bag: StyleBag;
+  disabled: boolean;
+  disabledKeys?: Set<string>;
+  swatches?: readonly unknown[];
+  clearKeys?: Set<string>;
+  mixedKeys?: Set<string>;
+  unifiedColorPopover: boolean;
+  clear(keys: readonly string[]): void;
+  commit(key: string, newValue: unknown): void;
+  live?: (key: string, newValue: unknown) => void;
+  liveEnd?: () => void;
+}
+
+const PropertiesStyleBagBorderWidthBorderRadiusConfig: Record<string, string[]> = {
+  borderWidth: [
+    "borderTopWidth",
+    "borderRightWidth",
+    "borderBottomWidth",
+    "borderLeftWidth",
+  ],
+  get borderRadius() { return ["borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius"]; },
+};
+const PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig: Record<string, string> = {
+  get textAlign() { return uiMessage("inspector.styleBag.align"); },
+  textDecorationLine: "Decoration",
+  textDecorationStyle: "Line style",
+  textDecorationColor: "Line color",
+  textTransform: "Case",
+  fontFamily: "Family",
+  fontVariantNumeric: "Numerals",
+  letterSpacing: "Letter space",
+  textStrokeWidth: "Stroke width",
+  get textStrokeColor() { return uiMessage("inspector.styleBag.strokeColor"); },
+  get backgroundColor() { return uiMessage("inspector.styleBag.background"); },
+  get backgroundGradient() { return uiMessage("inspector.styleBag.gradient"); },
+  get boxShadow() { return uiMessage("inspector.styleBag.dropShadow"); },
+  backdropFilter: "Backdrop",
+  mixBlendMode: "Blend mode",
+};
+const PropertiesStyleBagFilterBackdropFilterConfig: Record<string, string> = {
+  filter: "Layer blur",
+  backdropFilter: "Background blur",
+};
+const PropertiesStyleBagConstant = 4;
+
+var PropertiesStyleBagItems: StyleRangeField[] | undefined;
+var styleRangeFieldValue: StyleRangeField | undefined;
+var filterRangeFields: StyleRangeField[] | undefined;
+var transformRangeFields: StyleRangeField[] | undefined;
+
+const InnerShadowNeedsAFillOrMessage = (): string => uiMessage("inspector.styleBag.innerShadowNeedsAFill");
+const NotOnDiamondOrArrowShapesMessage = (): string => uiMessage("inspector.styleBag.notOnDiamondOrArrow");
+function styleValidatorKind(source: StyleValidator): string {
+  let kind = source.kind;
+  return typeof kind == "string" ? kind : "";
+}
+function styleFiniteField(
+  bag: StyleValidator | StyleBag | undefined,
+  field: string,
+  fallback: number,
+): number {
+  let fieldValue = bag?.[field];
+  return typeof fieldValue == "number" && Number.isFinite(fieldValue) ? fieldValue : fallback;
+}
+function styleStringListField(bag: StyleValidator | StyleBag | undefined, field: string): string[] {
+  let fieldValue = bag?.[field];
+  return Array.isArray(fieldValue)
+    ? fieldValue.filter((entry) => typeof entry == "string")
+    : [];
+}
+/** 按节点类型取属性对应的校验器；形状与幻灯片可覆盖默认校验。 */
+function propertyValidatorForNode(
+  propKey: string,
+  nodeKind: string,
+): StyleValidator {
+  let schemaEntry = styleSchema[propKey] as StyleValidator;
+  return nodeKind === "slides-shape" && schemaEntry.shapeValue !== undefined
+    ? schemaEntry.shapeValue
+    : nodeKind.startsWith("slides-") && schemaEntry.slidesValue !== undefined
+      ? schemaEntry.slidesValue
+      : schemaEntry.value!;
+}
+function setStyleBagValue(
+  bag: StyleBag | undefined,
+  key: string,
+  newValue: unknown,
+): StyleBag {
+  return {
+    ...bag,
+    [key]: newValue,
+  };
+}
+function removeStyleBagValue(bag: StyleBag | undefined, key: string): StyleBag | undefined {
+  if (bag === undefined) return;
+  let { [key]: removedValue, ...remainingBag } = bag;
+  return Object.keys(remainingBag).length === 0 ? undefined : remainingBag;
+}
+function replaceStyleBagValue(
+  bag: StyleBag | undefined,
+  key: string,
+  newValue: unknown,
+): StyleBag | undefined {
+  let updatedBag = bag;
+  for (let relatedKey of PropertiesStyleBagBorderWidthBorderRadiusConfig[
+    key
+  ] ?? [])
+    updatedBag = removeStyleBagValue(updatedBag, relatedKey);
+  return newValue === undefined
+    ? removeStyleBagValue(updatedBag, key)
+    : setStyleBagValue(updatedBag, key, newValue);
+}
+function propertyResetPatch(propKey: string, newValue: unknown): Record<string, unknown> {
+  let patch: Record<string, unknown> = {};
+  for (let relatedKey of PropertiesStyleBagBorderWidthBorderRadiusConfig[propKey] ??
+    [])
+    patch[relatedKey] = undefined;
+  patch[propKey] = newValue;
+  return patch;
+}
+function normalizeNegativeZero(numericValue: number): number {
+  return numericValue === 0 ? 0 : numericValue;
+}
+/** 把原始数值夹到校验器范围并按类型取整。 */
+function clampStyleField(validator: StyleValidator, rawValue?: number): number {
+  let validatorKind = styleValidatorKind(validator),
+    lowest = styleFiniteField(validator, "lo", -1e9),
+    highest = styleFiniteField(validator, "hi", 1e9),
+    clamped = Number.isFinite(rawValue as number) ? (rawValue as number) : lowest;
+  if (validatorKind === "int") {
+    let step = Math.max(1e-9, styleFiniteField(validator, "step", 1));
+    clamped = Math.round(clamped / step) * step;
   }
-  function styleFiniteField(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = input[options];
-    return typeof value == "number" && Number.isFinite(value) ? value : context;
-  }
-  function styleStringListField(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = input[options];
-    return Array.isArray(value)
-      ? value.filter((input2?: Dynamic): Dynamic => typeof input2 == "string")
-      : [];
-  }
-  function propertyValidatorForNode(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = runtime.styleSchema[input];
-    return options === "slides-shape" && value.shapeValue !== undefined
-      ? value.shapeValue
-      : options.startsWith("slides-") && value.slidesValue !== undefined
-        ? value.slidesValue
-        : value.value;
-  }
-  function setStyleBagValue(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    return {
-      ...input,
-      [options]: context,
-    };
-  }
-  function removeStyleBagValue(input?: Dynamic, options?: Dynamic): Dynamic {
-    if (input === undefined) return;
-    let { [options]: value, ...value2 }: Dynamic = input;
-    return Object.keys(value2).length === 0 ? undefined : value2;
-  }
-  function replaceStyleBagValue(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = input;
-    for (let value2 of (PropertiesStyleBagBorderWidthBorderRadiusConfig[
-      options
-    ] ?? []) as Dynamic)
-      value = removeStyleBagValue(value, value2);
-    return context === undefined
-      ? removeStyleBagValue(value, options)
-      : setStyleBagValue(value, options, context);
-  }
-  function propertyResetPatch(input?: Dynamic, options?: Dynamic): Dynamic {
-    let state: Dynamic = {};
-    for (let value of (PropertiesStyleBagBorderWidthBorderRadiusConfig[input] ??
-      []) as Dynamic)
-      state[value] = undefined;
-    state[input] = options;
-    return state;
-  }
-  function normalizeNegativeZero(input?: Dynamic): Dynamic {
-    return input === 0 ? 0 : input;
-  }
-  function clampStyleField(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = styleValidatorKind(input),
-      value2: Dynamic = styleFiniteField(input, "lo", -1e9),
-      value3: Dynamic = styleFiniteField(input, "hi", 1e9),
-      value4: Dynamic = Number.isFinite(options) ? options : value2;
-    if (value === "int") {
-      let value5: Dynamic = Math.max(1e-9, styleFiniteField(input, "step", 1));
-      value4 = Math.round(value4 / value5) * value5;
-    }
-    value4 = Math.min(value3, Math.max(value2, value4));
-    value === "len"
-      ? (value4 = Math.round(value4 * 10) / 10)
-      : value === "num" && (value4 = Math.round(value4 * 1e4) / 1e4);
-    return normalizeNegativeZero(value4);
-  }
-  function numericStyleValidator(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    return {
-      kind: input,
-      lo: options,
-      hi: context,
-    };
-  }
-  function styleRangeField(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-    extra?: Dynamic,
-    detail?: Dynamic,
-  ): Dynamic {
-    let value2: Dynamic = input[options];
-    if (value2 === undefined)
-      throw new Error(`style panel: no validator range for field ${options}`);
-    return detail === undefined
-      ? {
-          field: options,
-          label: context,
-          min: value2.min,
-          max: value2.max,
-          step: extra,
-          kind: value,
-        }
-      : {
-          field: options,
-          label: context,
-          min: value2.min,
-          max: value2.max,
-          step: extra,
-          unit: detail,
-          kind: value,
-        };
-  }
-  function clampStyleRangeField(source?: Dynamic, options?: Dynamic): Dynamic {
-    return clampStyleField(
-      numericStyleValidator(source.kind, source.min, source.max),
-      options,
-    );
-  }
-  function propertyDefaultEditorValue(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = propertyValidatorForNode(input, options);
-    switch (styleValidatorKind(value)) {
-      case "len":
-      case "num":
-      case "int": {
-        let value2: Dynamic = styleFiniteField(value, "lo", 0),
-          value3: Dynamic = styleFiniteField(value, "hi", 100);
-        return clampStyleField(value, value2 + (value3 - value2) / 2);
+  clamped = Math.min(highest, Math.max(lowest, clamped));
+  validatorKind === "len"
+    ? (clamped = Math.round(clamped * 10) / 10)
+    : validatorKind === "num" && (clamped = Math.round(clamped * 1e4) / 1e4);
+  return normalizeNegativeZero(clamped);
+}
+function numericStyleValidator(
+  kind: string,
+  lo: number,
+  hi: number,
+): StyleValidator {
+  return {
+    kind: kind,
+    lo: lo,
+    hi: hi,
+  };
+}
+function styleRangeField(
+  validators: Record<string, { min: number; max: number }>,
+  field: string,
+  label: string | (() => string),
+  kind: string,
+  step: number,
+  unit?: string,
+): StyleRangeField {
+  let range = validators[field];
+  if (range === undefined)
+    throw new Error(`style panel: no validator range for field ${field}`);
+  return unit === undefined
+    ? {
+        field: field,
+        get label() { return typeof label == "function" ? label() : label; },
+        min: range.min,
+        max: range.max,
+        step: step,
+        kind: kind,
       }
-      case "enum":
-        return styleStringListField(value, "values")[0];
-      case "color":
-        return "#445566";
-      case "fontFamily":
-        return "sans";
-      case "str":
-        return "sample";
-      case "size":
-        return {
-          px: 240,
-        };
-      case "shadow":
-        return [defaultShadowValue(input, false)];
-      case "gradient":
-        return {
-          angle: 180,
-          stops: [
-            {
-              color: "#ffffff",
-              pos: 0,
-            },
-            {
-              color: "#000000",
-              pos: 100,
-            },
-          ],
-        };
-      case "filter":
-        return {
-          blur: 0,
-        };
-      case "transform":
-        return {
-          rotate: 0,
-        };
-      default:
-        return;
+    : {
+        field: field,
+        get label() { return typeof label == "function" ? label() : label; },
+        min: range.min,
+        max: range.max,
+        step: step,
+        unit: unit,
+        kind: kind,
+      };
+}
+function clampStyleRangeField(
+  source: StyleRangeField,
+  rawValue?: number,
+): number {
+  return clampStyleField(
+    numericStyleValidator(source.kind, source.min, source.max),
+    rawValue,
+  );
+}
+/** 属性没有作者值时，按校验类型给出一个可编辑的默认值。 */
+function propertyDefaultEditorValue(
+  propKey: string,
+  nodeKind: string,
+): unknown {
+  let validator = propertyValidatorForNode(propKey, nodeKind);
+  switch (styleValidatorKind(validator)) {
+    case "len":
+    case "num":
+    case "int": {
+      let lowest = styleFiniteField(validator, "lo", 0),
+        highest = styleFiniteField(validator, "hi", 100);
+      return clampStyleField(validator, lowest + (highest - lowest) / 2);
     }
+    case "enum":
+      return styleStringListField(validator, "values")[0];
+    case "color":
+      return "#445566";
+    case "fontFamily":
+      return "sans";
+    case "str":
+      return "sample";
+    case "size":
+      return {
+        px: 240,
+      };
+    case "shadow":
+      return [defaultShadowValue(propKey, false)];
+    case "gradient":
+      return {
+        angle: 180,
+        stops: [
+          {
+            color: "#ffffff",
+            pos: 0,
+          },
+          {
+            color: "#000000",
+            pos: 100,
+          },
+        ],
+      };
+    case "filter":
+      return {
+        blur: 0,
+      };
+    case "transform":
+      return {
+        rotate: 0,
+      };
+    default:
+      return;
   }
-  function defaultShadowValue(input?: Dynamic, options?: Dynamic): Dynamic {
-    return input !== "boxShadow"
+}
+function defaultShadowValue(propKey?: string, isInset?: boolean): StyleBag {
+  return propKey !== "boxShadow"
+    ? {
+        x: 0,
+        y: 1,
+        blur: 3,
+        color: "#00000033",
+      }
+    : isInset
       ? {
           x: 0,
           y: 1,
-          blur: 3,
+          blur: 2,
+          spread: 0,
+          inset: true,
           color: "#00000033",
         }
-      : options
-        ? {
-            x: 0,
-            y: 1,
-            blur: 2,
-            spread: 0,
-            inset: true,
-            color: "#00000033",
-          }
-        : {
-            x: 0,
-            y: 2,
-            blur: 8,
-            spread: 0,
-            color: "#00000033",
-          };
-  }
-  function ownStyleBagValue(input?: Dynamic, options?: Dynamic): Dynamic {
-    return input !== undefined && Object.hasOwn(input, options)
-      ? input[options]
-      : undefined;
-  }
-  function asFiniteStyleNumber(input?: Dynamic): Dynamic {
-    return typeof input == "number" && Number.isFinite(input)
-      ? input
-      : undefined;
-  }
-  function asStyleString(input?: Dynamic): Dynamic {
-    return typeof input == "string" ? input : undefined;
-  }
-  function asStyleRecord(input?: Dynamic): Dynamic {
-    return input !== null && typeof input == "object" && !Array.isArray(input)
-      ? input
-      : undefined;
-  }
-  function styleRecordList(input?: Dynamic): Dynamic {
+      : {
+          x: 0,
+          y: 2,
+          blur: 8,
+          spread: 0,
+          color: "#00000033",
+        };
+}
+function ownStyleBagValue(bag: StyleBag | undefined, key: string): unknown {
+  return bag !== undefined && Object.hasOwn(bag, key)
+    ? bag[key]
+    : undefined;
+}
+function asFiniteStyleNumber(candidate: unknown): number | undefined {
+  return typeof candidate == "number" && Number.isFinite(candidate)
+    ? candidate
+    : undefined;
+}
+function asStyleString(candidate: unknown): string | undefined {
+  return typeof candidate == "string" ? candidate : undefined;
+}
+function asStyleRecord(candidate: unknown): StyleBag | undefined {
+  return candidate !== null && typeof candidate == "object" && !Array.isArray(candidate)
+    ? candidate as StyleBag
+    : undefined;
+}
+function styleRecordList(items: unknown): StyleBag[] {
+  return (
+    Array.isArray(items) ? items : items === undefined ? [] : [items]
+  ).flatMap(
+    (item) =>
+      asStyleRecord(item) !== undefined ? [item as StyleBag] : [],
+  );
+}
+function shadowEffectLabel(propKey: string, effect: unknown): string {
+  return propKey === "boxShadow" && asStyleRecord(effect)?.inset === true
+    ? uiMessage("inspector.styleBag.innerShadow")
+    : propertyEffectLabel(propKey);
+}
+function propertyEffectLabel(propKey: string): string {
+  let knownLabel = Object.hasOwn(
+    PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig,
+    propKey,
+  )
+    ? PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig[
+        propKey
+      ]
+    : undefined;
+  if (knownLabel !== undefined) return knownLabel;
+  let spacedName = propKey
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase();
+  return spacedName.charAt(0).toUpperCase() + spacedName.slice(1);
+}
+/** 递归比较两组样式值，数组按顺序逐项比较。 */
+function equalStyleBags(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (
+    left === null ||
+    right === null ||
+    typeof left != "object" ||
+    typeof right != "object"
+  )
+    return false;
+  let isArray = Array.isArray(left);
+  if (isArray !== Array.isArray(right)) return false;
+  if (isArray) {
+    let leftList = left as unknown[],
+      rightList = right as unknown[];
     return (
-      Array.isArray(input) ? input : input === undefined ? [] : [input]
-    ).flatMap(
-      (input2?: Dynamic): Dynamic =>
-        asStyleRecord(input2) !== undefined ? [input2] : [],
-    );
-  }
-  function shadowEffectLabel(input?: Dynamic, options?: Dynamic): Dynamic {
-    return input === "boxShadow" && asStyleRecord(options)?.inset === true
-      ? uiMessage("inspector.styleBag.innerShadow")
-      : propertyEffectLabel(input);
-  }
-  function propertyEffectLabel(input?: Dynamic): Dynamic {
-    let value: Dynamic = Object.hasOwn(
-      PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig,
-      input,
-    )
-      ? PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig[
-          input
-        ]
-      : undefined;
-    if (value !== undefined) return value;
-    let value2: Dynamic = input
-      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-      .toLowerCase();
-    return value2.charAt(0).toUpperCase() + value2.slice(1);
-  }
-  function equalStyleBags(input?: Dynamic, options?: Dynamic): Dynamic {
-    if (input === options) return true;
-    if (
-      input === null ||
-      options === null ||
-      typeof input != "object" ||
-      typeof options != "object"
-    )
-      return false;
-    let value: Dynamic = Array.isArray(input);
-    if (value !== Array.isArray(options)) return false;
-    if (value) {
-      let value5: Dynamic = input,
-        value6: Dynamic = options;
-      return (
-        value5.length === value6.length &&
-        value5.every(
-          (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-            equalStyleBags(input2, value6[options2]),
-        )
-      );
-    }
-    let value2: Dynamic = input,
-      value3: Dynamic = options,
-      value4: Dynamic = Object.keys(value2);
-    return (
-      value4.length === Object.keys(value3).length &&
-      value4.every(
-        (input2?: Dynamic): Dynamic =>
-          Object.hasOwn(value3, input2) &&
-          equalStyleBags(value2[input2], value3[input2]),
+      leftList.length === rightList.length &&
+      leftList.every(
+        (leftItem: unknown, index: number): boolean =>
+          equalStyleBags(leftItem, rightList[index]),
       )
     );
   }
-  function changedStyleBag(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = replaceStyleBagValue(input, options, context);
-    return equalStyleBags(value, input)
-      ? undefined
-      : {
-          next: value,
-        };
-  }
-  function createStyleBagEditor({
+  let leftRecord = left as Record<string, unknown>,
+    rightRecord = right as Record<string, unknown>,
+    leftKeys = Object.keys(leftRecord);
+  return (
+    leftKeys.length === Object.keys(rightRecord).length &&
+    leftKeys.every(
+      (key) =>
+        Object.hasOwn(rightRecord, key) &&
+        equalStyleBags(leftRecord[key], rightRecord[key]),
+    )
+  );
+}
+function changedStyleBag(
+  bag: StyleBag | undefined,
+  key: string,
+  newValue: unknown,
+): { next: StyleBag | undefined } | undefined {
+  let updatedBag = replaceStyleBagValue(bag, key, newValue);
+  return equalStyleBags(updatedBag, bag)
+    ? undefined
+    : {
+        next: updatedBag,
+      };
+}
+/** 创建绑定到一组样式值的编辑器：清除、提交与实时预览都只改这一组值。 */
+function createStyleBagEditor({
+  kind: kind,
+  bag: bag,
+  onCommit: onCommit,
+  onLive: onLive,
+  onLiveEnd: onLiveEnd,
+  disabled: isDisabled = false,
+  disabledKeys: disabledKeys,
+  swatches: swatches,
+  clearKeys: clearKeys,
+  mixedKeys: mixedKeys,
+  unifiedColorPopover = false,
+}: StyleBagEditorOptions): StyleBagEditor {
+  return {
     kind: kind,
     bag: bag,
-    onCommit: onCommit,
-    onLive: onLive,
-    onLiveEnd: onLiveEnd,
-    disabled: disabled2 = false,
+    disabled: isDisabled,
     disabledKeys: disabledKeys,
     swatches: swatches,
     clearKeys: clearKeys,
     mixedKeys: mixedKeys,
-    unifiedColorPopover = false,
-  }: Dynamic): Dynamic {
-    return {
-      kind: kind,
-      bag: bag,
-      disabled: disabled2,
-      disabledKeys: disabledKeys,
-      swatches: swatches,
-      clearKeys: clearKeys,
-      mixedKeys: mixedKeys,
-      unifiedColorPopover: unifiedColorPopover,
-      clear: (input?: Dynamic): Dynamic => {
-        let value: Dynamic = bag,
-          state: Dynamic = {};
-        for (let value2 of input as Dynamic) {
-          value = replaceStyleBagValue(value, value2, undefined);
-          state = {
-            ...state,
-            ...propertyResetPatch(value2, undefined),
-          };
-        }
-        (!equalStyleBags(value, bag) ||
-          input.some((input2?: Dynamic): Dynamic => mixedKeys?.has(input2))) &&
-          onCommit(value, state);
-      },
-      commit: (input?: Dynamic, options?: Dynamic): Dynamic => {
-        let value: Dynamic = changedStyleBag(bag, input, options);
-        value
-          ? onCommit(value.next, propertyResetPatch(input, options))
-          : mixedKeys?.has(input) &&
-            onCommit(bag, propertyResetPatch(input, options));
-      },
-      live: onLive
-        ? (input?: Dynamic, options?: Dynamic): Dynamic =>
-            onLive(
-              replaceStyleBagValue(bag, input, options),
-              propertyResetPatch(input, options),
-            )
-        : undefined,
-      liveEnd: onLiveEnd,
-    };
-  }
-  bindRuntimeValue(
-    runtime,
-    "reactPropertiesStyleBag",
-    () => reactPropertiesStyleBag,
-    (value) => {
-      reactPropertiesStyleBag = value;
+    unifiedColorPopover: unifiedColorPopover,
+    clear: (keys: readonly string[]): void => {
+      let updatedBag: StyleBag | undefined = bag,
+        resetPatch: Record<string, unknown> = {};
+      for (let key of keys) {
+        updatedBag = replaceStyleBagValue(updatedBag, key, undefined);
+        resetPatch = {
+          ...resetPatch,
+          ...propertyResetPatch(key, undefined),
+        };
+      }
+      (!equalStyleBags(updatedBag, bag) ||
+        keys.some((key: string): boolean => mixedKeys?.has(key) ?? false)) &&
+        onCommit(updatedBag, resetPatch);
     },
-  );
-  bindRuntimeValue(
-    runtime,
-    "jsxPropertiesStyleBag",
-    () => jsxPropertiesStyleBag,
-    (value) => {
-      jsxPropertiesStyleBag = value;
+    commit: (key: string, newValue: unknown): void => {
+      let change = changedStyleBag(bag, key, newValue);
+      change
+        ? onCommit(change.next, propertyResetPatch(key, newValue))
+        : mixedKeys?.has(key) &&
+          onCommit(bag, propertyResetPatch(key, newValue));
     },
-  );
-  bindRuntimeValue(runtime, "styleValidatorKind", () => styleValidatorKind);
-  bindRuntimeValue(runtime, "styleFiniteField", () => styleFiniteField);
-  bindRuntimeValue(runtime, "styleStringListField", () => styleStringListField);
-  bindRuntimeValue(
-    runtime,
-    "propertyValidatorForNode",
-    () => propertyValidatorForNode,
-  );
-  bindRuntimeValue(runtime, "setStyleBagValue", () => setStyleBagValue);
-  bindRuntimeValue(runtime, "removeStyleBagValue", () => removeStyleBagValue);
-  bindRuntimeValue(
-    runtime,
-    "PropertiesStyleBagBorderWidthBorderRadiusConfig",
-    () => PropertiesStyleBagBorderWidthBorderRadiusConfig,
-    (value) => {
-      PropertiesStyleBagBorderWidthBorderRadiusConfig = value;
-    },
-  );
-  bindRuntimeValue(runtime, "replaceStyleBagValue", () => replaceStyleBagValue);
-  bindRuntimeValue(runtime, "propertyResetPatch", () => propertyResetPatch);
-  bindRuntimeValue(
-    runtime,
-    "normalizeNegativeZero",
-    () => normalizeNegativeZero,
-  );
-  bindRuntimeValue(runtime, "clampStyleField", () => clampStyleField);
-  bindRuntimeValue(
-    runtime,
-    "numericStyleValidator",
-    () => numericStyleValidator,
-  );
-  bindRuntimeValue(runtime, "styleRangeField", () => styleRangeField);
-  bindRuntimeValue(
-    runtime,
-    "PropertiesStyleBagItems",
-    () => PropertiesStyleBagItems,
-    (value) => {
-      PropertiesStyleBagItems = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "styleRangeFieldValue",
-    () => styleRangeFieldValue,
-    (value) => {
-      styleRangeFieldValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PropertiesStyleBagItems_2",
-    () => PropertiesStyleBagItems_2,
-    (value) => {
-      PropertiesStyleBagItems_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PropertiesStyleBagItems_3",
-    () => PropertiesStyleBagItems_3,
-    (value) => {
-      PropertiesStyleBagItems_3 = value;
-    },
-  );
-  bindRuntimeValue(runtime, "clampStyleRangeField", () => clampStyleRangeField);
-  bindRuntimeValue(
-    runtime,
-    "propertyDefaultEditorValue",
-    () => propertyDefaultEditorValue,
-  );
-  bindRuntimeValue(runtime, "defaultShadowValue", () => defaultShadowValue);
-  bindRuntimeValue(runtime, "ownStyleBagValue", () => ownStyleBagValue);
-  bindRuntimeValue(runtime, "asFiniteStyleNumber", () => asFiniteStyleNumber);
-  bindRuntimeValue(runtime, "asStyleString", () => asStyleString);
-  bindRuntimeValue(runtime, "asStyleRecord", () => asStyleRecord);
-  bindRuntimeValue(runtime, "styleRecordList", () => styleRecordList);
-  bindRuntimeValue(
-    runtime,
-    "PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig",
-    () =>
-      PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig,
-    (value) => {
-      PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig =
-        value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PropertiesStyleBagFilterBackdropFilterConfig",
-    () => PropertiesStyleBagFilterBackdropFilterConfig,
-    (value) => {
-      PropertiesStyleBagFilterBackdropFilterConfig = value;
-    },
-  );
-  bindRuntimeValue(runtime, "shadowEffectLabel", () => shadowEffectLabel);
-  bindRuntimeValue(runtime, "propertyEffectLabel", () => propertyEffectLabel);
-  bindRuntimeValue(runtime, "equalStyleBags", () => equalStyleBags);
-  bindRuntimeValue(runtime, "changedStyleBag", () => changedStyleBag);
-  bindRuntimeValue(runtime, "createStyleBagEditor", () => createStyleBagEditor);
-  bindRuntimeValue(
-    runtime,
-    "PropertiesStyleBagConstant",
-    () => PropertiesStyleBagConstant,
-    (value) => {
-      PropertiesStyleBagConstant = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "InnerShadowNeedsAFillOrMessage",
-    () => InnerShadowNeedsAFillOrMessage,
-    (value) => {
-      InnerShadowNeedsAFillOrMessage = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "NotOnDiamondOrArrowShapesMessage",
-    () => NotOnDiamondOrArrowShapesMessage,
-    (value) => {
-      NotOnDiamondOrArrowShapesMessage = value;
-    },
-  );
+    live: onLive
+      ? (key: string, newValue: unknown): void =>
+          onLive(
+            replaceStyleBagValue(bag, key, newValue),
+            propertyResetPatch(key, newValue),
+          )
+      : undefined,
+    liveEnd: onLiveEnd,
+  };
+}
+export {
+  asFiniteStyleNumber,
+  asStyleRecord,
+  asStyleString,
+  changedStyleBag,
+  clampStyleField,
+  clampStyleRangeField,
+  createStyleBagEditor,
+  defaultShadowValue,
+  equalStyleBags,
+  InnerShadowNeedsAFillOrMessage,
+  normalizeNegativeZero,
+  NotOnDiamondOrArrowShapesMessage,
+  numericStyleValidator,
+  ownStyleBagValue,
+  PropertiesStyleBagBorderWidthBorderRadiusConfig,
+  PropertiesStyleBagConstant,
+  PropertiesStyleBagFilterBackdropFilterConfig,
+  PropertiesStyleBagItems,
+  filterRangeFields,
+  transformRangeFields,
+  PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig,
+  propertyDefaultEditorValue,
+  propertyEffectLabel,
+  propertyResetPatch,
+  propertyValidatorForNode,
+  removeStyleBagValue,
+  replaceStyleBagValue,
+  setStyleBagValue,
+  shadowEffectLabel,
+  styleFiniteField,
+  styleRangeField,
+  styleRangeFieldValue,
+  styleRecordList,
+  styleStringListField,
+  styleValidatorKind,
+};
+export function installEditorPropertiesStyleBag(): () => void {
   return () => {
-    reactPropertiesStyleBag = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
-      1,
-    );
-    (0, runtime.initializeCdsIndex)();
-    jsxPropertiesStyleBag = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react_jsx_runtime)(),
-      1,
-    );
-    PropertiesStyleBagBorderWidthBorderRadiusConfig = {
-      borderWidth: [
-        "borderTopWidth",
-        "borderRightWidth",
-        "borderBottomWidth",
-        "borderLeftWidth",
-      ],
-      get borderRadius() { return ["borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius"]; },
-    };
+    
+    
+    
+    
+    
     PropertiesStyleBagItems = [
       styleRangeField(
-        runtime.StyleSchemaShadowXYBlurConfig,
+        StyleSchemaShadowXYBlurConfig,
         "x",
         "X",
         "len",
@@ -543,7 +513,7 @@ export function installEditorPropertiesStyleBag(
         "px",
       ),
       styleRangeField(
-        runtime.StyleSchemaShadowXYBlurConfig,
+        StyleSchemaShadowXYBlurConfig,
         "y",
         "Y",
         "len",
@@ -551,7 +521,7 @@ export function installEditorPropertiesStyleBag(
         "px",
       ),
       styleRangeField(
-        runtime.StyleSchemaShadowXYBlurConfig,
+        StyleSchemaShadowXYBlurConfig,
         "blur",
         "Blur",
         "len",
@@ -560,16 +530,16 @@ export function installEditorPropertiesStyleBag(
       ),
     ];
     styleRangeFieldValue = styleRangeField(
-      runtime.StyleSchemaShadowXYBlurConfig,
+      StyleSchemaShadowXYBlurConfig,
       "spread",
       "Spread",
       "len",
       1,
       "px",
     );
-    PropertiesStyleBagItems_2 = [
+    filterRangeFields = [
       styleRangeField(
-        runtime.styleFieldBoundsValue,
+        styleFieldBoundsValue,
         "blur",
         "Blur",
         "len",
@@ -577,49 +547,49 @@ export function installEditorPropertiesStyleBag(
         "px",
       ),
       styleRangeField(
-        runtime.styleFieldBoundsValue,
+        styleFieldBoundsValue,
         "brightness",
         "Brightness",
         "num",
         0.05,
       ),
       styleRangeField(
-        runtime.styleFieldBoundsValue,
+        styleFieldBoundsValue,
         "contrast",
         "Contrast",
         "num",
         0.05,
       ),
       styleRangeField(
-        runtime.styleFieldBoundsValue,
+        styleFieldBoundsValue,
         "saturate",
         "Saturate",
         "num",
         0.05,
       ),
       styleRangeField(
-        runtime.styleFieldBoundsValue,
+        styleFieldBoundsValue,
         "grayscale",
         "Grayscale",
         "num",
         0.05,
       ),
       styleRangeField(
-        runtime.styleFieldBoundsValue,
+        styleFieldBoundsValue,
         "sepia",
         "Sepia",
         "num",
         0.05,
       ),
       styleRangeField(
-        runtime.styleFieldBoundsValue,
+        styleFieldBoundsValue,
         "invert",
         "Invert",
         "num",
         0.05,
       ),
       styleRangeField(
-        runtime.styleFieldBoundsValue,
+        styleFieldBoundsValue,
         "hueRotate",
         "Hue",
         "num",
@@ -627,32 +597,32 @@ export function installEditorPropertiesStyleBag(
         "\xB0",
       ),
     ];
-    PropertiesStyleBagItems_3 = [
+    transformRangeFields = [
       styleRangeField(
-        runtime.styleFieldBoundsValue_2,
+        transformFieldBounds,
         "translateX",
-        uiMessage("inspector.styleBag.moveX"),
+        () => uiMessage("inspector.styleBag.moveX"),
         "len",
         1,
         "px",
       ),
       styleRangeField(
-        runtime.styleFieldBoundsValue_2,
+        transformFieldBounds,
         "translateY",
-        uiMessage("inspector.styleBag.moveY"),
+        () => uiMessage("inspector.styleBag.moveY"),
         "len",
         1,
         "px",
       ),
       styleRangeField(
-        runtime.styleFieldBoundsValue_2,
+        transformFieldBounds,
         "scale",
         "Scale",
         "num",
         0.05,
       ),
       styleRangeField(
-        runtime.styleFieldBoundsValue_2,
+        transformFieldBounds,
         "rotate",
         "Rotate",
         "num",
@@ -660,46 +630,24 @@ export function installEditorPropertiesStyleBag(
         "\xB0",
       ),
       styleRangeField(
-        runtime.styleFieldBoundsValue_2,
+        transformFieldBounds,
         "skewX",
-        uiMessage("inspector.styleBag.skewX"),
+        () => uiMessage("inspector.styleBag.skewX"),
         "num",
         1,
         "\xB0",
       ),
       styleRangeField(
-        runtime.styleFieldBoundsValue_2,
+        transformFieldBounds,
         "skewY",
-        uiMessage("inspector.styleBag.skewY"),
+        () => uiMessage("inspector.styleBag.skewY"),
         "num",
         1,
         "\xB0",
       ),
     ];
-    PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig = {
-      get textAlign() { return uiMessage("inspector.styleBag.align"); },
-      textDecorationLine: "Decoration",
-      textDecorationStyle: "Line style",
-      textDecorationColor: "Line color",
-      textTransform: "Case",
-      fontFamily: "Family",
-      fontVariantNumeric: "Numerals",
-      letterSpacing: "Letter space",
-      textStrokeWidth: "Stroke width",
-      get textStrokeColor() { return uiMessage("inspector.styleBag.strokeColor"); },
-      get backgroundColor() { return uiMessage("inspector.styleBag.background"); },
-      get backgroundGradient() { return uiMessage("inspector.styleBag.gradient"); },
-      get boxShadow() { return uiMessage("inspector.styleBag.dropShadow"); },
-      backdropFilter: "Backdrop",
-      mixBlendMode: "Blend mode",
-    };
-    PropertiesStyleBagFilterBackdropFilterConfig = {
-      filter: "Layer blur",
-      backdropFilter: "Background blur",
-    };
-    PropertiesStyleBagConstant = 4;
-    InnerShadowNeedsAFillOrMessage =
-      uiMessage("inspector.styleBag.innerShadowNeedsAFill");
-    NotOnDiamondOrArrowShapesMessage = uiMessage("inspector.styleBag.notOnDiamondOrArrow");
+    
+    
+    
   };
 }

@@ -1,432 +1,331 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../runtime-types";
+import { stableAnchorHash } from "../comments/anchor-codec";
+import { designPageId } from "../platform/file-content";
+import type { Artboard } from "../contracts/canvas";
 
-export function installCanvasNavigation(runtime: RuntimeBindings): () => void {
-  var artboardFragmentPrefix: Dynamic;
-  var prototypeFragmentPrefix: Dynamic;
-  var canvasPageFragmentPrefix: Dynamic;
-  var artboardPlaceFragment: Dynamic;
-  var prototypePlaceFragment: Dynamic;
-  var canvasPagePlaceFragment: Dynamic;
-  var artboardPlaybackPlaceFragment: Dynamic;
-  var artboardNavigationGroupLabels: Dynamic;
-  function defaultPageArtboard(manifest?: Dynamic, pageId?: Dynamic): Dynamic {
-    let value: Dynamic = manifest.artboards.filter(
-        (input?: Dynamic): Dynamic =>
-          (0, runtime.designPageId)(input, manifest.pages) === pageId,
-      ),
-      value2: Dynamic =
-        manifest.launch?.view === "focused" ? manifest.launch.file : undefined;
+const artboardFragmentPrefix: Dynamic = "artboard-";
+const prototypeFragmentPrefix: Dynamic = "play-";
+const canvasPageFragmentPrefix: Dynamic = "page-";
+const artboardPlaceFragment: Dynamic = (file: string): Dynamic =>
+  artboardFragmentPrefix + stableAnchorHash(file);
+const prototypePlaceFragment: Dynamic = (file: string): Dynamic =>
+  prototypeFragmentPrefix + stableAnchorHash(file);
+const canvasPagePlaceFragment: Dynamic = (pageId: string): Dynamic =>
+  canvasPageFragmentPrefix + stableAnchorHash(pageId);
+const artboardPlaybackPlaceFragment: Dynamic = (
+  file?: string,
+  isPlaying?: Dynamic,
+): Dynamic =>
+  isPlaying ? prototypePlaceFragment(file) : artboardPlaceFragment(file);
+const artboardNavigationGroupLabels: Dynamic = {
+  prototypes: "Prototypes",
+  get others() { return uiMessage("canvas.navigation.staticArtboards"); },
+};
+function defaultPageArtboard(manifest?: Dynamic, pageId?: Dynamic): Dynamic {
+  let pageArtboards: Dynamic = manifest.artboards.filter(
+      (artboard: Artboard): Dynamic =>
+        designPageId(artboard, manifest.pages) === pageId,
+    ),
+    launchFile: Dynamic =
+      manifest.launch?.view === "focused" ? manifest.launch.file : undefined;
+  return (
+    pageArtboards.find((artboard: Artboard): Dynamic => artboard.file === launchFile) ??
+    pageArtboards.find((artboard: Artboard): Dynamic => !artboard.frameless) ??
+    pageArtboards[0]
+  );
+}
+function phoneCanvasFallbackArtboard(
+  manifest?: Dynamic,
+  pageId?: string,
+  entryFile?: Dynamic,
+  laidOut?: Dynamic,
+): Dynamic {
+  let entryArtboard: Dynamic = manifest.artboards.find(
+      (artboard: Artboard): Dynamic =>
+        artboard.file === entryFile &&
+        !artboard.frameless &&
+        designPageId(artboard, manifest.pages) === pageId,
+    ),
+    preferredArtboard: Dynamic =
+      (laidOut ? undefined : entryArtboard) ?? defaultPageArtboard(manifest, pageId);
+  return preferredArtboard?.frameless
+    ? (entryArtboard ??
+        manifest.artboards.find(
+          (artboard: Artboard): Dynamic =>
+            !artboard.frameless &&
+            designPageId(artboard, manifest.pages) === pageId,
+        ))
+    : preferredArtboard;
+}
+function oversizedPhoneCanvasFallbackArtboard(
+  manifest?: Dynamic,
+  pageId?: string,
+  entryFile?: Dynamic,
+  areaBudget?: Dynamic,
+): Dynamic {
+  let pageArtboards: Dynamic = manifest.artboards.filter(
+    (artboard: Artboard): Dynamic =>
+      !artboard.frameless &&
+      designPageId(artboard, manifest.pages) === pageId,
+  );
+  if (
+    !pageArtboards.some((artboard: Artboard): Dynamic => artboard.w * artboard.h <= areaBudget)
+  )
     return (
-      value.find((input?: Dynamic): Dynamic => input.file === value2) ??
-      value.find((input?: Dynamic): Dynamic => !input.frameless) ??
-      value[0]
+      pageArtboards.find((artboard: Artboard): Dynamic => artboard.file === entryFile) ??
+      pageArtboards[0]
     );
-  }
-  function phoneCanvasFallbackArtboard(
-    manifest?: Dynamic,
-    pageId?: Dynamic,
-    entryFile?: Dynamic,
-    laidOut?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = manifest.artboards.find(
-        (input?: Dynamic): Dynamic =>
-          input.file === entryFile &&
-          !input.frameless &&
-          (0, runtime.designPageId)(input, manifest.pages) === pageId,
-      ),
-      value2: Dynamic =
-        (laidOut ? undefined : value) ?? defaultPageArtboard(manifest, pageId);
-    return value2?.frameless
-      ? (value ??
-          manifest.artboards.find(
-            (input?: Dynamic): Dynamic =>
-              !input.frameless &&
-              (0, runtime.designPageId)(input, manifest.pages) === pageId,
-          ))
-      : value2;
-  }
-  function oversizedPhoneCanvasFallbackArtboard(
-    manifest?: Dynamic,
-    pageId?: Dynamic,
-    entryFile?: Dynamic,
-    areaBudget?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = manifest.artboards.filter(
-      (input?: Dynamic): Dynamic =>
-        !input.frameless &&
-        (0, runtime.designPageId)(input, manifest.pages) === pageId,
+}
+function initialFocusedArtboard(launchState?: Dynamic): Dynamic {
+  let {
+      manifest: manifest,
+      pageId: pageId,
+      entryFile: entryFile,
+    }: Dynamic = launchState,
+    isLaidOutFocused: Dynamic = launchState.laidOut && manifest.launch?.view === "focused";
+  if (launchState.phoneCanvas && launchState.killedBefore)
+    return (
+      phoneCanvasFallbackArtboard(manifest, pageId, entryFile, isLaidOutFocused)?.file ?? null
     );
-    if (
-      !value.some((input?: Dynamic): Dynamic => input.w * input.h <= areaBudget)
-    )
-      return (
-        value.find((input?: Dynamic): Dynamic => input.file === entryFile) ??
-        value[0]
+  let phoneFallbackFile: Dynamic = launchState.phoneCanvas
+    ? (oversizedPhoneCanvasFallbackArtboard(
+        manifest,
+        pageId,
+        entryFile,
+        launchState.budget,
+      )?.file ?? null)
+    : null;
+  if (launchState.embedded) return phoneFallbackFile;
+  let firstArtboardFile: Dynamic =
+    (
+      manifest.artboards.find(
+        (artboard: Artboard): Dynamic => artboard.file === entryFile,
+      ) ?? manifest.artboards[0]
+    )?.file ?? null;
+  return launchState.laidOut
+    ? manifest.launch?.view === "focused"
+      ? manifest.launch.file
+      : launchState.phoneCanvas
+        ? phoneFallbackFile
+        : launchState.migrated
+          ? firstArtboardFile
+          : null
+    : firstArtboardFile;
+}
+function parseCanvasPlaceFragment(
+  fragment?: Dynamic,
+  manifest?: Dynamic,
+): Dynamic {
+  let [fragmentHead = ""]: Dynamic = fragment.split(".", 1),
+    matchedPrefix: Dynamic = [artboardFragmentPrefix, prototypeFragmentPrefix].find(
+      (prefix?: Dynamic): Dynamic => fragmentHead.startsWith(prefix),
+    );
+  if (matchedPrefix !== undefined) {
+    let artboardHash: Dynamic = fragmentHead.slice(matchedPrefix.length),
+      matchedArtboard: Dynamic = manifest.artboards.find(
+        (artboard: Artboard): Dynamic =>
+          stableAnchorHash(artboard.file) === artboardHash,
       );
+    return matchedArtboard
+      ? {
+          kind: "artboard",
+          file: matchedArtboard.file,
+          play: matchedPrefix === prototypeFragmentPrefix,
+        }
+      : undefined;
   }
-  function initialFocusedArtboard(options?: Dynamic): Dynamic {
-    let {
-        manifest: value,
-        pageId: value2,
-        entryFile: value3,
-      }: Dynamic = options,
-      value4: Dynamic = options.laidOut && value.launch?.view === "focused";
-    if (options.phoneCanvas && options.killedBefore)
-      return (
-        phoneCanvasFallbackArtboard(value, value2, value3, value4)?.file ?? null
+  if (fragmentHead.startsWith(canvasPageFragmentPrefix)) {
+    let pageHash: Dynamic = fragmentHead.slice(canvasPageFragmentPrefix.length),
+      matchedPageId: Dynamic = [
+        "",
+        ...(manifest.pages ?? []).map((page?: Dynamic): Dynamic => page.id),
+      ].find(
+        (pageId: string): Dynamic =>
+          stableAnchorHash(pageId) === pageHash,
       );
-    let value5: Dynamic = options.phoneCanvas
-      ? (oversizedPhoneCanvasFallbackArtboard(
-          value,
-          value2,
-          value3,
-          options.budget,
-        )?.file ?? null)
-      : null;
-    if (options.embedded) return value5;
-    let value6: Dynamic =
-      (
-        value.artboards.find(
-          (input?: Dynamic): Dynamic => input.file === value3,
-        ) ?? value.artboards[0]
-      )?.file ?? null;
-    return options.laidOut
-      ? value.launch?.view === "focused"
-        ? value.launch.file
-        : options.phoneCanvas
-          ? value5
-          : options.migrated
-            ? value6
-            : null
-      : value6;
+    return matchedPageId === undefined
+      ? undefined
+      : {
+          kind: "page",
+          id: matchedPageId,
+        };
   }
-  function parseCanvasPlaceFragment(
-    fragment?: Dynamic,
-    manifest?: Dynamic,
-  ): Dynamic {
-    let [value = ""]: Dynamic = fragment.split(".", 1),
-      value2: Dynamic = [artboardFragmentPrefix, prototypeFragmentPrefix].find(
-        (input?: Dynamic): Dynamic => value.startsWith(input),
-      );
-    if (value2 !== undefined) {
-      let value3: Dynamic = value.slice(value2.length),
-        value4: Dynamic = manifest.artboards.find(
-          (input?: Dynamic): Dynamic =>
-            (0, runtime.stableAnchorHash)(input.file) === value3,
-        );
-      return value4
-        ? {
-            kind: "artboard",
-            file: value4.file,
-            play: value2 === prototypeFragmentPrefix,
-          }
+}
+function currentCanvasPlaceFragment(
+  selection?: Dynamic,
+  focusedFile?: Dynamic,
+  pageId?: string,
+  playing?: Dynamic,
+): Dynamic {
+  if (focusedFile !== null)
+    return artboardPlaybackPlaceFragment(focusedFile, playing);
+  let selectedFiles: Dynamic = new Set([
+      ...selection.artboards,
+      ...selection.elements.keys(),
+    ]),
+    singleFile: Dynamic =
+      selectedFiles.size === 1 && selection.notes.size === 0
+        ? [...selectedFiles][0]
         : undefined;
-    }
-    if (value.startsWith(canvasPageFragmentPrefix)) {
-      let value3: Dynamic = value.slice(canvasPageFragmentPrefix.length),
-        value4: Dynamic = [
-          "",
-          ...(manifest.pages ?? []).map((input?: Dynamic): Dynamic => input.id),
-        ].find(
-          (input?: Dynamic): Dynamic =>
-            (0, runtime.stableAnchorHash)(input) === value3,
-        );
-      return value4 === undefined
-        ? undefined
-        : {
-            kind: "page",
-            id: value4,
-          };
-    }
+  return singleFile !== undefined
+    ? artboardPlaceFragment(singleFile)
+    : canvasPagePlaceFragment(pageId);
+}
+function resolveCanvasPlaceAction(
+  fragment?: Dynamic,
+  manifest?: Dynamic,
+  state?: Dynamic,
+): Dynamic {
+  let parsed: Dynamic = parseCanvasPlaceFragment(fragment, manifest);
+  if (parsed === undefined) return null;
+  let artboard: Dynamic =
+      parsed.kind === "artboard"
+        ? manifest.artboards.find(
+            (candidate?: Dynamic): Dynamic => candidate.file === parsed.file,
+          )
+        : undefined,
+    shouldMoveCamera: Dynamic = state.restoring !== true;
+  if (
+    artboard &&
+    state.filling === null &&
+    state.plays &&
+    parsed.kind === "artboard" &&
+    parsed.play &&
+    artboard.frameless !== true
+  )
+    return {
+      do: "play",
+      file: artboard.file,
+      page: designPageId(artboard, manifest.pages),
+      lands: prototypePlaceFragment(artboard.file),
+    };
+  if (artboard && state.filling === null)
+    return {
+      do: "artboard",
+      file: artboard.file,
+      page: designPageId(artboard, manifest.pages),
+      focus: state.mayFocus && artboard.frameless !== true,
+      camera: shouldMoveCamera,
+      lands: artboardPlaceFragment(artboard.file),
+    };
+  if (artboard && artboard.frameless !== true) {
+    let playbackFragment: Dynamic = artboardPlaybackPlaceFragment(
+      artboard.file,
+      state.plays,
+    );
+    return artboard.file === state.filling
+      ? {
+          do: "nothing",
+          lands: playbackFragment,
+        }
+      : {
+          do: "window",
+          file: artboard.file,
+          page: designPageId(artboard, manifest.pages),
+          lands: playbackFragment,
+        };
   }
-  function currentCanvasPlaceFragment(
-    selection?: Dynamic,
-    focusedFile?: Dynamic,
-    pageId?: Dynamic,
-    playing?: Dynamic,
-  ): Dynamic {
-    if (focusedFile !== null)
-      return artboardPlaybackPlaceFragment(focusedFile, playing);
-    let values: Dynamic = new Set([
-        ...selection.artboards,
-        ...selection.elements.keys(),
-      ]),
-      value: Dynamic =
-        values.size === 1 && selection.notes.size === 0
-          ? [...values][0]
-          : undefined;
-    return value !== undefined
-      ? artboardPlaceFragment(value)
-      : canvasPagePlaceFragment(pageId);
-  }
-  function resolveCanvasPlaceAction(
-    fragment?: Dynamic,
-    manifest?: Dynamic,
-    state?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = parseCanvasPlaceFragment(fragment, manifest);
-    if (value === undefined) return null;
-    let value2: Dynamic =
-        value.kind === "artboard"
-          ? manifest.artboards.find(
-              (input?: Dynamic): Dynamic => input.file === value.file,
-            )
-          : undefined,
-      value3: Dynamic = state.restoring !== true;
-    if (
-      value2 &&
-      state.filling === null &&
-      state.plays &&
-      value.kind === "artboard" &&
-      value.play &&
-      value2.frameless !== true
-    )
-      return {
-        do: "play",
-        file: value2.file,
-        page: (0, runtime.designPageId)(value2, manifest.pages),
-        lands: prototypePlaceFragment(value2.file),
-      };
-    if (value2 && state.filling === null)
-      return {
-        do: "artboard",
-        file: value2.file,
-        page: (0, runtime.designPageId)(value2, manifest.pages),
-        focus: state.mayFocus && value2.frameless !== true,
-        camera: value3,
-        lands: artboardPlaceFragment(value2.file),
-      };
-    if (value2 && value2.frameless !== true) {
-      let value6: Dynamic = artboardPlaybackPlaceFragment(
-        value2.file,
-        state.plays,
-      );
-      return value2.file === state.filling
-        ? {
-            do: "nothing",
-            lands: value6,
-          }
-        : {
-            do: "window",
-            file: value2.file,
-            page: (0, runtime.designPageId)(value2, manifest.pages),
-            lands: value6,
-          };
-    }
-    let value4: Dynamic = value2
-      ? (0, runtime.designPageId)(value2, manifest.pages)
-      : value.kind === "page" && value.id !== ""
-        ? value.id
-        : (manifest.pages?.[0]?.id ?? "");
-    if (state.filling === null)
-      return {
-        do: "page",
-        id: value4,
-        camera: value3,
-        lands: canvasPagePlaceFragment(value4),
-      };
-    if (value4 === state.pageId)
-      return {
-        do: "nothing",
-        lands: artboardPlaybackPlaceFragment(state.filling, state.plays),
-      };
-    let value5: Dynamic = defaultPageArtboard(manifest, value4);
+  let targetPageId: Dynamic = artboard
+    ? designPageId(artboard, manifest.pages)
+    : parsed.kind === "page" && parsed.id !== ""
+      ? parsed.id
+      : (manifest.pages?.[0]?.id ?? "");
+  if (state.filling === null)
     return {
       do: "page",
-      id: value4,
-      camera: value3,
-      lands: value5
-        ? artboardPlaybackPlaceFragment(value5.file, state.plays)
-        : canvasPagePlaceFragment(value4),
+      id: targetPageId,
+      camera: shouldMoveCamera,
+      lands: canvasPagePlaceFragment(targetPageId),
     };
-  }
-  function prototypeFileFromPlaceFragment(
-    fragment?: Dynamic,
-    manifest?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = parseCanvasPlaceFragment(fragment, manifest);
-    return value?.kind !== "artboard" ||
-      !value.play ||
-      manifest.artboards.find(
-        (input?: Dynamic): Dynamic => input.file === value.file,
-      )?.frameless === true
-      ? null
-      : value.file;
-  }
-  function sortArtboardsInReadingOrder(artboards?: Dynamic): Dynamic {
-    let value: Dynamic = [...artboards].sort(
-        (input?: Dynamic, options?: Dynamic): Dynamic =>
-          input.y - options.y || input.x - options.x,
-      ),
-      items: Dynamic = [],
-      items2: Dynamic = [];
-    for (let value2 of value as Dynamic) {
-      let value3: Dynamic = items2[0];
-      value3 !== undefined &&
-        value2.y >= value3.y + value3.h / 2 &&
-        (items.push(
-          ...items2.sort(
-            (input?: Dynamic, options?: Dynamic): Dynamic =>
-              input.x - options.x,
-          ),
-        ),
-        (items2 = []));
-      items2.push(value2);
-    }
-    items.push(
-      ...items2.sort(
-        (input?: Dynamic, options?: Dynamic): Dynamic => input.x - options.x,
-      ),
-    );
-    return items;
-  }
-  function groupNavigableArtboards(artboards?: Dynamic): Dynamic {
-    let value: Dynamic = sortArtboardsInReadingOrder(
-      artboards.filter((input?: Dynamic): Dynamic => input.frameless !== true),
-    );
+  if (targetPageId === state.pageId)
     return {
-      prototypes: value.filter(
-        (input?: Dynamic): Dynamic => input.is_interactive === true,
-      ),
-      others: value.filter(
-        (input?: Dynamic): Dynamic => input.is_interactive !== true,
-      ),
+      do: "nothing",
+      lands: artboardPlaybackPlaceFragment(state.filling, state.plays),
     };
-  }
-  bindRuntimeValue(runtime, "defaultPageArtboard", () => defaultPageArtboard);
-  bindRuntimeValue(
-    runtime,
-    "phoneCanvasFallbackArtboard",
-    () => phoneCanvasFallbackArtboard,
-  );
-  bindRuntimeValue(
-    runtime,
-    "oversizedPhoneCanvasFallbackArtboard",
-    () => oversizedPhoneCanvasFallbackArtboard,
-  );
-  bindRuntimeValue(
-    runtime,
-    "initialFocusedArtboard",
-    () => initialFocusedArtboard,
-  );
-  bindRuntimeValue(
-    runtime,
-    "artboardFragmentPrefix",
-    () => artboardFragmentPrefix,
-    (value) => {
-      artboardFragmentPrefix = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "prototypeFragmentPrefix",
-    () => prototypeFragmentPrefix,
-    (value) => {
-      prototypeFragmentPrefix = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "canvasPageFragmentPrefix",
-    () => canvasPageFragmentPrefix,
-    (value) => {
-      canvasPageFragmentPrefix = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "artboardPlaceFragment",
-    () => artboardPlaceFragment,
-    (value) => {
-      artboardPlaceFragment = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "prototypePlaceFragment",
-    () => prototypePlaceFragment,
-    (value) => {
-      prototypePlaceFragment = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "canvasPagePlaceFragment",
-    () => canvasPagePlaceFragment,
-    (value) => {
-      canvasPagePlaceFragment = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "parseCanvasPlaceFragment",
-    () => parseCanvasPlaceFragment,
-  );
-  bindRuntimeValue(
-    runtime,
-    "artboardPlaybackPlaceFragment",
-    () => artboardPlaybackPlaceFragment,
-    (value) => {
-      artboardPlaybackPlaceFragment = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "currentCanvasPlaceFragment",
-    () => currentCanvasPlaceFragment,
-  );
-  bindRuntimeValue(
-    runtime,
-    "resolveCanvasPlaceAction",
-    () => resolveCanvasPlaceAction,
-  );
-  bindRuntimeValue(
-    runtime,
-    "prototypeFileFromPlaceFragment",
-    () => prototypeFileFromPlaceFragment,
-  );
-  bindRuntimeValue(
-    runtime,
-    "sortArtboardsInReadingOrder",
-    () => sortArtboardsInReadingOrder,
-  );
-  bindRuntimeValue(
-    runtime,
-    "artboardNavigationGroupLabels",
-    () => artboardNavigationGroupLabels,
-    (value) => {
-      artboardNavigationGroupLabels = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "groupNavigableArtboards",
-    () => groupNavigableArtboards,
-  );
-  return () => {
-    artboardFragmentPrefix = "artboard-";
-    prototypeFragmentPrefix = "play-";
-    canvasPageFragmentPrefix = "page-";
-    artboardPlaceFragment = (input?: Dynamic): Dynamic =>
-      artboardFragmentPrefix + (0, runtime.stableAnchorHash)(input);
-    prototypePlaceFragment = (input?: Dynamic): Dynamic =>
-      prototypeFragmentPrefix + (0, runtime.stableAnchorHash)(input);
-    canvasPagePlaceFragment = (input?: Dynamic): Dynamic =>
-      canvasPageFragmentPrefix + (0, runtime.stableAnchorHash)(input);
-    artboardPlaybackPlaceFragment = (
-      input?: Dynamic,
-      options?: Dynamic,
-    ): Dynamic =>
-      options ? prototypePlaceFragment(input) : artboardPlaceFragment(input);
-    artboardNavigationGroupLabels = {
-      prototypes: "Prototypes",
-      get others() { return uiMessage("canvas.navigation.staticArtboards"); },
-    };
+  let defaultArtboard: Dynamic = defaultPageArtboard(manifest, targetPageId);
+  return {
+    do: "page",
+    id: targetPageId,
+    camera: shouldMoveCamera,
+    lands: defaultArtboard
+      ? artboardPlaybackPlaceFragment(defaultArtboard.file, state.plays)
+      : canvasPagePlaceFragment(targetPageId),
   };
 }
+function prototypeFileFromPlaceFragment(
+  fragment?: Dynamic,
+  manifest?: Dynamic,
+): Dynamic {
+  let parsed: Dynamic = parseCanvasPlaceFragment(fragment, manifest);
+  return parsed?.kind !== "artboard" ||
+    !parsed.play ||
+    manifest.artboards.find(
+      (artboard: Artboard): Dynamic => artboard.file === parsed.file,
+    )?.frameless === true
+    ? null
+    : parsed.file;
+}
+function sortArtboardsInReadingOrder(artboards: Artboard[]): Dynamic {
+  let sortedArtboards: Dynamic = [...artboards].sort(
+      (first?: Dynamic, second?: Dynamic): Dynamic =>
+        first.y - second.y || first.x - second.x,
+    ),
+    orderedArtboards: Dynamic = [],
+    currentRow: Dynamic = [];
+  for (let artboard of sortedArtboards as Dynamic) {
+    let rowAnchor: Dynamic = currentRow[0];
+    rowAnchor !== undefined &&
+      artboard.y >= rowAnchor.y + rowAnchor.h / 2 &&
+      (orderedArtboards.push(
+        ...currentRow.sort(
+          (first?: Dynamic, second?: Dynamic): Dynamic =>
+            first.x - second.x,
+        ),
+      ),
+      (currentRow = []));
+    currentRow.push(artboard);
+  }
+  orderedArtboards.push(
+    ...currentRow.sort(
+      (first?: Dynamic, second?: Dynamic): Dynamic => first.x - second.x,
+    ),
+  );
+  return orderedArtboards;
+}
+function groupNavigableArtboards(artboards: Artboard[]): Dynamic {
+  let navigableArtboards: Dynamic = sortArtboardsInReadingOrder(
+    artboards.filter((artboard: Artboard): Dynamic => artboard.frameless !== true),
+  );
+  return {
+    prototypes: navigableArtboards.filter(
+      (artboard: Artboard): Dynamic => artboard.is_interactive === true,
+    ),
+    others: navigableArtboards.filter(
+      (artboard: Artboard): Dynamic => artboard.is_interactive !== true,
+    ),
+  };
+}
+export {
+  artboardFragmentPrefix,
+  artboardNavigationGroupLabels,
+  artboardPlaceFragment,
+  artboardPlaybackPlaceFragment,
+  canvasPageFragmentPrefix,
+  canvasPagePlaceFragment,
+  currentCanvasPlaceFragment,
+  defaultPageArtboard,
+  groupNavigableArtboards,
+  initialFocusedArtboard,
+  oversizedPhoneCanvasFallbackArtboard,
+  parseCanvasPlaceFragment,
+  phoneCanvasFallbackArtboard,
+  prototypeFileFromPlaceFragment,
+  prototypeFragmentPrefix,
+  prototypePlaceFragment,
+  resolveCanvasPlaceAction,
+  sortArtboardsInReadingOrder,
+};

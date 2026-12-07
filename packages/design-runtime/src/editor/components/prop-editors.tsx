@@ -1,581 +1,610 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
-export function installEditorComponentsPropEditors(
-  runtime: RuntimeBindings,
-): () => void {
-  var ComponentsPropEditorsDataTweakPopupConfig: Dynamic;
-  var ComponentsPropEditorsPattern: Dynamic;
-  var ComponentsPropEditors234Config: Dynamic;
-  function primitivePropText(input?: Dynamic): Dynamic {
-    return input == null || typeof input == "object" ? "" : String(input);
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { cn } from "@minedesign/cds/theme/class-names";
+import { designSystemColorOptions, useDesignSystems } from "../../design-system/store";
+import { hsvaToRgbaHex, parseHsvaColor } from "../color/picker-primitives";
+import { getSupportedTool, isToolNameList, reactForPropColorInput } from "../inspector/context-part-2";
+import { PropertiesRowsLimit, PropertyBooleanRow, PropertyEnumRow, PropertyHexRow, PropertyNumberRow, PropertyRangeRow, PropertySelectRow, PropertyTextRow } from "../properties/rows";
+import { sanitizeCssBackground, sanitizeCssColor } from "../../platform/css-sanitization";
+import type { PropMetadata } from "./props";
+
+/** 一个枚举或颜色选项在面板里的显示形态。 */
+export interface PropOptionItem {
+  value: unknown;
+  label: string;
+}
+
+interface PropColorOption {
+  name?: unknown;
+  value: string;
+  label?: unknown;
+}
+
+export interface PropPaletteCardsProps {
+  options: unknown[];
+  value: unknown;
+  onChange(value: unknown): void;
+  size?: "card" | "row";
+  "aria-label"?: string;
+}
+
+export interface PropRangeInputProps {
+  name: string;
+  cur: unknown;
+  min: number;
+  max: number;
+  step: number;
+  unit?: string;
+  onChange(value: number): void;
+  onReset?(): void;
+}
+
+export interface PropColorInputProps {
+  name: string;
+  cur: unknown;
+  swatches: string[];
+  onChange(value: unknown): void;
+  onReset?(): void;
+  tweak?: boolean;
+}
+
+export interface ComponentPropInputProps {
+  name: string;
+  meta: PropMetadata;
+  value: unknown;
+  onChange(value: unknown): void;
+  onReset?(): void;
+  tweak?: boolean;
+  unsetHint?: string;
+}
+
+const ComponentsPropEditorsDataTweakPopupConfig = {
+  "data-tweak-popup": "",
+};
+const ComponentsPropEditorsPattern = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const ComponentsPropEditors234Config: Record<number, number> = {
+  2: 12,
+  3: 7,
+  4: 4,
+};
+
+/** 把基本类型属性值转成显示文本；对象与空值显示为空。 */
+function primitivePropText(value: unknown): string {
+  return value == null || typeof value == "object" ? "" : String(value);
+}
+/** 把数字或数字文本读成有限数字；其他值返回 undefined。 */
+function numericPropValue(value: unknown): number | undefined {
+  if (typeof value == "number")
+    return Number.isFinite(value) ? value : undefined;
+  if (typeof value == "string" && value.trim() !== "") {
+    let parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
   }
-  function numericPropValue(input?: Dynamic): Dynamic {
-    if (typeof input == "number")
-      return Number.isFinite(input) ? input : undefined;
-    if (typeof input == "string" && input.trim() !== "") {
-      let value: Dynamic = Number(input);
-      return Number.isFinite(value) ? value : undefined;
-    }
-  }
-  function propStepDecimalPlaces(input?: Dynamic): Dynamic {
-    let value: Dynamic = String(input),
-      value2: Dynamic = value.indexOf(".");
-    return value2 === -1 || value.includes("e") ? 0 : value.length - value2 - 1;
-  }
-  function clampPropStep(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    if (!(value > 0)) return Math.min(context, Math.max(options, input));
-    let value2: Dynamic = Math.max(
-        propStepDecimalPlaces(value),
-        propStepDecimalPlaces(options),
+}
+/** 从步长文本读出小数位数；科学计数法按 0 位处理。 */
+function propStepDecimalPlaces(step: unknown): number {
+  let stepText = String(step),
+    dotIndex = stepText.indexOf(".");
+  return dotIndex === -1 || stepText.includes("e") ? 0 : stepText.length - dotIndex - 1;
+}
+/** 把数值按步长对齐并限制在 min 与 max 之间；步长不为正时只限制范围。 */
+function clampPropStep(
+  value: number,
+  min: number,
+  max: number,
+  step: number,
+): number {
+  if (!(step > 0)) return Math.min(max, Math.max(min, value));
+  let decimals = Math.max(
+      propStepDecimalPlaces(step),
+      propStepDecimalPlaces(min),
+    ),
+    snapped = Number(
+      (Math.round((value - min) / step) * step + min).toFixed(
+        decimals,
       ),
-      value3: Dynamic = Number(
-        (Math.round((input - options) / value) * value + options).toFixed(
-          value2,
-        ),
-      );
-    return Math.min(context, Math.max(options, value3));
-  }
-  function propOptionItems(input?: Dynamic): Dynamic {
-    return (input ?? []).map(
-      (input2?: Dynamic): Dynamic =>
-        input2 != null && typeof input2 == "object" && "value" in input2
-          ? {
-              value: input2.value,
-              label: String(input2.label ?? input2.value),
-            }
-          : {
-              value: input2,
-              label: String(input2),
-            },
     );
-  }
-  function isLightHexColor(input?: Dynamic): Dynamic {
-    let value: Dynamic = input.replace("#", ""),
-      value2: Dynamic =
-        value.length === 3
-          ? value.replace(/./g, (input2?: Dynamic): Dynamic => input2 + input2)
-          : value.padEnd(6, "0"),
-      value3: Dynamic = parseInt(value2.slice(0, 6), 16);
-    if (Number.isNaN(value3)) return true;
-    let value4: Dynamic = (value3 >> 16) & 255,
-      value5: Dynamic = (value3 >> 8) & 255,
-      value6: Dynamic = value3 & 255;
-    return value4 * 299 + value5 * 587 + value6 * 114 > 148e3;
-  }
-  function PropPaletteCards({
-    options: options,
-    value: value,
-    onChange: onChange,
-    size = "card",
-    "aria-label": ariaLabel,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let callback: Dynamic = (input?: Dynamic): Dynamic =>
-        String(JSON.stringify(input)).toLowerCase(),
-      value2: Dynamic = callback(value),
-      value3: Dynamic = size === "row";
-    return (
-      <div
-        className={(0, runtime.cn)(
-          "flex min-w-0 flex-1 gap-1.5",
-          value3 && "flex-wrap gap-1 py-0.5",
-        )}
-        role={"radiogroup"}
-        aria-label={ariaLabel}
-      >
-        {options.map((input?: Dynamic, options2?: Dynamic): Dynamic => {
-          let value4: Dynamic = (Array.isArray(input) ? input : [input]).map(
-              String,
-            ),
-            [value5 = "#000", ...value6]: Dynamic = value4,
-            value7: Dynamic = value6.slice(0, value3 ? 3 : 4),
-            value8: Dynamic = callback(input) === value2;
-          return (
-            <button
-              key={options2}
-              type={"button"}
-              role={"radio"}
-              aria-checked={value8}
-              aria-label={value4.join(", ")}
-              title={value4.join(" \xB7 ")}
-              onClick={(): Dynamic => onChange(input)}
-              className={(0, runtime.cn)(
-                "relative min-w-0 cursor-default overflow-hidden border-0 p-0",
-                value3
-                  ? "h-control basis-[calc((100%-0.5rem)/3)] rounded pointer-coarse:h-10"
-                  : "h-[46px] flex-1 rounded-md",
-                "transition-[transform,box-shadow] duration-[120ms] ease-[cubic-bezier(.3,.7,.4,1)]",
-                value8
-                  ? "shadow-[0_0_0_1.5px_var(--cds-text-primary),0_2px_6px_rgba(0,0,0,0.15)]"
-                  : (0, runtime.cn)(
-                      "shadow-card-ring hover:shadow-field-hover",
-                      !value3 && "hover:-translate-y-px",
-                    ),
-              )}
-              style={{
-                background: (0, runtime.sanitizeCssBackground)(value5),
-              }}
-            >
-              {value7.length > 0 && (<span
-                  className={
-                    "absolute inset-y-0 right-0 flex w-[34%] flex-col shadow-[-1px_0_0_rgba(0,0,0,0.1)]"
-                  }
-                >
-                  {value7.map(
-                    (input2?: Dynamic, options3?: Dynamic): Dynamic => (
-                      <i
-                        key={options3}
-                        className={(0, runtime.cn)(
-                          "flex-1",
-                          options3 > 0 &&
-                            "shadow-[0_-1px_0_color-mix(in_srgb,var(--cds-text-primary)_18%,transparent)]",
-                        )}
-                        style={{
-                          background: (0, runtime.sanitizeCssBackground)(
-                            input2,
-                          ),
-                        }}
-                      />
-                    ),
-                  )}
-                </span>)}
-              {value8 && (<svg
-                  viewBox={"0 0 14 14"}
-                  aria-hidden={"true"}
-                  className={(0, runtime.cn)(
-                    "absolute drop-shadow-[0_1px_1px_rgba(0,0,0,0.3)]",
-                    value3
-                      ? "left-1 top-1 h-[11px] w-[11px]"
-                      : "left-1.5 top-1.5 h-[13px] w-[13px]",
-                  )}
-                >
-                  <path
-                    d={"M3 7.2 5.8 10 11 4.2"}
-                    fill={"none"}
-                    strokeWidth={"2.2"}
-                    strokeLinecap={"round"}
-                    strokeLinejoin={"round"}
-                    stroke={
-                      isLightHexColor(value5) ? "rgba(0,0,0,.78)" : "#fff"
-                    }
-                  />
-                </svg>)}
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-  function propColorEditorKind(items?: Dynamic): Dynamic {
-    return items.length > 0 &&
-      !items.every((input?: Dynamic): Dynamic => typeof input == "string")
-      ? "palette-cards"
-      : "color-well";
-  }
-  function canonicalPropHexColor(input?: Dynamic): Dynamic {
-    return (0, runtime.hsvaToRgbaHex)((0, runtime.parseHsvaColor)(input));
-  }
-  function propColorOptionKeys(input?: Dynamic): Dynamic {
-    return input.map((input2?: Dynamic, options?: Dynamic): Dynamic => {
-      let value: Dynamic = input2.trim();
-      return ComponentsPropEditorsPattern.test(value)
-        ? canonicalPropHexColor(value)
-        : /\bvar\s*\(/i.test(value)
-          ? `\0unkeyable-${options}`
-          : /^(?:inherit|initial|unset|revert|revert-layer|currentcolor)$/i.test(
-                value,
-              )
-            ? `\0unkeyable-${options}`
-            : typeof CSS !== "undefined" &&
-                typeof CSS.supports == "function" &&
-                CSS.supports("color", value)
-              ? canonicalPropHexColor(value)
-              : `\0unkeyable-${options}`;
-    });
-  }
-  function restorePropColorOption(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = options.indexOf(canonicalPropHexColor(context));
-    return value >= 0 ? input[value] : context.toLowerCase();
-  }
-  function designSystemPropColorOptions(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = (0, runtime.designSystemColorOptions)(context),
-      entries: Dynamic = new Map();
-    for (let value2 of value as Dynamic) {
-      if (
-        typeof value2 == "string" ||
-        !ComponentsPropEditorsPattern.test(value2.value) ||
-        (0, runtime.parseHsvaColor)(value2.value).a < 1
-      )
-        continue;
-      let value3: Dynamic = canonicalPropHexColor(value2.value);
-      entries.has(value3) || entries.set(value3, value2.label ?? value2.name);
-    }
-    return [
-      ...input.map((input2?: Dynamic, options2?: Dynamic): Dynamic => {
-        let value2: Dynamic = ComponentsPropEditorsPattern.test(input2.trim())
-          ? entries.get(options[options2])
-          : undefined;
-        return value2 === undefined
-          ? input2
-          : {
-              name: input2,
-              value: input2,
-              label: value2,
-            };
-      }),
-      ...value,
-    ];
-  }
-  function PropRangeInput({
-    name: name,
-    cur: cur,
-    min: min2,
-    max: max,
-    step: step,
-    unit: unit,
-    onChange: onChange,
-    onReset: onReset,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = numericPropValue(cur) ?? min2,
-      value2: Dynamic = (0, runtime.reactInspectorContext_3.useRef)(value);
-    value2.current = value;
-    return (
-      <runtime.PropertyRangeRow
-        label={name}
-        value={value}
-        min={min2}
-        max={max}
-        step={step}
-        unit={unit}
-        onValue={(input?: Dynamic): Dynamic => {
-          let value3: Dynamic = clampPropStep(input, min2, max, step);
-          value3 !== value2.current &&
-            ((value2.current = value3), onChange(value3));
-        }}
-        onReset={onReset}
-      />
-    );
-  }
-  function PropColorInput({
-    name: name,
-    cur: cur,
-    swatches: swatches,
-    onChange: onChange,
-    onReset: onReset,
-    tweak: tweak,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = typeof cur == "string" ? cur.trim() : "",
-      value2: Dynamic =
-        value !== "" && (0, runtime.sanitizeCssColor)(value) === value
-          ? value
-          : undefined,
-      value3: Dynamic = (0, runtime.reactInspectorContext_3.useMemo)(
-        (): Dynamic => swatches,
-        [swatches.join("\0"), swatches.length],
-      ),
-      value4: Dynamic = (0, runtime.reactInspectorContext_3.useMemo)(
-        (): Dynamic => propColorOptionKeys(value3),
-        [value3],
-      ),
-      value5: Dynamic = (0, runtime.useDesignSystems)(),
-      value6: Dynamic = (0, runtime.reactInspectorContext_3.useMemo)(
-        (): Dynamic => designSystemPropColorOptions(value3, value4, value5),
-        [value3, value4, value5],
-      );
-    return (
-      <runtime.PropertyHexRow
-        label={name}
-        value={value2}
-        swatches={value6}
-        onReset={onReset}
-        popupAttrs={
-          tweak ? ComponentsPropEditorsDataTweakPopupConfig : undefined
-        }
-        onChange={(input?: Dynamic): Dynamic => {
-          input !== undefined &&
-            onChange(restorePropColorOption(value3, value4, input));
-        }}
-      />
-    );
-  }
-  function propOptionsFitSegments(items?: Dynamic): Dynamic {
-    return items.length < 2 || items.length > runtime.PropertiesRowsLimit
-      ? false
-      : items.reduce(
-          (input?: Dynamic, options?: Dynamic): Dynamic =>
-            Math.max(input, options.label.length),
-          0,
-        ) <= (ComponentsPropEditors234Config[items.length] ?? 0);
-  }
-  function ComponentPropInput({
-    name: name,
-    meta: meta,
-    value: value,
-    onChange: onChange,
-    onReset: onReset,
-    tweak = false,
-    unsetHint: unsetHint,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value2: Dynamic =
-      value === undefined &&
-      (unsetHint === undefined || meta.editor === "boolean")
-        ? meta.default
-        : value;
-    switch (meta.editor) {
-      case "boolean":
+  return Math.min(max, Math.max(min, snapped));
+}
+/** 把枚举选项整理成统一的 value/label 显示项。 */
+function propOptionItems(options: unknown): PropOptionItem[] {
+  return ((options ?? []) as unknown[]).map(
+    (option: unknown): PropOptionItem =>
+      option != null && typeof option == "object" && "value" in option
+        ? {
+            value: (option as { value: unknown; label?: unknown }).value,
+            label: String((option as { value: unknown; label?: unknown }).label ?? (option as { value: unknown }).value),
+          }
+        : {
+            value: option,
+            label: String(option),
+          },
+  );
+}
+/** 十六进制颜色是否偏亮，决定选中勾用黑还是白。 */
+function isLightHexColor(hex: string): boolean {
+  let digits = hex.replace("#", ""),
+    fullHex =
+      digits.length === 3
+        ? digits.replace(/./g, (digit: string): string => digit + digit)
+        : digits.padEnd(6, "0"),
+    rgb = parseInt(fullHex.slice(0, 6), 16);
+  if (Number.isNaN(rgb)) return true;
+  let red = (rgb >> 16) & 255,
+    green = (rgb >> 8) & 255,
+    blue = rgb & 255;
+  return red * 299 + green * 587 + blue * 114 > 148e3;
+}
+/** 多色块调色板；每个选项可以是单个颜色或一组颜色。 */
+function PropPaletteCards({
+  options: options,
+  value: value,
+  onChange: onChange,
+  size = "card",
+  "aria-label": ariaLabel,
+}: PropPaletteCardsProps) {
+  useUiLocale();
+  let toKey = (option: unknown): string =>
+      String(JSON.stringify(option)).toLowerCase(),
+    selectedKey = toKey(value),
+    isRowSize = size === "row";
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 flex-1 gap-1.5",
+        isRowSize && "flex-wrap gap-1 py-0.5",
+      )}
+      role={"radiogroup"}
+      aria-label={ariaLabel}
+    >
+      {options.map((option: unknown, index: number) => {
+        let colors = (Array.isArray(option) ? option : [option]).map(
+            String,
+          ),
+          [mainColor = "#000", ...sideColors] = colors,
+          visibleSideColors = sideColors.slice(0, isRowSize ? 3 : 4),
+          isSelected = toKey(option) === selectedKey;
         return (
-          <runtime.PropertyBooleanRow
-            label={name}
-            checked={!!value2}
-            onChange={onChange}
-            onReset={onReset}
-          />
-        );
-      case "int":
-      case "float": {
-        let value3: Dynamic = meta.editor === "int",
-          value4: Dynamic = value3
-            ? Math.max(1, Math.trunc(meta.step ?? 1))
-            : (meta.step ?? 1);
-        return (
-          <runtime.PropertyNumberRow
-            label={name}
-            value={numericPropValue(value2)}
-            min={meta.min}
-            max={meta.max}
-            step={value4}
-            smallStep={value3 ? value4 : undefined}
-            unit={meta.unit}
-            placeholder={unsetHint}
-            clearable={true}
-            onValue={(input?: Dynamic): Dynamic => {
-              if (input === undefined) return onChange(undefined);
-              onChange(value3 ? Math.trunc(input) : input);
+          <button
+            key={index}
+            type={"button"}
+            role={"radio"}
+            aria-checked={isSelected}
+            aria-label={colors.join(", ")}
+            title={colors.join(" \xB7 ")}
+            onClick={() => onChange(option)}
+            className={cn(
+              "relative min-w-0 cursor-default overflow-hidden border-0 p-0",
+              isRowSize
+                ? "h-control basis-[calc((100%-0.5rem)/3)] rounded pointer-coarse:h-10"
+                : "h-[46px] flex-1 rounded-md",
+              "transition-[transform,box-shadow] duration-[120ms] ease-[cubic-bezier(.3,.7,.4,1)]",
+              isSelected
+                ? "shadow-[0_0_0_1.5px_var(--cds-text-primary),0_2px_6px_rgba(0,0,0,0.15)]"
+                : cn(
+                    "shadow-card-ring hover:shadow-field-hover",
+                    !isRowSize && "hover:-translate-y-px",
+                  ),
+            )}
+            style={{
+              background: sanitizeCssBackground(mainColor),
             }}
-            onReset={onReset}
-          />
+          >
+            {visibleSideColors.length > 0 && (<span
+                className={
+                  "absolute inset-y-0 right-0 flex w-[34%] flex-col shadow-[-1px_0_0_rgba(0,0,0,0.1)]"
+                }
+              >
+                {visibleSideColors.map(
+                  (sideColor, sideIndex) => (
+                    <i
+                      key={sideIndex}
+                      className={cn(
+                        "flex-1",
+                        sideIndex > 0 &&
+                          "shadow-[0_-1px_0_color-mix(in_srgb,var(--cds-text-primary)_18%,transparent)]",
+                      )}
+                      style={{
+                        background: sanitizeCssBackground(
+                          sideColor,
+                        ),
+                      }}
+                    />
+                  ),
+                )}
+              </span>)}
+            {isSelected && (<svg
+                viewBox={"0 0 14 14"}
+                aria-hidden={"true"}
+                className={cn(
+                  "absolute drop-shadow-[0_1px_1px_rgba(0,0,0,0.3)]",
+                  isRowSize
+                    ? "left-1 top-1 h-[11px] w-[11px]"
+                    : "left-1.5 top-1.5 h-[13px] w-[13px]",
+                )}
+              >
+                <path
+                  d={"M3 7.2 5.8 10 11 4.2"}
+                  fill={"none"}
+                  strokeWidth={"2.2"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  stroke={
+                    isLightHexColor(mainColor) ? "rgba(0,0,0,.78)" : "#fff"
+                  }
+                />
+              </svg>)}
+          </button>
         );
+      })}
+    </div>
+  );
+}
+/** 选项里有多色数组时用调色板卡片，否则用单色输入。 */
+function propColorEditorKind(items: unknown[]): "palette-cards" | "color-well" {
+  return items.length > 0 &&
+    !items.every((option: unknown): boolean => typeof option == "string")
+    ? "palette-cards"
+    : "color-well";
+}
+/** 把颜色归一成 rgba 十六进制文本。 */
+function canonicalPropHexColor(color: string): string {
+  return hsvaToRgbaHex(parseHsvaColor(color));
+}
+/** 为每个颜色生成可比较的键；无法唯一标识的颜色用占位键。 */
+function propColorOptionKeys(colors: string[]): string[] {
+  return colors.map((color: string, index: number): string => {
+    let trimmed = color.trim();
+    return ComponentsPropEditorsPattern.test(trimmed)
+      ? canonicalPropHexColor(trimmed)
+      : /\bvar\s*\(/i.test(trimmed)
+        ? `\0unkeyable-${index}`
+        : /^(?:inherit|initial|unset|revert|revert-layer|currentcolor)$/i.test(
+              trimmed,
+            )
+          ? `\0unkeyable-${index}`
+          : typeof CSS !== "undefined" &&
+              typeof CSS.supports == "function" &&
+              CSS.supports("color", trimmed)
+            ? canonicalPropHexColor(trimmed)
+            : `\0unkeyable-${index}`;
+  });
+}
+/** 从归一颜色找回原始选项；找不到时返回小写颜色。 */
+function restorePropColorOption(
+  swatches: string[],
+  swatchKeys: string[],
+  pickedColor: string,
+): string {
+  let keyIndex = swatchKeys.indexOf(canonicalPropHexColor(pickedColor));
+  return keyIndex >= 0 ? swatches[keyIndex] : pickedColor.toLowerCase();
+}
+/** 把设计系统颜色并入画板色板，并标注来源。 */
+function designSystemPropColorOptions(
+  swatches: string[],
+  swatchKeys: string[],
+  designSystems: unknown,
+): Array<string | PropColorOption> {
+  let systemOptions = designSystemColorOptions(designSystems) as Array<{
+      name?: unknown;
+      value: string;
+      label?: unknown;
+    }>,
+    entries = new Map<string, unknown>();
+  for (let systemOption of systemOptions) {
+    if (
+      typeof systemOption == "string" ||
+      !ComponentsPropEditorsPattern.test(systemOption.value) ||
+      parseHsvaColor(systemOption.value).a < 1
+    )
+      continue;
+    let hex = canonicalPropHexColor(systemOption.value);
+    entries.has(hex) || entries.set(hex, systemOption.label ?? systemOption.name);
+  }
+  return [
+    ...swatches.map((swatch: string, index: number): string | PropColorOption => {
+      let label = ComponentsPropEditorsPattern.test(swatch.trim())
+        ? entries.get(swatchKeys[index])
+        : undefined;
+      return label === undefined
+        ? swatch
+        : {
+            name: swatch,
+            value: swatch,
+            label: label,
+          };
+    }),
+    ...systemOptions,
+  ];
+}
+/** 带刻度对齐的 range 属性输入。 */
+function PropRangeInput({
+  name: name,
+  cur: cur,
+  min: minValue,
+  max: max,
+  step: step,
+  unit: unit,
+  onChange: onChange,
+  onReset: onReset,
+}: PropRangeInputProps) {
+  useUiLocale();
+  let currentValue = numericPropValue(cur) ?? minValue,
+    lastValueRef = reactForPropColorInput.useRef(currentValue);
+  lastValueRef.current = currentValue;
+  return (
+    <PropertyRangeRow
+      label={name}
+      value={currentValue}
+      min={minValue}
+      max={max}
+      step={step}
+      unit={unit}
+      onValue={(nextValue: number): void => {
+        let clamped = clampPropStep(nextValue, minValue, max, step);
+        clamped !== lastValueRef.current &&
+          ((lastValueRef.current = clamped), onChange(clamped));
+      }}
+      onReset={onReset}
+    />
+  );
+}
+/** 颜色属性输入：保留画板色板并合并设计系统色板。 */
+function PropColorInput({
+  name: name,
+  cur: cur,
+  swatches: swatches,
+  onChange: onChange,
+  onReset: onReset,
+  tweak: tweak,
+}: PropColorInputProps) {
+  useUiLocale();
+  let trimmed = typeof cur == "string" ? cur.trim() : "",
+    validColor =
+      trimmed !== "" && sanitizeCssColor(trimmed) === trimmed
+        ? trimmed
+        : undefined,
+    stableSwatches = reactForPropColorInput.useMemo(
+      () => swatches,
+      [swatches.join("\0"), swatches.length],
+    ),
+    swatchKeys = reactForPropColorInput.useMemo(
+      () => propColorOptionKeys(stableSwatches),
+      [stableSwatches],
+    ),
+    designSystems = useDesignSystems(),
+    allSwatches = reactForPropColorInput.useMemo(
+      () => designSystemPropColorOptions(stableSwatches, swatchKeys, designSystems),
+      [stableSwatches, swatchKeys, designSystems],
+    );
+  return (
+    <PropertyHexRow
+      label={name}
+      value={validColor}
+      swatches={allSwatches}
+      onReset={onReset}
+      popupAttrs={
+        tweak ? ComponentsPropEditorsDataTweakPopupConfig : undefined
       }
-      case "range":
-        return (
-          <PropRangeInput
-            name={name}
-            cur={value2}
-            min={meta.min ?? 0}
-            max={meta.max ?? 100}
-            step={meta.step ?? 1}
-            unit={meta.unit}
+      onChange={(pickedColor: string | undefined): void => {
+        pickedColor !== undefined &&
+          onChange(restorePropColorOption(stableSwatches, swatchKeys, pickedColor));
+      }}
+    />
+  );
+}
+/** 选项数量与标签长度是否适合分段控件。 */
+function propOptionsFitSegments(items: PropOptionItem[]): boolean {
+  return items.length < 2 || items.length > PropertiesRowsLimit
+    ? false
+    : items.reduce(
+        (maxLength: number, item: PropOptionItem): number =>
+          Math.max(maxLength, item.label.length),
+        0,
+      ) <= (ComponentsPropEditors234Config[items.length] ?? 0);
+}
+/** 按属性元数据选择并渲染对应的属性编辑器。 */
+function ComponentPropInput({
+  name: name,
+  meta: meta,
+  value: value,
+  onChange: onChange,
+  onReset: onReset,
+  tweak = false,
+  unsetHint: unsetHint,
+}: ComponentPropInputProps) {
+  useUiLocale();
+  let currentValue =
+    value === undefined &&
+    (unsetHint === undefined || meta.editor === "boolean")
+      ? meta.default
+      : value;
+  switch (meta.editor) {
+    case "boolean":
+      return (
+        <PropertyBooleanRow
+          label={name}
+          checked={!!currentValue}
+          onChange={onChange}
+          onReset={onReset}
+        />
+      );
+    case "int":
+    case "float": {
+      let isInt = meta.editor === "int",
+        step = isInt
+          ? Math.max(1, Math.trunc((meta.step ?? 1) as number))
+          : ((meta.step ?? 1) as number);
+      return (
+        <PropertyNumberRow
+          label={name}
+          value={numericPropValue(currentValue)}
+          min={meta.min as number | undefined}
+          max={meta.max as number | undefined}
+          step={step}
+          smallStep={isInt ? step : undefined}
+          unit={meta.unit as React.ReactNode}
+          placeholder={unsetHint}
+          clearable={true}
+          onValue={(nextValue: number | undefined): void => {
+            if (nextValue === undefined) return onChange(undefined);
+            onChange(isInt ? Math.trunc(nextValue) : nextValue);
+          }}
+          onReset={onReset}
+        />
+      );
+    }
+    case "range":
+      return (
+        <PropRangeInput
+          name={name}
+          cur={currentValue}
+          min={(meta.min ?? 0) as number}
+          max={(meta.max ?? 100) as number}
+          step={(meta.step ?? 1) as number}
+          unit={meta.unit as string | undefined}
+          onChange={onChange}
+          onReset={onReset}
+        />
+      );
+    case "color": {
+      let colorOptions = (
+        Array.isArray(meta.options) ? meta.options : []
+      ).slice(0, 64);
+      return propColorEditorKind(colorOptions) === "palette-cards" ? (
+        <PropertyTextRow label={name} onReset={onReset}>
+          <PropPaletteCards
+            size={"row"}
+            aria-label={name}
+            options={colorOptions}
+            value={currentValue}
             onChange={onChange}
-            onReset={onReset}
           />
+        </PropertyTextRow>
+      ) : (
+        <PropColorInput
+          name={name}
+          cur={currentValue}
+          swatches={colorOptions as string[]}
+          onChange={onChange}
+          onReset={onReset}
+          tweak={tweak}
+        />
+      );
+    }
+    case "enum": {
+      let optionItems = propOptionItems(meta.options),
+        selectItems = optionItems.map(
+          (item: PropOptionItem, index: number): { value: string; label: string } => ({
+            value: String(index),
+            label: item.label,
+          }),
+        ),
+        selectedValue =
+          currentValue ?? (unsetHint === undefined ? optionItems[0]?.value : undefined),
+        selectedIndex = optionItems.findIndex(
+          (item: PropOptionItem): boolean => item.value === selectedValue,
         );
-      case "color": {
-        let value3: Dynamic = (
-          Array.isArray(meta.options) ? meta.options : []
-        ).slice(0, 64);
-        return propColorEditorKind(value3) === "palette-cards" ? (
-          <runtime.PropertyTextRow label={name} onReset={onReset}>
-            <PropPaletteCards
-              size={"row"}
-              aria-label={name}
-              options={value3}
-              value={value2}
-              onChange={onChange}
-            />
-          </runtime.PropertyTextRow>
-        ) : (
-          <PropColorInput
-            name={name}
-            cur={value2}
-            swatches={value3}
-            onChange={onChange}
-            onReset={onReset}
-            tweak={tweak}
-          />
-        );
-      }
-      case "enum": {
-        let value3: Dynamic = propOptionItems(meta.options),
-          value4: Dynamic = value3.map(
-            (input?: Dynamic, options?: Dynamic): Dynamic => ({
-              value: String(options),
-              label: input.label,
-            }),
-          ),
-          value5: Dynamic =
-            value2 ?? (unsetHint === undefined ? value3[0]?.value : undefined),
-          value6: Dynamic = value3.findIndex(
-            (input?: Dynamic): Dynamic => input.value === value5,
-          );
-        value6 < 0 &&
-          (value6 = value3.findIndex(
-            (input?: Dynamic): Dynamic =>
-              String(input.value) === primitivePropText(value5),
-          ));
-        let callback: Dynamic = (input?: Dynamic): Dynamic => {
-          let value9: Dynamic = value3[Number(input)];
-          value9 !== undefined && onChange(value9.value);
-        };
-        if (
-          propOptionsFitSegments(value3) &&
-          !(unsetHint !== undefined && value2 === undefined)
-        )
-          return (
-            <runtime.PropertyEnumRow
-              label={name}
-              options={value4}
-              popupAttrs={
-                tweak ? ComponentsPropEditorsDataTweakPopupConfig : undefined
-              }
-              value={String(value6)}
-              onChange={callback}
-              onReset={onReset}
-            />
-          );
-        let value7: Dynamic = (0, runtime.isToolNameList)(
-            value3.map((input?: Dynamic): Dynamic => input.value),
-          ),
-          value8: Dynamic = value7
-            ? value4.map(
-                (input?: Dynamic, options?: Dynamic): Dynamic => ({
-                  ...input,
-                  icon:
-                    (0, runtime.getSupportedTool)(value3[options].value) ??
-                    null,
-                }),
-              )
-            : value4;
+      selectedIndex < 0 &&
+        (selectedIndex = optionItems.findIndex(
+          (item: PropOptionItem): boolean =>
+            String(item.value) === primitivePropText(selectedValue),
+        ));
+      let handleSelect = (indexText: string): void => {
+        let chosenItem = optionItems[Number(indexText)];
+        chosenItem !== undefined && onChange(chosenItem.value);
+      };
+      if (
+        propOptionsFitSegments(optionItems) &&
+        !(unsetHint !== undefined && currentValue === undefined)
+      )
         return (
-          <runtime.PropertySelectRow
+          <PropertyEnumRow
             label={name}
-            options={value8}
+            options={selectItems}
             popupAttrs={
               tweak ? ComponentsPropEditorsDataTweakPopupConfig : undefined
             }
-            value={value6 < 0 ? "" : String(value6)}
-            placeholder={
-              value2 === undefined && unsetHint !== undefined ? (undefined) : (primitivePropText(value5))
-            }
-            hint={unsetHint}
-            searchable={value4.length > 12}
-            searchLabel={value7 ? "Search icons" : undefined}
-            onChange={callback}
+            value={String(selectedIndex)}
+            onChange={handleSelect}
             onReset={onReset}
           />
         );
-      }
-      default:
-        return (
-          <runtime.PropertyTextRow
-            label={name}
-            onReset={onReset}
-            onPress={(element?: Dynamic): Dynamic =>
-              element.querySelector("input")?.focus()
-            }
-          >
-            <runtime.TextInput
-              aria-label={name}
-              value={primitivePropText(value2)}
-              onChange={(event?: Dynamic): Dynamic =>
-                onChange(event.target.value)
-              }
-            />
-          </runtime.PropertyTextRow>
-        );
+      let isToolList = isToolNameList(
+          optionItems.map((item: PropOptionItem): unknown => item.value),
+        ),
+        selectItemsWithIcons = isToolList
+          ? selectItems.map(
+              (item: { value: string; label: string }, index: number): {
+                value: string;
+                label: string;
+                icon: unknown;
+              } => ({
+                ...item,
+                icon:
+                  getSupportedTool(optionItems[index].value) ??
+                  null,
+              }),
+            )
+          : selectItems;
+      return (
+        <PropertySelectRow
+          label={name}
+          options={selectItemsWithIcons}
+          popupAttrs={
+            tweak ? ComponentsPropEditorsDataTweakPopupConfig : undefined
+          }
+          value={selectedIndex < 0 ? "" : String(selectedIndex)}
+          placeholder={
+            currentValue === undefined && unsetHint !== undefined ? (undefined) : (primitivePropText(selectedValue))
+          }
+          hint={unsetHint}
+          searchable={selectItems.length > 12}
+          searchLabel={isToolList ? "Search icons" : undefined}
+          onChange={handleSelect}
+          onReset={onReset}
+        />
+      );
     }
+    default:
+      return (
+        <PropertyTextRow
+          label={name}
+          onReset={onReset}
+          onPress={(element: Element) =>
+            element.querySelector("input")?.focus()
+          }
+        >
+          <TextInput
+            aria-label={name}
+            value={primitivePropText(currentValue)}
+            onChange={(event) =>
+              onChange(event.target.value)
+            }
+          />
+        </PropertyTextRow>
+      );
   }
-  bindRuntimeValue(runtime, "primitivePropText", () => primitivePropText);
-  bindRuntimeValue(runtime, "numericPropValue", () => numericPropValue);
-  bindRuntimeValue(
-    runtime,
-    "propStepDecimalPlaces",
-    () => propStepDecimalPlaces,
-  );
-  bindRuntimeValue(runtime, "clampPropStep", () => clampPropStep);
-  bindRuntimeValue(
-    runtime,
-    "ComponentsPropEditorsDataTweakPopupConfig",
-    () => ComponentsPropEditorsDataTweakPopupConfig,
-    (value) => {
-      ComponentsPropEditorsDataTweakPopupConfig = value;
-    },
-  );
-  bindRuntimeValue(runtime, "propOptionItems", () => propOptionItems);
-  bindRuntimeValue(runtime, "isLightHexColor", () => isLightHexColor);
-  bindRuntimeValue(runtime, "PropPaletteCards", () => PropPaletteCards);
-  bindRuntimeValue(runtime, "propColorEditorKind", () => propColorEditorKind);
-  bindRuntimeValue(
-    runtime,
-    "canonicalPropHexColor",
-    () => canonicalPropHexColor,
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsPropEditorsPattern",
-    () => ComponentsPropEditorsPattern,
-    (value) => {
-      ComponentsPropEditorsPattern = value;
-    },
-  );
-  bindRuntimeValue(runtime, "propColorOptionKeys", () => propColorOptionKeys);
-  bindRuntimeValue(
-    runtime,
-    "restorePropColorOption",
-    () => restorePropColorOption,
-  );
-  bindRuntimeValue(
-    runtime,
-    "designSystemPropColorOptions",
-    () => designSystemPropColorOptions,
-  );
-  bindRuntimeValue(runtime, "PropRangeInput", () => PropRangeInput);
-  bindRuntimeValue(runtime, "PropColorInput", () => PropColorInput);
-  bindRuntimeValue(
-    runtime,
-    "ComponentsPropEditors234Config",
-    () => ComponentsPropEditors234Config,
-    (value) => {
-      ComponentsPropEditors234Config = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "propOptionsFitSegments",
-    () => propOptionsFitSegments,
-  );
-  bindRuntimeValue(runtime, "ComponentPropInput", () => ComponentPropInput);
-  return () => {
-    ComponentsPropEditorsDataTweakPopupConfig = {
-      "data-tweak-popup": "",
-    };
-    ComponentsPropEditorsPattern =
-      /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-    ComponentsPropEditors234Config = {
-      2: 12,
-      3: 7,
-      4: 4,
-    };
-  };
 }
+export {
+  canonicalPropHexColor,
+  clampPropStep,
+  ComponentPropInput,
+  ComponentsPropEditors234Config,
+  ComponentsPropEditorsDataTweakPopupConfig,
+  ComponentsPropEditorsPattern,
+  designSystemPropColorOptions,
+  isLightHexColor,
+  numericPropValue,
+  primitivePropText,
+  propColorEditorKind,
+  PropColorInput,
+  propColorOptionKeys,
+  propOptionItems,
+  propOptionsFitSegments,
+  PropPaletteCards,
+  PropRangeInput,
+  propStepDecimalPlaces,
+  restorePropColorOption,
+};

@@ -1,257 +1,218 @@
-/** Restored application module; prepare first, initialize in original order. */
+/** 在 Worker 里运行组件属性类型推断，并缓存结果。 */
+import { propertyScrubberSource } from "../../dependencies";
 import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
+  ComponentsDeclarationResolverDelayMs,
+  ComponentsDeclarationResolverElementCache,
+  ComponentsDeclarationResolverNameTypeValueValues,
+  componentTypeCandidates,
+  inferPropsFromDeclarations,
+  typeExpressionTooDeep,
+  type InferredProp,
+} from "./declaration-resolver";
 
-export function installEditorComponentsTypeInferenceWorker(
-  runtime: RuntimeBindings,
-): () => void {
-  var ComponentsTypeInferenceWorkerObservedElements: Dynamic;
-  var ComponentsTypeInferenceWorkerCurrentState: Dynamic;
-  var ComponentsTypeInferenceWorkerCreateObjectURLValue: Dynamic;
-  var ComponentsTypeInferenceWorkerConstant: Dynamic;
-  var ComponentsTypeInferenceWorkerCache: Dynamic;
-  var ComponentsTypeInferenceWorkerElementCache: Dynamic;
-  function componentDeclarationFiles(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = input.split(".")[0].toLowerCase(),
-      entry: Dynamic =
-        runtime.ComponentsDeclarationResolverElementCache.get(options);
-    entry === undefined &&
-      runtime.ComponentsDeclarationResolverElementCache.set(
-        options,
-        (entry = new Map()),
-      );
-    let entry2: Dynamic = entry.get(value);
-    if (entry2 !== undefined) return entry2;
-    let value2: Dynamic =
-        "ds/" +
-        value
-          .replace(/[^a-z0-9_-]+/g, "-")
-          .replace(/^[-_]+/, "")
-          .slice(0, 64)
-          .replace(/-+$/, "") +
-        "/",
-      callback: Dynamic = (input2?: Dynamic): Dynamic => {
-        let value4: Dynamic = input2.toLowerCase();
-        return Number(
-          value4.startsWith("ds/")
-            ? value4.startsWith(value2)
-            : value4.startsWith(value),
-        );
-      },
-      value3: Dynamic = Object.entries(options)
-        .filter(
-          ([, input2]: Dynamic): Dynamic =>
-            !(0, runtime.typeExpressionTooDeep)(input2),
-        )
-        .sort(
-          ([input2]: Dynamic, [options2]: Dynamic): Dynamic =>
-            callback(options2) - callback(input2) ||
-            (input2 < options2 ? -1 : input2 > options2 ? 1 : 0),
-        )
-        .map(([, input2]: Dynamic): Dynamic => input2);
-    entry.set(value, value3);
-    return value3;
-  }
-  function supportsTypeInferenceWorker(): Dynamic {
-    return typeof Worker !== "undefined" && typeof Blob !== "undefined";
-  }
-  function getTypeInferenceWorker(): Dynamic {
-    if (ComponentsTypeInferenceWorkerCurrentState !== null)
-      return ComponentsTypeInferenceWorkerCurrentState;
-    ComponentsTypeInferenceWorkerCreateObjectURLValue ??= URL.createObjectURL(
-      new Blob([runtime.propertyScrubberSource], {
-        type: "text/javascript",
-      }),
-    );
-    let value: Dynamic = new Worker(
-      ComponentsTypeInferenceWorkerCreateObjectURLValue,
-    );
-    value.onmessage = (input?: Dynamic): Dynamic => {
-      let entry: Dynamic = ComponentsTypeInferenceWorkerCache.get(
-        input.data.id,
-      );
-      entry !== undefined &&
-        (ComponentsTypeInferenceWorkerCache.delete(input.data.id),
-        clearTimeout(entry.timer),
-        entry.resolve(Array.isArray(input.data.specs) ? input.data.specs : []));
-    };
-    value.onerror = (): Dynamic => {
-      console.warn(
-        "design (props panel): the type-declaration reader could not run here \u2014 showing values only",
-      );
-      ComponentsTypeInferenceWorkerCurrentState === value &&
-        terminateTypeInferenceWorker();
-    };
-    return (ComponentsTypeInferenceWorkerCurrentState = value);
-  }
-  function terminateTypeInferenceWorker(): Dynamic {
-    ComponentsTypeInferenceWorkerCurrentState?.terminate();
-    ComponentsTypeInferenceWorkerCurrentState = null;
-    for (let value of ComponentsTypeInferenceWorkerCache.values() as Dynamic) {
-      clearTimeout(value.timer);
-      value.resolve([]);
-    }
-    ComponentsTypeInferenceWorkerCache.clear();
-  }
-  function inferPropsInWorker(input?: Dynamic, options?: Dynamic): Dynamic {
-    return ComponentsTypeInferenceWorkerObservedElements.has(options)
-      ? Promise.resolve([])
-      : new Promise((input2?: Dynamic): Dynamic => {
-          let value: Dynamic = ComponentsTypeInferenceWorkerConstant++,
-            value2: Dynamic = setTimeout((): Dynamic => {
-              ComponentsTypeInferenceWorkerCache.has(value) &&
-                (ComponentsTypeInferenceWorkerObservedElements.add(options),
-                console.warn(
-                  "design (props panel): reading the design system's type declarations took over " +
-                    String(runtime.ComponentsDeclarationResolverDelayMs) +
-                    " ms \u2014 showing values only",
-                ),
-                terminateTypeInferenceWorker());
-            }, runtime.ComponentsDeclarationResolverDelayMs);
-          ComponentsTypeInferenceWorkerCache.set(value, {
-            resolve: input2,
-            timer: value2,
-            texts: options,
-          });
-          try {
-            getTypeInferenceWorker().postMessage({
-              id: value,
-              names: input,
-              texts: options,
-              keep: runtime.ComponentsDeclarationResolverNameTypeValueValues,
-            });
-          } catch {
-            console.warn(
-              "design (props panel): the type-declaration reader could not start here \u2014 showing values only",
-            );
-            terminateTypeInferenceWorker();
-          }
-        });
-  }
-  function cachedInferredComponentProps(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    return ComponentsTypeInferenceWorkerElementCache.get(options)?.get(input);
-  }
-  async function inferInstalledComponentProps(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Promise<Dynamic> {
-    let value: Dynamic = cachedInferredComponentProps(input, options);
-    if (value !== undefined) return value;
-    let value2: Dynamic = componentDeclarationFiles(input, options),
-      items: Dynamic = [];
-    if (value2.length > 0) {
-      let value3: Dynamic = (0, runtime.componentTypeCandidates)(input);
-      items = supportsTypeInferenceWorker()
-        ? await inferPropsInWorker(value3, value2)
-        : (0, runtime.inferPropsFromDeclarations)(
-            value3,
-            value2,
-            runtime.ComponentsDeclarationResolverNameTypeValueValues,
-          );
-    }
-    let entry: Dynamic = ComponentsTypeInferenceWorkerElementCache.get(options);
-    entry === undefined &&
-      ComponentsTypeInferenceWorkerElementCache.set(
-        options,
-        (entry = new Map()),
-      );
-    entry.set(input, items);
-    return items;
-  }
-  bindRuntimeValue(
-    runtime,
-    "componentDeclarationFiles",
-    () => componentDeclarationFiles,
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceWorkerObservedElements",
-    () => ComponentsTypeInferenceWorkerObservedElements,
-    (value) => {
-      ComponentsTypeInferenceWorkerObservedElements = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceWorkerCurrentState",
-    () => ComponentsTypeInferenceWorkerCurrentState,
-    (value) => {
-      ComponentsTypeInferenceWorkerCurrentState = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceWorkerCreateObjectURLValue",
-    () => ComponentsTypeInferenceWorkerCreateObjectURLValue,
-    (value) => {
-      ComponentsTypeInferenceWorkerCreateObjectURLValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceWorkerConstant",
-    () => ComponentsTypeInferenceWorkerConstant,
-    (value) => {
-      ComponentsTypeInferenceWorkerConstant = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceWorkerCache",
-    () => ComponentsTypeInferenceWorkerCache,
-    (value) => {
-      ComponentsTypeInferenceWorkerCache = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "supportsTypeInferenceWorker",
-    () => supportsTypeInferenceWorker,
-  );
-  bindRuntimeValue(
-    runtime,
-    "getTypeInferenceWorker",
-    () => getTypeInferenceWorker,
-  );
-  bindRuntimeValue(
-    runtime,
-    "terminateTypeInferenceWorker",
-    () => terminateTypeInferenceWorker,
-  );
-  bindRuntimeValue(runtime, "inferPropsInWorker", () => inferPropsInWorker);
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceWorkerElementCache",
-    () => ComponentsTypeInferenceWorkerElementCache,
-    (value) => {
-      ComponentsTypeInferenceWorkerElementCache = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "cachedInferredComponentProps",
-    () => cachedInferredComponentProps,
-  );
-  bindRuntimeValue(
-    runtime,
-    "inferInstalledComponentProps",
-    () => inferInstalledComponentProps,
-  );
-  return () => {
-    ComponentsTypeInferenceWorkerObservedElements = new WeakSet();
-    ComponentsTypeInferenceWorkerCurrentState = null;
-    ComponentsTypeInferenceWorkerCreateObjectURLValue = null;
-    ComponentsTypeInferenceWorkerConstant = 1;
-    ComponentsTypeInferenceWorkerCache = new Map();
-    ComponentsTypeInferenceWorkerElementCache = new WeakMap();
-  };
+interface WorkerRequest {
+  id: number;
+  names: string[];
+  texts: string[];
+  keep: readonly string[];
 }
+interface WorkerResponse {
+  id: number;
+  specs?: InferredProp[];
+}
+interface PendingWorkerRequest {
+  resolve: (specs: InferredProp[]) => void;
+  timer: ReturnType<typeof setTimeout>;
+  texts: string[];
+}
+
+const ComponentsTypeInferenceWorkerObservedElements = new WeakSet<string[]>();
+const ComponentsTypeInferenceWorkerCache = new Map<number, PendingWorkerRequest>();
+const ComponentsTypeInferenceWorkerElementCache = new WeakMap<
+  Record<string, string>,
+  Map<string, InferredProp[]>
+>();
+
+let ComponentsTypeInferenceWorkerCurrentState: Worker | null = null;
+let ComponentsTypeInferenceWorkerCreateObjectURLValue: string | null = null;
+let ComponentsTypeInferenceWorkerConstant = 1;
+
+/** 选出与组件相关的声明文件内容，按相关性排序并缓存。 */
+function componentDeclarationFiles(
+  componentName: string,
+  declarationFiles: Record<string, string>,
+): string[] {
+  let prefix = componentName.split(".")[0].toLowerCase(),
+    cacheByFiles =
+      ComponentsDeclarationResolverElementCache.get(declarationFiles);
+  cacheByFiles === undefined &&
+    ComponentsDeclarationResolverElementCache.set(
+      declarationFiles,
+      (cacheByFiles = new Map()),
+    );
+  let cachedTexts = cacheByFiles.get(prefix);
+  if (cachedTexts !== undefined) return cachedTexts;
+  let designSystemPrefix =
+      "ds/" +
+      prefix
+        .replace(/[^a-z0-9_-]+/g, "-")
+        .replace(/^[-_]+/, "")
+        .slice(0, 64)
+        .replace(/-+$/, "") +
+      "/",
+    pathRelevance = (filePath: string) => {
+      let lowerPath = filePath.toLowerCase();
+      return Number(
+        lowerPath.startsWith("ds/")
+          ? lowerPath.startsWith(designSystemPrefix)
+          : lowerPath.startsWith(prefix),
+      );
+    },
+    sortedTexts = Object.entries(declarationFiles)
+      .filter(
+        ([, text]) =>
+          !typeExpressionTooDeep(text),
+      )
+      .sort(
+        ([pathA], [pathB]) =>
+          pathRelevance(pathB) - pathRelevance(pathA) ||
+          (pathA < pathB ? -1 : pathA > pathB ? 1 : 0),
+      )
+      .map(([, text]) => text);
+  cacheByFiles.set(prefix, sortedTexts);
+  return sortedTexts;
+}
+/** 当前环境是否支持用 Worker 与 Blob 做类型推断。 */
+function supportsTypeInferenceWorker(): boolean {
+  return typeof Worker != "undefined" && typeof Blob != "undefined";
+}
+/** 取得（必要时创建）类型推断 Worker；重复调用返回同一个实例。 */
+function getTypeInferenceWorker(): Worker {
+  if (ComponentsTypeInferenceWorkerCurrentState !== null)
+    return ComponentsTypeInferenceWorkerCurrentState;
+  ComponentsTypeInferenceWorkerCreateObjectURLValue ??= URL.createObjectURL(
+    new Blob([propertyScrubberSource], {
+      type: "text/javascript",
+    }),
+  );
+  let worker = new Worker(
+    ComponentsTypeInferenceWorkerCreateObjectURLValue,
+  );
+  worker.onmessage = (message) => {
+    let data = message.data as WorkerResponse;
+    let entry = ComponentsTypeInferenceWorkerCache.get(
+      data.id,
+    );
+    entry !== undefined &&
+      (ComponentsTypeInferenceWorkerCache.delete(data.id),
+      clearTimeout(entry.timer),
+      entry.resolve(Array.isArray(data.specs) ? data.specs : []));
+  };
+  worker.onerror = () => {
+    console.warn(
+      "design (props panel): the type-declaration reader could not run here \u2014 showing values only",
+    );
+    ComponentsTypeInferenceWorkerCurrentState === worker &&
+      terminateTypeInferenceWorker();
+  };
+  return (ComponentsTypeInferenceWorkerCurrentState = worker);
+}
+/** 停止 Worker，并让所有等待中的请求得到空结果。 */
+function terminateTypeInferenceWorker(): void {
+  ComponentsTypeInferenceWorkerCurrentState?.terminate();
+  ComponentsTypeInferenceWorkerCurrentState = null;
+  for (let pendingRequest of ComponentsTypeInferenceWorkerCache.values()) {
+    clearTimeout(pendingRequest.timer);
+    pendingRequest.resolve([]);
+  }
+  ComponentsTypeInferenceWorkerCache.clear();
+}
+/** 把推断请求交给 Worker；超时或环境不支持时返回空结果。 */
+function inferPropsInWorker(
+  candidateNames: string[],
+  declarationTexts: string[],
+): Promise<InferredProp[]> {
+  return ComponentsTypeInferenceWorkerObservedElements.has(declarationTexts)
+    ? Promise.resolve([])
+    : new Promise((resolve) => {
+        let requestId = ComponentsTypeInferenceWorkerConstant++,
+          timeoutTimer = setTimeout(() => {
+            ComponentsTypeInferenceWorkerCache.has(requestId) &&
+              (ComponentsTypeInferenceWorkerObservedElements.add(declarationTexts),
+              console.warn(
+                "design (props panel): reading the design system's type declarations took over " +
+                  String(ComponentsDeclarationResolverDelayMs) +
+                  " ms \u2014 showing values only",
+              ),
+              terminateTypeInferenceWorker());
+          }, ComponentsDeclarationResolverDelayMs);
+        ComponentsTypeInferenceWorkerCache.set(requestId, {
+          resolve: resolve,
+          timer: timeoutTimer,
+          texts: declarationTexts,
+        });
+        try {
+          getTypeInferenceWorker().postMessage({
+            id: requestId,
+            names: candidateNames,
+            texts: declarationTexts,
+            keep: ComponentsDeclarationResolverNameTypeValueValues,
+          } as WorkerRequest);
+        } catch {
+          console.warn(
+            "design (props panel): the type-declaration reader could not start here \u2014 showing values only",
+          );
+          terminateTypeInferenceWorker();
+        }
+      });
+}
+/** 读取某个组件在某组声明文件上的缓存结果。 */
+function cachedInferredComponentProps(
+  componentName: string,
+  declarationTexts: Record<string, string>,
+): InferredProp[] | undefined {
+  return ComponentsTypeInferenceWorkerElementCache.get(declarationTexts)?.get(componentName);
+}
+/** 推断已安装组件的属性：优先 Worker，无法使用时同步推断，并缓存结果。 */
+async function inferInstalledComponentProps(
+  componentName: string,
+  declarationFiles: Record<string, string>,
+): Promise<InferredProp[]> {
+  let cachedProps = cachedInferredComponentProps(componentName, declarationFiles);
+  if (cachedProps !== undefined) return cachedProps;
+  let declarationTexts = componentDeclarationFiles(componentName, declarationFiles),
+    items: InferredProp[] = [];
+  if (declarationTexts.length > 0) {
+    let candidateNames = componentTypeCandidates(componentName);
+    items = supportsTypeInferenceWorker()
+      ? await inferPropsInWorker(candidateNames, declarationTexts)
+      : inferPropsFromDeclarations(
+          candidateNames,
+          declarationTexts,
+          ComponentsDeclarationResolverNameTypeValueValues,
+        );
+  }
+  let entry = ComponentsTypeInferenceWorkerElementCache.get(declarationFiles);
+  entry === undefined &&
+    ComponentsTypeInferenceWorkerElementCache.set(
+      declarationFiles,
+      (entry = new Map()),
+    );
+  entry.set(componentName, items);
+  return items;
+}
+export {
+  cachedInferredComponentProps,
+  componentDeclarationFiles,
+  ComponentsTypeInferenceWorkerCache,
+  ComponentsTypeInferenceWorkerConstant,
+  ComponentsTypeInferenceWorkerCreateObjectURLValue,
+  ComponentsTypeInferenceWorkerCurrentState,
+  ComponentsTypeInferenceWorkerElementCache,
+  ComponentsTypeInferenceWorkerObservedElements,
+  getTypeInferenceWorker,
+  inferInstalledComponentProps,
+  inferPropsInWorker,
+  supportsTypeInferenceWorker,
+  terminateTypeInferenceWorker,
+};

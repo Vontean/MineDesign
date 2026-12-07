@@ -1,24 +1,4 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../runtime-types";
+import { injected_PTt } from "../dependencies";
 
-export function installExportStandaloneBootstrap(
-  runtime: RuntimeBindings,
-): () => void {
-  var standaloneExportBootstrapScript: Dynamic;
-
-  bindRuntimeValue(
-    runtime,
-    "standaloneExportBootstrapScript",
-    () => standaloneExportBootstrapScript,
-    (value) => {
-      standaloneExportBootstrapScript = value;
-    },
-  );
-  return () => {
-    standaloneExportBootstrapScript = runtime.injected_PTt;
-  };
-}
+/** 独立 HTML 里负责加载运行时的引导脚本源码。 */
+export const standaloneExportBootstrapScript: string = injected_PTt;

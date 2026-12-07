@@ -1,5 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import { bindRuntimeValue, type RuntimeBindings } from "../runtime-types";
 import type * as React from "react";
 import type {
   ReactNamespace,
@@ -9,218 +8,160 @@ import type {
   ToastAction,
   ToastNotificationBridge,
 } from "../contracts/composition";
-export function installUiToasts(runtime: RuntimeBindings): () => void {
-  var jsxToasts: JsxNamespace;
-  var reactk_: ReactNamespace;
-  var toastQueue: QueuedToast[];
-  var pinnedToast: PinnedToast | null;
-  var nextToastId: number;
-  var toastSubscribers: Set<(toasts: QueuedToast[]) => void>;
-  var pinnedToastSubscribers: Set<(toast: PinnedToast | null) => void>;
-  function notifyToastSubscribers() {
-    for (let value of toastSubscribers) {
-      value(toastQueue);
-    }
+import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
+import { toModuleNamespace } from "../module-helpers";
+import { useToastManager as useCdsToastManager } from "@minedesign/cds/toast/toast";
+
+const jsxToasts: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const reactk_: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+var toastQueue: QueuedToast[] = [];
+const pinnedToast: PinnedToast | null = null;
+var nextToastId: number = 1;
+const toastSubscribers: Set<(toasts: QueuedToast[]) => void> = new Set();
+const pinnedToastSubscribers: Set<(toast: PinnedToast | null) => void> = new Set();
+function notifyToastSubscribers() {
+  for (let value of toastSubscribers) {
+    value(toastQueue);
   }
-  function showToast(text: string, durationMs: number = 6000) {
-    let value = nextToastId++;
-    toastQueue = [
-      ...toastQueue,
-      {
-        id: value,
-        text: text,
-        durationMs: durationMs,
-      },
-    ];
-    notifyToastSubscribers();
-    return value;
-  }
-  function showActionToast(
-    text: string,
-    action: ToastAction,
-    onClose?: () => void,
-  ) {
-    let value = nextToastId++;
-    toastQueue = [
-      ...toastQueue,
-      {
-        id: value,
-        text: text,
-        durationMs: 0,
-        action: action,
-        ...(onClose
-          ? {
-              onClose: onClose,
-            }
-          : {}),
-      },
-    ];
-    notifyToastSubscribers();
-    return value;
-  }
-  function closeToast(toastId: number) {
-    if (!toastQueue.some((input: QueuedToast) => input.id === toastId)) {
-      return;
-    }
-    toastQueue = toastQueue.filter(
-      (input: QueuedToast) => input.id !== toastId,
-    );
-    notifyToastSubscribers();
-  }
-  function clearNonActionToasts() {
-    let value = toastQueue.filter(
-      (input: QueuedToast) => input.action !== undefined,
-    );
-    if (value.length === toastQueue.length) {
-      return;
-    }
-    toastQueue = value;
-    notifyToastSubscribers();
-  }
-  function clearAllToasts() {
-    if (toastQueue.length === 0) {
-      return;
-    }
-    toastQueue = [];
-    notifyToastSubscribers();
-  }
-  function subscribeToasts(listener: (toasts: QueuedToast[]) => void) {
-    toastSubscribers.add(listener);
-    listener(toastQueue);
-    return () => {
-      toastSubscribers.delete(listener);
-    };
-  }
-  function useToastBridge() {
-    let {
-        add: add,
-        close: close,
-        setPinned: setPinned,
-      }: ToastNotificationBridge = (0, runtime.useToastNotifications)(),
-      ref = reactk_.useRef(new Map<number, string>());
-    reactk_.useEffect(() => {
-      let callback = (input: PinnedToast | null) => setPinned(input);
-      pinnedToastSubscribers.add(callback);
-      if (pinnedToast !== null) {
-        callback(pinnedToast);
-      }
-      return () => {
-        pinnedToastSubscribers.delete(callback);
-      };
-    }, [setPinned]);
-    reactk_.useEffect(() => {
-      let current = ref.current;
-      return subscribeToasts((input: QueuedToast[]) => {
-        let values = new Set(input.map((input2: QueuedToast) => input2.id));
-        for (let value of input) {
-          if (current.has(value.id)) {
-            continue;
+}
+function showToast(text: string, durationMs: number = 6000) {
+  let value = nextToastId++;
+  toastQueue = [
+    ...toastQueue,
+    {
+      id: value,
+      text: text,
+      durationMs: durationMs,
+    },
+  ];
+  notifyToastSubscribers();
+  return value;
+}
+function showActionToast(
+  text: string,
+  action: ToastAction,
+  onClose?: () => void,
+) {
+  let value = nextToastId++;
+  toastQueue = [
+    ...toastQueue,
+    {
+      id: value,
+      text: text,
+      durationMs: 0,
+      action: action,
+      ...(onClose
+        ? {
+            onClose: onClose,
           }
-          let value2 = add({
-            title: value.text,
-            action: value.action,
-            timeout: Math.max(0, value.durationMs),
-            dedupe: false,
-            onClose: () => {
-              current.delete(value.id);
-              closeToast(value.id);
-              value.onClose?.();
-            },
-          });
-          current.set(value.id, value2);
-        }
-        for (let [value, value2] of [...current]) {
-          if (values.has(value)) {
-            continue;
-          }
-          current.delete(value);
-          close(value2);
-        }
-      });
-    }, [add, close]);
-    return null;
+        : {}),
+    },
+  ];
+  notifyToastSubscribers();
+  return value;
+}
+function closeToast(toastId: number) {
+  if (!toastQueue.some((toast: QueuedToast) => toast.id === toastId)) {
+    return;
   }
-  bindRuntimeValue(
-    runtime,
-    "jsxToasts",
-    () => jsxToasts,
-    (value) => {
-      jsxToasts = value;
-    },
+  toastQueue = toastQueue.filter(
+    (toast: QueuedToast) => toast.id !== toastId,
   );
-  bindRuntimeValue(
-    runtime,
-    "reactk_",
-    () => reactk_,
-    (value) => {
-      reactk_ = value;
-    },
+  notifyToastSubscribers();
+}
+function clearNonActionToasts() {
+  let value = toastQueue.filter(
+    (toast: QueuedToast) => toast.action !== undefined,
   );
-  bindRuntimeValue(
-    runtime,
-    "toastQueue",
-    () => toastQueue,
-    (value) => {
-      toastQueue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "pinnedToast",
-    () => pinnedToast,
-    (value) => {
-      pinnedToast = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "nextToastId",
-    () => nextToastId,
-    (value) => {
-      nextToastId = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "toastSubscribers",
-    () => toastSubscribers,
-    (value) => {
-      toastSubscribers = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "pinnedToastSubscribers",
-    () => pinnedToastSubscribers,
-    (value) => {
-      pinnedToastSubscribers = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "notifyToastSubscribers",
-    () => notifyToastSubscribers,
-  );
-  bindRuntimeValue(runtime, "showToast", () => showToast);
-  bindRuntimeValue(runtime, "showActionToast", () => showActionToast);
-  bindRuntimeValue(runtime, "closeToast", () => closeToast);
-  bindRuntimeValue(runtime, "clearNonActionToasts", () => clearNonActionToasts);
-  bindRuntimeValue(runtime, "clearAllToasts", () => clearAllToasts);
-  bindRuntimeValue(runtime, "subscribeToasts", () => subscribeToasts);
-  bindRuntimeValue(runtime, "useToastBridge", () => useToastBridge);
+  if (value.length === toastQueue.length) {
+    return;
+  }
+  toastQueue = value;
+  notifyToastSubscribers();
+}
+function clearAllToasts() {
+  if (toastQueue.length === 0) {
+    return;
+  }
+  toastQueue = [];
+  notifyToastSubscribers();
+}
+function subscribeToasts(listener: (toasts: QueuedToast[]) => void) {
+  toastSubscribers.add(listener);
+  listener(toastQueue);
   return () => {
-    jsxToasts = (0, runtime.toModuleNamespace)(
-      (0, runtime.loadJsxNamespace)(),
-      1,
-    );
-    reactk_ = (0, runtime.toModuleNamespace)(
-      (0, runtime.loadReactNamespace)(),
-      1,
-    );
-    toastQueue = [];
-    pinnedToast = null;
-    nextToastId = 1;
-    toastSubscribers = new Set();
-    pinnedToastSubscribers = new Set();
+    toastSubscribers.delete(listener);
   };
 }
+function useToastBridge() {
+  let {
+      add: add,
+      close: close,
+      setPinned: setPinned,
+    }: ToastNotificationBridge = useCdsToastManager(),
+    ref = reactk_.useRef(new Map<number, string>());
+  reactk_.useEffect(() => {
+    let callback = (nextPinnedToast: PinnedToast | null) => setPinned(nextPinnedToast);
+    pinnedToastSubscribers.add(callback);
+    if (pinnedToast !== null) {
+      callback(pinnedToast);
+    }
+    return () => {
+      pinnedToastSubscribers.delete(callback);
+    };
+  }, [setPinned]);
+  reactk_.useEffect(() => {
+    let current = ref.current;
+    return subscribeToasts((queue: QueuedToast[]) => {
+      let values = new Set(queue.map((toast: QueuedToast) => toast.id));
+      for (let value of queue) {
+        if (current.has(value.id)) {
+          continue;
+        }
+        let renderedToastId = add({
+          title: value.text,
+          action: value.action,
+          timeout: Math.max(0, value.durationMs),
+          dedupe: false,
+          onClose: () => {
+            current.delete(value.id);
+            closeToast(value.id);
+            value.onClose?.();
+          },
+        });
+        current.set(value.id, renderedToastId);
+      }
+      for (let [value, renderedToastId] of [...current]) {
+        if (values.has(value)) {
+          continue;
+        }
+        current.delete(value);
+        close(renderedToastId);
+      }
+    });
+  }, [add, close]);
+  return null;
+}
+export {
+  clearAllToasts,
+  clearNonActionToasts,
+  closeToast,
+  jsxToasts,
+  nextToastId,
+  notifyToastSubscribers,
+  pinnedToast,
+  pinnedToastSubscribers,
+  reactk_,
+  showActionToast,
+  showToast,
+  subscribeToasts,
+  toastQueue,
+  toastSubscribers,
+  useToastBridge,
+};

@@ -1,533 +1,502 @@
-/** Restored application module; prepare first, initialize in original order. */
-import { bindRuntimeValue, type RuntimeBindings } from "../runtime-types";
 import type {
+  FileIndexDelta,
+  FileMergeOptions,
+  FileMutation,
+  FileMutationBatch,
+  IndexPresentationDelta,
+  IndexPresentationPatch,
   JsonMergeValue,
   JsonRecord,
   MergeSchema,
-  FileMergeOptions,
-  FileMergeResult,
-  FileMutation,
-  FileMutationBatch,
 } from "../contracts/files-core";
-import type * as Files from "../contracts";
-export function installEditorFilesMerge(runtime: RuntimeBindings): () => void {
-  var relativeProjectFilesForMerge: (
-    files: Files.FileTable,
-  ) => Map<string, string>;
-  var isFilesMergeObject: (value: unknown) => value is JsonRecord;
-  var isFilesMergeStringArray: (value: unknown) => value is string[];
-  var supportsDroppedPaths: (document: { dropPaths?: unknown }) => boolean;
-  function isOrderSubsequence(
-    order: readonly string[],
-    subset: readonly string[],
-  ) {
-    let values = new Set(subset),
-      values2 = new Set(order);
-    return (0, runtime.mergeValuesEqual)(
-      order.filter((input: string) => values.has(input)),
-      subset.filter((input: string) => values2.has(input)),
-    );
+import type { FileTable, FilesIndex } from "../contracts";
+import {
+  assetFileIndexAddress,
+  buildFilesIndex,
+  FILES_INDEX_MERGE_SCHEMA,
+  projectFilePath,
+  projectFilesForSave,
+  relativeProjectFilePath,
+  restoreFilesFromIndex,
+} from "./files-index";
+import {
+  cloneMergeValue,
+  mergeOrderedStringList,
+  mergeValuesEqual,
+} from "./index-file-store";
+
+/** 存盘用的项目文件，键改成相对路径 */
+export function relativeProjectFilesForMerge(
+  files: FileTable,
+): Map<string, string> {
+  const entries = new Map<string, string>();
+  for (const [path, content] of projectFilesForSave(files)) {
+    entries.set(relativeProjectFilePath(path)!, content);
   }
-  function resolveFilesMergeSchema(
-    schema: MergeSchema | undefined,
-    key: string,
-    ...context: JsonMergeValue[]
-  ): MergeSchema {
-    if (schema?.kind === "map") {
-      let value2 =
-        schema.keys !== undefined && Object.hasOwn(schema.keys, key)
-          ? schema.keys[key]
-          : undefined;
-      if (value2 !== undefined) {
-        return value2;
-      }
-      if (schema.of !== undefined) {
-        return schema.of;
-      }
+  return entries;
+}
+
+export function isFilesMergeObject(candidate: unknown): candidate is JsonRecord {
+  return typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
+}
+
+export function isFilesMergeStringArray(candidate: unknown): candidate is string[] {
+  return (
+    Array.isArray(candidate) &&
+    candidate.every((item: unknown): boolean => typeof item === "string")
+  );
+}
+
+export function supportsDroppedPaths(document: {
+  dropPaths?: unknown;
+}): boolean {
+  return typeof document.dropPaths === "function";
+}
+
+/** subset 在 order 中出现的顺序，是否与它自身的顺序一致 */
+export function isOrderSubsequence(
+  order: readonly string[],
+  subset: readonly string[],
+) {
+  const subsetItems = new Set(subset);
+  const orderItems = new Set(order);
+  return mergeValuesEqual(
+    order.filter((item: string) => subsetItems.has(item)),
+    subset.filter((item: string) => orderItems.has(item)),
+  );
+}
+
+/** 取 key 对应的子结构：先看 schema 声明，再按各版本实际的值推断 */
+export function resolveFilesMergeSchema(
+  schema: MergeSchema | undefined,
+  key: string,
+  ...schemaValues: JsonMergeValue[]
+): MergeSchema {
+  if (schema?.kind === "map") {
+    const declared =
+      schema.keys !== undefined && Object.hasOwn(schema.keys, key)
+        ? schema.keys[key]
+        : undefined;
+    if (declared !== undefined) {
+      return declared;
     }
-    let value = context.filter(
-      (input: JsonMergeValue): boolean => input !== undefined,
-    );
-    if (value.length > 0 && value.every(isFilesMergeObject)) {
-      return {
-        kind: "map",
-      };
+    if (schema.of !== undefined) {
+      return schema.of;
     }
-    if (value.length > 0 && value.every(isFilesMergeStringArray)) {
-      return {
-        kind: "list",
-      };
-    }
+  }
+  const present = schemaValues.filter(
+    (mergeValue: JsonMergeValue): boolean => mergeValue !== undefined,
+  );
+  if (present.length > 0 && present.every(isFilesMergeObject)) {
     return {
-      kind: "leaf",
+      kind: "map",
     };
   }
-  function mergeFilesIndexKeepingLocal(
-    base: JsonMergeValue,
-    ours: JsonMergeValue,
-    theirs: JsonMergeValue,
-    schema: MergeSchema,
-    path: string,
-    kept: string[],
-  ): JsonMergeValue {
-    if (
-      (0, runtime.mergeValuesEqual)(ours, base) ||
-      (0, runtime.mergeValuesEqual)(theirs, ours)
-    ) {
-      return theirs;
-    }
-    if ((0, runtime.mergeValuesEqual)(theirs, base)) {
-      return (0, runtime.cloneMergeValue)(ours);
-    }
-    if (
-      schema.kind === "map" &&
-      isFilesMergeObject(theirs) &&
-      (isFilesMergeObject(base) || base === undefined) &&
-      (isFilesMergeObject(ours) || ours === undefined) &&
-      (isFilesMergeObject(base) || isFilesMergeObject(ours))
-    ) {
-      let value = base ?? {},
-        value2 = ours ?? {},
-        state: JsonRecord = {},
-        callback = (input: JsonRecord, options: string) =>
-          Object.hasOwn(input, options) ? input[options] : undefined;
-      for (let value3 of new Set([
-        ...Object.keys(theirs),
-        ...Object.keys(value2),
-        ...Object.keys(value),
-      ])) {
-        let value4 = mergeFilesIndexKeepingLocal(
-          callback(value, value3),
-          callback(value2, value3),
-          callback(theirs, value3),
-          resolveFilesMergeSchema(
-            schema,
-            value3,
-            callback(value, value3),
-            callback(value2, value3),
-            callback(theirs, value3),
-          ),
-          path === "" ? value3 : path + "/" + value3,
-          kept,
-        );
-        if (value4 !== undefined) {
-          state[value3] = value4;
-        }
-      }
-      return state;
-    }
-    if (
-      schema.kind === "list" &&
-      isFilesMergeStringArray(base) &&
-      isFilesMergeStringArray(ours) &&
-      isFilesMergeStringArray(theirs)
-    ) {
-      let value = (0, runtime.mergeOrderedStringList)(base, ours, theirs);
-      if (!isOrderSubsequence(ours, value)) {
-        kept.push(path);
-      }
-      return value;
-    }
-    kept.push(path);
+  if (present.length > 0 && present.every(isFilesMergeStringArray)) {
+    return {
+      kind: "list",
+    };
+  }
+  return {
+    kind: "leaf",
+  };
+}
+
+/**
+ * 以对方（theirs）为准合并索引，但保留本地（ours）相对 base 的改动。
+ * 与本地改动冲突、需要取对方的路径记入 kept。
+ */
+export function mergeFilesIndexKeepingLocal(
+  base: JsonMergeValue,
+  ours: JsonMergeValue,
+  theirs: JsonMergeValue,
+  schema: MergeSchema,
+  path: string,
+  kept: string[],
+): JsonMergeValue {
+  if (mergeValuesEqual(ours, base) || mergeValuesEqual(theirs, ours)) {
     return theirs;
   }
-  function mergeFilesIndex(
-    base:
-      | Partial<Files.FilesIndex>
-      | import("../contracts/files-core").IndexPresentationPatch,
-    ours:
-      | Partial<Files.FilesIndex>
-      | import("../contracts/files-core").IndexPresentationPatch,
-    theirs: Files.FilesIndex,
-  ) {
-    let kept: string[] = [];
-    return {
-      index: mergeFilesIndexKeepingLocal(
-        base as unknown as JsonRecord,
-        ours as unknown as JsonRecord,
-        theirs as unknown as JsonRecord,
-        runtime.FILES_INDEX_MERGE_SCHEMA,
-        "",
-        kept,
-      ) as unknown as Files.FilesIndex,
-      kept: kept,
-    };
+  if (mergeValuesEqual(theirs, base)) {
+    return cloneMergeValue(ours);
   }
-  function mergeDesignSystemFiles(
-    currentFiles: Files.FileTable,
-    title: string,
-    beforeFiles: Files.FileTable,
-    afterFiles: Files.FileTable,
-    options: FileMergeOptions = {},
+  if (
+    schema.kind === "map" &&
+    isFilesMergeObject(theirs) &&
+    (isFilesMergeObject(base) || base === undefined) &&
+    (isFilesMergeObject(ours) || ours === undefined) &&
+    (isFilesMergeObject(base) || isFilesMergeObject(ours))
   ) {
-    let beforeProjectFiles = relativeProjectFilesForMerge(beforeFiles),
-      afterProjectFiles = relativeProjectFilesForMerge(afterFiles),
-      currentProjectFiles = relativeProjectFilesForMerge(currentFiles),
-      appliedPaths: string[] = [],
-      localOnlyPaths: string[] = [],
-      skippedPaths: string[] = [],
-      nextProjectFiles = new Map(currentProjectFiles);
-    for (let value of new Set([
-      ...beforeProjectFiles.keys(),
-      ...afterProjectFiles.keys(),
+    const baseRecord = base ?? {};
+    const oursRecord = ours ?? {};
+    const merged: JsonRecord = {};
+    const own = (record: JsonRecord, key: string) =>
+      Object.hasOwn(record, key) ? record[key] : undefined;
+    for (const key of new Set([
+      ...Object.keys(theirs),
+      ...Object.keys(oursRecord),
+      ...Object.keys(baseRecord),
     ])) {
-      let entry = beforeProjectFiles.get(value),
-        entry2 = afterProjectFiles.get(value);
-      if (entry === entry2 || options.excluded?.has(value) === true) {
-        continue;
-      }
-      let entry3 = currentProjectFiles.get(value);
-      if (entry3 === entry2) {
-        continue;
-      }
-      let callback = (): void => {
-          if (entry2 === undefined) {
-            nextProjectFiles.delete(value);
-          } else {
-            nextProjectFiles.set(value, entry2);
-          }
-        },
-        value2: boolean = options.stale?.(value) === true;
-      if (value2 || entry3 !== entry) {
-        let value3 =
-          entry !== undefined && entry2 !== undefined && entry3 !== undefined
-            ? (options.merge?.(value, entry, entry2, entry3) ?? null)
-            : null;
-        if (value3 !== null) {
-          if (value3 === entry3) {
-            continue;
-          }
-          appliedPaths.push(value);
-          nextProjectFiles.set(value, value3);
-          continue;
-        }
-        if (value2) {
-          localOnlyPaths.push(value);
-          callback();
-          continue;
-        }
-        skippedPaths.push(value);
-        continue;
-      }
-      appliedPaths.push(value);
-      callback();
-    }
-    let rebaseIndex = (input: Files.FilesIndex) =>
-        (options.theirIndex ?? []).reduce(
-          (
-            input2: Files.FilesIndex,
-            options2:
-              | import("../contracts/files-core").FileIndexDelta
-              | import("../contracts/files-core").IndexPresentationDelta,
-          ) => mergeFilesIndex(options2.from, options2.to, input2).index,
-          input,
+      const value = mergeFilesIndexKeepingLocal(
+        own(baseRecord, key),
+        own(oursRecord, key),
+        own(theirs, key),
+        resolveFilesMergeSchema(
+          schema,
+          key,
+          own(baseRecord, key),
+          own(oursRecord, key),
+          own(theirs, key),
         ),
-      removeExcludedIndexEntries = (input: Files.FilesIndex) => {
-        if (options.excluded === undefined || options.excluded.size === 0) {
-          return input;
-        }
-        let value = (0, runtime.cloneMergeValue)(input);
-        for (let value2 of options.excluded) {
-          let value3 = (0, runtime.assetFileIndexAddress)(value2);
-          if (value3 === null) {
-            continue;
-          }
-          let value4 =
-            value3.group === null
-              ? value.blobs
-              : Object.hasOwn(value.assetGroups, value3.group)
-                ? value.assetGroups[value3.group]?.files
-                : undefined;
-          if (value4 !== undefined) {
-            delete value4[value3.key];
-          }
-        }
-        return value;
-      },
-      beforeIndex = removeExcludedIndexEntries(
-        options.earlierSide === "from"
-          ? rebaseIndex((0, runtime.buildFilesIndex)(title, beforeFiles))
-          : (0, runtime.buildFilesIndex)(title, beforeFiles),
-      ),
-      afterIndex = removeExcludedIndexEntries(
-        options.earlierSide === "to"
-          ? rebaseIndex((0, runtime.buildFilesIndex)(title, afterFiles))
-          : (0, runtime.buildFilesIndex)(title, afterFiles),
-      ),
-      indexChanged: boolean = false,
-      keptIndexPaths: string[] = [],
-      nextFiles: Files.FileTable;
-    if (
-      !(0, runtime.mergeValuesEqual)(
-        filesIndexWithoutDocumentMetadata(beforeIndex),
-        filesIndexWithoutDocumentMetadata(afterIndex),
-      )
-    ) {
-      let value = (0, runtime.buildFilesIndex)(title, currentFiles),
-        { index: value2, kept: value3 } = mergeFilesIndex(
-          beforeIndex,
-          afterIndex,
-          value,
-        );
-      keptIndexPaths = value3.filter(
-        (input: string) => !input.startsWith("docs") && input !== "title",
+        path === "" ? key : path + "/" + key,
+        kept,
       );
-      indexChanged = !(0, runtime.mergeValuesEqual)(
-        filesIndexWithoutDocumentMetadata(value2),
-        filesIndexWithoutDocumentMetadata(value),
-      );
-      let entries = new Map<string, string>();
-      for (let [value4, value5] of nextProjectFiles) {
-        entries.set((0, runtime.projectFilePath)(value4), value5);
+      if (value !== undefined) {
+        merged[key] = value;
       }
-      nextFiles = indexChanged
-        ? {
-            ...(0, runtime.restoreFilesFromIndex)(value2, entries).content
-              .files,
-          }
-        : removeDroppedFiles(
-            currentFiles,
-            currentProjectFiles,
-            nextProjectFiles,
-          );
-      return {
-        next: nextFiles,
-        viaIndex: indexChanged,
-        files: appliedPaths.sort(),
-        localOnly: localOnlyPaths.sort(),
-        skipped: skippedPaths.sort(),
-        index: indexChanged,
-        indexKept: keptIndexPaths,
-        empty:
-          appliedPaths.length + localOnlyPaths.length === 0 && !indexChanged,
-      };
     }
-    nextFiles = removeDroppedFiles(
-      currentFiles,
-      currentProjectFiles,
-      nextProjectFiles,
+    return merged;
+  }
+  if (
+    schema.kind === "list" &&
+    isFilesMergeStringArray(base) &&
+    isFilesMergeStringArray(ours) &&
+    isFilesMergeStringArray(theirs)
+  ) {
+    const merged = mergeOrderedStringList(base, ours, theirs);
+    if (!isOrderSubsequence(ours, merged)) {
+      kept.push(path);
+    }
+    return merged;
+  }
+  kept.push(path);
+  return theirs;
+}
+
+export function mergeFilesIndex(
+  base: Partial<FilesIndex> | IndexPresentationPatch,
+  ours: Partial<FilesIndex> | IndexPresentationPatch,
+  theirs: FilesIndex,
+) {
+  const kept: string[] = [];
+  return {
+    index: mergeFilesIndexKeepingLocal(
+      base as unknown as JsonRecord,
+      ours as unknown as JsonRecord,
+      theirs as unknown as JsonRecord,
+      FILES_INDEX_MERGE_SCHEMA,
+      "",
+      kept,
+    ) as unknown as FilesIndex,
+    kept,
+  };
+}
+
+/** 索引里除标题与文档元数据以外的部分 */
+export function filesIndexWithoutDocumentMetadata(index: FilesIndex) {
+  const { docs: _docs, title: _title, ...rest } = index;
+  return rest;
+}
+
+/** 把 nextFiles 写到 files 上，并删掉 previousFiles 里有、nextFiles 里没有的路径 */
+export function removeDroppedFiles(
+  files: FileTable,
+  previousFiles: ReadonlyMap<string, string>,
+  nextFiles: ReadonlyMap<string, string>,
+) {
+  const result = {
+    ...files,
+  };
+  for (const path of previousFiles.keys()) {
+    if (!nextFiles.has(path)) {
+      delete result[path];
+    }
+  }
+  for (const [path, content] of nextFiles) {
+    result[path] = content;
+  }
+  return result;
+}
+
+/**
+ * 把 before 到 after 的改动应用到 currentFiles 上。
+ * 逐文件三方判断：当前文件没被改过才直接应用；被改过时先试 options.merge，
+ * 失败则跳过（skipped），已过期的文件改为只保留本地（localOnly）。
+ * 文件索引另按索引结构合并。
+ */
+export function mergeDesignSystemFiles(
+  currentFiles: FileTable,
+  title: string,
+  beforeFiles: FileTable,
+  afterFiles: FileTable,
+  mergeOptions: FileMergeOptions = {},
+) {
+  const beforeProjectFiles = relativeProjectFilesForMerge(beforeFiles);
+  const afterProjectFiles = relativeProjectFilesForMerge(afterFiles);
+  const currentProjectFiles = relativeProjectFilesForMerge(currentFiles);
+  const appliedPaths: string[] = [];
+  const localOnlyPaths: string[] = [];
+  const skippedPaths: string[] = [];
+  const nextProjectFiles = new Map(currentProjectFiles);
+  for (const path of new Set([
+    ...beforeProjectFiles.keys(),
+    ...afterProjectFiles.keys(),
+  ])) {
+    const before = beforeProjectFiles.get(path);
+    const after = afterProjectFiles.get(path);
+    if (before === after || mergeOptions.excluded?.has(path) === true) {
+      continue;
+    }
+    const current = currentProjectFiles.get(path);
+    if (current === after) {
+      continue;
+    }
+    const applyAfter = (): void => {
+      if (after === undefined) {
+        nextProjectFiles.delete(path);
+      } else {
+        nextProjectFiles.set(path, after);
+      }
+    };
+    const stale: boolean = mergeOptions.stale?.(path) === true;
+    if (stale || current !== before) {
+      const mergedText =
+        before !== undefined && after !== undefined && current !== undefined
+          ? (mergeOptions.merge?.(path, before, after, current) ?? null)
+          : null;
+      if (mergedText !== null) {
+        if (mergedText === current) {
+          continue;
+        }
+        appliedPaths.push(path);
+        nextProjectFiles.set(path, mergedText);
+        continue;
+      }
+      if (stale) {
+        localOnlyPaths.push(path);
+        applyAfter();
+        continue;
+      }
+      skippedPaths.push(path);
+      continue;
+    }
+    appliedPaths.push(path);
+    applyAfter();
+  }
+  // 较早的一侧缺少对方已有的索引改动时，先按 theirIndex 补上
+  const rebaseIndex = (index: FilesIndex) =>
+    (mergeOptions.theirIndex ?? []).reduce(
+      (
+        merged: FilesIndex,
+        delta: FileIndexDelta | IndexPresentationDelta,
+      ) => mergeFilesIndex(delta.from, delta.to, merged).index,
+      index,
     );
+  const removeExcludedIndexEntries = (index: FilesIndex) => {
+    if (mergeOptions.excluded === undefined || mergeOptions.excluded.size === 0) {
+      return index;
+    }
+    const cloned = cloneMergeValue(index);
+    for (const path of mergeOptions.excluded) {
+      const address = assetFileIndexAddress(path);
+      if (address === null) {
+        continue;
+      }
+      const entries =
+        address.group === null
+          ? cloned.blobs
+          : Object.hasOwn(cloned.assetGroups, address.group)
+            ? cloned.assetGroups[address.group]?.files
+            : undefined;
+      if (entries !== undefined) {
+        delete entries[address.key];
+      }
+    }
+    return cloned;
+  };
+  const beforeIndex = removeExcludedIndexEntries(
+    mergeOptions.earlierSide === "from"
+      ? rebaseIndex(buildFilesIndex(title, beforeFiles))
+      : buildFilesIndex(title, beforeFiles),
+  );
+  const afterIndex = removeExcludedIndexEntries(
+    mergeOptions.earlierSide === "to"
+      ? rebaseIndex(buildFilesIndex(title, afterFiles))
+      : buildFilesIndex(title, afterFiles),
+  );
+  let indexChanged = false;
+  let keptIndexPaths: string[] = [];
+  let nextFiles: FileTable;
+  if (
+    !mergeValuesEqual(
+      filesIndexWithoutDocumentMetadata(beforeIndex),
+      filesIndexWithoutDocumentMetadata(afterIndex),
+    )
+  ) {
+    const currentIndex = buildFilesIndex(title, currentFiles);
+    const { index: mergedIndex, kept } = mergeFilesIndex(
+      beforeIndex,
+      afterIndex,
+      currentIndex,
+    );
+    keptIndexPaths = kept.filter(
+      (path: string) => !path.startsWith("docs") && path !== "title",
+    );
+    indexChanged = !mergeValuesEqual(
+      filesIndexWithoutDocumentMetadata(mergedIndex),
+      filesIndexWithoutDocumentMetadata(currentIndex),
+    );
+    const entries = new Map<string, string>();
+    for (const [path, content] of nextProjectFiles) {
+      entries.set(projectFilePath(path), content);
+    }
+    nextFiles = indexChanged
+      ? {
+          ...restoreFilesFromIndex(mergedIndex, entries).content.files,
+        }
+      : removeDroppedFiles(
+          currentFiles,
+          currentProjectFiles,
+          nextProjectFiles,
+        );
     return {
       next: nextFiles,
-      viaIndex: false,
+      viaIndex: indexChanged,
       files: appliedPaths.sort(),
       localOnly: localOnlyPaths.sort(),
       skipped: skippedPaths.sort(),
-      index: false,
+      index: indexChanged,
       indexKept: keptIndexPaths,
-      empty: appliedPaths.length + localOnlyPaths.length === 0,
+      empty:
+        appliedPaths.length + localOnlyPaths.length === 0 && !indexChanged,
     };
   }
-  function filesIndexWithoutDocumentMetadata(index: Files.FilesIndex) {
-    let { docs: docs, title: title, ...rest } = index;
-    return rest;
+  nextFiles = removeDroppedFiles(
+    currentFiles,
+    currentProjectFiles,
+    nextProjectFiles,
+  );
+  return {
+    next: nextFiles,
+    viaIndex: false,
+    files: appliedPaths.sort(),
+    localOnly: localOnlyPaths.sort(),
+    skipped: skippedPaths.sort(),
+    index: false,
+    indexKept: keptIndexPaths,
+    empty: appliedPaths.length + localOnlyPaths.length === 0,
+  };
+}
+
+/** before 与 after 之间有改动的项目文件，以及索引是否变化 */
+export function changedProjectFilePaths(
+  before: FileTable,
+  after: FileTable,
+  projectRoot: string,
+) {
+  const beforeFiles = relativeProjectFilesForMerge(before);
+  const afterFiles = relativeProjectFilesForMerge(after);
+  const changed = [];
+  for (const path of new Set([...beforeFiles.keys(), ...afterFiles.keys()])) {
+    if (beforeFiles.get(path) !== afterFiles.get(path)) {
+      changed.push(path);
+    }
   }
-  function removeDroppedFiles(
-    files: Files.FileTable,
-    previousFiles: ReadonlyMap<string, string>,
-    nextFiles: ReadonlyMap<string, string>,
-  ) {
-    let result = {
-      ...files,
-    };
-    for (let value of previousFiles.keys()) {
-      if (!nextFiles.has(value)) {
-        delete result[value];
+  return {
+    files: changed.sort(),
+    index: !mergeValuesEqual(
+      filesIndexWithoutDocumentMetadata(buildFilesIndex(projectRoot, before)),
+      filesIndexWithoutDocumentMetadata(buildFilesIndex(projectRoot, after)),
+    ),
+  };
+}
+
+/**
+ * 文件操作的撤销与重做栈。exec 执行并入栈，seed 只入栈（操作已由外部完成）；
+ * 新操作入栈时清空重做栈；撤销栈超过 limit 时丢弃最早的。
+ */
+export function createFileMutationBatch<Mutation extends FileMutation>(
+  limit: number = 200,
+): FileMutationBatch<Mutation> {
+  const undoStack: Mutation[] = [];
+  const redoStack: Mutation[] = [];
+  const listeners = new Set<() => void>();
+  const notify = (): void => {
+    for (const listener of [...listeners]) {
+      listener();
+    }
+  };
+  return {
+    exec(mutation: Mutation): void {
+      if (mutation.canDo?.() === false) {
+        return;
       }
-    }
-    for (let [value, value2] of nextFiles) {
-      result[value] = value2;
-    }
-    return result;
-  }
-  function changedProjectFilePaths(
-    before: Files.FileTable,
-    after: Files.FileTable,
-    context: string,
-  ) {
-    let beforeFiles = relativeProjectFilesForMerge(before),
-      afterFiles = relativeProjectFilesForMerge(after),
-      changed = [];
-    for (let value of new Set([...beforeFiles.keys(), ...afterFiles.keys()])) {
-      if (beforeFiles.get(value) !== afterFiles.get(value)) {
-        changed.push(value);
+      mutation.do();
+      undoStack.push(mutation);
+      if (undoStack.length > limit) {
+        undoStack.shift();
       }
-    }
-    return {
-      files: changed.sort(),
-      index: !(0, runtime.mergeValuesEqual)(
-        filesIndexWithoutDocumentMetadata(
-          (0, runtime.buildFilesIndex)(context, before),
-        ),
-        filesIndexWithoutDocumentMetadata(
-          (0, runtime.buildFilesIndex)(context, after),
-        ),
-      ),
-    };
-  }
-  function createFileMutationBatch<Mutation extends FileMutation>(
-    delay: number = 200,
-  ): FileMutationBatch<Mutation> {
-    let items: Mutation[] = [],
-      items2: Mutation[] = [],
-      values = new Set<() => void>(),
-      callback = (): void => {
-        for (let value of [...values]) {
-          value();
-        }
-      };
-    return {
-      exec(input: Mutation): void {
-        if (input.canDo?.() === false) {
-          return;
-        }
-        input.do();
-        items.push(input);
-        if (items.length > delay) {
-          items.shift();
-        }
-        items2.length = 0;
-        callback();
-      },
-      seed(input: Mutation): void {
-        items.push(input);
-        if (items.length > delay) {
-          items.shift();
-        }
-        items2.length = 0;
-        callback();
-      },
-      undo(): void {
-        let value = items[items.length - 1];
-        if (!value || value.canUndo?.() === false) {
-          return;
-        }
-        items.pop();
-        value.undo();
-        items2.push(value);
-        callback();
-      },
-      redo(): void {
-        let value = items2[items2.length - 1];
-        if (!value || value.canDo?.() === false) {
-          return;
-        }
-        items2.pop();
-        value.do();
-        items.push(value);
-        callback();
-      },
-      canUndo: (): boolean => items.length > 0,
-      canRedo: (): boolean => items2.length > 0,
-      redoDepth: () => items2.length,
-      clear(): void {
-        if (items.length === 0 && items2.length === 0) {
-          return;
-        }
-        items.length = 0;
-        items2.length = 0;
-        callback();
-      },
-      subscribe(input: () => void) {
-        values.add(input);
-        return () => void values.delete(input);
-      },
-      prune(input: (mutation: Mutation) => boolean): number {
-        let index: number = 0;
-        for (let value of [items, items2]) {
-          for (let value2: number = value.length - 1; value2 >= 0; value2--) {
-            if (input(value[value2])) {
-              value.splice(value2, 1);
-              index++;
-            }
+      redoStack.length = 0;
+      notify();
+    },
+    seed(mutation: Mutation): void {
+      undoStack.push(mutation);
+      if (undoStack.length > limit) {
+        undoStack.shift();
+      }
+      redoStack.length = 0;
+      notify();
+    },
+    undo(): void {
+      const mutation = undoStack[undoStack.length - 1];
+      if (!mutation || mutation.canUndo?.() === false) {
+        return;
+      }
+      undoStack.pop();
+      mutation.undo();
+      redoStack.push(mutation);
+      notify();
+    },
+    redo(): void {
+      const mutation = redoStack[redoStack.length - 1];
+      if (!mutation || mutation.canDo?.() === false) {
+        return;
+      }
+      redoStack.pop();
+      mutation.do();
+      undoStack.push(mutation);
+      notify();
+    },
+    canUndo: (): boolean => undoStack.length > 0,
+    canRedo: (): boolean => redoStack.length > 0,
+    redoDepth: () => redoStack.length,
+    clear(): void {
+      if (undoStack.length === 0 && redoStack.length === 0) {
+        return;
+      }
+      undoStack.length = 0;
+      redoStack.length = 0;
+      notify();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    /** 移除两个栈里满足条件的操作，返回移除个数 */
+    prune(shouldRemove: (mutation: Mutation) => boolean): number {
+      let removed = 0;
+      for (const stack of [undoStack, redoStack]) {
+        for (let index = stack.length - 1; index >= 0; index--) {
+          if (shouldRemove(stack[index])) {
+            stack.splice(index, 1);
+            removed++;
           }
         }
-        if (index > 0) {
-          callback();
-        }
-        return index;
-      },
-    };
-  }
-  bindRuntimeValue(
-    runtime,
-    "relativeProjectFilesForMerge",
-    () => relativeProjectFilesForMerge,
-    (value) => {
-      relativeProjectFilesForMerge = value;
-    },
-  );
-  bindRuntimeValue(runtime, "isOrderSubsequence", () => isOrderSubsequence);
-  bindRuntimeValue(
-    runtime,
-    "isFilesMergeObject",
-    () => isFilesMergeObject,
-    (value) => {
-      isFilesMergeObject = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "isFilesMergeStringArray",
-    () => isFilesMergeStringArray,
-    (value) => {
-      isFilesMergeStringArray = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "resolveFilesMergeSchema",
-    () => resolveFilesMergeSchema,
-  );
-  bindRuntimeValue(
-    runtime,
-    "mergeFilesIndexKeepingLocal",
-    () => mergeFilesIndexKeepingLocal,
-  );
-  bindRuntimeValue(runtime, "mergeFilesIndex", () => mergeFilesIndex);
-  bindRuntimeValue(
-    runtime,
-    "mergeDesignSystemFiles",
-    () => mergeDesignSystemFiles,
-  );
-  bindRuntimeValue(
-    runtime,
-    "filesIndexWithoutDocumentMetadata",
-    () => filesIndexWithoutDocumentMetadata,
-  );
-  bindRuntimeValue(runtime, "removeDroppedFiles", () => removeDroppedFiles);
-  bindRuntimeValue(
-    runtime,
-    "changedProjectFilePaths",
-    () => changedProjectFilePaths,
-  );
-  bindRuntimeValue(
-    runtime,
-    "supportsDroppedPaths",
-    () => supportsDroppedPaths,
-    (value) => {
-      supportsDroppedPaths = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "createFileMutationBatch",
-    () => createFileMutationBatch,
-  );
-  return () => {
-    relativeProjectFilesForMerge = (files: Files.FileTable) => {
-      let entries = new Map<string, string>();
-      for (let [value, value2] of (0, runtime.projectFilesForSave)(files)) {
-        entries.set((0, runtime.relativeProjectFilePath)(value)!, value2);
       }
-      return entries;
-    };
-    isFilesMergeObject = (value: unknown): value is JsonRecord =>
-      typeof value === "object" && value !== null && !Array.isArray(value);
-    isFilesMergeStringArray = (value: unknown): value is string[] =>
-      Array.isArray(value) &&
-      value.every((input: unknown): boolean => typeof input === "string");
-    supportsDroppedPaths = (document2: { dropPaths?: unknown }): boolean =>
-      typeof document2.dropPaths === "function";
+      if (removed > 0) {
+        notify();
+      }
+      return removed;
+    },
   };
 }

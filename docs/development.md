@@ -11,7 +11,7 @@
 | App、桥、frame shim、外壳样式、插画 | `node scripts/build.mjs`；已打开的外壳约 2 秒内原地换成新构建 | 页面展示本次构建，当前作品、侧栏开合与未发送说明保留；编辑或发送进行中时推迟替换 |
 | 编辑器源码 | 重建对应编辑器，再运行外壳构建 | 实际打开对应编辑器，关键操作正常 |
 | 后端实现 | 构建后调用 `minedesign_reload` | 同一 MCP 连接仍可列工具、读取资源；作品与批注保留 |
-| MCP schema、稳定 CLI | 构建、安装后由宿主刷新连接 | 新接口可用；退出 stdio 不会替代宿主重连 |
+| MCP schema、稳定 CLI | 构建、安装后由宿主刷新连接 | 新接口可用；退出 stdio 不会替代宿主重连。新增工具（如 `minedesign_resolve_feedback`）在刷新连接前不出现在宿主的工具列表里，`minedesign_reload` 只换后端实现、不更新工具列表 |
 | manifest、技能 | 同步版本与锁文件、运行本地安装 | 官方注册结果与缓存配置正确 |
 | 打包清单或运行依赖 | `npm pack --dry-run --ignore-scripts`；需要时隔离目录安装包 | 必需资源存在，无本地私有链接依赖 |
 
@@ -44,9 +44,22 @@
 | 预览桥 | origin/source 回归与真实 iframe 内容 | Codex 中的内容证据；本地预览不能代替宿主验收 |
 | 发布或安装包 | 打包名单、隔离安装、版本一致性 | 源码、包、注册、实际宿主分别报告 |
 
+修改两个编辑器 runtime 时：新增或改写的代码不得引入 `Dynamic` 或 `any`，用真实类型或 `unknown` 加收窄；`npm test` 中的 `tests/quality-metrics.test.mjs` 检查 `Dynamic`、显式 `any`、tsc 错误、超过 800 行的文件与 `installXxx` 导出必须等于记录值：上升即失败，下降时在同一提交中下调记录值。
+
 修改界面文案或语言桥先运行 `npm run check:i18n`，再按 [i18n 维护](i18n.md) 核对真实中英切换。
 
 文件模块与浏览器宿主的原生回归使用 `npm run test:modules`。跨层重构先在隔离目录保存旧 service bundle 与两套编辑器产物，再执行 `npm run verify:equivalence -- <旧 service.mjs>`；同一路径重置夹具，对比实际响应，仅归一化进程 grant/origin。视觉与交互使用同一窗口、作品与状态进行前后截图及操作比较，记录范围。
+
+### 浏览器行为基线
+
+runtime 重构期间用基线确认编辑器行为不变（方法见 [runtime 规范化规格](specs/runtime-modularization.md#implementation-decisions)）。`npm run baseline:record` 记录基线，`npm run baseline` 与基线比较；两者先运行 `npm run build`，可在末尾加场景名只跑部分场景（如 `npm run baseline -- design-04-pages`）。
+
+- 脚本为每个场景复制 `tests/baseline/fixtures/` 到临时工作区，用独立 `MINEDESIGN_HOME` 和空闲端口启动服务，以固定视口、英文、浅色、减少动效的 Chromium 驱动外壳与编辑器。浏览器使用本机缓存中与 playwright 版本对应的 Chromium，不自动下载。
+- 证据：关键步骤截图、工作区文件（路径、哈希与文本内容）、外壳与编辑器之间的 postMessage（归一化端口、token、grant 与随机 id）、控制台错误与未处理异常。截图允许差异为零像素。
+- 产物写入 `output/baseline/`：`expected/` 是基线，`actual/` 是最近一次运行，`diff/` 是差异图与文本 diff。比较失败时输出场景、证据类型和差异路径，退出码为 1。
+- 基线只在同一台机器、同一 Chromium 版本内可比；换机器或升级 playwright 后先在改动前的提交上重新记录。
+- 出现差异时修复代码，不更新基线。只有确认原行为是缺陷时才重新记录，并在提交说明写明缺陷与受影响的场景。
+- 新场景放在 `tests/baseline/scenarios/`，一个文件一个场景，只用真实指针、键盘、外壳控件、`data-testid` 与可访问名称，不调用 runtime 内部函数。
 
 可写测试使用 `tests/fixtures/` 复制到临时工作区。`examples/` 是可被用户编辑的作品，不作为可覆盖的数据。测试产生的批注或临时目录在 finally 清理。
 
@@ -71,7 +84,7 @@
 
 `main` 对应 npm 生产版本；日常工作在 `dev`，独立工作分支从它创建，完成后合回开发分支。只有用户明确批准合入生产，才创建面向 `main` 的 PR；不自动发布、不从 Dev 更新生产插件。
 
-生产版用 npm 安装并运行 `mdn plugin install`。源码切到 `dev` 后，运行 `npm run build && npm run install:dev` 注册 MineDesign dev。两版安装、数据与 MCP 身份分开，Dev 的重新构建不影响生产包。详细命令以开发分支的 CLI 和安装脚本为准。
+生产版用 npm 安装并运行 `mdn plugin install`。源码切到 `dev` 后，运行 `npm run build && npm run install:dev` 注册 MineDesign dev。两版安装、数据与 MCP 身份分开，Dev 的重新构建不影响生产包。详细命令以开发分支的 CLI 和安装脚本为准。`install:local` 是 `install:dev` 的兼容别名。Dev 使用 `-dev.N` 版本且 npm package 标为 private；生产发布前，用户必须明确批准合入、改为稳定版本并移除 private。
 
 ## 验收边界
 

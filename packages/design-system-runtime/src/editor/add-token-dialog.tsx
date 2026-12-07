@@ -11,1491 +11,1330 @@ import type {
   ScalarTokenKind,
   NewTypeStyle,
 } from "../contracts/application";
-import { bindRuntimeValue, type RuntimeBindings } from "../runtime-types";
-export function installEditorAddTokenDialog(
-  runtime: RuntimeBindings & AddTokenDialogRuntime,
-): () => void {
-  var jsxAddTokenDialog: typeof JsxRuntime;
-  var NEW_TOKEN_GROUP_SENTINEL: string;
-  var TOKEN_LENGTH_VALIDATION_MESSAGES: Record<ScalarTokenKind, string>;
-  var PASSWORD_MANAGER_IGNORE_PROPS: Record<string, string>;
-  var formatNumberWithUnit: (value: number, unit: string) => string;
-  var NUMBER_INPUT_SELECTOR: string;
-  var stripAddDialogNamespace: (name: string, namespace: string) => string;
-  var ADD_DIALOG_ROW_CLASS_NAME: string;
-  var ADD_DIALOG_HELP_CLASS_NAME: string;
-  function addTokenDialogTitle(request: AddTokenRequest): string {
-    switch (request.kind) {
-      case "color":
-        return uiMessage("design-system.addTokenDialog.newColor");
-      case "type":
-        return uiMessage("design-system.addTokenDialog.newTypeStyle");
-      case "shadow":
-        return uiMessage("design-system.addTokenDialog.newShadow");
-      default:
-        return uiMessage("design-system.addTokenDialog.new2") + request.label;
-    }
+import { loadJsxNamespace } from "../dependencies";
+import { reactDesignSystemEditors } from "./claude-delivery";
+import { normalizeThemeId } from "./colors";
+import { commentTargetProps, UNCOMMENTABLE_PROPS } from "./comment-anchors";
+import { cssLengthInputStep, MAX_EDITABLE_CSS_LENGTH, parseEditableCssLength } from "./css-length-input";
+import { validateTokenRename } from "./editable-name";
+import { appendDefaultLengthUnit, normalizeNewColorValue, normalizeNewTokenName, validateNewColorValue, validateNewTokenValue, validateNewTypeField } from "./new-token-validation";
+import { isComposingEvent } from "./markdown-toolbar";
+import { BLOCK_FILE_DROP_HANDLERS, ShadowValueEditor } from "./shadows";
+import { cssLengthPreviewPixels } from "./token-scales";
+import { TypeStyleFields, typeStylePreviewStyle } from "./typography";
+import { validateNewFontFamily } from "../model/token-commands";
+import { isColorLiteral, isSafeBoxShadow, MAX_TOKEN_LABEL_LENGTH, normalizeBoxShadow, normalizeColorEditorInput } from "../model/tokens";
+import { toModuleNamespace } from "../module-helpers";
+import { Button } from "../ui/buttons";
+import { DialogDialogRootTriggerPopupConfig as Dialog } from "@minedesign/cds/dialog/dialog";
+import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack, designSystemDialogRole } from "@minedesign/cds/editor-variants/overlays";
+import { FieldExports as FieldComponents } from "@minedesign/cds/field/field";
+import { TextLink } from "@minedesign/cds/components/text-link";
+import { PropertyNumberInput } from "../ui/number-controls";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
+import { ColorTextPropertyRow } from "../ui/property-rows";
+import { Select } from "../ui/select";
+import { TextArea } from "@minedesign/cds/components/text-area";
+import { designSystemTextAreaVariants } from "@minedesign/cds/editor-variants/text-area";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
+
+const jsxAddTokenDialog: typeof JsxRuntime = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const NEW_TOKEN_GROUP_SENTINEL: string = "\x00new";
+const TOKEN_LENGTH_VALIDATION_MESSAGES: Record<ScalarTokenKind, string> = {
+  spacing: "Not a length — try 8px or 0.5rem.",
+  radius: "Not a length — try 8px or 0.5rem.",
+  extra: "Not a plain CSS value.",
+};
+const PASSWORD_MANAGER_IGNORE_PROPS: Record<string, string> = {
+  autoComplete: "off",
+  "data-1p-ignore": "true",
+  "data-lpignore": "true",
+  "data-bwignore": "true",
+  "data-form-type": "other",
+};
+const formatNumberWithUnit: (value: number, unit: string) => string = (numberValue: number, unit: string) =>
+  String(Math.round(numberValue * 1e6) / 1e6) + unit;
+const NUMBER_INPUT_SELECTOR: string = '[data-cds="NumberInput"] input';
+const stripAddDialogNamespace: (name: string, namespace: string) => string = (name: string, namespace: string) =>
+  namespace !== "" &&
+  name.startsWith(namespace) &&
+  name.length > namespace.length
+    ? name.slice(namespace.length)
+    : name;
+const ADD_DIALOG_ROW_CLASS_NAME: string = "ds-addd-row grid grid-cols-[var(--pp-label-w)_minmax(0,1fr)] items-center gap-x-sm gap-y-1";
+const ADD_DIALOG_HELP_CLASS_NAME: string = "truncate text-footnote font-normal leading-normal text-muted select-none";
+function addTokenDialogTitle(request: AddTokenRequest): string {
+  switch (request.kind) {
+    case "color":
+      return uiMessage("design-system.addTokenDialog.newColor");
+    case "type":
+      return uiMessage("design-system.addTokenDialog.newTypeStyle");
+    case "shadow":
+      return uiMessage("design-system.addTokenDialog.newShadow");
+    default:
+      return uiMessage("design-system.addTokenDialog.new2") + request.label;
   }
-  function normalizeNewTokenName(value: string): string {
-    return (0, runtime.normalizeTokenName)(value).replace(/\s+/g, "-");
+}
+function ignorePasswordManagerForInput(
+  element: HTMLInputElement | null,
+): void {
+  if (element === null) {
+    return;
   }
-  function validateNewColorValue(
-    value: string,
-    allowEmpty: boolean,
-    names: string,
-    tokenName: ReadonlySet<string>,
-  ) {
-    let value2 = normalizeNewColorValue(value);
-    if (value2 === "") {
-      if (allowEmpty) {
-        return null;
-      } else {
-        return uiMessage("design-system.addTokenDialog.colorRequired");
-      }
-    }
-    if (!(0, runtime.isColorOrAlias)(value2)) {
-      return uiMessage("design-system.addTokenDialog.notAColorTryRrggbb", { token: "{token}" });
-    }
-    let value3 = (0, runtime.colorAliasTarget)(value2);
-    if (value3 === undefined) {
-      return null;
-    }
-    if (value3 === names) {
-      return uiMessage("design-system.addTokenDialog.selfAlias");
-    }
-    if (!tokenName.has(value3)) {
-      return uiMessage("design-system.addTokenDialog.namesNoColorToken");
-    }
-    return null;
-  }
-  function normalizeNewColorValue(value: string): string {
-    return (0, runtime.normalizeColorEditorInput)(value);
-  }
-  function appendDefaultLengthUnit(value: string): string {
-    let value2 = value.trim();
-    if (/^-?\d{1,4}(?:\.\d{1,6})?$/.test(value2) && value2 !== "0") {
-      return value2 + "px";
-    } else {
-      return value2;
-    }
-  }
-  function validateNewTokenValue(
-    kind: ScalarTokenKind,
-    value: string,
-  ): string | undefined {
-    return (0, runtime.normalizeScalarTokenValue)(
-      kind,
-      kind === "spacing" || kind === "radius"
-        ? appendDefaultLengthUnit(value)
-        : value.trim(),
+  for (let [value, ignoredProperty] of Object.entries(PASSWORD_MANAGER_IGNORE_PROPS)) {
+    element.setAttribute(
+      value === "autoComplete" ? "autocomplete" : value,
+      ignoredProperty,
     );
   }
-  function validateNewTypeField(
-    field: "fontSize" | "lineHeight" | "letterSpacing",
-    value: string,
-  ): string | null {
-    let value2 = value.trim();
-    switch (field) {
-      case "fontSize":
-        if (
-          (0, runtime.normalizeCssLength)(
-            appendDefaultLengthUnit(value2),
-            false,
-          ) === undefined
-        ) {
-          return uiMessage("design-system.addTokenDialog.notASizeTry16");
-        } else {
-          return null;
-        }
-      case "lineHeight":
-        if ((0, runtime.normalizeLineHeight)(value2) === undefined) {
-          return uiMessage("design-system.addTokenDialog.notALineHeightTry");
-        } else {
-          return null;
-        }
-      case "letterSpacing":
-        if (
-          value2 === "" ||
-          (0, runtime.normalizeCssLength)(
-            appendDefaultLengthUnit(value2),
-            false,
-          ) !== undefined
-        ) {
-          return null;
-        } else {
-          return uiMessage("design-system.addTokenDialog.notALengthTry0");
-        }
-    }
-  }
-  function ignorePasswordManagerForInput(
-    element: HTMLInputElement | null,
-  ): void {
-    if (element === null) {
+}
+function AddDialogField({
+  label: label,
+  hint = null,
+  testid: testid,
+  knob: knob,
+  top = false,
+  children: children,
+}: AddDialogFieldProps) {
+  useUiLocale();
+  return (
+    <FieldComponents.Root
+      invalid={hint !== null || undefined}
+      className={ADD_DIALOG_ROW_CLASS_NAME}
+      style={
+        top
+          ? {
+              alignItems: "start",
+            }
+          : undefined
+      }
+      data-testid={testid}
+      data-knob={knob}
+    >
+      {[<FieldComponents.Label
+          className={ADD_DIALOG_HELP_CLASS_NAME + (top ? " pt-[5px]" : "")}
+          title={label}
+        >
+          {label}
+        </FieldComponents.Label>, <div className={"flex min-w-0 items-center gap-1"}>{children}</div>, hint !== null ? (
+          <FieldComponents.Error
+            match={true}
+            className={"col-start-2"}
+          >
+            {hint}
+          </FieldComponents.Error>
+        ) : null]}
+    </FieldComponents.Root>
+  );
+}
+function AddDialogFieldGroup({
+  label: label,
+  testid: testid,
+  children: children,
+}: AddDialogFieldProps) {
+  useUiLocale();
+  return (
+    <div className={ADD_DIALOG_ROW_CLASS_NAME} data-testid={testid}>
+      {[<span className={ADD_DIALOG_HELP_CLASS_NAME} title={label}>
+          {label}
+        </span>, <div className={"flex min-w-0 items-center gap-1"}>{children}</div>]}
+    </div>
+  );
+}
+function AddTokenDialog({
+  req: req,
+  onSubmit: onSubmit,
+  onClose: onClose,
+  "data-testid": dataTestid = "ds-add-dialog",
+}: AddTokenDialogProps) {
+  useUiLocale();
+  let ref = reactDesignSystemEditors.useRef<HTMLFormElement | null>(
+      null,
+    ),
+    nameInputRef = reactDesignSystemEditors.useRef<HTMLInputElement | null>(
+      null,
+    ),
+    [nameActionCount, incrementNameActionCount] = reactDesignSystemEditors.useState(0);
+  reactDesignSystemEditors.useEffect(() => {
+    if (nameActionCount === 0) {
       return;
     }
-    for (let [value, value2] of Object.entries(PASSWORD_MANAGER_IGNORE_PROPS)) {
-      element.setAttribute(
-        value === "autoComplete" ? "autocomplete" : value,
-        value2,
+    let focusTimeout = setTimeout(() => {
+      let current = nameInputRef.current;
+      current?.focus();
+      current?.setSelectionRange(current.value.length, current.value.length);
+    }, 50);
+    return () => clearTimeout(focusTimeout);
+  }, [nameActionCount]);
+  let tokenSets =
+      req.kind === "color"
+        ? req.groups
+        : req.kind !== "type" && req.kind !== "shadow"
+          ? (req.groups ?? [])
+          : [],
+    isEmptyTypeSet = req.kind === "type" && req.sets.length === 0,
+    defaultGroupName =
+      req.kind === "color"
+        ? req.namespace
+        : req.kind !== "type" && req.kind !== "shadow"
+          ? (req.namespace ?? "")
+          : "",
+    [selectedGroup, setSelectedGroup] = reactDesignSystemEditors.useState(
+      req.kind === "color"
+        ? req.group
+        : req.kind === "type"
+          ? isEmptyTypeSet
+            ? NEW_TOKEN_GROUP_SENTINEL
+            : req.set
+          : req.kind !== "shadow"
+            ? (req.group ?? "")
+            : "",
+    ),
+    [themeId, setThemeId] = reactDesignSystemEditors.useState(
+      isEmptyTypeSet ? "Styles" : "",
+    ),
+    [fontFamily, setFontFamily] = reactDesignSystemEditors.useState<
+      string | null
+    >(null),
+    fontFamilyRef = reactDesignSystemEditors.useRef<string | null>(null),
+    updateFontFamily = (fontFamilyValue: string | null) => {
+      fontFamilyRef.current = fontFamilyValue;
+      setFontFamily(fontFamilyValue);
+    },
+    fontValidationError =
+      fontFamily === null || req.kind !== "type"
+        ? null
+        : validateNewFontFamily(fontFamily, req.families),
+    [showAdvanced, setShowAdvanced] = reactDesignSystemEditors.useState(false),
+    [tokenName, setTokenName] = reactDesignSystemEditors.useState(req.name),
+    [isTypeToken, setIsTypeToken] = reactDesignSystemEditors.useState(false),
+    initialNameRef = reactDesignSystemEditors.useRef(req.name),
+    seedForGroup = (groupKey: string, themeKey: string) => {
+      let normalizedNamespace = stripAddDialogNamespace(
+        normalizeThemeId(themeKey),
+        defaultGroupName,
+      );
+      if (req.kind === "color" && groupKey === NEW_TOKEN_GROUP_SENTINEL) {
+        if (normalizedNamespace === "") {
+          return "";
+        } else {
+          return req.seedFor(normalizedNamespace);
+        }
+      }
+      return tokenSets.find((tokenSet) => tokenSet.key === groupKey)?.seed ?? "";
+    },
+    updateTokenName = (groupKey: string, themeKey: string) => {
+      if (req.kind === "type" || tokenName !== initialNameRef.current) {
+        return;
+      }
+      let nextTokenName = seedForGroup(groupKey, themeKey);
+      initialNameRef.current = nextTokenName;
+      setTokenName(nextTokenName);
+    },
+    handleGroupChange = (groupKey: string) => {
+      setSelectedGroup(groupKey);
+      updateTokenName(groupKey, themeId);
+      requestAnimationFrame(() => {
+        let groupInput =
+          groupKey === NEW_TOKEN_GROUP_SENTINEL
+            ? ref.current?.querySelector<HTMLInputElement>(
+                '[data-field="fresh"]',
+              )
+            : nameInputRef.current;
+        groupInput?.focus();
+        if (
+          groupInput !== null &&
+          groupInput !== undefined &&
+          groupInput === nameInputRef.current
+        ) {
+          groupInput.setSelectionRange(
+            groupInput.value.length,
+            groupInput.value.length,
+          );
+        }
+      });
+    },
+    [description, setDescription] = reactDesignSystemEditors.useState(""),
+    [colorValues, setColorValues] = reactDesignSystemEditors.useState<
+      Record<string, string>
+    >(() => {
+      if (req.kind === "color" || req.kind === "shadow") {
+        let initialThemeId = req.themes[0]?.id;
+        if (initialThemeId !== undefined) {
+          return {
+            [initialThemeId]: req.value,
+          };
+        } else {
+          return {};
+        }
+      }
+      return {};
+    }),
+    [tokenValue, setTokenValue] = reactDesignSystemEditors.useState(
+      req.kind === "type" || req.kind === "color" || req.kind === "shadow"
+        ? ""
+        : req.value,
+    ),
+    [typeStyle, setTypeStyle] =
+      reactDesignSystemEditors.useState<NewTypeStyle>(
+        req.kind === "type"
+          ? {
+              ...req.style,
+              letterSpacing:
+                req.style.letterSpacing === "0"
+                  ? ""
+                  : req.style.letterSpacing,
+            }
+          : {
+              family: "",
+              fontSize: "16px",
+              lineHeight: "1.5",
+              fontWeight: "400",
+              fontStyle: "normal",
+              letterSpacing: "",
+            },
+      ),
+    typeStyleRef = reactDesignSystemEditors.useRef({
+      style: typeStyle,
+      value: tokenValue,
+    }),
+    updateTypeStyle = (styleUpdater: (style: NewTypeStyle) => NewTypeStyle) => {
+      typeStyleRef.current = {
+        ...typeStyleRef.current,
+        style: styleUpdater(typeStyleRef.current.style),
+      };
+      setTypeStyle(typeStyleRef.current.style);
+    },
+    updateTypeField = (fieldValue: React.SetStateAction<string>) => {
+      typeStyleRef.current = {
+        ...typeStyleRef.current,
+        value:
+          typeof fieldValue === "function" ? fieldValue(typeStyleRef.current.value) : fieldValue,
+      };
+      setTokenValue(typeStyleRef.current.value);
+    };
+  reactDesignSystemEditors.useEffect(() => {
+    let focusFrame = requestAnimationFrame(() => {
+      let focusableElement =
+        selectedGroup === NEW_TOKEN_GROUP_SENTINEL && !isEmptyTypeSet
+          ? (ref.current?.querySelector<HTMLInputElement>(
+              '[data-field="fresh"]',
+            ) ?? nameInputRef.current)
+          : nameInputRef.current;
+      if (focusableElement === null) {
+        return;
+      }
+      focusableElement.focus();
+      focusableElement.setSelectionRange(focusableElement.value.length, focusableElement.value.length);
+    });
+    return () => cancelAnimationFrame(focusFrame);
+  }, []);
+  let isNewGroup = selectedGroup === NEW_TOKEN_GROUP_SENTINEL,
+    selectedGroupName =
+      req.kind === "type"
+        ? themeId.replace(/\s+/g, " ").trim()
+        : stripAddDialogNamespace(
+            normalizeThemeId(themeId),
+            defaultGroupName,
+          ),
+    normalizedGroupName = selectedGroupName.toLowerCase(),
+    groupNameError =
+      req.kind === "color"
+        ? tokenSets.some(
+            (tokenSet) =>
+              tokenSet.key.toLowerCase() === normalizedGroupName ||
+              tokenSet.label.toLowerCase() === normalizedGroupName,
+          )
+        : req.kind === "type"
+          ? req.sets.some((groupName) => groupName.toLowerCase() === normalizedGroupName)
+          : false,
+    groupKindLabel = req.kind === "type" ? "set" : "group",
+    missingGroupName = isNewGroup && selectedGroupName === "",
+    groupNameValidation = !isNewGroup
+      ? null
+      : missingGroupName
+        ? showAdvanced
+          ? uiMessage("design-system.addTokenDialog.a") + groupKindLabel + " needs a name."
+          : null
+        : groupNameError
+          ? uiMessage("design-system.addTokenDialog.thereIsAlreadyA") + groupKindLabel + " called " + selectedGroupName + "."
+          : null,
+    normalizedTokenName = normalizeNewTokenName(tokenName),
+    invalidTokenName = normalizedTokenName === "" || /[-.]$/.test(normalizedTokenName),
+    nameErrorRequired = invalidTokenName && !isTypeToken,
+    nameError: React.ReactNode = nameErrorRequired
+      ? null
+      : (validateTokenRename(normalizedTokenName, "", req.taken) ??
+        (invalidTokenName ? uiMessage("design-system.addTokenDialog.finishTheNameEG") + normalizedTokenName + "500." : null)),
+    nameAction = nameErrorRequired || nameError !== null ? null : buildNameAction();
+  if (nameAction !== null) {
+    let runNameAction = () => {
+      nameAction.run();
+      incrementNameActionCount((count) => count + 1);
+    };
+    nameError =
+      nameAction.verb === "" ? (
+        nameAction.say
+      ) : (
+        <jsxAddTokenDialog.Fragment>
+          {[nameAction.say, " ", <TextLink
+              onClick={runNameAction}
+              data-testid={dataTestid + "-regroup"}
+            >
+              {nameAction.verb}
+            </TextLink>]}
+        </jsxAddTokenDialog.Fragment>
+      );
+  }
+  function buildNameAction(): {
+    say: string;
+    verb: string;
+    run(): void;
+  } | null {
+    let groupPrefix = defaultGroupName,
+      quotedTokenName = "“" + normalizedTokenName + "”";
+    if (groupPrefix !== "" && !normalizedTokenName.startsWith(groupPrefix)) {
+      let suffixAfterPrefix = normalizedTokenName.toLowerCase().startsWith(groupPrefix.toLowerCase())
+        ? normalizedTokenName.slice(groupPrefix.length)
+        : normalizedTokenName;
+      return {
+        say:
+          uiMessage("design-system.addTokenDialog.everyNameHereStartsWith") +
+          groupPrefix +
+          "; without it this one would regroup the card.",
+        verb: uiMessage("design-system.addTokenDialog.startItWith") + groupPrefix,
+        run: () => setTokenName(groupPrefix + suffixAfterPrefix),
+      };
+    }
+    if (
+      req.kind === "type" ||
+      req.kind === "shadow" ||
+      tokenSets.length === 0 ||
+      groupNameValidation !== null ||
+      missingGroupName
+    ) {
+      return null;
+    }
+    let effectiveGroup = isNewGroup ? selectedGroupName : selectedGroup,
+      effectiveGroupKey =
+        req.kind === "color"
+          ? req.groupOf(normalizedTokenName)
+          : (req.groupOf?.(normalizedTokenName) ?? selectedGroup);
+    if (effectiveGroupKey === effectiveGroup) {
+      return null;
+    }
+    if (
+      groupPrefix !== "" &&
+      normalizedTokenName.toLowerCase().startsWith((groupPrefix + groupPrefix).toLowerCase())
+    ) {
+      return {
+        say: quotedTokenName + " has " + groupPrefix + " twice.",
+        verb: uiMessage("design-system.addTokenDialog.use") + groupPrefix + normalizedTokenName.slice(2 * groupPrefix.length),
+        run: () => setTokenName(groupPrefix + normalizedTokenName.slice(2 * groupPrefix.length)),
+      };
+    }
+    let groupPrefixLabel = isNewGroup
+        ? selectedGroupName
+        : (tokenSets.find((tokenSet) => tokenSet.key === selectedGroup)?.label ?? selectedGroup),
+      matchingTokenSet = tokenSets.find((tokenSet) => tokenSet.key === effectiveGroupKey);
+    if (matchingTokenSet !== undefined) {
+      return {
+        say:
+          quotedTokenName +
+          " would file under " +
+          matchingTokenSet.label +
+          ", not " +
+          groupPrefixLabel +
+          ".",
+        verb: uiMessage("design-system.addTokenDialog.putItIn") + matchingTokenSet.label,
+        run: () => setSelectedGroup(matchingTokenSet.key),
+      };
+    }
+    if (req.kind !== "color") {
+      return null;
+    }
+    if (
+      effectiveGroupKey !== "" &&
+      normalizeThemeId(effectiveGroupKey) === effectiveGroupKey &&
+      stripAddDialogNamespace(effectiveGroupKey, groupPrefix) === effectiveGroupKey &&
+      !tokenSets.some((tokenSet) => tokenSet.label.toLowerCase() === effectiveGroupKey)
+    ) {
+      return {
+        say: quotedTokenName + " would start a new group, " + effectiveGroupKey + ".",
+        verb: uiMessage("design-system.addTokenDialog.make") + effectiveGroupKey + " a new group",
+        run: () => {
+          setThemeId(effectiveGroupKey);
+          setSelectedGroup(NEW_TOKEN_GROUP_SENTINEL);
+        },
+      };
+    }
+    let groupSuffix =
+      effectiveGroup === ""
+        ? groupPrefix !== ""
+          ? groupPrefix + " and one plain word"
+          : uiMessage("design-system.addTokenDialog.onePlainWord")
+        : groupPrefix + effectiveGroup + "-";
+    return {
+      say:
+        quotedTokenName +
+        " would not file under " +
+        groupPrefixLabel +
+        " — names there start with " +
+        groupSuffix +
+        (effectiveGroupKey !== "" && normalizeThemeId(effectiveGroupKey) !== effectiveGroupKey
+          ? " (group prefixes are lowercase letters, digits and single hyphens)"
+          : "") +
+        ".",
+      verb: "",
+      run: () => {},
+    };
+  }
+  let colorTokenSets =
+      req.kind === "color" || req.kind === "shadow" ? req.themes : [],
+    primaryColorId = colorTokenSets[0]?.id,
+    state: Record<string, string | null> = {};
+  if (req.kind === "color") {
+    for (let colorSet of colorTokenSets) {
+      state[colorSet.id] = validateNewColorValue(
+        colorValues[colorSet.id] ?? "",
+        colorSet.id !== primaryColorId,
+        normalizedTokenName,
+        req.names,
       );
     }
   }
-  function AddDialogField({
-    label: label,
-    hint = null,
-    testid: testid,
-    knob: knob,
-    top = false,
-    children: children,
-  }: AddDialogFieldProps) {
-    useUiLocale();
-    return (
-      <runtime.FieldComponents.Root
-        invalid={hint !== null || undefined}
-        className={ADD_DIALOG_ROW_CLASS_NAME}
-        style={
-          top
-            ? {
-                alignItems: "start",
-              }
-            : undefined
+  if (req.kind === "shadow") {
+    for (let colorSet of colorTokenSets) {
+      let rawColorValue = (colorValues[colorSet.id] ?? "").trim();
+      state[colorSet.id] =
+        rawColorValue === ""
+          ? colorSet.id === primaryColorId
+            ? uiMessage("design-system.addTokenDialog.aBoxShadowIsNeeded")
+            : null
+          : normalizeBoxShadow(rawColorValue) === undefined
+            ? uiMessage("design-system.addTokenDialog.notABoxShadowTry")
+            : null;
+    }
+  }
+  let colorValidationError =
+      req.kind === "spacing" || req.kind === "radius" || req.kind === "extra"
+        ? validateNewTokenValue(req.kind, tokenValue) === undefined
+          ? TOKEN_LENGTH_VALIDATION_MESSAGES[req.kind]
+          : null
+        : null,
+    validatedColorValues =
+      req.kind === "type"
+        ? {
+            fontSize: validateNewTypeField("fontSize", typeStyle.fontSize),
+            lineHeight: validateNewTypeField(
+              "lineHeight",
+              typeStyle.lineHeight,
+            ),
+            letterSpacing: validateNewTypeField(
+              "letterSpacing",
+              typeStyle.letterSpacing,
+            ),
+          }
+        : null,
+    isValueValid =
+      groupNameValidation === null &&
+      !missingGroupName &&
+      !invalidTokenName &&
+      nameError === null &&
+      colorValidationError === null &&
+      Object.values(state).every((stateValue) => stateValue === null) &&
+      fontValidationError === null &&
+      (validatedColorValues === null ||
+        Object.values(validatedColorValues).every((validatedValue) => validatedValue === null)),
+    readCssLength = (element: HTMLInputElement) => {
+      let knobName = element.closest("[data-knob]")?.getAttribute("data-knob"),
+        style = typeStyleRef.current.style;
+      if (knobName === "size") {
+        return style.fontSize;
+      } else {
+        if (knobName === "lh") {
+          return style.lineHeight;
+        } else {
+          if (knobName === "ls") {
+            if (style.letterSpacing.trim() === "") {
+              return "0";
+            } else {
+              return style.letterSpacing;
+            }
+          } else {
+            return typeStyleRef.current.value;
+          }
         }
-        data-testid={testid}
-        data-knob={knob}
-      >
-        {[<runtime.FieldComponents.Label
-            className={ADD_DIALOG_HELP_CLASS_NAME + (top ? " pt-[5px]" : "")}
-            title={label}
-          >
-            {label}
-          </runtime.FieldComponents.Label>, <div className={"flex min-w-0 items-center gap-1"}>{children}</div>, hint !== null ? (
-            <runtime.FieldComponents.Error
-              match={true}
-              className={"col-start-2"}
-            >
-              {hint}
-            </runtime.FieldComponents.Error>
-          ) : null]}
-      </runtime.FieldComponents.Root>
-    );
-  }
-  function AddDialogFieldGroup({
-    label: label,
-    testid: testid,
-    children: children,
-  }: AddDialogFieldProps) {
-    useUiLocale();
-    return (
-      <div className={ADD_DIALOG_ROW_CLASS_NAME} data-testid={testid}>
-        {[<span className={ADD_DIALOG_HELP_CLASS_NAME} title={label}>
-            {label}
-          </span>, <div className={"flex min-w-0 items-center gap-1"}>{children}</div>]}
-      </div>
-    );
-  }
-  function AddTokenDialog({
-    req: req,
-    onSubmit: onSubmit,
-    onClose: onClose,
-    "data-testid": dataTestid = "ds-add-dialog",
-  }: AddTokenDialogProps) {
-    useUiLocale();
-    let ref = runtime.reactDesignSystemEditors.useRef<HTMLFormElement | null>(
-        null,
-      ),
-      ref2 = runtime.reactDesignSystemEditors.useRef<HTMLInputElement | null>(
-        null,
-      ),
-      [value, value2] = runtime.reactDesignSystemEditors.useState(0);
-    runtime.reactDesignSystemEditors.useEffect(() => {
-      if (value === 0) {
+      }
+    },
+    validateCssLength = (element: HTMLInputElement, rawInput: string) => {
+      let knob = readCssLength(element).trim();
+      if (rawInput === "") {
+        return false;
+      }
+      let numericValue = Number(rawInput.replace(/,/g, "")),
+        parsedLength = parseEditableCssLength(knob)?.n;
+      return (
+        parsedLength !== undefined && Math.abs(numericValue - parsedLength) < 0.000000001
+      );
+    },
+    commitCssLength = () => {
+      let inputElement =
+        ref.current?.querySelector<HTMLInputElement>(
+          NUMBER_INPUT_SELECTOR + ":focus",
+        ) ?? null;
+      if (inputElement === null) {
+        return true;
+      }
+      let inputValue = inputElement.value.trim();
+      inputElement.blur();
+      inputElement.focus();
+      return validateCssLength(inputElement, inputValue);
+    },
+    handleSubmit = (event?: React.FormEvent<HTMLFormElement>) => {
+      event?.preventDefault();
+      let focusedElement =
+        ref.current?.querySelector<HTMLInputElement>(
+          '[data-testid$="-family-custom"]:focus',
+        ) ?? null;
+      if (focusedElement !== null) {
+        focusedElement.blur();
+        if (
+          fontFamilyRef.current !== null &&
+          validateNewFontFamily(
+            fontFamilyRef.current,
+            req.kind === "type" ? req.families : {},
+          ) !== null
+        ) {
+          return;
+        }
+      }
+      if (!commitCssLength() || !isValueValid) {
         return;
       }
-      let value49 = setTimeout(() => {
-        let current = ref2.current;
-        current?.focus();
-        current?.setSelectionRange(current.value.length, current.value.length);
-      }, 50);
-      return () => clearTimeout(value49);
-    }, [value]);
-    let value3 =
-        req.kind === "color"
-          ? req.groups
-          : req.kind !== "type" && req.kind !== "shadow"
-            ? (req.groups ?? [])
-            : [],
-      value4 = req.kind === "type" && req.sets.length === 0,
-      value5 =
-        req.kind === "color"
-          ? req.namespace
-          : req.kind !== "type" && req.kind !== "shadow"
-            ? (req.namespace ?? "")
-            : "",
-      [value6, value7] = runtime.reactDesignSystemEditors.useState(
-        req.kind === "color"
-          ? req.group
-          : req.kind === "type"
-            ? value4
-              ? NEW_TOKEN_GROUP_SENTINEL
-              : req.set
-            : req.kind !== "shadow"
-              ? (req.group ?? "")
-              : "",
-      ),
-      [value8, value9] = runtime.reactDesignSystemEditors.useState(
-        value4 ? "Styles" : "",
-      ),
-      [value10, value11] = runtime.reactDesignSystemEditors.useState<
-        string | null
-      >(null),
-      ref3 = runtime.reactDesignSystemEditors.useRef<string | null>(null),
-      callback = (input: string | null) => {
-        ref3.current = input;
-        value11(input);
-      },
-      value12 =
-        value10 === null || req.kind !== "type"
-          ? null
-          : (0, runtime.validateNewFontFamily)(value10, req.families),
-      [value13, value14] = runtime.reactDesignSystemEditors.useState(false),
-      [value15, value16] = runtime.reactDesignSystemEditors.useState(req.name),
-      [value17, value18] = runtime.reactDesignSystemEditors.useState(false),
-      ref4 = runtime.reactDesignSystemEditors.useRef(req.name),
-      callback2 = (input: string, options: string) => {
-        let value49 = stripAddDialogNamespace(
-          (0, runtime.normalizeThemeId)(options),
-          value5,
-        );
-        if (req.kind === "color" && input === NEW_TOKEN_GROUP_SENTINEL) {
-          if (value49 === "") {
-            return "";
-          } else {
-            return req.seedFor(value49);
-          }
-        }
-        return value3.find((input2) => input2.key === input)?.seed ?? "";
-      },
-      callback3 = (input: string, options: string) => {
-        if (req.kind === "type" || value15 !== ref4.current) {
-          return;
-        }
-        let value49 = callback2(input, options);
-        ref4.current = value49;
-        value16(value49);
-      },
-      callback4 = (input: string) => {
-        value7(input);
-        callback3(input, value8);
-        requestAnimationFrame(() => {
-          let value49 =
-            input === NEW_TOKEN_GROUP_SENTINEL
-              ? ref.current?.querySelector<HTMLInputElement>(
-                  '[data-field="fresh"]',
-                )
-              : ref2.current;
-          value49?.focus();
-          if (
-            value49 !== null &&
-            value49 !== undefined &&
-            value49 === ref2.current
-          ) {
-            value49.setSelectionRange(
-              value49.value.length,
-              value49.value.length,
-            );
-          }
-        });
-      },
-      [value19, value20] = runtime.reactDesignSystemEditors.useState(""),
-      [value21, value22] = runtime.reactDesignSystemEditors.useState<
-        Record<string, string>
-      >(() => {
-        if (req.kind === "color" || req.kind === "shadow") {
-          let value49 = req.themes[0]?.id;
-          if (value49 !== undefined) {
-            return {
-              [value49]: req.value,
-            };
-          } else {
-            return {};
-          }
-        }
-        return {};
-      }),
-      [value23, value24] = runtime.reactDesignSystemEditors.useState(
-        req.kind === "type" || req.kind === "color" || req.kind === "shadow"
-          ? ""
-          : req.value,
-      ),
-      [value25, value26] =
-        runtime.reactDesignSystemEditors.useState<NewTypeStyle>(
-          req.kind === "type"
-            ? {
-                ...req.style,
-                letterSpacing:
-                  req.style.letterSpacing === "0"
-                    ? ""
-                    : req.style.letterSpacing,
-              }
-            : {
-                family: "",
-                fontSize: "16px",
-                lineHeight: "1.5",
-                fontWeight: "400",
-                fontStyle: "normal",
-                letterSpacing: "",
-              },
-        ),
-      ref5 = runtime.reactDesignSystemEditors.useRef({
-        style: value25,
-        value: value23,
-      }),
-      callback5 = (input: (style: NewTypeStyle) => NewTypeStyle) => {
-        ref5.current = {
-          ...ref5.current,
-          style: input(ref5.current.style),
-        };
-        value26(ref5.current.style);
-      },
-      callback6 = (input: React.SetStateAction<string>) => {
-        ref5.current = {
-          ...ref5.current,
-          value:
-            typeof input === "function" ? input(ref5.current.value) : input,
-        };
-        value24(ref5.current.value);
-      };
-    runtime.reactDesignSystemEditors.useEffect(() => {
-      let value49 = requestAnimationFrame(() => {
-        let value50 =
-          value6 === NEW_TOKEN_GROUP_SENTINEL && !value4
-            ? (ref.current?.querySelector<HTMLInputElement>(
-                '[data-field="fresh"]',
-              ) ?? ref2.current)
-            : ref2.current;
-        if (value50 === null) {
-          return;
-        }
-        value50.focus();
-        value50.setSelectionRange(value50.value.length, value50.value.length);
-      });
-      return () => cancelAnimationFrame(value49);
-    }, []);
-    let value27 = value6 === NEW_TOKEN_GROUP_SENTINEL,
-      value28 =
-        req.kind === "type"
-          ? value8.replace(/\s+/g, " ").trim()
-          : stripAddDialogNamespace(
-              (0, runtime.normalizeThemeId)(value8),
-              value5,
-            ),
-      value29 = value28.toLowerCase(),
-      value30 =
-        req.kind === "color"
-          ? value3.some(
-              (input) =>
-                input.key.toLowerCase() === value29 ||
-                input.label.toLowerCase() === value29,
-            )
-          : req.kind === "type"
-            ? req.sets.some((input) => input.toLowerCase() === value29)
-            : false,
-      value31 = req.kind === "type" ? "set" : "group",
-      value32 = value27 && value28 === "",
-      value33 = !value27
-        ? null
-        : value32
-          ? value13
-            ? uiMessage("design-system.addTokenDialog.a") + value31 + " needs a name."
-            : null
-          : value30
-            ? uiMessage("design-system.addTokenDialog.thereIsAlreadyA") + value31 + " called " + value28 + "."
-            : null,
-      value34 = normalizeNewTokenName(value15),
-      value35 = value34 === "" || /[-.]$/.test(value34),
-      value36 = value35 && !value17,
-      value37: React.ReactNode = value36
-        ? null
-        : ((0, runtime.validateTokenRename)(value34, "", req.taken) ??
-          (value35 ? uiMessage("design-system.addTokenDialog.finishTheNameEG") + value34 + "500." : null)),
-      value38 = value36 || value37 !== null ? null : value39();
-    if (value38 !== null) {
-      let callback15 = () => {
-        value38.run();
-        value2((input) => input + 1);
-      };
-      value37 =
-        value38.verb === "" ? (
-          value38.say
-        ) : (
-          <jsxAddTokenDialog.Fragment>
-            {[value38.say, " ", <runtime.TextLink
-                onClick={callback15}
-                data-testid={dataTestid + "-regroup"}
-              >
-                {value38.verb}
-              </runtime.TextLink>]}
-          </jsxAddTokenDialog.Fragment>
-        );
-    }
-    function value39(): {
-      say: string;
-      verb: string;
-      run(): void;
-    } | null {
-      let value49 = value5,
-        value50 = "“" + value34 + "”";
-      if (value49 !== "" && !value34.startsWith(value49)) {
-        let value56 = value34.toLowerCase().startsWith(value49.toLowerCase())
-          ? value34.slice(value49.length)
-          : value34;
-        return {
-          say:
-            uiMessage("design-system.addTokenDialog.everyNameHereStartsWith") +
-            value49 +
-            "; without it this one would regroup the card.",
-          verb: uiMessage("design-system.addTokenDialog.startItWith") + value49,
-          run: () => value16(value49 + value56),
-        };
-      }
-      if (
-        req.kind === "type" ||
-        req.kind === "shadow" ||
-        value3.length === 0 ||
-        value33 !== null ||
-        value32
-      ) {
-        return null;
-      }
-      let value51 = value27 ? value28 : value6,
-        value52 =
-          req.kind === "color"
-            ? req.groupOf(value34)
-            : (req.groupOf?.(value34) ?? value6);
-      if (value52 === value51) {
-        return null;
-      }
-      if (
-        value49 !== "" &&
-        value34.toLowerCase().startsWith((value49 + value49).toLowerCase())
-      ) {
-        return {
-          say: value50 + " has " + value49 + " twice.",
-          verb: uiMessage("design-system.addTokenDialog.use") + value49 + value34.slice(2 * value49.length),
-          run: () => value16(value49 + value34.slice(2 * value49.length)),
-        };
-      }
-      let value53 = value27
-          ? value28
-          : (value3.find((input) => input.key === value6)?.label ?? value6),
-        value54 = value3.find((input) => input.key === value52);
-      if (value54 !== undefined) {
-        return {
-          say:
-            value50 +
-            " would file under " +
-            value54.label +
-            ", not " +
-            value53 +
-            ".",
-          verb: uiMessage("design-system.addTokenDialog.putItIn") + value54.label,
-          run: () => value7(value54.key),
-        };
-      }
-      if (req.kind !== "color") {
-        return null;
-      }
-      if (
-        value52 !== "" &&
-        (0, runtime.normalizeThemeId)(value52) === value52 &&
-        stripAddDialogNamespace(value52, value49) === value52 &&
-        !value3.some((input) => input.label.toLowerCase() === value52)
-      ) {
-        return {
-          say: value50 + " would start a new group, " + value52 + ".",
-          verb: uiMessage("design-system.addTokenDialog.make") + value52 + " a new group",
-          run: () => {
-            value9(value52);
-            value7(NEW_TOKEN_GROUP_SENTINEL);
-          },
-        };
-      }
-      let value55 =
-        value51 === ""
-          ? value49 !== ""
-            ? value49 + " and one plain word"
-            : uiMessage("design-system.addTokenDialog.onePlainWord")
-          : value49 + value51 + "-";
-      return {
-        say:
-          value50 +
-          " would not file under " +
-          value53 +
-          " — names there start with " +
-          value55 +
-          (value52 !== "" && (0, runtime.normalizeThemeId)(value52) !== value52
-            ? " (group prefixes are lowercase letters, digits and single hyphens)"
-            : "") +
-          ".",
-        verb: "",
-        run: () => {},
-      };
-    }
-    let value40 =
-        req.kind === "color" || req.kind === "shadow" ? req.themes : [],
-      value41 = value40[0]?.id,
-      state: Record<string, string | null> = {};
-    if (req.kind === "color") {
-      for (let value49 of value40) {
-        state[value49.id] = validateNewColorValue(
-          value21[value49.id] ?? "",
-          value49.id !== value41,
-          value34,
-          req.names,
-        );
-      }
-    }
-    if (req.kind === "shadow") {
-      for (let value49 of value40) {
-        let value50 = (value21[value49.id] ?? "").trim();
-        state[value49.id] =
-          value50 === ""
-            ? value49.id === value41
-              ? uiMessage("design-system.addTokenDialog.aBoxShadowIsNeeded")
-              : null
-            : (0, runtime.normalizeBoxShadow)(value50) === undefined
-              ? uiMessage("design-system.addTokenDialog.notABoxShadowTry")
-              : null;
-      }
-    }
-    let value42 =
-        req.kind === "spacing" || req.kind === "radius" || req.kind === "extra"
-          ? validateNewTokenValue(req.kind, value23) === undefined
-            ? TOKEN_LENGTH_VALIDATION_MESSAGES[req.kind]
-            : null
-          : null,
-      value43 =
-        req.kind === "type"
-          ? {
-              fontSize: validateNewTypeField("fontSize", value25.fontSize),
-              lineHeight: validateNewTypeField(
-                "lineHeight",
-                value25.lineHeight,
-              ),
-              letterSpacing: validateNewTypeField(
-                "letterSpacing",
-                value25.letterSpacing,
-              ),
-            }
-          : null,
-      value44 =
-        value33 === null &&
-        !value32 &&
-        !value35 &&
-        value37 === null &&
-        value42 === null &&
-        Object.values(state).every((input) => input === null) &&
-        value12 === null &&
-        (value43 === null ||
-          Object.values(value43).every((input) => input === null)),
-      callback7 = (input: HTMLInputElement) => {
-        let value49 = input.closest("[data-knob]")?.getAttribute("data-knob"),
-          style = ref5.current.style;
-        if (value49 === "size") {
-          return style.fontSize;
-        } else {
-          if (value49 === "lh") {
-            return style.lineHeight;
-          } else {
-            if (value49 === "ls") {
-              if (style.letterSpacing.trim() === "") {
-                return "0";
-              } else {
-                return style.letterSpacing;
-              }
-            } else {
-              return ref5.current.value;
-            }
-          }
-        }
-      },
-      callback8 = (input: HTMLInputElement, options: string) => {
-        let value49 = callback7(input).trim();
-        if (options === "") {
-          return false;
-        }
-        let value50 = Number(options.replace(/,/g, "")),
-          value51 = (0, runtime.parseEditableCssLength)(value49)?.n;
-        return (
-          value51 !== undefined && Math.abs(value50 - value51) < 0.000000001
-        );
-      },
-      callback9 = () => {
-        let value49 =
-          ref.current?.querySelector<HTMLInputElement>(
-            NUMBER_INPUT_SELECTOR + ":focus",
-          ) ?? null;
-        if (value49 === null) {
-          return true;
-        }
-        let value50 = value49.value.trim();
-        value49.blur();
-        value49.focus();
-        return callback8(value49, value50);
-      },
-      callback10 = (input?: React.FormEvent<HTMLFormElement>) => {
-        input?.preventDefault();
-        let value49 =
-          ref.current?.querySelector<HTMLInputElement>(
-            '[data-testid$="-family-custom"]:focus',
-          ) ?? null;
-        if (value49 !== null) {
-          value49.blur();
-          if (
-            ref3.current !== null &&
-            (0, runtime.validateNewFontFamily)(
-              ref3.current,
-              req.kind === "type" ? req.families : {},
-            ) !== null
-          ) {
-            return;
-          }
-        }
-        if (!callback9() || !value44) {
-          return;
-        }
-        let { style: current, value: current2 } = ref5.current,
-          value50 = value19
-            .replace(
-              /[ \t]+\n/g,
-              `
+      let { style: current, value: currentValue } = typeStyleRef.current,
+        descriptionValue = description
+          .replace(
+            /[ \t]+\n/g,
+            `
 `,
-            )
-            .trim();
-        switch (req.kind) {
-          case "color": {
-            let state3: Record<string, string> = {};
-            for (let value51 of value40) {
-              let value52 = normalizeNewColorValue(
-                ref6.current[value51.id] ?? "",
-              );
-              if (value52 !== "") {
-                state3[value51.id] = value52;
-              }
+          )
+          .trim();
+      switch (req.kind) {
+        case "color": {
+          let normalizedValues: Record<string, string> = {};
+          for (let colorSet of colorTokenSets) {
+            let normalizedValue = normalizeNewColorValue(
+              colorValuesRef.current[colorSet.id] ?? "",
+            );
+            if (normalizedValue !== "") {
+              normalizedValues[colorSet.id] = normalizedValue;
             }
-            onSubmit({
-              kind: "color",
-              name: value34,
-              group: value27 ? value28 : value6,
-              newGroup: value27,
-              values: state3,
-              usage: value50,
-            });
-            return;
           }
-          case "shadow": {
-            let state3: Record<string, string> = {};
-            for (let value51 of value40) {
-              let value52 = (ref6.current[value51.id] ?? "").trim();
-              if (
-                value52 !== "" &&
-                (0, runtime.normalizeBoxShadow)(value52) !== undefined
-              ) {
-                state3[value51.id] = value52;
-              }
-            }
-            onSubmit({
-              kind: "shadow",
-              name: value34,
-              values: state3,
-              usage: value50,
-            });
-            return;
-          }
-          case "type":
-            onSubmit({
-              kind: "type",
-              name: value34,
-              set: value27 ? value28 : value6,
-              newSet: value27,
-              style: {
-                ...current,
-                fontSize: appendDefaultLengthUnit(current.fontSize),
-                letterSpacing:
-                  current.letterSpacing.trim() === ""
-                    ? "0"
-                    : appendDefaultLengthUnit(current.letterSpacing),
-                lineHeight: current.lineHeight.trim(),
-              },
-              ...(ref3.current !== null
-                ? {
-                    font: ref3.current,
-                  }
-                : {}),
-              usage: value50,
-            });
-            return;
-          default:
-            onSubmit({
-              kind: req.kind,
-              name: value34,
-              value: validateNewTokenValue(req.kind, current2),
-              usage: value50,
-              ...(value3.length > 0
-                ? {
-                    group: value6,
-                  }
-                : {}),
-            });
-        }
-      },
-      callback11 = (event: React.KeyboardEvent) => {
-        if (
-          event.key === "Enter" &&
-          (event.metaKey || event.ctrlKey) &&
-          !(0, runtime.isComposingEvent)(event)
-        ) {
-          event.preventDefault();
-          callback10();
-        }
-      },
-      ref6 = runtime.reactDesignSystemEditors.useRef(value21),
-      callback12 = (input: string, options: string) => {
-        ref6.current = {
-          ...ref6.current,
-          [input]: options,
-        };
-        value22(ref6.current);
-      },
-      callback13 = (event: React.KeyboardEvent) => {
-        if (
-          event.key !== "Enter" ||
-          !event.isDefaultPrevented() ||
-          event.metaKey ||
-          event.ctrlKey ||
-          (0, runtime.isComposingEvent)(event)
-        ) {
+          onSubmit({
+            kind: "color",
+            name: normalizedTokenName,
+            group: isNewGroup ? selectedGroupName : selectedGroup,
+            newGroup: isNewGroup,
+            values: normalizedValues,
+            usage: descriptionValue,
+          });
           return;
         }
-        if (
-          !(event.target instanceof HTMLInputElement) ||
-          !event.target.matches(NUMBER_INPUT_SELECTOR)
-        ) {
+        case "shadow": {
+          let normalizedValues: Record<string, string> = {};
+          for (let colorSet of colorTokenSets) {
+            let normalizedValue = (colorValuesRef.current[colorSet.id] ?? "").trim();
+            if (
+              normalizedValue !== "" &&
+              normalizeBoxShadow(normalizedValue) !== undefined
+            ) {
+              normalizedValues[colorSet.id] = normalizedValue;
+            }
+          }
+          onSubmit({
+            kind: "shadow",
+            name: normalizedTokenName,
+            values: normalizedValues,
+            usage: descriptionValue,
+          });
           return;
         }
-        if (callback8(event.target, event.target.value.trim())) {
-          callback10();
-        }
-      },
-      state2: Record<string, string> = {
-        color: value6 === "" ? "e.g. white" : "e.g. brand-500",
-        type: "e.g. heading-lg",
-        spacing: "e.g. space-md",
-        radius: "e.g. radius-md",
-        shadow: "e.g. shadow-sm",
-        extra: "e.g. token-1",
-      },
-      value45 = (
-        <AddDialogField
-          label={
-            (
-              {
-                type: "Style name",
-                color: "Color name",
-              } as Record<string, string>
-            )[req.kind] ?? (uiMessage("design-system.addTokenDialog.name"))
-          }
-          hint={value37}
-        >
-          <runtime.TextInput
-            {...PASSWORD_MANAGER_IGNORE_PROPS}
-            ref={ref2}
-            className={"font-mono"}
-            value={value15}
-            placeholder={state2[req.kind]}
-            spellCheck={false}
-            aria-label={uiMessage("design-system.addTokenDialog.name")}
-            data-testid={dataTestid + "-name"}
-            onChange={(
-              input: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-            ) => {
-              value18(true);
-              value16(input.currentTarget.value);
-            }}
-          />
-        </AddDialogField>
-      ),
-      callback14 = (
-        input: string,
-        items: {
-          value: string;
-          label: string;
-        }[],
-        context: string,
-        value49 = true,
-      ) => (
-        <jsxAddTokenDialog.Fragment>
-          {[<AddDialogFieldGroup
-              label={input}
-              testid={dataTestid + "-" + input.toLowerCase() + "-row"}
-            >
-              <runtime.Select
-                popupAttrs={runtime.UNCOMMENTABLE_PROPS}
-                items={
-                  value49
-                    ? [
-                        ...items,
-                        {
-                          value: NEW_TOKEN_GROUP_SENTINEL,
-                          get label() { return uiMessage("design-system.addTokenDialog.new", { value1: String(input.toLowerCase()) }); },
-                          separatorBefore: items.length > 0,
-                        },
-                      ]
-                    : items
-                }
-                value={value6}
-                aria-label={input}
-                data-testid={dataTestid + "-" + input.toLowerCase()}
-                onChange={callback4}
-              />
-            </AddDialogFieldGroup>, value27 ? (
-              <AddDialogField label={uiMessage("design-system.addTokenDialog.name2", { value1: String(input) })} hint={value33}>
-                <runtime.TextInput
-                  {...PASSWORD_MANAGER_IGNORE_PROPS}
-                  data-field={"fresh"}
-                  value={value8}
-                  placeholder={context}
-                  maxLength={runtime.MAX_TOKEN_LABEL_LENGTH}
-                  spellCheck={false}
-                  aria-label={uiMessage("design-system.addTokenDialog.name2", { value1: String(input) })}
-                  data-testid={
-                    dataTestid +
-                    "-" +
-                    (input === "Set" ? "set" : "group") +
-                    "-name"
-                  }
-                  onChange={(input2: React.ChangeEvent<HTMLInputElement>) => {
-                    let value50 = input2.currentTarget.value;
-                    value14(true);
-                    value9(value50);
-                    callback3(NEW_TOKEN_GROUP_SENTINEL, value50);
-                  }}
-                />
-              </AddDialogField>
-            ) : null]}
-        </jsxAddTokenDialog.Fragment>
-      ),
-      value46 = (
-        <AddDialogField label={uiMessage("design-system.addTokenDialog.usageNote")} top={true}>
-          <runtime.TextArea
-            {...PASSWORD_MANAGER_IGNORE_PROPS}
-            rows={2}
-            autosize={true}
-            resize={"none"}
-            value={value19}
-            placeholder={
-              // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-              uiMessage("design-system.addTokenDialog.optionalWhenShouldTheAgent", { value1: String(value35 ? (uiMessage("design-system.addTokenDialog.it")) : (value34)) })
-            }
-            aria-label={uiMessage("design-system.addTokenDialog.usageNote")}
-            data-testid={dataTestid + "-usage"}
-            onChange={(
-              input: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-            ) => value20(input.currentTarget.value)}
-            onKeyDown={callback11}
-          />
-        </AddDialogField>
-      ),
-      value47: React.ReactNode,
-      value48: React.ReactNode = null;
-    switch (req.kind) {
-      case "color": {
-        value48 = (
-          <div
-            className={"ds-well ds-addd-well"}
-            aria-hidden={"true"}
-            data-testid={dataTestid + "-preview"}
-          >
-            {value40.map((input, options) => {
-              let value49 = (0, runtime.normalizeColorEditorInput)(
-                  value21[input.id] ?? "",
-                ),
-                value50 = (0, runtime.normalizeColorEditorInput)(
-                  value21[value41 ?? ""] ?? "",
-                ),
-                value51 = (0, runtime.isColorLiteral)(value49)
-                  ? value49
-                  : options > 0 && (0, runtime.isColorLiteral)(value50)
-                    ? value50
-                    : undefined;
-              return (() => {
-                const _Element = "span";
-                const _elementProps = {
-                  className: "ds-addd-swatch",
-                  style:
-                    value51 !== undefined
-                      ? {
-                          background: value51,
-                        }
-                      : undefined,
-                  title: input.name,
-                };
-                const _elementKey = input.id;
-                return <_Element key={_elementKey} {..._elementProps} />;
-              })();
-            })}
-          </div>
-        );
-        value47 = (
-          <jsxAddTokenDialog.Fragment>
-            {[callback14(
-                "Group",
-                req.groups.map((input) => ({
-                  value: input.key,
-                  label: input.label,
-                })),
-                "e.g. brand",
-              ), value45, value40.map((input, options) => {
-                let value49 = (0, runtime.normalizeColorEditorInput)(
-                    value21[input.id] ?? "",
-                  ),
-                  value50 = (0, runtime.normalizeColorEditorInput)(
-                    value21[value41 ?? ""] ?? "",
-                  );
-                return (() => {
-                  const _Element2 = "div";
-                  const _elementProps2 = {
-                    className:
-                      "ds-addd-crow [--pp-gutter-l:0px] [--pp-gutter-r:0px] [--prop-row-h:24px]",
-                    "data-testid": dataTestid + "-value-" + input.id,
-                    children: (
-                      <runtime.ColorTextPropertyRow
-                        label={value40.length > 1 ? (input.name) : (uiMessage("design-system.addTokenDialog.value"))}
-                        popupAttrs={(0, runtime.commentTargetProps)(
-                          "picker",
-                          "add-dialog:" + input.id,
-                        )}
-                        value={
-                          value49 !== "" && (0, runtime.isColorLiteral)(value49)
-                            ? value49
-                            : undefined
-                        }
-                        {...(options > 0
-                          ? {
-                              clearLabel:
-                                uiMessage("design-system.addTokenDialog.inherits") + (value40[0]?.name ?? ""),
-                              ...((0, runtime.isColorLiteral)(value50)
-                                ? {
-                                    placeholder: value50,
-                                  }
-                                : {}),
-                            }
-                          : {})}
-                        onChange={(input2: string | undefined) =>
-                          callback12(input.id, input2 ?? "")
-                        }
-                      />
-                    ),
-                  };
-                  const _elementKey2 = input.id;
-                  return <_Element2 key={_elementKey2} {..._elementProps2} />;
-                })();
-              }), value46]}
-          </jsxAddTokenDialog.Fragment>
-        );
-        break;
-      }
-      case "shadow": {
-        value47 = (
-          <jsxAddTokenDialog.Fragment>
-            {[value45, value40.map((input, options) =>
-                (() => {
-                  const _Element3 = AddDialogField;
-                  const _elementProps3 = {
-                    label: value40.length > 1 ? input.name : uiMessage("design-system.addTokenDialog.value"),
-                    hint: state[input.id] ?? null,
-                    testid: dataTestid + "-value-" + input.id,
-                    children: (
-                      <runtime.ShadowValueEditor
-                        label={uiMessage("design-system.addTokenDialog.value2", { value1: String(input.name) })}
-                        anchorKey={"add-dialog:" + input.id}
-                        value={value21[input.id] ?? ""}
-                        onChange={(input2: string | undefined) =>
-                          callback12(input.id, input2 as string)
-                        }
-                        testid={dataTestid + "-chip-" + input.id}
-                        {...(options > 0
-                          ? {
-                              clear: {
-                                label: uiMessage("design-system.addTokenDialog.inherit") + (value40[0]?.name ?? ""),
-                                run: () => callback12(input.id, ""),
-                              },
-                            }
-                          : {})}
-                      />
-                    ),
-                  };
-                  const _elementKey3 = input.id;
-                  return <_Element3 key={_elementKey3} {..._elementProps3} />;
-                })(),
-              ), value46]}
-          </jsxAddTokenDialog.Fragment>
-        );
-        let value49 = (value21[value41 ?? ""] ?? "").trim();
-        value48 = (
-          <div
-            className={"ds-well ds-addd-well"}
-            aria-hidden={"true"}
-            data-testid={dataTestid + "-preview"}
-          >
-            <span
-              className={"ds-shadow-surface"}
-              style={
-                (0, runtime.isSafeBoxShadow)(value49)
-                  ? {
-                      boxShadow: value49,
-                    }
-                  : undefined
-              }
-            />
-          </div>
-        );
-        break;
-      }
-      case "type": {
-        let value49 =
-            value10 !== null
-              ? "'" + value10 + "', sans-serif"
-              : (req.families[value25.family] ??
-                Object.values(req.families)[0] ??
-                "system-ui, sans-serif"),
-          value50 = (0, runtime.typeStylePreviewStyle)(
-            {
-              name: value34,
-              fontSize: appendDefaultLengthUnit(value25.fontSize),
-              lineHeight: value25.lineHeight,
-              fontWeight: value25.fontWeight,
+        case "type":
+          onSubmit({
+            kind: "type",
+            name: normalizedTokenName,
+            set: isNewGroup ? selectedGroupName : selectedGroup,
+            newSet: isNewGroup,
+            style: {
+              ...current,
+              fontSize: appendDefaultLengthUnit(current.fontSize),
               letterSpacing:
-                value25.letterSpacing.trim() === ""
+                current.letterSpacing.trim() === ""
                   ? "0"
-                  : appendDefaultLengthUnit(value25.letterSpacing),
-              fontStyle: value25.fontStyle,
+                  : appendDefaultLengthUnit(current.letterSpacing),
+              lineHeight: current.lineHeight.trim(),
             },
-            value49,
+            ...(fontFamilyRef.current !== null
+              ? {
+                  font: fontFamilyRef.current,
+                }
+              : {}),
+            usage: descriptionValue,
+          });
+          return;
+        default:
+          onSubmit({
+            kind: req.kind,
+            name: normalizedTokenName,
+            value: validateNewTokenValue(req.kind, currentValue),
+            usage: descriptionValue,
+            ...(tokenSets.length > 0
+              ? {
+                  group: selectedGroup,
+                }
+              : {}),
+          });
+      }
+    },
+    handleKeyboard = (event: React.KeyboardEvent) => {
+      if (
+        event.key === "Enter" &&
+        (event.metaKey || event.ctrlKey) &&
+        !isComposingEvent(event)
+      ) {
+        event.preventDefault();
+        handleSubmit();
+      }
+    },
+    colorValuesRef = reactDesignSystemEditors.useRef(colorValues),
+    updateColorValue = (tokenId: string, colorValue: string) => {
+      colorValuesRef.current = {
+        ...colorValuesRef.current,
+        [tokenId]: colorValue,
+      };
+      setColorValues(colorValuesRef.current);
+    },
+    handleColorKeyboard = (event: React.KeyboardEvent) => {
+      if (
+        event.key !== "Enter" ||
+        !event.isDefaultPrevented() ||
+        event.metaKey ||
+        event.ctrlKey ||
+        isComposingEvent(event)
+      ) {
+        return;
+      }
+      if (
+        !(event.target instanceof HTMLInputElement) ||
+        !event.target.matches(NUMBER_INPUT_SELECTOR)
+      ) {
+        return;
+      }
+      if (validateCssLength(event.target, event.target.value.trim())) {
+        handleSubmit();
+      }
+    },
+    fieldPlaceholderValues: Record<string, string> = {
+      color: selectedGroup === "" ? "e.g. white" : "e.g. brand-500",
+      type: "e.g. heading-lg",
+      spacing: "e.g. space-md",
+      radius: "e.g. radius-md",
+      shadow: "e.g. shadow-sm",
+      extra: "e.g. token-1",
+    },
+    dialogFields = (
+      <AddDialogField
+        label={
+          (
+            {
+              type: "Style name",
+              color: "Color name",
+            } as Record<string, string>
+          )[req.kind] ?? (uiMessage("design-system.addTokenDialog.name"))
+        }
+        hint={nameError}
+      >
+        <TextInput {...designSystemTextInputVariants}
+          {...PASSWORD_MANAGER_IGNORE_PROPS}
+          ref={nameInputRef}
+          className={"font-mono"}
+          value={tokenName}
+          placeholder={fieldPlaceholderValues[req.kind]}
+          spellCheck={false}
+          aria-label={uiMessage("design-system.addTokenDialog.name")}
+          data-testid={dataTestid + "-name"}
+          onChange={(
+            event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+          ) => {
+            setIsTypeToken(true);
+            setTokenName(event.currentTarget.value);
+          }}
+        />
+      </AddDialogField>
+    ),
+    renderField = (
+      fieldName: string,
+      items: {
+        value: string;
+        label: string;
+      }[],
+      fieldContext: string,
+      required = true,
+    ) => (
+      <jsxAddTokenDialog.Fragment>
+        {[<AddDialogFieldGroup
+            label={fieldName}
+            testid={dataTestid + "-" + fieldName.toLowerCase() + "-row"}
+          >
+            <Select
+              popupAttrs={UNCOMMENTABLE_PROPS}
+              items={
+                required
+                  ? [
+                      ...items,
+                      {
+                        value: NEW_TOKEN_GROUP_SENTINEL,
+                        get label() { return uiMessage("design-system.addTokenDialog.new", { subject: String(fieldName.toLowerCase()) }); },
+                        separatorBefore: items.length > 0,
+                      },
+                    ]
+                  : items
+              }
+              value={selectedGroup}
+              aria-label={fieldName}
+              data-testid={dataTestid + "-" + fieldName.toLowerCase()}
+              onChange={handleGroupChange}
+            />
+          </AddDialogFieldGroup>, isNewGroup ? (
+            <AddDialogField label={uiMessage("design-system.addTokenDialog.fieldName", { subject: String(fieldName) })} hint={groupNameValidation}>
+              <TextInput {...designSystemTextInputVariants}
+                {...PASSWORD_MANAGER_IGNORE_PROPS}
+                data-field={"fresh"}
+                value={themeId}
+                placeholder={fieldContext}
+                maxLength={MAX_TOKEN_LABEL_LENGTH}
+                spellCheck={false}
+                aria-label={uiMessage("design-system.addTokenDialog.fieldName", { subject: String(fieldName) })}
+                data-testid={
+                  dataTestid +
+                  "-" +
+                  (fieldName === "Set" ? "set" : "group") +
+                  "-name"
+                }
+                onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                  let themeValue = event.currentTarget.value;
+                  setShowAdvanced(true);
+                  setThemeId(themeValue);
+                  updateTokenName(NEW_TOKEN_GROUP_SENTINEL, themeValue);
+                }}
+              />
+            </AddDialogField>
+          ) : null]}
+      </jsxAddTokenDialog.Fragment>
+    ),
+    dialogContent = (
+      <AddDialogField label={uiMessage("design-system.addTokenDialog.usageNote")} top={true}>
+        <TextArea
+          {...PASSWORD_MANAGER_IGNORE_PROPS}
+          rows={2}
+          autosize={true}
+          {...designSystemTextAreaVariants}
+          resize={"none"}
+          value={description}
+          placeholder={
+            // MineDesign: user-facing copy calls the agent "the agent", not Claude.
+            uiMessage("design-system.addTokenDialog.optionalWhenShouldTheAgent", { subject: String(invalidTokenName ? (uiMessage("design-system.addTokenDialog.it")) : (normalizedTokenName)) })
+          }
+          aria-label={uiMessage("design-system.addTokenDialog.usageNote")}
+          data-testid={dataTestid + "-usage"}
+          onChange={(
+            event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+          ) => setDescription(event.currentTarget.value)}
+          onKeyDown={handleKeyboard}
+        />
+      </AddDialogField>
+    ),
+    dialogFooter: React.ReactNode,
+    dialogError: React.ReactNode = null;
+  switch (req.kind) {
+    case "color": {
+      dialogError = (
+        <div
+          className={"ds-well ds-addd-well"}
+          aria-hidden={"true"}
+          data-testid={dataTestid + "-preview"}
+        >
+          {colorTokenSets.map((tokenSet, setIndex) => {
+            let normalizedValue = normalizeColorEditorInput(
+                colorValues[tokenSet.id] ?? "",
+              ),
+              fallbackValue = normalizeColorEditorInput(
+                colorValues[primaryColorId ?? ""] ?? "",
+              ),
+              backgroundColor = isColorLiteral(normalizedValue)
+                ? normalizedValue
+                : setIndex > 0 && isColorLiteral(fallbackValue)
+                  ? fallbackValue
+                  : undefined;
+            return (() => {
+              const _Element = "span";
+              const _elementProps = {
+                className: "ds-addd-swatch",
+                style:
+                  backgroundColor !== undefined
+                    ? {
+                        background: backgroundColor,
+                      }
+                    : undefined,
+                title: tokenSet.name,
+              };
+              const _elementKey = tokenSet.id;
+              return <_Element key={_elementKey} {..._elementProps} />;
+            })();
+          })}
+        </div>
+      );
+      dialogFooter = (
+        <jsxAddTokenDialog.Fragment>
+          {[renderField(
+              "Group",
+              req.groups.map((group) => ({
+                value: group.key,
+                label: group.label,
+              })),
+              "e.g. brand",
+            ), dialogFields, colorTokenSets.map((tokenSet, setIndex) => {
+              let normalizedValue = normalizeColorEditorInput(
+                  colorValues[tokenSet.id] ?? "",
+                ),
+                placeholderValue = normalizeColorEditorInput(
+                  colorValues[primaryColorId ?? ""] ?? "",
+                );
+              return (() => {
+                const FieldElement = "div";
+                const fieldProps = {
+                  className:
+                    "ds-addd-crow [--pp-gutter-l:0px] [--pp-gutter-r:0px] [--prop-row-h:24px]",
+                  "data-testid": dataTestid + "-value-" + tokenSet.id,
+                  children: (
+                    <ColorTextPropertyRow
+                      label={colorTokenSets.length > 1 ? (tokenSet.name) : (uiMessage("design-system.addTokenDialog.value"))}
+                      popupAttrs={commentTargetProps(
+                        "picker",
+                        "add-dialog:" + tokenSet.id,
+                      )}
+                      value={
+                        normalizedValue !== "" && isColorLiteral(normalizedValue)
+                          ? normalizedValue
+                          : undefined
+                      }
+                      {...(setIndex > 0
+                        ? {
+                            clearLabel:
+                              uiMessage("design-system.addTokenDialog.inherits") + (colorTokenSets[0]?.name ?? ""),
+                            ...(isColorLiteral(placeholderValue)
+                              ? {
+                                  placeholder: placeholderValue,
+                                }
+                              : {}),
+                          }
+                        : {})}
+                      onChange={(colorValue: string | undefined) =>
+                        updateColorValue(tokenSet.id, colorValue ?? "")
+                      }
+                    />
+                  ),
+                };
+                const fieldKey = tokenSet.id;
+                return <FieldElement key={fieldKey} {...fieldProps} />;
+              })();
+            }), dialogContent]}
+        </jsxAddTokenDialog.Fragment>
+      );
+      break;
+    }
+    case "shadow": {
+      dialogFooter = (
+        <jsxAddTokenDialog.Fragment>
+          {[dialogFields, colorTokenSets.map((field, fieldIndex) =>
+              (() => {
+                const FieldComponent = AddDialogField;
+                const fieldProps = {
+                  label: colorTokenSets.length > 1 ? field.name : uiMessage("design-system.addTokenDialog.value"),
+                  hint: state[field.id] ?? null,
+                  testid: dataTestid + "-value-" + field.id,
+                  children: (
+                    <ShadowValueEditor
+                      label={uiMessage("design-system.addTokenDialog.fieldValue", { subject: String(field.name) })}
+                      anchorKey={"add-dialog:" + field.id}
+                      value={colorValues[field.id] ?? ""}
+                      onChange={(colorValue: string | undefined) =>
+                        updateColorValue(field.id, colorValue as string)
+                      }
+                      testid={dataTestid + "-chip-" + field.id}
+                      {...(fieldIndex > 0
+                        ? {
+                            clear: {
+                              label: uiMessage("design-system.addTokenDialog.inherit") + (colorTokenSets[0]?.name ?? ""),
+                              run: () => updateColorValue(field.id, ""),
+                            },
+                          }
+                        : {})}
+                    />
+                  ),
+                };
+                const fieldKey = field.id;
+                return <FieldComponent key={fieldKey} {...fieldProps} />;
+              })(),
+            ), dialogContent]}
+        </jsxAddTokenDialog.Fragment>
+      );
+      let boxShadowValue = (colorValues[primaryColorId ?? ""] ?? "").trim();
+      dialogError = (
+        <div
+          className={"ds-well ds-addd-well"}
+          aria-hidden={"true"}
+          data-testid={dataTestid + "-preview"}
+        >
+          <span
+            className={"ds-shadow-surface"}
+            style={
+              isSafeBoxShadow(boxShadowValue)
+                ? {
+                    boxShadow: boxShadowValue,
+                  }
+                : undefined
+            }
+          />
+        </div>
+      );
+      break;
+    }
+    case "type": {
+      let fontFamilyValue =
+          fontFamily !== null
+            ? "'" + fontFamily + "', sans-serif"
+            : (req.families[typeStyle.family] ??
+              Object.values(req.families)[0] ??
+              "system-ui, sans-serif"),
+        previewStyle = typeStylePreviewStyle(
+          {
+            name: normalizedTokenName,
+            fontSize: appendDefaultLengthUnit(typeStyle.fontSize),
+            lineHeight: typeStyle.lineHeight,
+            fontWeight: typeStyle.fontWeight,
+            letterSpacing:
+              typeStyle.letterSpacing.trim() === ""
+                ? "0"
+                : appendDefaultLengthUnit(typeStyle.letterSpacing),
+            fontStyle: typeStyle.fontStyle,
+          },
+          fontFamilyValue,
+        ),
+        previewFontSize = Math.min(
+          56,
+          Math.max(
+            14,
+            parseEditableCssLength(
+              appendDefaultLengthUnit(typeStyle.fontSize),
+            )?.unit === "px"
+              ? (parseEditableCssLength(
+                  appendDefaultLengthUnit(typeStyle.fontSize),
+                )?.n ?? 16)
+              : 16 *
+                  (parseEditableCssLength(
+                    appendDefaultLengthUnit(typeStyle.fontSize),
+                  )?.n ?? 1),
           ),
-          value51 = Math.min(
-            56,
-            Math.max(
-              14,
-              (0, runtime.parseEditableCssLength)(
-                appendDefaultLengthUnit(value25.fontSize),
-              )?.unit === "px"
-                ? ((0, runtime.parseEditableCssLength)(
-                    appendDefaultLengthUnit(value25.fontSize),
-                  )?.n ?? 16)
-                : 16 *
-                    ((0, runtime.parseEditableCssLength)(
-                      appendDefaultLengthUnit(value25.fontSize),
-                    )?.n ?? 1),
-            ),
-          );
-        value48 = (
+        );
+      dialogError = (
+        <div
+          className={"ds-well ds-twell ds-addd-well"}
+          data-testid={dataTestid + "-specimen"}
+        >
+          <span
+            className={"ds-spec ds-taa text-primary"}
+            style={{
+              ...previewStyle,
+              fontSize: String(previewFontSize) + "px",
+              lineHeight: 1,
+            }}
+          >
+            {"Aa"}
+          </span>
+        </div>
+      );
+      let handleTypeFieldChange = (field: keyof NewTypeStyle, fieldValue: string) => {
+        if (field === "family") {
+          updateFontFamily(null);
+        }
+        updateTypeStyle((style) =>
+          field === "family"
+            ? {
+                ...style,
+                family: fieldValue,
+              }
+            : field === "fontSize"
+              ? {
+                  ...style,
+                  fontSize: fieldValue,
+                }
+              : field === "fontWeight"
+                ? {
+                    ...style,
+                  fontWeight: fieldValue,
+                  }
+                : field === "lineHeight"
+                  ? {
+                      ...style,
+                    lineHeight: fieldValue,
+                    }
+                  : field === "letterSpacing"
+                    ? {
+                        ...style,
+                        letterSpacing: fieldValue,
+                      }
+                    : style,
+        );
+      };
+      dialogFooter = (
+        <jsxAddTokenDialog.Fragment>
+          {[renderField(
+              "Set",
+              req.sets.map((setName) => ({
+                value: setName,
+                label: setName,
+              })),
+              "e.g. Display",
+            ), dialogFields, <TypeStyleFields
+              v={{
+                family: fontFamily !== null ? "" : typeStyle.family,
+                fontSize: appendDefaultLengthUnit(typeStyle.fontSize),
+                fontWeight: typeStyle.fontWeight,
+                lineHeight: typeStyle.lineHeight,
+                letterSpacing: typeStyle.letterSpacing,
+              }}
+              fontLabel={fontFamily ?? undefined}
+              families={req.families}
+              familyNames={req.familyNames}
+              fontNames={req.fontNames}
+              onField={handleTypeFieldChange}
+              onFont={(selectedFontFamily: string) => {
+                updateFontFamily(selectedFontFamily);
+                updateTypeStyle((style) => ({
+                  ...style,
+                  family: "",
+                }));
+              }}
+              testid={dataTestid}
+              inputRef={ignorePasswordManagerForInput}
+              row={(label: string, children: React.ReactNode) =>
+                label === "Font" ? (
+                  <AddDialogField label={label} hint={fontValidationError}>
+                    {children}
+                  </AddDialogField>
+                ) : (
+                  <AddDialogFieldGroup label={label}>
+                    {children}
+                  </AddDialogFieldGroup>
+                )
+              }
+            />, dialogContent]}
+        </jsxAddTokenDialog.Fragment>
+      );
+      break;
+    }
+    default: {
+      let validatedValue = validateNewTokenValue(req.kind, tokenValue),
+        previewPixels =
+          validatedValue !== undefined
+            ? cssLengthPreviewPixels(validatedValue)
+            : null;
+      if (req.kind === "spacing") {
+        dialogError = (
           <div
-            className={"ds-well ds-twell ds-addd-well"}
-            data-testid={dataTestid + "-specimen"}
+            className={"ds-well ds-addd-well"}
+            aria-hidden={"true"}
+            data-testid={dataTestid + "-preview"}
           >
             <span
-              className={"ds-spec ds-taa text-primary"}
+              className={"ds-addd-gap"}
               style={{
-                ...value50,
-                fontSize: String(value51) + "px",
-                lineHeight: 1,
+                gap:
+                  String(previewPixels === null ? 0 : Math.min(120, previewPixels)) +
+                  "px",
               }}
             >
-              {"Aa"}
+              {[<span className={"ds-addd-card"} />, <span className={"ds-addd-card"} />]}
             </span>
           </div>
         );
-        let callback15 = (input: keyof NewTypeStyle, options: string) => {
-          if (input === "family") {
-            callback(null);
-          }
-          callback5((input2) =>
-            input === "family"
-              ? {
-                  ...input2,
-                  family: options,
-                }
-              : input === "fontSize"
-                ? {
-                    ...input2,
-                    fontSize: options,
-                  }
-                : input === "fontWeight"
-                  ? {
-                      ...input2,
-                      fontWeight: options,
-                    }
-                  : input === "lineHeight"
-                    ? {
-                        ...input2,
-                        lineHeight: options,
-                      }
-                    : input === "letterSpacing"
-                      ? {
-                          ...input2,
-                          letterSpacing: options,
-                        }
-                      : input2,
-          );
-        };
-        value47 = (
-          <jsxAddTokenDialog.Fragment>
-            {[callback14(
-                "Set",
-                req.sets.map((input) => ({
-                  value: input,
-                  label: input,
-                })),
-                "e.g. Display",
-              ), value45, <runtime.TypeStyleFields
-                v={{
-                  family: value10 !== null ? "" : value25.family,
-                  fontSize: appendDefaultLengthUnit(value25.fontSize),
-                  fontWeight: value25.fontWeight,
-                  lineHeight: value25.lineHeight,
-                  letterSpacing: value25.letterSpacing,
-                }}
-                fontLabel={value10 ?? undefined}
-                families={req.families}
-                familyNames={req.familyNames}
-                fontNames={req.fontNames}
-                onField={callback15}
-                onFont={(input: string) => {
-                  callback(input);
-                  callback5((input2) => ({
-                    ...input2,
-                    family: "",
-                  }));
-                }}
-                testid={dataTestid}
-                inputRef={ignorePasswordManagerForInput}
-                row={(input: string, options: React.ReactNode) =>
-                  input === "Font" ? (
-                    <AddDialogField label={input} hint={value12}>
-                      {options}
-                    </AddDialogField>
-                  ) : (
-                    <AddDialogFieldGroup label={input}>
-                      {options}
-                    </AddDialogFieldGroup>
-                  )
-                }
-              />, value46]}
-          </jsxAddTokenDialog.Fragment>
-        );
-        break;
-      }
-      default: {
-        let value49 = validateNewTokenValue(req.kind, value23),
-          value50 =
-            value49 !== undefined
-              ? (0, runtime.cssLengthPreviewPixels)(value49)
-              : null;
-        if (req.kind === "spacing") {
-          value48 = (
-            <div
-              className={"ds-well ds-addd-well"}
-              aria-hidden={"true"}
-              data-testid={dataTestid + "-preview"}
-            >
-              <span
-                className={"ds-addd-gap"}
-                style={{
-                  gap:
-                    String(value50 === null ? 0 : Math.min(120, value50)) +
-                    "px",
-                }}
-              >
-                {[<span className={"ds-addd-card"} />, <span className={"ds-addd-card"} />]}
-              </span>
-            </div>
-          );
-        } else if (req.kind === "radius") {
-          value48 = (
-            <div
-              className={"ds-well ds-addd-well"}
-              aria-hidden={"true"}
-              data-testid={dataTestid + "-preview"}
-            >
-              <span
-                className={"ds-addd-card ds-addd-corner"}
-                style={{
-                  borderTopLeftRadius:
-                    value50 === null ? 0 : Math.min(60, value50),
-                }}
-              />
-            </div>
-          );
-        }
-        let value51: React.ReactNode;
-        if (req.kind === "spacing" || req.kind === "radius") {
-          let value52 = (0, runtime.parseEditableCssLength)(
-            appendDefaultLengthUnit(value23),
-          ) ?? {
-            n: 0,
-            unit: "px",
-          };
-          value51 = (
-            <AddDialogField
-              label={uiMessage("design-system.addTokenDialog.value")}
-              hint={value42}
-              testid={dataTestid + "-value"}
-              knob={"value"}
-            >
-              <runtime.PropertyNumberInput
-                aria-label={uiMessage("design-system.addTokenDialog.value")}
-                inputRef={ignorePasswordManagerForInput}
-                refuseLetters={true}
-                unit={value52.unit}
-                value={value52.n}
-                min={0}
-                max={runtime.MAX_EDITABLE_CSS_LENGTH}
-                step={(0, runtime.cssLengthInputStep)(value52.unit)}
-                onValue={(input: number | undefined) => {
-                  if (input !== undefined) {
-                    callback6(formatNumberWithUnit(input, value52.unit));
-                  }
-                }}
-              />
-            </AddDialogField>
-          );
-        } else {
-          value51 = (
-            <AddDialogField label={uiMessage("design-system.addTokenDialog.value")} hint={value42}>
-              <runtime.TextInput
-                {...PASSWORD_MANAGER_IGNORE_PROPS}
-                className={"font-mono"}
-                value={value23}
-                spellCheck={false}
-                aria-label={uiMessage("design-system.addTokenDialog.value")}
-                data-testid={dataTestid + "-value"}
-                onChange={(
-                  input: React.ChangeEvent<
-                    HTMLInputElement | HTMLTextAreaElement
-                  >,
-                ) => callback6(input.currentTarget.value)}
-              />
-            </AddDialogField>
-          );
-        }
-        value47 = (
-          <jsxAddTokenDialog.Fragment>
-            {[value3.length > 1
-                ? callback14(
-                    "Group",
-                    value3.map((input) => ({
-                      value: input.key,
-                      label: input.label,
-                    })),
-                    "",
-                    false,
-                  )
-                : null, value45, value51, value46]}
-          </jsxAddTokenDialog.Fragment>
-        );
-      }
-    }
-    return (
-      <div className={"contents"} {...runtime.BLOCK_FILE_DROP_HANDLERS}>
-        <runtime.CdsRoot density={"compact"} className={"contents"}>
-          <runtime.Dialog.Root
-            open={true}
-            onOpenChange={(input: boolean) => {
-              if (!input) {
-                onClose();
-              }
-            }}
+      } else if (req.kind === "radius") {
+        dialogError = (
+          <div
+            className={"ds-well ds-addd-well"}
+            aria-hidden={"true"}
+            data-testid={dataTestid + "-preview"}
           >
-            <runtime.Dialog.Popup
-              size={"sm"}
-              className={"max-w-[22.5rem]"}
-              aria-label={addTokenDialogTitle(req)}
-              data-testid={dataTestid}
-              {...(0, runtime.commentTargetProps)("dialog", "add")}
-            >
-              {[<runtime.Dialog.Header showClose={true}>
-                  {addTokenDialogTitle(req)}
-                </runtime.Dialog.Header>, <form
-                  ref={ref}
-                  className={
-                    "ds-addd-form flex flex-col gap-2 [--pp-label-w:6rem]"
-                  }
-                  autoComplete={"off"}
-                  noValidate={true}
-                  onSubmit={callback10}
-                  onKeyDown={callback13}
-                >
-                  {[value48, value47, <runtime.Dialog.Footer align={"end"}>
-                      {[<runtime.Button
-                          variant={"ghost"}
-                          onClick={onClose}
-                          data-testid={dataTestid + "-cancel"}
-                        >
-                          {uiMessage("design-system.addTokenDialog.cancel")}
-                        </runtime.Button>, <runtime.Button
-                          variant={"primary"}
-                          type={"submit"}
-                          disabled={!value44}
-                          data-testid={dataTestid + "-submit"}
-                        >
-                          {uiMessage("design-system.addTokenDialog.add")}
-                        </runtime.Button>]}
-                    </runtime.Dialog.Footer>]}
-                </form>]}
-            </runtime.Dialog.Popup>
-          </runtime.Dialog.Root>
-        </runtime.CdsRoot>
-      </div>
-    );
+            <span
+              className={"ds-addd-card ds-addd-corner"}
+              style={{
+                borderTopLeftRadius:
+                  previewPixels === null ? 0 : Math.min(60, previewPixels),
+              }}
+            />
+          </div>
+        );
+      }
+      let typeFields: React.ReactNode;
+      if (req.kind === "spacing" || req.kind === "radius") {
+        let parsedLength = parseEditableCssLength(
+          appendDefaultLengthUnit(tokenValue),
+        ) ?? {
+          n: 0,
+          unit: "px",
+        };
+        typeFields = (
+          <AddDialogField
+            label={uiMessage("design-system.addTokenDialog.value")}
+            hint={colorValidationError}
+            testid={dataTestid + "-value"}
+            knob={"value"}
+          >
+            <PropertyNumberInput
+              aria-label={uiMessage("design-system.addTokenDialog.value")}
+              inputRef={ignorePasswordManagerForInput}
+              refuseLetters={true}
+              unit={parsedLength.unit}
+              value={parsedLength.n}
+              min={0}
+              max={MAX_EDITABLE_CSS_LENGTH}
+              step={cssLengthInputStep(parsedLength.unit)}
+              onValue={(numberValue: number | undefined) => {
+                if (numberValue !== undefined) {
+                  updateTypeField(formatNumberWithUnit(numberValue, parsedLength.unit));
+                }
+              }}
+            />
+          </AddDialogField>
+        );
+      } else {
+        typeFields = (
+          <AddDialogField label={uiMessage("design-system.addTokenDialog.value")} hint={colorValidationError}>
+            <TextInput {...designSystemTextInputVariants}
+              {...PASSWORD_MANAGER_IGNORE_PROPS}
+              className={"font-mono"}
+              value={tokenValue}
+              spellCheck={false}
+              aria-label={uiMessage("design-system.addTokenDialog.value")}
+              data-testid={dataTestid + "-value"}
+              onChange={(
+                event: React.ChangeEvent<
+                  HTMLInputElement | HTMLTextAreaElement
+                >,
+              ) => updateTypeField(event.currentTarget.value)}
+            />
+          </AddDialogField>
+        );
+      }
+      dialogFooter = (
+        <jsxAddTokenDialog.Fragment>
+          {[tokenSets.length > 1
+              ? renderField(
+                  "Group",
+                  tokenSets.map((tokenSet) => ({
+                    value: tokenSet.key,
+                    label: tokenSet.label,
+                  })),
+                  "",
+                  false,
+                )
+              : null, dialogFields, typeFields, dialogContent]}
+        </jsxAddTokenDialog.Fragment>
+      );
+    }
   }
-  bindRuntimeValue(
-    runtime,
-    "jsxAddTokenDialog",
-    () => jsxAddTokenDialog,
-    (value) => {
-      jsxAddTokenDialog = value;
-    },
+  return (
+    <div className={"contents"} {...BLOCK_FILE_DROP_HANDLERS}>
+      <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
+        <Dialog.Root
+          dismissible={false}
+          role={designSystemDialogRole}
+          open={true}
+          onOpenChange={(isOpen: boolean) => {
+            if (!isOpen) {
+              onClose();
+            }
+          }}
+        >
+          <Dialog.Popup
+            backdropBlur={designSystemDialogBackdropBlur}
+            size={"sm"}
+            className={"max-w-[22.5rem]"}
+            aria-label={addTokenDialogTitle(req)}
+            data-testid={dataTestid}
+            {...commentTargetProps("dialog", "add")}
+          >
+            {[<Dialog.Header showClose={true}>
+                {addTokenDialogTitle(req)}
+              </Dialog.Header>, <form
+                ref={ref}
+                className={
+                  "ds-addd-form flex flex-col gap-2 [--pp-label-w:6rem]"
+                }
+                autoComplete={"off"}
+                noValidate={true}
+                onSubmit={handleSubmit}
+                onKeyDown={handleColorKeyboard}
+              >
+                {[dialogError, dialogFooter, <Dialog.Footer align={"end"} disabledReasonStack={designSystemDialogFooterDisabledReasonStack}>
+                    {[<Button
+                        variant={"ghost"}
+                        onClick={onClose}
+                        data-testid={dataTestid + "-cancel"}
+                      >
+                        {uiMessage("design-system.addTokenDialog.cancel")}
+                      </Button>, <Button
+                        variant={"primary"}
+                        type={"submit"}
+                        disabled={!isValueValid}
+                        data-testid={dataTestid + "-submit"}
+                      >
+                        {uiMessage("design-system.addTokenDialog.add")}
+                      </Button>]}
+                  </Dialog.Footer>]}
+              </form>]}
+          </Dialog.Popup>
+        </Dialog.Root>
+      </CdsRoot>
+    </div>
   );
-  bindRuntimeValue(
-    runtime,
-    "NEW_TOKEN_GROUP_SENTINEL",
-    () => NEW_TOKEN_GROUP_SENTINEL,
-    (value) => {
-      NEW_TOKEN_GROUP_SENTINEL = value;
-    },
-  );
-  bindRuntimeValue(runtime, "addTokenDialogTitle", () => addTokenDialogTitle);
-  bindRuntimeValue(
-    runtime,
-    "normalizeNewTokenName",
-    () => normalizeNewTokenName,
-  );
-  bindRuntimeValue(
-    runtime,
-    "validateNewColorValue",
-    () => validateNewColorValue,
-  );
-  bindRuntimeValue(
-    runtime,
-    "normalizeNewColorValue",
-    () => normalizeNewColorValue,
-  );
-  bindRuntimeValue(
-    runtime,
-    "appendDefaultLengthUnit",
-    () => appendDefaultLengthUnit,
-  );
-  bindRuntimeValue(
-    runtime,
-    "TOKEN_LENGTH_VALIDATION_MESSAGES",
-    () => TOKEN_LENGTH_VALIDATION_MESSAGES,
-    (value) => {
-      TOKEN_LENGTH_VALIDATION_MESSAGES = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "validateNewTokenValue",
-    () => validateNewTokenValue,
-  );
-  bindRuntimeValue(runtime, "validateNewTypeField", () => validateNewTypeField);
-  bindRuntimeValue(
-    runtime,
-    "PASSWORD_MANAGER_IGNORE_PROPS",
-    () => PASSWORD_MANAGER_IGNORE_PROPS,
-    (value) => {
-      PASSWORD_MANAGER_IGNORE_PROPS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ignorePasswordManagerForInput",
-    () => ignorePasswordManagerForInput,
-  );
-  bindRuntimeValue(
-    runtime,
-    "formatNumberWithUnit",
-    () => formatNumberWithUnit,
-    (value) => {
-      formatNumberWithUnit = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "NUMBER_INPUT_SELECTOR",
-    () => NUMBER_INPUT_SELECTOR,
-    (value) => {
-      NUMBER_INPUT_SELECTOR = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "stripAddDialogNamespace",
-    () => stripAddDialogNamespace,
-    (value) => {
-      stripAddDialogNamespace = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ADD_DIALOG_ROW_CLASS_NAME",
-    () => ADD_DIALOG_ROW_CLASS_NAME,
-    (value) => {
-      ADD_DIALOG_ROW_CLASS_NAME = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ADD_DIALOG_HELP_CLASS_NAME",
-    () => ADD_DIALOG_HELP_CLASS_NAME,
-    (value) => {
-      ADD_DIALOG_HELP_CLASS_NAME = value;
-    },
-  );
-  bindRuntimeValue(runtime, "AddDialogField", () => AddDialogField);
-  bindRuntimeValue(runtime, "AddDialogFieldGroup", () => AddDialogFieldGroup);
-  bindRuntimeValue(runtime, "AddTokenDialog", () => AddTokenDialog);
-  return () => {
-    jsxAddTokenDialog = (0, runtime.toModuleNamespace)(
-      (0, runtime.loadJsxNamespace)(),
-      1,
-    );
-    NEW_TOKEN_GROUP_SENTINEL = "\x00new";
-    TOKEN_LENGTH_VALIDATION_MESSAGES = {
-      spacing: "Not a length — try 8px or 0.5rem.",
-      radius: "Not a length — try 8px or 0.5rem.",
-      extra: "Not a plain CSS value.",
-    };
-    PASSWORD_MANAGER_IGNORE_PROPS = {
-      autoComplete: "off",
-      "data-1p-ignore": "true",
-      "data-lpignore": "true",
-      "data-bwignore": "true",
-      "data-form-type": "other",
-    };
-    formatNumberWithUnit = (value: number, unit: string) =>
-      String(Math.round(value * 1e6) / 1e6) + unit;
-    NUMBER_INPUT_SELECTOR = '[data-cds="NumberInput"] input';
-    stripAddDialogNamespace = (name: string, namespace: string) =>
-      namespace !== "" &&
-      name.startsWith(namespace) &&
-      name.length > namespace.length
-        ? name.slice(namespace.length)
-        : name;
-    ADD_DIALOG_ROW_CLASS_NAME =
-      "ds-addd-row grid grid-cols-[var(--pp-label-w)_minmax(0,1fr)] items-center gap-x-sm gap-y-1";
-    ADD_DIALOG_HELP_CLASS_NAME =
-      "truncate text-footnote font-normal leading-normal text-muted select-none";
-  };
 }
+export {
+  ADD_DIALOG_HELP_CLASS_NAME,
+  ADD_DIALOG_ROW_CLASS_NAME,
+  AddDialogField,
+  AddDialogFieldGroup,
+  AddTokenDialog,
+  addTokenDialogTitle,
+  appendDefaultLengthUnit,
+  formatNumberWithUnit,
+  ignorePasswordManagerForInput,
+  jsxAddTokenDialog,
+  NEW_TOKEN_GROUP_SENTINEL,
+  normalizeNewColorValue,
+  normalizeNewTokenName,
+  NUMBER_INPUT_SELECTOR,
+  PASSWORD_MANAGER_IGNORE_PROPS,
+  stripAddDialogNamespace,
+  TOKEN_LENGTH_VALIDATION_MESSAGES,
+  validateNewColorValue,
+  validateNewTokenValue,
+  validateNewTypeField,
+};

@@ -1,144 +1,109 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
 
-export function installEditorLayoutFrozenStyle(
-  runtime: RuntimeBindings,
-): () => void {
-  var FrozenStyleCache: Dynamic;
-  var LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern: Dynamic;
-  function isSafeSvgPath(items?: Dynamic): Dynamic {
-    return (
-      typeof items == "string" &&
-      items.length > 0 &&
-      items.length <= 1e5 &&
-      LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern.test(items)
-    );
+const FrozenStyleCache: Dynamic = class {
+  key: Dynamic = "";
+  styles: Dynamic = new Map();
+  clear(): Dynamic {
+    this.key = "";
+    this.styles.clear();
   }
-  function isFiniteRect(input?: Dynamic): Dynamic {
-    return typeof input != "object" || input == null
-      ? false
-      : ["x", "y", "w", "h"].every((input2?: Dynamic): Dynamic => {
-          let value: Dynamic = input[input2];
-          return (
-            typeof value == "number" &&
-            Number.isFinite(value) &&
-            Math.abs(value) < 1e6
-          );
-        });
+  capture(key: Dynamic, tid: number, readStyle: Dynamic): Dynamic {
+    key !== this.key && (this.clear(), (this.key = key));
+    this.styles.has(tid) || this.styles.set(tid, readStyle());
   }
-  function validateResizeMessage(input?: Dynamic): Dynamic {
-    let callback: Dynamic = (input2?: Dynamic): Dynamic =>
-      typeof input2 == "number" &&
-      Number.isFinite(input2) &&
-      Math.abs(input2) < 1e6;
-    if (
-      (input.width == null && input.height == null) ||
-      (input.width != null && !callback(input.width)) ||
-      (input.height != null && !callback(input.height))
-    )
-      return null;
-    let state: Dynamic = {
-      ...input,
-    };
-    for (let value of ["left", "top", "right", "bottom"] as Dynamic)
-      state[value] != null && !callback(state[value]) && delete state[value];
-    state.left != null && delete state.right;
-    state.top != null && delete state.bottom;
-    return state;
+  baselineFor(key: Dynamic, tid: number): Dynamic {
+    return key === this.key ? this.styles.get(tid) : undefined;
   }
-  function validateRotateMessage(input?: Dynamic): Dynamic {
-    let angle: Dynamic = input.angle;
-    return typeof angle == "number" &&
-      Number.isFinite(angle) &&
-      Math.abs(angle) <= 360
-      ? input
-      : null;
+  tids(key: Dynamic): Dynamic {
+    return key === this.key ? [...this.styles.keys()] : [];
   }
-  function normalizePickerPayload(input?: Dynamic): Dynamic {
-    let state: Dynamic = {
-      ...input,
-    };
-    state.rect != null && !isFiniteRect(state.rect) && delete state.rect;
-    state.path != null &&
-      !(typeof state.path == "object" && isSafeSvgPath(state.path.d)) &&
-      delete state.path;
-    state.dir != null &&
-      !(
-        (state.dir.x === 1 || state.dir.x === -1) &&
-        (state.dir.y === 1 || state.dir.y === -1)
-      ) &&
-      delete state.dir;
-    state.targetTid != null &&
-      !Number.isInteger(state.targetTid) &&
-      (state.targetTid = null);
-    let position: Dynamic = state.position;
-    position !== "before" &&
-      position !== "after" &&
-      position !== "into" &&
-      position !== "root-end" &&
-      (state.position = "root-end");
-    return state;
+  forget(key: Dynamic): Dynamic {
+    key === this.key && this.clear();
   }
-  bindRuntimeValue(
-    runtime,
-    "FrozenStyleCache",
-    () => FrozenStyleCache,
-    (value) => {
-      FrozenStyleCache = value;
-    },
+};
+const LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern: Dynamic = /^[MmLlHhVvCcSsQqTtAaZz0-9\s,.eE+-]+$/;
+function isSafeSvgPath(pathData?: Dynamic): Dynamic {
+  return (
+    typeof pathData == "string" &&
+    pathData.length > 0 &&
+    pathData.length <= 1e5 &&
+    LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern.test(pathData)
   );
-  bindRuntimeValue(
-    runtime,
-    "LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern",
-    () => LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern,
-    (value) => {
-      LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern = value;
-    },
-  );
-  bindRuntimeValue(runtime, "isSafeSvgPath", () => isSafeSvgPath);
-  bindRuntimeValue(runtime, "isFiniteRect", () => isFiniteRect);
-  bindRuntimeValue(
-    runtime,
-    "validateResizeMessage",
-    () => validateResizeMessage,
-  );
-  bindRuntimeValue(
-    runtime,
-    "validateRotateMessage",
-    () => validateRotateMessage,
-  );
-  bindRuntimeValue(
-    runtime,
-    "normalizePickerPayload",
-    () => normalizePickerPayload,
-  );
-  return () => {
-    FrozenStyleCache = class {
-      key: Dynamic = "";
-      styles: Dynamic = new Map();
-      clear(): Dynamic {
-        this.key = "";
-        this.styles.clear();
-      }
-      capture(input: Dynamic, options: Dynamic, context: Dynamic): Dynamic {
-        input !== this.key && (this.clear(), (this.key = input));
-        this.styles.has(options) || this.styles.set(options, context());
-      }
-      baselineFor(input: Dynamic, options: Dynamic): Dynamic {
-        return input === this.key ? this.styles.get(options) : undefined;
-      }
-      tids(input: Dynamic): Dynamic {
-        return input === this.key ? [...this.styles.keys()] : [];
-      }
-      forget(input: Dynamic): Dynamic {
-        input === this.key && this.clear();
-      }
-    };
-    LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern =
-      /^[MmLlHhVvCcSsQqTtAaZz0-9\s,.eE+-]+$/;
-  };
 }
+function isFiniteRect(rect?: Dynamic): Dynamic {
+  return typeof rect != "object" || rect == null
+    ? false
+    : ["x", "y", "w", "h"].every((key?: Dynamic): Dynamic => {
+        let coordinate: Dynamic = rect[key];
+        return (
+          typeof coordinate == "number" &&
+          Number.isFinite(coordinate) &&
+          Math.abs(coordinate) < 1e6
+        );
+      });
+}
+function validateResizeMessage(message?: Dynamic): Dynamic {
+  let isSaneNumber: Dynamic = (candidate?: Dynamic): Dynamic =>
+    typeof candidate == "number" &&
+    Number.isFinite(candidate) &&
+    Math.abs(candidate) < 1e6;
+  if (
+    (message.width == null && message.height == null) ||
+    (message.width != null && !isSaneNumber(message.width)) ||
+    (message.height != null && !isSaneNumber(message.height))
+  )
+    return null;
+  let sanitized: Dynamic = {
+    ...message,
+  };
+  for (let side of ["left", "top", "right", "bottom"] as Dynamic)
+    sanitized[side] != null && !isSaneNumber(sanitized[side]) && delete sanitized[side];
+  sanitized.left != null && delete sanitized.right;
+  sanitized.top != null && delete sanitized.bottom;
+  return sanitized;
+}
+function validateRotateMessage(message?: Dynamic): Dynamic {
+  let angle: Dynamic = message.angle;
+  return typeof angle == "number" &&
+    Number.isFinite(angle) &&
+    Math.abs(angle) <= 360
+    ? message
+    : null;
+}
+function normalizePickerPayload(payload?: Dynamic): Dynamic {
+  let sanitized: Dynamic = {
+    ...payload,
+  };
+  sanitized.rect != null && !isFiniteRect(sanitized.rect) && delete sanitized.rect;
+  sanitized.path != null &&
+    !(typeof sanitized.path == "object" && isSafeSvgPath(sanitized.path.d)) &&
+    delete sanitized.path;
+  sanitized.dir != null &&
+    !(
+      (sanitized.dir.x === 1 || sanitized.dir.x === -1) &&
+      (sanitized.dir.y === 1 || sanitized.dir.y === -1)
+    ) &&
+    delete sanitized.dir;
+  sanitized.targetTid != null &&
+    !Number.isInteger(sanitized.targetTid) &&
+    (sanitized.targetTid = null);
+  let position: Dynamic = sanitized.position;
+  position !== "before" &&
+    position !== "after" &&
+    position !== "into" &&
+    position !== "root-end" &&
+    (sanitized.position = "root-end");
+  return sanitized;
+}
+export {
+  FrozenStyleCache,
+  isFiniteRect,
+  isSafeSvgPath,
+  LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern,
+  normalizePickerPayload,
+  validateResizeMessage,
+  validateRotateMessage,
+};

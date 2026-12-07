@@ -1,520 +1,271 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../runtime-types";
+import { getDcPropsJson } from "../editor/html/dc-props";
+import { toParserHtml } from "../editor/html/tag-normalization";
+import { FAST_EDIT_OPERATION_LIMITS } from "./artboard-operations";
+import { describeTemplateElementTarget, directTargetText } from "./element-targets";
+import { createFastEditJournalState } from "./journal";
+import { FAST_EDIT_INPUT_LIMITS } from "./sandbox";
+import { resolveOwnedElementIdCollisions } from "./statement-parser";
+import { unwrapFastEditSection, wrapFastEditTemplate } from "./static-preview";
+import { validateFastEditTemplate } from "./template-validation";
 
-export function installFastEditSession(runtime: RuntimeBindings): () => void {
-  var MAX_FAST_EDIT_CALLS: Dynamic;
-  var MAX_FAST_EDIT_READ_ROUNDS: Dynamic;
-  var MAX_FAST_EDIT_FED_CHARS: Dynamic;
-  var MAX_FAST_EDIT_SECTION_CHARS: Dynamic;
-  var MAX_FAST_EDIT_BOX_CHARS: Dynamic;
-  var MAX_FAST_EDIT_INPUT_LOG_CHARS: Dynamic;
-  var MAX_FAST_EDIT_FRAME_OUTPUT_CHARS: Dynamic;
-  var OPEN_ARTBOARD_PLACEHOLDER_ID: Dynamic;
-  var FAST_EDIT_ERROR_MESSAGES: Dynamic;
-  var FAST_EDIT_CAPABILITY_DENIED_CODES: Dynamic;
-  var FAST_EDIT_CAPABILITY_UNAVAILABLE_MESSAGE: Dynamic;
-  var FAST_EDIT_NOOP_CODES: Dynamic;
-  var SANDBOX_NOT_READY_MESSAGE_PATTERN: Dynamic;
-  var MAX_FAST_EDIT_REPAIR_ATTEMPTS: Dynamic;
-  var FAST_EDIT_MARKUP_REPAIR_INSTRUCTIONS: Dynamic;
-  var FAST_EDIT_INITIAL_DELAY_MS: Dynamic;
-  var FAST_EDIT_COLLECT_READS: Dynamic;
-  var FAST_EDIT_ALLOW_EMPTY_SELECTION: Dynamic;
-  var FAST_EDIT_CONTROL_CALL_PATTERN: Dynamic;
-  var FAST_EDIT_HTML_INSERTION_PATTERN: Dynamic;
-  var FAST_EDIT_MUTATION_CALL_PATTERN: Dynamic;
-  var FAST_EDIT_REPAIR_MESSAGES: Dynamic;
-  var describeFastEditRefusal: Dynamic;
-  var createFastEditSessionState: Dynamic;
-  var FAST_EDIT_ROUNDTRIP_TIMEOUT_MS: Dynamic;
-  var FAST_EDIT_SANDBOX_START_TIMEOUT_MS: Dynamic;
-  var FAST_EDIT_TIMEOUT_SENTINEL: Dynamic;
-  var withFastEditTimeout: Dynamic;
-  var waitForFastEditAbort: Dynamic;
-  var artboardRectangle: Dynamic;
-  var distanceBetweenArtboards: Dynamic;
-  var normalizeFastEditThrownError: Dynamic;
-  var rehydrateFastEditHtml: Dynamic;
-  var resolveTemplateHandleId: Dynamic;
-  function readTemplateInputDefaults(html?: Dynamic): Dynamic {
-    let defaults: Dynamic = {};
-    try {
-      let value: Dynamic = JSON.parse(
-        (0, runtime.getDcPropsJson)(html) ?? "{}",
-      );
-      if (value !== null && typeof value == "object")
-        for (let [value2, value3] of Object.entries(value) as Dynamic)
-          !value2.startsWith("$") &&
-            value3 !== null &&
-            typeof value3 == "object" &&
-            (defaults[value2] = value3.default);
-    } catch {}
-    return defaults;
-  }
-  async function verifySandboxTemplateRoundTrip(
-    sandbox?: Dynamic,
-    html?: Dynamic,
-  ): Promise<Dynamic> {
-    let roundTripped: Dynamic = await withFastEditTimeout(
-      sandbox
-        .roundTrip((0, runtime.wrapFastEditTemplate)(html))
-        .catch((): Dynamic => null),
-      4e3,
+var MAX_FAST_EDIT_CALLS: Dynamic;
+var MAX_FAST_EDIT_READ_ROUNDS: Dynamic;
+var MAX_FAST_EDIT_FED_CHARS: Dynamic;
+var MAX_FAST_EDIT_SECTION_CHARS: Dynamic;
+var MAX_FAST_EDIT_BOX_CHARS: Dynamic;
+var MAX_FAST_EDIT_INPUT_LOG_CHARS: Dynamic;
+var MAX_FAST_EDIT_FRAME_OUTPUT_CHARS: Dynamic;
+var OPEN_ARTBOARD_PLACEHOLDER_ID: Dynamic;
+var FAST_EDIT_ERROR_MESSAGES: Dynamic;
+var FAST_EDIT_CAPABILITY_DENIED_CODES: Dynamic;
+var FAST_EDIT_CAPABILITY_UNAVAILABLE_MESSAGE: Dynamic;
+var FAST_EDIT_NOOP_CODES: Dynamic;
+var SANDBOX_NOT_READY_MESSAGE_PATTERN: Dynamic;
+var MAX_FAST_EDIT_REPAIR_ATTEMPTS: Dynamic;
+var FAST_EDIT_MARKUP_REPAIR_INSTRUCTIONS: Dynamic;
+var FAST_EDIT_INITIAL_DELAY_MS: Dynamic;
+var FAST_EDIT_COLLECT_READS: Dynamic;
+var FAST_EDIT_ALLOW_EMPTY_SELECTION: Dynamic;
+var FAST_EDIT_CONTROL_CALL_PATTERN: Dynamic;
+var FAST_EDIT_HTML_INSERTION_PATTERN: Dynamic;
+var FAST_EDIT_MUTATION_CALL_PATTERN: Dynamic;
+var FAST_EDIT_REPAIR_MESSAGES: Dynamic;
+var describeFastEditRefusal: Dynamic;
+var createFastEditSessionState: Dynamic;
+var FAST_EDIT_ROUNDTRIP_TIMEOUT_MS: Dynamic;
+var FAST_EDIT_SANDBOX_START_TIMEOUT_MS: Dynamic;
+var FAST_EDIT_TIMEOUT_SENTINEL: Dynamic;
+var withFastEditTimeout: Dynamic;
+var waitForFastEditAbort: Dynamic;
+var artboardRectangle: Dynamic;
+var distanceBetweenArtboards: Dynamic;
+var normalizeFastEditThrownError: Dynamic;
+var rehydrateFastEditHtml: Dynamic;
+var resolveTemplateHandleId: Dynamic;
+function readTemplateInputDefaults(html: string): Dynamic {
+  let defaults: Dynamic = {};
+  try {
+    let value: Dynamic = JSON.parse(
+      getDcPropsJson(html) ?? "{}",
     );
-    if (roundTripped === FAST_EDIT_TIMEOUT_SENTINEL || roundTripped === null)
-      return "late";
-    let innerHtml: Dynamic = (0, runtime.unwrapFastEditSection)(roundTripped);
-    if (innerHtml === null) return "reshaped";
-    let roundTripValidation: Dynamic = (0, runtime.validateFastEditTemplate)(
-        html,
-        innerHtml,
-      ),
-      originalValidation: Dynamic = (0, runtime.validateFastEditTemplate)(
-        html,
-        html,
-      );
-    return roundTripValidation.ok &&
-      originalValidation.ok &&
-      roundTripValidation.template === originalValidation.template
-      ? "held"
-      : "reshaped";
-  }
-  function removeHelmetHandleIds(html?: Dynamic, prefix?: Dynamic): Dynamic {
-    if (!/^[a-z]{1,8}$/.test(prefix) || !/<(?:sc-)?helmet\b/i.test(html))
-      return html;
-    let template: Dynamic = (document as Dynamic).createElement("template");
-    template.innerHTML = html;
-    let handlePattern: Dynamic = new RegExp("^" + prefix + "\\d+$"),
-      changed: Dynamic = false;
-    for (let value of Array.from(
-      template.content.querySelectorAll("helmet, sc-helmet"),
-    ) as Dynamic)
-      for (let value2 of [
-        value,
-        ...Array.from(value.querySelectorAll("*")),
-      ] as Dynamic) {
-        let attribute: Dynamic = value2.getAttribute("id");
-        attribute !== null &&
-          handlePattern.test(attribute) &&
-          (value2.removeAttribute("id"), (changed = true));
-      }
-    return changed ? template.innerHTML : html;
-  }
-  function resolveRenderedElementPath(
-    selectorPath?: Dynamic,
-    html?: Dynamic,
-    prefix?: Dynamic,
-  ): Dynamic {
-    let segments: Dynamic = selectorPath.split(" > "),
-      rootSelector: Dynamic = segments[0] ?? "",
-      relativeSegments: Dynamic =
-        rootSelector === "#dc-root"
-          ? segments[1] === "div:nth-of-type(1)"
-            ? segments.slice(2)
-            : []
-          : segments.slice(1);
+    if (value !== null && typeof value == "object")
+      for (let [defaultValue, defaultSource] of Object.entries(value) as Dynamic)
+        !defaultValue.startsWith("$") &&
+          defaultSource !== null &&
+          typeof defaultSource == "object" &&
+          (defaults[defaultValue] = defaultSource.default);
+  } catch {}
+  return defaults;
+}
+async function verifySandboxTemplateRoundTrip(
+  sandbox?: Dynamic,
+  html?: Dynamic,
+): Promise<Dynamic> {
+  let roundTripped: Dynamic = await withFastEditTimeout(
+    sandbox
+      .roundTrip(wrapFastEditTemplate(html))
+      .catch((): Dynamic => null),
+    4e3,
+  );
+  if (roundTripped === FAST_EDIT_TIMEOUT_SENTINEL || roundTripped === null)
+    return "late";
+  let innerHtml: Dynamic = unwrapFastEditSection(roundTripped);
+  if (innerHtml === null) return "reshaped";
+  let roundTripValidation: Dynamic = validateFastEditTemplate(
+      html,
+      innerHtml,
+    ),
+    originalValidation: Dynamic = validateFastEditTemplate(
+      html,
+      html,
+    );
+  return roundTripValidation.ok &&
+    originalValidation.ok &&
+    roundTripValidation.template === originalValidation.template
+    ? "held"
+    : "reshaped";
+}
+function removeHelmetHandleIds(html?: Dynamic, prefix?: Dynamic): Dynamic {
+  if (!/^[a-z]{1,8}$/.test(prefix) || !/<(?:sc-)?helmet\b/i.test(html))
+    return html;
+  let template: Dynamic = (document as Dynamic).createElement("template");
+  template.innerHTML = html;
+  let handlePattern: Dynamic = new RegExp("^" + prefix + "\\d+$"),
+    changed: Dynamic = false;
+  for (let value of Array.from(
+    template.content.querySelectorAll("helmet, sc-helmet"),
+  ) as Dynamic)
+    for (let helmetHandleIds of [
+      value,
+      ...Array.from(value.querySelectorAll("*")),
+    ] as Dynamic) {
+      let attribute: Dynamic = helmetHandleIds.getAttribute("id");
+      attribute !== null &&
+        handlePattern.test(attribute) &&
+        (helmetHandleIds.removeAttribute("id"), (changed = true));
+    }
+  return changed ? template.innerHTML : html;
+}
+function resolveRenderedElementPath(
+  selectorPath?: Dynamic,
+  html?: string,
+  prefix?: Dynamic,
+): Dynamic {
+  let segments: Dynamic = selectorPath.split(" > "),
+    rootSelector: Dynamic = segments[0] ?? "",
+    relativeSegments: Dynamic =
+      rootSelector === "#dc-root"
+        ? segments[1] === "div:nth-of-type(1)"
+          ? segments.slice(2)
+          : []
+        : segments.slice(1);
+  if (
+    !rootSelector.startsWith("#") ||
+    (rootSelector === "#dc-root" && relativeSegments.length === 0) ||
+    !/^[a-z]{1,8}$/.test(prefix)
+  )
+    return null;
+  let template: Dynamic = (document as Dynamic).createElement("template");
+  template.innerHTML = html;
+  let element: Dynamic =
+    rootSelector === "#dc-root"
+      ? template.content.firstElementChild
+      : (Array.from(template.content.querySelectorAll("*")).find(
+          (candidateElement?: Dynamic): Dynamic =>
+            candidateElement.getAttribute("id") === rootSelector.slice(1),
+        ) ?? null);
+  for (let value of relativeSegments as Dynamic) {
+    let pathSegment: Dynamic =
+        /^([a-z][a-z0-9-]{0,23}):nth-of-type\(([1-9][0-9]{0,3})\)$/.exec(
+          value,
+        ),
+      resolvedPath: Dynamic = element === null ? [] : Array.from(element.children);
     if (
-      !rootSelector.startsWith("#") ||
-      (rootSelector === "#dc-root" && relativeSegments.length === 0) ||
-      !/^[a-z]{1,8}$/.test(prefix)
+      pathSegment === null ||
+      resolvedPath.some(
+        (child?: Dynamic): Dynamic =>
+          /^sc-|^(?:dc|x)-import$/.test(child.localName),
+      ) ||
+      ((element =
+        resolvedPath.filter(
+          (child?: Dynamic): Dynamic => child.localName === pathSegment[1],
+        )[Number(pathSegment[2]) - 1] ?? null),
+      element === null)
     )
       return null;
-    let template: Dynamic = (document as Dynamic).createElement("template");
-    template.innerHTML = html;
-    let element: Dynamic =
-      rootSelector === "#dc-root"
-        ? template.content.firstElementChild
-        : (Array.from(template.content.querySelectorAll("*")).find(
-            (element2?: Dynamic): Dynamic =>
-              element2.getAttribute("id") === rootSelector.slice(1),
-          ) ?? null);
-    for (let value of relativeSegments as Dynamic) {
-      let value2: Dynamic =
-          /^([a-z][a-z0-9-]{0,23}):nth-of-type\(([1-9][0-9]{0,3})\)$/.exec(
-            value,
-          ),
-        value3: Dynamic = element === null ? [] : Array.from(element.children);
-      if (
-        value2 === null ||
-        value3.some(
-          (input?: Dynamic): Dynamic =>
-            /^sc-|^(?:dc|x)-import$/.test(input.localName),
-        ) ||
-        ((element =
-          value3.filter(
-            (input?: Dynamic): Dynamic => input.localName === value2[1],
-          )[Number(value2[2]) - 1] ?? null),
-        element === null)
-      )
-        return null;
-    }
-    return element === null
+  }
+  return element === null
+    ? null
+    : describeTemplateElementTarget(element, prefix, -1);
+}
+function resolveTemplateHandleIds(
+  ids?: Dynamic,
+  templateHandles?: Dynamic,
+  html?: string,
+  prefix?: Dynamic,
+): Dynamic {
+  if (ids.length === 0 || !/^[a-z]{1,8}$/.test(prefix))
+    return ids.map((): Dynamic => null);
+  let parse: Dynamic = (handleInput?: Dynamic): Dynamic => {
+      let templateElement: Dynamic = (document as Dynamic).createElement("template");
+      templateElement.innerHTML = toParserHtml(handleInput);
+      return Array.from(templateElement.content.querySelectorAll("*"));
+    },
+    callback: Dynamic = (filterValues?: Dynamic): Dynamic =>
+      filterValues.filter(
+        (item?: Dynamic): Dynamic =>
+          item.closest("helmet, sc-helmet") === null,
+      ),
+    value: Dynamic = parse(templateHandles),
+    resolvedHandles: Dynamic = callback(value),
+    handleIndex: Dynamic = callback(parse(html)).slice(1),
+    resolveHandle: Dynamic = (handle?: Dynamic): Dynamic =>
+      new Map(
+        handle.map(
+          (item?: Dynamic, itemIndex?: Dynamic): Dynamic => [
+            item,
+            itemIndex,
+          ],
+        ),
+      ),
+    resolvedValue: Dynamic = resolveHandle(resolvedHandles),
+    resolvedElement: Dynamic = resolveHandle(
+      value.filter(
+        (candidate?: Dynamic): Dynamic => candidate.localName === "sc-for",
+      ),
+    );
+  return ids.map((rawId?: Dynamic): Dynamic => {
+    let handleId: Dynamic = value[rawId],
+      elementId: Dynamic =
+        handleId === undefined || resolvedHandles.length !== handleIndex.length
+          ? undefined
+          : handleIndex[resolvedValue.get(handleId) ?? -1];
+    return handleId === undefined ||
+      elementId === undefined ||
+      elementId.localName !== handleId.localName ||
+      directTargetText(elementId) !==
+        directTargetText(handleId)
       ? null
-      : (0, runtime.describeTemplateElementTarget)(element, prefix, -1);
-  }
-  function resolveTemplateHandleIds(
-    ids?: Dynamic,
-    options?: Dynamic,
-    html?: Dynamic,
-    prefix?: Dynamic,
-  ): Dynamic {
-    if (ids.length === 0 || !/^[a-z]{1,8}$/.test(prefix))
-      return ids.map((): Dynamic => null);
-    let parse: Dynamic = (input?: Dynamic): Dynamic => {
-        let value6: Dynamic = (document as Dynamic).createElement("template");
-        value6.innerHTML = (0, runtime.toParserHtml)(input);
-        return Array.from(value6.content.querySelectorAll("*"));
-      },
-      callback: Dynamic = (input?: Dynamic): Dynamic =>
-        input.filter(
-          (input2?: Dynamic): Dynamic =>
-            input2.closest("helmet, sc-helmet") === null,
-        ),
-      value: Dynamic = parse(options),
-      value2: Dynamic = callback(value),
-      value3: Dynamic = callback(parse(html)).slice(1),
-      callback2: Dynamic = (input?: Dynamic): Dynamic =>
-        new Map(
-          input.map(
-            (input2?: Dynamic, options2?: Dynamic): Dynamic => [
-              input2,
-              options2,
-            ],
-          ),
-        ),
-      value4: Dynamic = callback2(value2),
-      value5: Dynamic = callback2(
-        value.filter(
-          (input?: Dynamic): Dynamic => input.localName === "sc-for",
-        ),
-      );
-    return ids.map((input?: Dynamic): Dynamic => {
-      let value6: Dynamic = value[input],
-        value7: Dynamic =
-          value6 === undefined || value2.length !== value3.length
-            ? undefined
-            : value3[value4.get(value6) ?? -1];
-      return value6 === undefined ||
-        value7 === undefined ||
-        value7.localName !== value6.localName ||
-        (0, runtime.directTargetText)(value7) !==
-          (0, runtime.directTargetText)(value6)
-        ? null
-        : (0, runtime.describeTemplateElementTarget)(
-            value7,
-            prefix,
-            value5.get(value6.parentElement?.closest("sc-for") ?? value6) ?? -1,
-          );
-    });
-  }
-  bindRuntimeValue(
-    runtime,
-    "MAX_FAST_EDIT_CALLS",
-    () => MAX_FAST_EDIT_CALLS,
-    (value) => {
-      MAX_FAST_EDIT_CALLS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "MAX_FAST_EDIT_READ_ROUNDS",
-    () => MAX_FAST_EDIT_READ_ROUNDS,
-    (value) => {
-      MAX_FAST_EDIT_READ_ROUNDS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "MAX_FAST_EDIT_FED_CHARS",
-    () => MAX_FAST_EDIT_FED_CHARS,
-    (value) => {
-      MAX_FAST_EDIT_FED_CHARS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "MAX_FAST_EDIT_SECTION_CHARS",
-    () => MAX_FAST_EDIT_SECTION_CHARS,
-    (value) => {
-      MAX_FAST_EDIT_SECTION_CHARS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "MAX_FAST_EDIT_BOX_CHARS",
-    () => MAX_FAST_EDIT_BOX_CHARS,
-    (value) => {
-      MAX_FAST_EDIT_BOX_CHARS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "MAX_FAST_EDIT_INPUT_LOG_CHARS",
-    () => MAX_FAST_EDIT_INPUT_LOG_CHARS,
-    (value) => {
-      MAX_FAST_EDIT_INPUT_LOG_CHARS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "MAX_FAST_EDIT_FRAME_OUTPUT_CHARS",
-    () => MAX_FAST_EDIT_FRAME_OUTPUT_CHARS,
-    (value) => {
-      MAX_FAST_EDIT_FRAME_OUTPUT_CHARS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "OPEN_ARTBOARD_PLACEHOLDER_ID",
-    () => OPEN_ARTBOARD_PLACEHOLDER_ID,
-    (value) => {
-      OPEN_ARTBOARD_PLACEHOLDER_ID = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_ERROR_MESSAGES",
-    () => FAST_EDIT_ERROR_MESSAGES,
-    (value) => {
-      FAST_EDIT_ERROR_MESSAGES = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_CAPABILITY_DENIED_CODES",
-    () => FAST_EDIT_CAPABILITY_DENIED_CODES,
-    (value) => {
-      FAST_EDIT_CAPABILITY_DENIED_CODES = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_CAPABILITY_UNAVAILABLE_MESSAGE",
-    () => FAST_EDIT_CAPABILITY_UNAVAILABLE_MESSAGE,
-    (value) => {
-      FAST_EDIT_CAPABILITY_UNAVAILABLE_MESSAGE = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_NOOP_CODES",
-    () => FAST_EDIT_NOOP_CODES,
-    (value) => {
-      FAST_EDIT_NOOP_CODES = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SANDBOX_NOT_READY_MESSAGE_PATTERN",
-    () => SANDBOX_NOT_READY_MESSAGE_PATTERN,
-    (value) => {
-      SANDBOX_NOT_READY_MESSAGE_PATTERN = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "MAX_FAST_EDIT_REPAIR_ATTEMPTS",
-    () => MAX_FAST_EDIT_REPAIR_ATTEMPTS,
-    (value) => {
-      MAX_FAST_EDIT_REPAIR_ATTEMPTS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_MARKUP_REPAIR_INSTRUCTIONS",
-    () => FAST_EDIT_MARKUP_REPAIR_INSTRUCTIONS,
-    (value) => {
-      FAST_EDIT_MARKUP_REPAIR_INSTRUCTIONS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_INITIAL_DELAY_MS",
-    () => FAST_EDIT_INITIAL_DELAY_MS,
-    (value) => {
-      FAST_EDIT_INITIAL_DELAY_MS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_COLLECT_READS",
-    () => FAST_EDIT_COLLECT_READS,
-    (value) => {
-      FAST_EDIT_COLLECT_READS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_ALLOW_EMPTY_SELECTION",
-    () => FAST_EDIT_ALLOW_EMPTY_SELECTION,
-    (value) => {
-      FAST_EDIT_ALLOW_EMPTY_SELECTION = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_CONTROL_CALL_PATTERN",
-    () => FAST_EDIT_CONTROL_CALL_PATTERN,
-    (value) => {
-      FAST_EDIT_CONTROL_CALL_PATTERN = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_HTML_INSERTION_PATTERN",
-    () => FAST_EDIT_HTML_INSERTION_PATTERN,
-    (value) => {
-      FAST_EDIT_HTML_INSERTION_PATTERN = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_MUTATION_CALL_PATTERN",
-    () => FAST_EDIT_MUTATION_CALL_PATTERN,
-    (value) => {
-      FAST_EDIT_MUTATION_CALL_PATTERN = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_REPAIR_MESSAGES",
-    () => FAST_EDIT_REPAIR_MESSAGES,
-    (value) => {
-      FAST_EDIT_REPAIR_MESSAGES = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "describeFastEditRefusal",
-    () => describeFastEditRefusal,
-    (value) => {
-      describeFastEditRefusal = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "createFastEditSessionState",
-    () => createFastEditSessionState,
-    (value) => {
-      createFastEditSessionState = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_ROUNDTRIP_TIMEOUT_MS",
-    () => FAST_EDIT_ROUNDTRIP_TIMEOUT_MS,
-    (value) => {
-      FAST_EDIT_ROUNDTRIP_TIMEOUT_MS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_SANDBOX_START_TIMEOUT_MS",
-    () => FAST_EDIT_SANDBOX_START_TIMEOUT_MS,
-    (value) => {
-      FAST_EDIT_SANDBOX_START_TIMEOUT_MS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FAST_EDIT_TIMEOUT_SENTINEL",
-    () => FAST_EDIT_TIMEOUT_SENTINEL,
-    (value) => {
-      FAST_EDIT_TIMEOUT_SENTINEL = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "withFastEditTimeout",
-    () => withFastEditTimeout,
-    (value) => {
-      withFastEditTimeout = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "waitForFastEditAbort",
-    () => waitForFastEditAbort,
-    (value) => {
-      waitForFastEditAbort = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "artboardRectangle",
-    () => artboardRectangle,
-    (value) => {
-      artboardRectangle = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "distanceBetweenArtboards",
-    () => distanceBetweenArtboards,
-    (value) => {
-      distanceBetweenArtboards = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "normalizeFastEditThrownError",
-    () => normalizeFastEditThrownError,
-    (value) => {
-      normalizeFastEditThrownError = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "readTemplateInputDefaults",
-    () => readTemplateInputDefaults,
-  );
-  bindRuntimeValue(
-    runtime,
-    "rehydrateFastEditHtml",
-    () => rehydrateFastEditHtml,
-    (value) => {
-      rehydrateFastEditHtml = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "verifySandboxTemplateRoundTrip",
-    () => verifySandboxTemplateRoundTrip,
-  );
-  bindRuntimeValue(
-    runtime,
-    "removeHelmetHandleIds",
-    () => removeHelmetHandleIds,
-  );
-  bindRuntimeValue(
-    runtime,
-    "resolveRenderedElementPath",
-    () => resolveRenderedElementPath,
-  );
-  bindRuntimeValue(
-    runtime,
-    "resolveTemplateHandleId",
-    () => resolveTemplateHandleId,
-    (value) => {
-      resolveTemplateHandleId = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "resolveTemplateHandleIds",
-    () => resolveTemplateHandleIds,
-  );
+      : describeTemplateElementTarget(
+          elementId,
+          prefix,
+          resolvedElement.get(handleId.parentElement?.closest("sc-for") ?? handleId) ?? -1,
+        );
+  });
+}
+export {
+  artboardRectangle,
+  createFastEditSessionState,
+  describeFastEditRefusal,
+  distanceBetweenArtboards,
+  FAST_EDIT_ALLOW_EMPTY_SELECTION,
+  FAST_EDIT_CAPABILITY_DENIED_CODES,
+  FAST_EDIT_CAPABILITY_UNAVAILABLE_MESSAGE,
+  FAST_EDIT_COLLECT_READS,
+  FAST_EDIT_CONTROL_CALL_PATTERN,
+  FAST_EDIT_ERROR_MESSAGES,
+  FAST_EDIT_HTML_INSERTION_PATTERN,
+  FAST_EDIT_INITIAL_DELAY_MS,
+  FAST_EDIT_MARKUP_REPAIR_INSTRUCTIONS,
+  FAST_EDIT_MUTATION_CALL_PATTERN,
+  FAST_EDIT_NOOP_CODES,
+  FAST_EDIT_REPAIR_MESSAGES,
+  FAST_EDIT_ROUNDTRIP_TIMEOUT_MS,
+  FAST_EDIT_SANDBOX_START_TIMEOUT_MS,
+  FAST_EDIT_TIMEOUT_SENTINEL,
+  MAX_FAST_EDIT_BOX_CHARS,
+  MAX_FAST_EDIT_CALLS,
+  MAX_FAST_EDIT_FED_CHARS,
+  MAX_FAST_EDIT_FRAME_OUTPUT_CHARS,
+  MAX_FAST_EDIT_INPUT_LOG_CHARS,
+  MAX_FAST_EDIT_READ_ROUNDS,
+  MAX_FAST_EDIT_REPAIR_ATTEMPTS,
+  MAX_FAST_EDIT_SECTION_CHARS,
+  normalizeFastEditThrownError,
+  OPEN_ARTBOARD_PLACEHOLDER_ID,
+  readTemplateInputDefaults,
+  rehydrateFastEditHtml,
+  removeHelmetHandleIds,
+  resolveRenderedElementPath,
+  resolveTemplateHandleId,
+  resolveTemplateHandleIds,
+  SANDBOX_NOT_READY_MESSAGE_PATTERN,
+  verifySandboxTemplateRoundTrip,
+  waitForFastEditAbort,
+  withFastEditTimeout,
+};
+export function installFastEditSession(): () => void {
   return () => {
     MAX_FAST_EDIT_CALLS = 6;
     MAX_FAST_EDIT_READ_ROUNDS = 2;
-    MAX_FAST_EDIT_FED_CHARS = runtime.FAST_EDIT_INPUT_LIMITS.maxFed;
-    MAX_FAST_EDIT_SECTION_CHARS = runtime.FAST_EDIT_INPUT_LIMITS.maxSection;
-    MAX_FAST_EDIT_BOX_CHARS = runtime.FAST_EDIT_INPUT_LIMITS.maxBoxChars;
+    MAX_FAST_EDIT_FED_CHARS = FAST_EDIT_INPUT_LIMITS.maxFed;
+    MAX_FAST_EDIT_SECTION_CHARS = FAST_EDIT_INPUT_LIMITS.maxSection;
+    MAX_FAST_EDIT_BOX_CHARS = FAST_EDIT_INPUT_LIMITS.maxBoxChars;
     MAX_FAST_EDIT_INPUT_LOG_CHARS = 1e3;
     MAX_FAST_EDIT_FRAME_OUTPUT_CHARS = 16e6;
     OPEN_ARTBOARD_PLACEHOLDER_ID = "~open";
@@ -629,7 +380,7 @@ export function installFastEditSession(runtime: RuntimeBindings): () => void {
         "The browser would reshape this markup, so it was not saved. Every element stands where it may stand: a table part needs its table round it, a cell in a row and a row in a table.",
       changed:
         "Someone changed that artboard while you were writing: look at it as it is now.",
-      get cap_news() { return "Add at most " + String(runtime.FAST_EDIT_OPERATION_LIMITS.news) + " artboards in one reply."; },
+      get cap_news() { return "Add at most " + String(FAST_EDIT_OPERATION_LIMITS.news) + " artboards in one reply."; },
       no_match:
         "Your selectors matched nothing: start every selector with the id of a file shown below and use the handle ids and tags you see in it.",
       already_so:
@@ -644,81 +395,81 @@ export function installFastEditSession(runtime: RuntimeBindings): () => void {
       beyond_target:
         "That reply wrote to an artboard this comment is not about. An id like {{PREFIX}}28 on a new element is not kept: a new element has no handle; reach it from one that is there: $('#{{PREFIX}}1 > div').last().",
     };
-    describeFastEditRefusal = (input?: Dynamic, options?: Dynamic): Dynamic =>
-      (input === "no_change"
+    describeFastEditRefusal = (refusalCode?: Dynamic, index?: Dynamic): Dynamic =>
+      (refusalCode === "no_change"
         ? ""
-        : "The page refused your last reply (" + input + "). ") +
-      (FAST_EDIT_REPAIR_MESSAGES[options] ??
+        : "The page refused your last reply (" + refusalCode + "). ") +
+      (FAST_EDIT_REPAIR_MESSAGES[index] ??
         FAST_EDIT_REPAIR_MESSAGES.no_change) +
       " Nothing of that reply was applied: write the whole reply again.";
-    createFastEditSessionState = (input?: Dynamic): Dynamic => ({
+    createFastEditSessionState = (sessionValue?: Dynamic): Dynamic => ({
       named: null,
       lastTouched: "",
       othersChanged: new Set(),
       busy: null,
-      ...(0, runtime.createFastEditJournalState)(undefined, input),
+      ...createFastEditJournalState(undefined, sessionValue),
     });
     FAST_EDIT_ROUNDTRIP_TIMEOUT_MS = 4e3;
     FAST_EDIT_SANDBOX_START_TIMEOUT_MS = 1500;
     FAST_EDIT_TIMEOUT_SENTINEL = Symbol("late");
-    withFastEditTimeout = (input?: Dynamic, options?: Dynamic): Dynamic =>
+    withFastEditTimeout = (promiseValue?: Dynamic, index?: Dynamic): Dynamic =>
       Promise.race([
-        input,
+        promiseValue,
         new Promise(
-          (input2?: Dynamic): Dynamic =>
-            setTimeout(input2, options, FAST_EDIT_TIMEOUT_SENTINEL),
+          (item?: Dynamic): Dynamic =>
+            setTimeout(item, index, FAST_EDIT_TIMEOUT_SENTINEL),
         ),
       ]);
-    waitForFastEditAbort = (input?: Dynamic): Dynamic =>
-      new Promise((input2?: Dynamic): Dynamic => {
-        input.aborted
-          ? input2("stopped")
-          : input.addEventListener("abort", (): Dynamic => input2("stopped"), {
+    waitForFastEditAbort = (abortSignal?: Dynamic): Dynamic =>
+      new Promise((item?: Dynamic): Dynamic => {
+        abortSignal.aborted
+          ? item("stopped")
+          : abortSignal.addEventListener("abort", (): Dynamic => item("stopped"), {
               once: true,
             });
       });
-    artboardRectangle = (input?: Dynamic): Dynamic => ({
-      x: input.x,
-      y: input.y,
-      w: input.w,
-      h: input.h,
+    artboardRectangle = (rectangle?: Dynamic): Dynamic => ({
+      x: rectangle.x,
+      y: rectangle.y,
+      w: rectangle.w,
+      h: rectangle.h,
     });
-    distanceBetweenArtboards = (input?: Dynamic, options?: Dynamic): Dynamic =>
+    distanceBetweenArtboards = (firstRectangle?: Dynamic, index?: Dynamic): Dynamic =>
       Math.hypot(
         Math.max(
           0,
-          options.x - (input.x + input.w),
-          input.x - (options.x + options.w),
+          index.x - (firstRectangle.x + firstRectangle.w),
+          firstRectangle.x - (index.x + index.w),
         ),
         Math.max(
           0,
-          options.y - (input.y + input.h),
-          input.y - (options.y + options.h),
+          index.y - (firstRectangle.y + firstRectangle.h),
+          firstRectangle.y - (index.y + index.h),
         ),
       );
-    normalizeFastEditThrownError = (input?: Dynamic): Dynamic =>
-      input !== null &&
-      typeof input == "object" &&
-      typeof input.code == "string"
-        ? input
+    normalizeFastEditThrownError = (thrownValue?: Dynamic): Dynamic =>
+      thrownValue !== null &&
+      typeof thrownValue == "object" &&
+      typeof thrownValue.code == "string"
+        ? thrownValue
         : {
             code: "page_error",
           };
     rehydrateFastEditHtml = (
-      input?: Dynamic,
-      options?: Dynamic,
-      context?: Dynamic,
+      htmlInput?: Dynamic,
+      sectionOptions?: Dynamic,
+      ownerContext?: Dynamic,
     ): Dynamic => {
-      let value: Dynamic = (0, runtime.unwrapFastEditSection)(options);
+      let value: Dynamic = unwrapFastEditSection(sectionOptions);
       return value === null
         ? null
-        : (0, runtime.resolveOwnedElementIdCollisions)(input, value, context);
+        : resolveOwnedElementIdCollisions(htmlInput, value, ownerContext);
     };
     resolveTemplateHandleId = (
-      input?: Dynamic,
-      options?: Dynamic,
-      context?: Dynamic,
-      value?: Dynamic,
-    ): Dynamic => resolveTemplateHandleIds([input], options, context, value)[0];
+      handleValue?: Dynamic,
+      templateOptions?: Dynamic,
+      templateContext?: Dynamic,
+      defaultValue?: Dynamic,
+    ): Dynamic => resolveTemplateHandleIds([handleValue], templateOptions, templateContext, defaultValue)[0];
   };
 }

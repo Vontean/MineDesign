@@ -11,6 +11,8 @@ export interface Keyframe {
 export interface PropsMetadata {
   props: Record<string, unknown> | null;
   preview: Record<string, unknown> | null;
+  /** data-props 的 `$motion` 原样（runtime/motion.ts 读取）。 */
+  motion?: unknown;
 }
 export interface ParsedDesignComponent extends PropsMetadata {
   template: string;
@@ -27,6 +29,7 @@ export interface ComponentEntry {
   fetched: boolean;
   propsMeta?: Record<string, { default?: unknown }>;
   preview?: Record<string, unknown>;
+  motion?: unknown;
   propOverrides?: Record<string, unknown> | null;
   tplStale?: boolean;
   jsSeq?: number;

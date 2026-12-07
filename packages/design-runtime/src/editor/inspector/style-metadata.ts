@@ -1,160 +1,75 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { InspectorPropertySchemaCursorPointerEventsObjectFitValues, propertySpecifications as propertySpecs } from "./property-schema";
 
-export function installEditorInspectorStyleMetadata(
-  runtime: RuntimeBindings,
-): () => void {
-  var cssPropertyToComputedKey: Dynamic;
-  var InspectorStyleMetadataItems: Dynamic;
-  var InspectorStyleMetadataDataDcTplStyleSet: Dynamic;
-  var InspectorStyleMetadataInputTextareaButtonSet: Dynamic;
-  var svgShapeTags: Dynamic;
-  var InspectorStyleMetadataStrokeStrokeWidthFillValues: Dynamic;
-  var InspectorStyleMetadataTextTspanTextpathSet: Dynamic;
-  var InspectorStyleMetadataLineHeightTextAlignSet: Dynamic;
-  var InspectorStyleMetadataSubscribers: Dynamic;
-  var InspectorStyleMetadataSubscribers_2: Dynamic;
-  var InspectorStyleMetadataBackgroundColorPattern: Dynamic;
-  var InspectorStyleMetadataLabel: Dynamic;
-  function formatPropertyKey(input?: Dynamic, options?: Dynamic): Dynamic {
-    return options(input) != null ? input : `@${input}`;
-  }
-  function hasVisiblePaint(input?: Dynamic): Dynamic {
-    let value: Dynamic = (input ?? "").trim().toLowerCase();
-    return (
-      value !== "" &&
-      value !== "none" &&
-      value !== "hidden" &&
-      !isTransparentColor(value) &&
-      !/^0+(?:\.0+)?[a-z%]*$/.test(value)
-    );
-  }
-  function isTransparentColor(input?: Dynamic): Dynamic {
-    return (
-      input === "transparent" ||
-      /^(?:rgb|hsl)a?\([^,)]+,[^,)]+,[^,)]+,\s*(?:0+(?:\.0+)?|\.0+)%?\s*\)$/.test(
-        input,
-      ) ||
-      /^(?:rgb|hsl)a?\([^/)]+\/\s*(?:0+(?:\.0+)?|\.0+)%?\s*\)$/.test(input) ||
-      /^#(?:[0-9a-f]{3}0|[0-9a-f]{6}00)$/.test(input)
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "cssPropertyToComputedKey",
-    () => cssPropertyToComputedKey,
-    (value) => {
-      cssPropertyToComputedKey = value;
-    },
+var cssPropertyToComputedKey: Dynamic;
+var InspectorStyleMetadataItems: Dynamic;
+var InspectorStyleMetadataDataDcTplStyleSet: Dynamic;
+var InspectorStyleMetadataInputTextareaButtonSet: Dynamic;
+var svgShapeTags: Dynamic;
+var InspectorStyleMetadataStrokeStrokeWidthFillValues: Dynamic;
+var InspectorStyleMetadataTextTspanTextpathSet: Dynamic;
+var InspectorStyleMetadataLineHeightTextAlignSet: Dynamic;
+var InspectorStyleMetadataSubscribers: Dynamic;
+var intrinsicContentTags: Dynamic;
+var InspectorStyleMetadataBackgroundColorPattern: Dynamic;
+var InspectorStyleMetadataLabel: Dynamic;
+function formatPropertyKey(prop?: Dynamic, getAuthoredValue?: Dynamic): Dynamic {
+  return getAuthoredValue(prop) != null ? prop : `@${prop}`;
+}
+function hasVisiblePaint(paint?: Dynamic): Dynamic {
+  let normalizedPaint: Dynamic = (paint ?? "").trim().toLowerCase();
+  return (
+    normalizedPaint !== "" &&
+    normalizedPaint !== "none" &&
+    normalizedPaint !== "hidden" &&
+    !isTransparentColor(normalizedPaint) &&
+    !/^0+(?:\.0+)?[a-z%]*$/.test(normalizedPaint)
   );
-  bindRuntimeValue(
-    runtime,
-    "InspectorStyleMetadataItems",
-    () => InspectorStyleMetadataItems,
-    (value) => {
-      InspectorStyleMetadataItems = value;
-    },
+}
+function isTransparentColor(color?: Dynamic): Dynamic {
+  return (
+    color === "transparent" ||
+    /^(?:rgb|hsl)a?\([^,)]+,[^,)]+,[^,)]+,\s*(?:0+(?:\.0+)?|\.0+)%?\s*\)$/.test(
+      color,
+    ) ||
+    /^(?:rgb|hsl)a?\([^/)]+\/\s*(?:0+(?:\.0+)?|\.0+)%?\s*\)$/.test(color) ||
+    /^#(?:[0-9a-f]{3}0|[0-9a-f]{6}00)$/.test(color)
   );
-  bindRuntimeValue(
-    runtime,
-    "InspectorStyleMetadataDataDcTplStyleSet",
-    () => InspectorStyleMetadataDataDcTplStyleSet,
-    (value) => {
-      InspectorStyleMetadataDataDcTplStyleSet = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorStyleMetadataInputTextareaButtonSet",
-    () => InspectorStyleMetadataInputTextareaButtonSet,
-    (value) => {
-      InspectorStyleMetadataInputTextareaButtonSet = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "svgShapeTags",
-    () => svgShapeTags,
-    (value) => {
-      svgShapeTags = value;
-    },
-  );
-  bindRuntimeValue(runtime, "formatPropertyKey", () => formatPropertyKey);
-  bindRuntimeValue(
-    runtime,
-    "InspectorStyleMetadataStrokeStrokeWidthFillValues",
-    () => InspectorStyleMetadataStrokeStrokeWidthFillValues,
-    (value) => {
-      InspectorStyleMetadataStrokeStrokeWidthFillValues = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorStyleMetadataTextTspanTextpathSet",
-    () => InspectorStyleMetadataTextTspanTextpathSet,
-    (value) => {
-      InspectorStyleMetadataTextTspanTextpathSet = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorStyleMetadataLineHeightTextAlignSet",
-    () => InspectorStyleMetadataLineHeightTextAlignSet,
-    (value) => {
-      InspectorStyleMetadataLineHeightTextAlignSet = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorStyleMetadataSubscribers",
-    () => InspectorStyleMetadataSubscribers,
-    (value) => {
-      InspectorStyleMetadataSubscribers = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorStyleMetadataSubscribers_2",
-    () => InspectorStyleMetadataSubscribers_2,
-    (value) => {
-      InspectorStyleMetadataSubscribers_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorStyleMetadataBackgroundColorPattern",
-    () => InspectorStyleMetadataBackgroundColorPattern,
-    (value) => {
-      InspectorStyleMetadataBackgroundColorPattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorStyleMetadataLabel",
-    () => InspectorStyleMetadataLabel,
-    (value) => {
-      InspectorStyleMetadataLabel = value;
-    },
-  );
-  bindRuntimeValue(runtime, "hasVisiblePaint", () => hasVisiblePaint);
-  bindRuntimeValue(runtime, "isTransparentColor", () => isTransparentColor);
+}
+export {
+  cssPropertyToComputedKey,
+  formatPropertyKey,
+  hasVisiblePaint,
+  InspectorStyleMetadataBackgroundColorPattern,
+  InspectorStyleMetadataDataDcTplStyleSet,
+  InspectorStyleMetadataInputTextareaButtonSet,
+  InspectorStyleMetadataItems,
+  InspectorStyleMetadataLabel,
+  InspectorStyleMetadataLineHeightTextAlignSet,
+  InspectorStyleMetadataStrokeStrokeWidthFillValues,
+  InspectorStyleMetadataSubscribers,
+  intrinsicContentTags,
+  InspectorStyleMetadataTextTspanTextpathSet,
+  isTransparentColor,
+  svgShapeTags,
+};
+export function installEditorInspectorStyleMetadata(): () => void {
   return () => {
-    cssPropertyToComputedKey = (input?: Dynamic): Dynamic =>
-      input.replace(
+    cssPropertyToComputedKey = (cssProperty?: Dynamic): Dynamic =>
+      cssProperty.replace(
         /-([a-z])/g,
-        (input2?: Dynamic, options?: Dynamic): Dynamic => options.toUpperCase(),
+        (matchText?: Dynamic, letter?: Dynamic): Dynamic => letter.toUpperCase(),
       );
     InspectorStyleMetadataItems = [
       ...new Set([
-        ...runtime.InspectorPropertySchemaItems_2.map(
-          (input?: Dynamic): Dynamic => cssPropertyToComputedKey(input.prop),
+        ...propertySpecs.map(
+          (propertySpec?: Dynamic): Dynamic => cssPropertyToComputedKey(propertySpec.prop),
         ),
-        ...runtime.InspectorPropertySchemaCursorPointerEventsObjectFitValues.map(
-          (input?: Dynamic): Dynamic => cssPropertyToComputedKey(input),
+        ...InspectorPropertySchemaCursorPointerEventsObjectFitValues.map(
+          (cssProperty?: Dynamic): Dynamic => cssPropertyToComputedKey(cssProperty),
         ),
         "backgroundColor",
         "backgroundClip",
@@ -208,7 +123,7 @@ export function installEditorInspectorStyleMetadata(
         " ",
       ),
     );
-    InspectorStyleMetadataSubscribers_2 = new Set([
+    intrinsicContentTags = new Set([
       "img",
       "br",
       "hr",

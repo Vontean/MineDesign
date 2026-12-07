@@ -25,8 +25,10 @@ import {
   isProjectPath,
   isWriteEntry,
   type ConflictError,
+  type BlobDeleteResult,
+  type BlobListing,
   type ConflictPath,
-  type DocumentChangeEvent,
+  type DeckChangeEvent,
   type FileListing,
   type GenericPublishError,
   type ListingEntry,
@@ -70,6 +72,7 @@ const MIME: Record<string, string> = {
   mov: 'video/quicktime',
   pdf: 'application/pdf',
   wasm: 'application/wasm',
+  lottie: 'application/zip+dotlottie',
 };
 
 /** 素材文件的扩展名：按 Content-Type 取，认不出的存成 .bin。 */
@@ -91,6 +94,7 @@ const EXT_BY_MIME: Record<string, string> = {
   'audio/mpeg': 'mp3',
   'audio/wav': 'wav',
   'application/pdf': 'pdf',
+  'application/zip+dotlottie': 'lottie',
 };
 
 /** deck 目录里放素材的子目录（`DocumentLayout.blobDir` 的默认值）与它的类型索引。 */
@@ -405,6 +409,53 @@ export class DocumentStore {
     return { id, url: `/_blob/${id}`, sizeBytes: bytes.byteLength };
   }
 
+  /** 列出 `_blobs/` 里的素材：只认 `<32 位 hex>.<ext>` 的普通文件，符号链接与临时文件不算。 */
+  async listBlobs(): Promise<BlobListing> {
+    const dir = path.join(this.root, this.blobDir);
+    const names = await readdir(dir).catch(() => [] as string[]);
+    const index = await this.assetIndex();
+    const assets: BlobListing['assets'] = [];
+    for (const name of names.sort()) {
+      const id = name.slice(0, 32);
+      if (!BLOB_ID_PATTERN.test(id) || name[32] !== '.' || name.endsWith('.tmp')) continue;
+      const file = await this.diskPath(`${this.blobDir}/${name}`);
+      const info = file === null ? null : await lstat(file).catch(() => null);
+      if (file === null || !info?.isFile()) continue;
+      assets.push({ id, url: `/_blob/${id}`, contentType: index[id] ?? contentTypeOf(name), sizeBytes: info.size, createdAt: info.mtime.toISOString() });
+    }
+    return { assets, usage: { files: assets.length, bytes: assets.reduce((total, asset) => total + asset.sizeBytes, 0) } };
+  }
+
+  /**
+   * 删除一个素材的文件与索引记录。id 必须是 32 位 hex（路径由 `_blobs/` 下的目录项决定，不拼接调用方给的字符串），
+   * 所以出不了 `_blobs/`；作品文件里仍写着这个 id 时拒绝（运行时先保存再删，正常流程不会碰到）。素材本来就不在时视为已删。
+   */
+  deleteBlob(id: string): Promise<BlobDeleteResult | { inUse: string }> {
+    // 与发布、上传共用队列：index.json 的读改写不能交错
+    const run = this.queue.then(() => this.deleteBlobNow(id));
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async deleteBlobNow(id: string): Promise<BlobDeleteResult | { inUse: string }> {
+    const file = BLOB_ID_PATTERN.test(id) ? await this.findBlobFile(id) : null;
+    if (file === null) return { deleted: false };
+    const { rels } = await collectFiles(this.root, this.layout, this.layout.maxFiles ?? Number.POSITIVE_INFINITY);
+    for (const rel of rels) {
+      const own = await this.diskPath(rel);
+      const bytes = own === null ? null : await readFile(own).catch(() => null);
+      if (bytes?.includes(id)) return { inUse: `project/${rel}` };
+    }
+    await rm(file, { force: true });
+    const index = await this.assetIndex();
+    const indexFile = await this.diskPath(`${this.blobDir}/${ASSET_INDEX}`);
+    if (id in index && indexFile !== null) {
+      delete index[id];
+      await writeFileAtomic(indexFile, Buffer.from(JSON.stringify(index, null, 2) + '\n'));
+    }
+    return { deleted: true };
+  }
+
   /** 素材目录里以 `<id>.` 开头的那个文件。 */
   private async findBlobFile(id: string): Promise<string | null> {
     try {
@@ -485,7 +536,7 @@ export function isIgnoredWatchPath(rel: string): boolean {
  * 监听哪些目录按存储的布局（`DocumentLayout.roots` 与 `descendInto`）；设计稿是整棵目录树（不含 `assets/` 与隐藏目录），
  * 设计系统是整棵目录树（不含 `_blobs/` 与隐藏目录），目录数按 `maxFiles` 封顶。
  */
-export function watchExternalEdits(store: DocumentStore, onChange: (event: DocumentChangeEvent) => void, onError: (error: unknown) => void = () => {}): () => void {
+export function watchExternalEdits(store: DocumentStore, onChange: (event: DeckChangeEvent) => void, onError: (error: unknown) => void = () => {}): () => void {
   let timer: NodeJS.Timeout | undefined;
   let stopped = false;
   const watchers = new Map<string, { watcher: FSWatcher; identity: string }>();

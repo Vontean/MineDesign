@@ -1,522 +1,507 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../runtime-types";
-export function installCanvasArtboardTweaks(
-  runtime: RuntimeBindings,
-): () => void {
-  var react_Uu: Dynamic;
-  var jsx_wc: Dynamic;
-  var artboardTweaksRowHeight: Dynamic;
-  var artboardTweaksChipHeight: Dynamic;
-  var artboardTweaksChipFontSize: Dynamic;
-  var tweaksSecondaryTextClass: Dynamic;
-  var tweaksValueTextClass: Dynamic;
-  function ArtboardTweaksRow({
-    file: file,
-    dcProps: dcProps,
-    width: width,
-    interactive = true,
-    keyboardInert = false,
-    readonly = false,
-    onOpenTweaks: onOpenTweaks,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = (0, react_Uu.useMemo)(
-        (): Dynamic =>
-          (0, runtime.groupComponentProps)(
-            Object.entries(dcProps.propsMeta).filter(
-              ([, input]: Dynamic): Dynamic =>
-                (0, runtime.isEditablePropMetadata)(input),
-            ),
-          ).flatMap((input?: Dynamic): Dynamic => input.rows),
-        [dcProps.propsMeta],
-      ),
-      value2: Dynamic = (0, react_Uu.useRef)(null),
-      value3: Dynamic = (0, react_Uu.useRef)(0),
-      [value4, value5]: Dynamic = (0, react_Uu.useState)(value.length),
-      [value6, value7]: Dynamic = (0, react_Uu.useState)(0),
-      value8: Dynamic = width - 2 * artboardTweaksChipFontSize;
-    (0, react_Uu.useEffect)((): Dynamic => {
-      let current: Dynamic = value2.current;
-      if (!current || typeof ResizeObserver === "undefined") return;
-      let observer: Dynamic = new ResizeObserver(
-        (): Dynamic => value7((input?: Dynamic): Dynamic => input + 1),
-      );
-      observer.observe(current);
-      return (): Dynamic => observer.disconnect();
-    }, []);
-    let callback: Dynamic = (input?: Dynamic): Dynamic => {
-      value3.current += input ? 1 : -1;
-      value3.current <= 0 &&
-        ((value3.current = 0),
-        value7((input2?: Dynamic): Dynamic => input2 + 1));
-    };
-    (0, react_Uu.useLayoutEffect)((): Dynamic => {
-      let current: Dynamic = value2.current;
-      if (!current || value3.current > 0) return;
-      let value10: Dynamic = [...current.children].map(
-          (input?: Dynamic): Dynamic => input.offsetWidth,
-        ),
-        value11: Dynamic = value10[value10.length - 1] ?? 0,
-        value12: Dynamic = value10.slice(0, -1);
-      if (
-        value12.reduce(
-          (input?: Dynamic, options?: Dynamic): Dynamic => input + options,
-          0,
-        ) +
-          artboardTweaksChipHeight * (value12.length - 1) <=
-        value8
-      ) {
-        value5(value12.length);
-        return;
-      }
-      let index: Dynamic = 0,
-        index2: Dynamic = 0;
-      for (; index2 < value12.length; index2++) {
-        let value13: Dynamic =
-          index + (index2 > 0 ? artboardTweaksChipHeight : 0) + value12[index2];
-        if (value13 + artboardTweaksChipHeight + value11 > value8) break;
-        index = value13;
-      }
-      value5(index2);
-    }, [value, dcProps.values, value8, value6]);
-    let value9: Dynamic = value.length - value4,
-      callback2: Dynamic = (input?: Dynamic): Dynamic =>
-        value
-          .slice(0, input ? value.length : value4)
-          .map(
-            ([input2, input3]: Dynamic): Dynamic => (
-              <TweakValuePopover
-                key={input2}
-                name={input2}
-                meta={input3}
-                value={dcProps.values[input2]}
-                onChange={(input4?: Dynamic): Dynamic =>
-                  dcProps.setProp(input2, input4)
-                }
-                onOpenChange={callback}
-                inert={input}
-              />
-            ),
+/** 画板标题栏下方的 Tweaks 快捷芯片与弹出编辑。 */
+import { TextArea } from "@minedesign/cds/components/text-area";
+import { PopoverPopoverRootTriggerPopupConfig } from "@minedesign/cds/popover/popover";
+import { cn } from "@minedesign/cds/theme/class-names";
+import { useDesignSystems } from "../design-system/store";
+import { choosePopoverPlacement } from "../editor/chrome/focus";
+import { ColorPickerConstant, ColorPickerLabel } from "../editor/color/picker";
+import { ComponentPropInput, designSystemPropColorOptions, primitivePropText, propColorEditorKind, propColorOptionKeys, propOptionItems, PropPaletteCards, restorePropColorOption } from "../editor/components/prop-editors";
+import { isEditablePropMetadata } from "../editor/components/prop-validation";
+import { groupComponentProps } from "../editor/components/props-panel";
+import type { PropMetadata } from "../editor/components/props";
+import type { DcPropsState } from "../editor/components/use-dc-props";
+import { ViewOnlyYouCanInspectThisMessage } from "../editor/outline/annotations";
+import { ColorPickerWithSwatches } from "../editor/properties/color-picker";
+import type { ColorSwatchSource } from "../editor/properties/color-swatches";
+import { EditorIcon } from "../editor/properties/primitives";
+import { PropertyPanelRoot } from "../editor/properties/rows";
+import { sanitizeCssColor } from "../platform/css-sanitization";
+import * as react_Uu from "react";
+
+const artboardTweaksRowHeight = 36;
+const artboardTweaksChipHeight = 20;
+const artboardTweaksChipFontSize = 14;
+const tweaksSecondaryTextClass = "text-secondary";
+const tweaksValueTextClass = "text-primary tabular-nums";
+
+interface ArtboardTweaksRowProps {
+  file: string;
+  dcProps: DcPropsState;
+  width: number;
+  interactive?: boolean;
+  keyboardInert?: boolean;
+  readonly?: boolean;
+  onOpenTweaks?(file: string): void;
+}
+
+export interface TweakValuePopoverProps {
+  name: string;
+  meta: PropMetadata;
+  value: unknown;
+  onChange(value: unknown): void;
+  onOpenChange(isOpen: boolean): void;
+  inert?: boolean;
+}
+
+interface TweakOptionsEditorProps {
+  name: string;
+  meta: PropMetadata;
+  cur: unknown;
+  onChange(value: unknown): void;
+}
+
+/** 画板标题下方的 Tweaks 芯片行；宽度不足时收进“更多”。 */
+function ArtboardTweaksRow({
+  file: file,
+  dcProps: dcProps,
+  width: width,
+  interactive = true,
+  keyboardInert = false,
+  readonly = false,
+  onOpenTweaks: onOpenTweaks,
+}: ArtboardTweaksRowProps) {
+  useUiLocale();
+  let tweakEntries = react_Uu.useMemo(
+      (): Array<[string, PropMetadata]> =>
+        groupComponentProps(
+          (Object.entries(dcProps.propsMeta) as Array<[string, PropMetadata]>).filter(
+            ([, meta]: [string, PropMetadata]): boolean =>
+              isEditablePropMetadata(meta),
           ),
-      callback3: Dynamic = (input?: Dynamic, options?: Dynamic): Dynamic => (
-        <button
-          type={"button"}
-          data-testid={
-            options ? undefined : "mega-artboard-tweaks-more-" + file
-          }
-          disabled={readonly}
-          title={
-            readonly ? (runtime.ViewOnlyYouCanInspectThisMessage) : (uiMessage("canvas.artboardTweaks.showAllTweaks"))
-          }
-          aria-label={
-            input === value.length ? (undefined) : (uiMessage("canvas.artboardTweaks.showAllTweaks2", { value1: String(String(input)), value2: String(String(value.length)) }))
-          }
-          className={
-            "pointer-events-auto inline-flex h-6 shrink-0 items-center whitespace-nowrap text-secondary hover:text-primary disabled:opacity-50"
-          }
-          onPointerDown={(input2?: Dynamic): Dynamic =>
-            input2.stopPropagation()
-          }
-          onClick={(input2?: Dynamic): Dynamic => {
-            input2.stopPropagation();
-            options || onOpenTweaks?.(file);
-          }}
-        >
-          {input === value.length ? (String(input) + input === 1 ? (uiMessage("canvas.artboardTweaks.tweak")) : (uiMessage("canvas.artboardTweaks.tweaks"))) : (("+") + (String(input)))}
-        </button>
-      );
-    return (
-      <div
-        data-mega-chrome={"tweaks"}
-        data-testid={"mega-artboard-tweaks-" + file}
-        inert={keyboardInert ? true : undefined}
-        className={(0, runtime.cn)(
-          "pointer-events-none relative z-[25] w-full shrink-0 overflow-hidden border-b bg-page text-xs",
-          !interactive && "[&_*]:!pointer-events-none",
-        )}
-        style={{
-          height: artboardTweaksRowHeight,
-        }}
-        onPointerDown={(input?: Dynamic): Dynamic => input.stopPropagation()}
-        onDoubleClick={(input?: Dynamic): Dynamic => input.stopPropagation()}
-        onKeyDown={(input?: Dynamic): Dynamic => {
-          input.key !== "Escape" && input.stopPropagation();
+        ).flatMap((group) => group.rows),
+      [dcProps.propsMeta],
+    ),
+    measureRef = react_Uu.useRef<HTMLDivElement | null>(null),
+    openPopoverCountRef = react_Uu.useRef(0),
+    [visibleCount, setVisibleCount] = react_Uu.useState(tweakEntries.length),
+    [measureTick, setMeasureTick] = react_Uu.useState(0),
+    availableWidth = width - 2 * artboardTweaksChipFontSize;
+  react_Uu.useEffect((): (() => void) | undefined => {
+    let current = measureRef.current;
+    if (!current || typeof ResizeObserver === "undefined") return;
+    let observer = new ResizeObserver(
+      (): void => setMeasureTick((tick: number): number => tick + 1),
+    );
+    observer.observe(current);
+    return (): void => observer.disconnect();
+  }, []);
+  let handlePopoverOpenChange = (isOpen: boolean): void => {
+    openPopoverCountRef.current += isOpen ? 1 : -1;
+    openPopoverCountRef.current <= 0 &&
+      ((openPopoverCountRef.current = 0),
+      setMeasureTick((tick: number): number => tick + 1));
+  };
+  react_Uu.useLayoutEffect((): void => {
+    let current = measureRef.current;
+    if (!current || openPopoverCountRef.current > 0) return;
+    let chipWidths = [...current.children].map(
+        (chip: Element): number => (chip as HTMLElement).offsetWidth,
+      ),
+      moreChipWidth = chipWidths[chipWidths.length - 1] ?? 0,
+      tweakChipWidths = chipWidths.slice(0, -1);
+    if (
+      tweakChipWidths.reduce(
+        (total: number, chipWidth: number): number => total + chipWidth,
+        0,
+      ) +
+        artboardTweaksChipHeight * (tweakChipWidths.length - 1) <=
+      availableWidth
+    ) {
+      setVisibleCount(tweakChipWidths.length);
+      return;
+    }
+    let usedWidth = 0,
+      fitCount = 0;
+    for (; fitCount < tweakChipWidths.length; fitCount++) {
+      let widthWithChip =
+        usedWidth + (fitCount > 0 ? artboardTweaksChipHeight : 0) + tweakChipWidths[fitCount];
+      if (widthWithChip + artboardTweaksChipHeight + moreChipWidth > availableWidth) break;
+      usedWidth = widthWithChip;
+    }
+    setVisibleCount(fitCount);
+  }, [tweakEntries, dcProps.values, availableWidth, measureTick]);
+  let hiddenCount = tweakEntries.length - visibleCount,
+    renderChips = (isMeasuring: boolean) =>
+      tweakEntries
+        .slice(0, isMeasuring ? tweakEntries.length : visibleCount)
+        .map(
+          ([tweakName, tweakMeta]: [string, PropMetadata]) => (
+            <TweakValuePopover
+              key={tweakName}
+              name={tweakName}
+              meta={tweakMeta}
+              value={dcProps.values[tweakName]}
+              onChange={(newValue: unknown): void =>
+                dcProps.setProp(tweakName, newValue)
+              }
+              onOpenChange={handlePopoverOpenChange}
+              inert={isMeasuring}
+            />
+          ),
+        ),
+    renderMoreChip = (chipCount: number, isMeasuring: boolean) => (
+      <button
+        type={"button"}
+        data-testid={
+          isMeasuring ? undefined : "mega-artboard-tweaks-more-" + file
+        }
+        disabled={readonly}
+        title={
+          readonly ? (ViewOnlyYouCanInspectThisMessage()) : (uiMessage("canvas.artboardTweaks.showAllTweaks"))
+        }
+        aria-label={
+          chipCount === tweakEntries.length ? (undefined) : (uiMessage("canvas.artboardTweaks.showRemainingTweaks", { remaining: String(String(chipCount)), total: String(String(tweakEntries.length)) }))
+        }
+        className={
+          "pointer-events-auto inline-flex h-6 shrink-0 items-center whitespace-nowrap text-secondary hover:text-primary disabled:opacity-50"
+        }
+        onPointerDown={(event: React.PointerEvent<HTMLButtonElement>): void =>
+          event.stopPropagation()
+        }
+        onClick={(event: React.MouseEvent<HTMLButtonElement>): void => {
+          event.stopPropagation();
+          isMeasuring || onOpenTweaks?.(file);
         }}
       >
-        <div
-          className={"flex h-full w-full items-center"}
-          style={{
-            gap: artboardTweaksChipHeight,
-            paddingLeft: artboardTweaksChipFontSize,
-            paddingRight: artboardTweaksChipFontSize,
-          }}
-        >
-          {callback2(false)}
-          {value9 > 0 && (callback3(value9, false))}
-        </div>
-        <div
-          ref={value2}
+        {chipCount === tweakEntries.length ? (String(chipCount) + (chipCount === 1 ? (uiMessage("canvas.artboardTweaks.tweak")) : (uiMessage("canvas.artboardTweaks.tweaks")))) : (("+") + (String(chipCount)))}
+      </button>
+    );
+  return (
+    <div
+      data-mega-chrome={"tweaks"}
+      data-testid={"mega-artboard-tweaks-" + file}
+      inert={keyboardInert ? true : undefined}
+      className={cn(
+        "pointer-events-none relative z-[25] w-full shrink-0 overflow-hidden border-b bg-page text-xs",
+        !interactive && "[&_*]:!pointer-events-none",
+      )}
+      style={{
+        height: artboardTweaksRowHeight,
+      }}
+      onPointerDown={(event: React.PointerEvent<HTMLDivElement>): void => event.stopPropagation()}
+      onDoubleClick={(event: React.MouseEvent<HTMLDivElement>): void => event.stopPropagation()}
+      onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>): void => {
+        event.key !== "Escape" && event.stopPropagation();
+      }}
+    >
+      <div
+        className={"flex h-full w-full items-center"}
+        style={{
+          gap: artboardTweaksChipHeight,
+          paddingLeft: artboardTweaksChipFontSize,
+          paddingRight: artboardTweaksChipFontSize,
+        }}
+      >
+        {renderChips(false)}
+        {hiddenCount > 0 && (renderMoreChip(hiddenCount, false))}
+      </div>
+      <div
+        ref={measureRef}
+        aria-hidden={"true"}
+        className={
+          "invisible absolute top-0 left-0 inline-flex h-full items-center"
+        }
+        style={{
+          gap: artboardTweaksChipHeight,
+          paddingLeft: artboardTweaksChipFontSize,
+          paddingRight: artboardTweaksChipFontSize,
+        }}
+      >
+        {renderChips(true)}
+        {renderMoreChip(tweakEntries.length, true)}
+      </div>
+    </div>
+  );
+}
+/** 把一个 Tweaks 值描述成芯片上的颜色或文本。 */
+function describeTweakValue(
+  meta: PropMetadata,
+  currentValue: unknown,
+): { color?: string | null; text?: string } {
+  switch (meta.editor) {
+    case "color":
+      return {
+        color:
+          typeof currentValue == "string" && currentValue.trim() !== ""
+            ? currentValue.trim()
+            : Array.isArray(currentValue) && typeof currentValue[0] == "string"
+              ? currentValue[0]
+              : null,
+      };
+    case "boolean":
+      return {
+        text: currentValue ? "On" : "Off",
+      };
+    case "enum": {
+      let optionItems = propOptionItems(meta.options),
+        selectedValue = currentValue ?? optionItems[0]?.value;
+      return {
+        text:
+          (typeof selectedValue == "object" && selectedValue !== null
+            ? undefined
+            : optionItems.find(
+                (item) =>
+                  String(item.value) === String(selectedValue),
+              )
+          )?.label ?? primitivePropText(selectedValue),
+      };
+    }
+    case "int":
+    case "float":
+    case "range": {
+      let parsedNumber =
+          typeof currentValue == "number"
+            ? currentValue
+            : parseFloat(primitivePropText(currentValue)),
+        unit = typeof meta.unit == "string" ? meta.unit : "";
+      return {
+        text:
+          (Number.isFinite(parsedNumber) ? String(parsedNumber) : "\u2014") +
+          (unit ? " " + unit : ""),
+      };
+    }
+    default:
+      return {};
+  }
+}
+/** 单个 Tweaks 芯片与其弹出编辑器。 */
+function TweakValuePopover({
+  name: name,
+  meta: meta,
+  value: currentValue,
+  onChange: onChange,
+  onOpenChange: onOpenChange,
+  inert: inert,
+}: TweakValuePopoverProps) {
+  useUiLocale();
+  let [isOpen, setIsOpen] = react_Uu.useState(false),
+    anchorRef = react_Uu.useRef<HTMLSpanElement | null>(null),
+    [placement, setPlacement] = react_Uu.useState<{
+      side: react_Uu.ComponentProps<typeof PopoverPopoverRootTriggerPopupConfig.Popup>["side"];
+      maxHeight: number | undefined;
+    }>({
+      side: "bottom",
+      maxHeight: undefined,
+    });
+  react_Uu.useLayoutEffect((): void => {
+    isOpen &&
+      setPlacement(
+        meta.editor === "color"
+          ? choosePopoverPlacement(
+              anchorRef.current?.firstElementChild,
+              ColorPickerConstant,
+            )
+          : {
+              side: "bottom",
+              maxHeight: undefined,
+            },
+      );
+  }, [isOpen]);
+  let onOpenChangeRef = react_Uu.useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+  react_Uu.useEffect((): (() => void) | undefined => {
+    if (isOpen) {
+      onOpenChangeRef.current?.(true);
+      return (): void => onOpenChangeRef.current?.(false);
+    }
+  }, [isOpen]);
+  let displayValue: unknown = currentValue === undefined ? meta.default : currentValue,
+    description = describeTweakValue(meta, displayValue),
+    chip: react_Uu.ReactElement = (
+      <button
+        type={"button"}
+        data-testid={inert ? undefined : "mega-tweak-chip-" + name}
+        tabIndex={inert ? -1 : undefined}
+        title={name}
+        className={
+          "pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-1 hover:bg-black/5"
+        }
+        onPointerDown={(event: React.PointerEvent<HTMLButtonElement>): void => event.stopPropagation()}
+        onClick={(event: React.MouseEvent<HTMLButtonElement>): void => event.stopPropagation()}
+      >
+        <span
           aria-hidden={"true"}
           className={
-            "invisible absolute top-0 left-0 inline-flex h-full items-center"
+            "absolute top-1/2 left-1/2 hidden h-10 w-full min-w-10 -translate-x-1/2 -translate-y-1/2 pointer-coarse:block"
           }
-          style={{
-            gap: artboardTweaksChipHeight,
-            paddingLeft: artboardTweaksChipFontSize,
-            paddingRight: artboardTweaksChipFontSize,
-          }}
-        >
-          {callback2(true)}
-          {callback3(value.length, true)}
-        </div>
+        />
+        {"color" in description ? (<span
+            className={
+              "block h-2.5 w-2.5 rounded-[3px] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.15)]"
+            }
+            style={{
+              background:
+                description.color == null
+                  ? "#000000"
+                  : sanitizeCssColor(description.color),
+            }}
+          />) : (null)}
+        <span className={tweaksSecondaryTextClass}>{name}</span>
+        {description.text != null && (<span className={tweaksValueTextClass}>{description.text}</span>)}
+        <EditorIcon name={"CaretDown"} size={11} />
+      </button>
+    );
+  return inert ? (
+    chip
+  ) : (
+    <PopoverPopoverRootTriggerPopupConfig.Root
+      open={isOpen}
+      modal={true}
+      onOpenChange={(nextOpen: boolean, details: { reason?: string; event: { preventDefault(): void } }): void => {
+        !nextOpen &&
+          details.reason === "escape-key" &&
+          details.event.preventDefault();
+        setIsOpen(nextOpen);
+      }}
+    >
+      <span ref={anchorRef} className={"contents"}>
+        <PopoverPopoverRootTriggerPopupConfig.Trigger
+          render={chip}
+        />
+      </span>
+      <PopoverPopoverRootTriggerPopupConfig.Popup
+        data-tweak-popup={""}
+        side={placement.side}
+        style={
+          placement.maxHeight !== undefined
+            ? {
+                maxHeight: placement.maxHeight,
+              }
+            : undefined
+        }
+        align={"start"}
+        padding={
+          hasTweakValueEditor(meta) || meta.editor === "color" ? "none" : "md"
+        }
+        aria-label={name}
+        className={
+          hasTweakValueEditor(meta)
+            ? "w-72"
+            : meta.editor === "color"
+              ? undefined
+              : "w-80"
+        }
+        onPointerDown={(event: React.PointerEvent<HTMLDivElement>): void => event.stopPropagation()}
+      >
+        <TweakOptionsEditor
+          name={name}
+          meta={meta}
+          cur={displayValue}
+          onChange={onChange}
+        />
+      </PopoverPopoverRootTriggerPopupConfig.Popup>
+    </PopoverPopoverRootTriggerPopupConfig.Root>
+  );
+}
+/** 该属性是否有专门的 Tweaks 值编辑器。 */
+function hasTweakValueEditor(meta: PropMetadata): boolean {
+  return (
+    meta.editor !== "color" && meta.editor !== "text" && !!meta.editor
+  );
+}
+/** 按属性元数据渲染 Tweaks 的弹出编辑控件。 */
+function TweakOptionsEditor({
+  name: name,
+  meta: meta,
+  cur: cur,
+  onChange: onChange,
+}: TweakOptionsEditorProps) {
+  useUiLocale();
+  let optionList = react_Uu.useMemo(
+      () =>
+        (Array.isArray(meta.options) ? meta.options : []).slice(0, 64),
+      [meta.options],
+    ),
+    isPaletteCards =
+      propColorEditorKind(optionList) === "palette-cards",
+    stringOptions = react_Uu.useMemo(
+      () =>
+        isPaletteCards
+          ? []
+          : optionList.filter(
+              (option: unknown): option is string => typeof option == "string",
+            ),
+      [optionList.join("\0"), optionList.length, isPaletteCards],
+    ),
+    colorKeys = react_Uu.useMemo(
+      () => propColorOptionKeys(stringOptions),
+      [stringOptions],
+    ),
+    designSystems = useDesignSystems(),
+    swatches = react_Uu.useMemo(
+      () =>
+        designSystemPropColorOptions(stringOptions, colorKeys, designSystems),
+      [stringOptions, colorKeys, designSystems],
+    );
+  if (meta.editor === "text" || !meta.editor) {
+    let text = primitivePropText(cur);
+    return (
+      <label className={"flex flex-col gap-1.5"}>
+        <span className={"text-caption font-medium text-secondary"}>
+          {name}
+        </span>
+        <TextArea
+          autoFocus={true}
+          rows={Math.min(4, Math.max(2, Math.ceil(text.length / 40)))}
+          value={text}
+          aria-label={name}
+          onChange={(event) =>
+            onChange(event.target.value)
+          }
+        />
+      </label>
+    );
+  }
+  if (hasTweakValueEditor(meta))
+    return (
+      <PropertyPanelRoot className={"py-1.5 [--pp-label-w:52px]"}>
+        <ComponentPropInput
+          name={name}
+          meta={meta}
+          value={cur}
+          onChange={onChange}
+          tweak={true}
+        />
+      </PropertyPanelRoot>
+    );
+  if (isPaletteCards)
+    return (
+      <div className={"w-64 p-md"}>
+        <PropPaletteCards
+          aria-label={name}
+          options={optionList}
+          value={cur}
+          onChange={onChange}
+        />
       </div>
     );
-  }
-  function describeTweakValue(input?: Dynamic, options?: Dynamic): Dynamic {
-    switch (input.editor) {
-      case "color":
-        return {
-          color:
-            typeof options == "string" && options.trim() !== ""
-              ? options.trim()
-              : Array.isArray(options) && typeof options[0] == "string"
-                ? options[0]
-                : null,
-        };
-      case "boolean":
-        return {
-          text: options ? "On" : "Off",
-        };
-      case "enum": {
-        let value: Dynamic = (0, runtime.propOptionItems)(input.options),
-          value2: Dynamic = options ?? value[0]?.value;
-        return {
-          text:
-            (typeof value2 == "object" && value2 !== null
-              ? undefined
-              : value.find(
-                  (input2?: Dynamic): Dynamic =>
-                    String(input2.value) === String(value2),
-                )
-            )?.label ?? (0, runtime.primitivePropText)(value2),
-        };
+  let colorValue =
+    typeof cur == "string" && cur.trim() !== "" ? cur.trim() : null;
+  return (
+    <ColorPickerWithSwatches
+      title={name}
+      value={colorValue ?? "#000000"}
+      unset={colorValue === null}
+      swatches={swatches as readonly (string | ColorSwatchSource)[]}
+      onChange={(color: string): void =>
+        onChange(restorePropColorOption(stringOptions, colorKeys, color))
       }
-      case "int":
-      case "float":
-      case "range": {
-        let value: Dynamic =
-            typeof options == "number"
-              ? options
-              : parseFloat((0, runtime.primitivePropText)(options)),
-          value2: Dynamic = typeof input.unit == "string" ? input.unit : "";
-        return {
-          text:
-            (Number.isFinite(value) ? String(value) : "\u2014") +
-            (value2 ? " " + value2 : ""),
-        };
-      }
-      default:
-        return {};
-    }
-  }
-  function TweakValuePopover({
-    name: name,
-    meta: meta,
-    value: value,
-    onChange: onChange,
-    onOpenChange: onOpenChange,
-    inert: inert,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let [value2, value3]: Dynamic = (0, react_Uu.useState)(false),
-      value4: Dynamic = (0, react_Uu.useRef)(null),
-      [value5, value6]: Dynamic = (0, react_Uu.useState)({
-        side: "bottom",
-        maxHeight: undefined,
-      });
-    (0, react_Uu.useLayoutEffect)((): Dynamic => {
-      value2 &&
-        value6(
-          meta.editor === "color"
-            ? (0, runtime.choosePopoverPlacement)(
-                value4.current?.firstElementChild,
-                runtime.ColorPickerConstant,
-              )
-            : {
-                side: "bottom",
-                maxHeight: undefined,
-              },
-        );
-    }, [value2]);
-    let value7: Dynamic = (0, react_Uu.useRef)(onOpenChange);
-    value7.current = onOpenChange;
-    (0, react_Uu.useEffect)((): Dynamic => {
-      if (value2) {
-        value7.current?.(true);
-        return (): Dynamic => value7.current?.(false);
-      }
-    }, [value2]);
-    let value8: Dynamic = value === undefined ? meta.default : value,
-      value9: Dynamic = describeTweakValue(meta, value8),
-      value10: Dynamic = (
-        <button
-          type={"button"}
-          data-testid={inert ? undefined : "mega-tweak-chip-" + name}
-          tabIndex={inert ? -1 : undefined}
-          title={name}
-          className={
-            "pointer-events-auto relative inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-1 hover:bg-black/5"
-          }
-          onPointerDown={(input?: Dynamic): Dynamic => input.stopPropagation()}
-          onClick={(input?: Dynamic): Dynamic => input.stopPropagation()}
-        >
-          <span
-            aria-hidden={"true"}
-            className={
-              "absolute top-1/2 left-1/2 hidden h-10 w-full min-w-10 -translate-x-1/2 -translate-y-1/2 pointer-coarse:block"
-            }
-          />
-          {"color" in value9 ? (<span
-              className={
-                "block h-2.5 w-2.5 rounded-[3px] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.15)]"
-              }
-              style={{
-                background:
-                  value9.color == null
-                    ? "#000000"
-                    : (0, runtime.sanitizeCssColor)(value9.color),
-              }}
-            />) : (null)}
-          <span className={tweaksSecondaryTextClass}>{name}</span>
-          {value9.text != null && (<span className={tweaksValueTextClass}>{value9.text}</span>)}
-          <runtime.EditorIcon name={"CaretDown"} size={11} />
-        </button>
-      );
-    return inert ? (
-      value10
-    ) : (
-      <runtime.PopoverPopoverRootTriggerPopupConfig.Root
-        open={value2}
-        modal={true}
-        onOpenChange={(input?: Dynamic, options?: Dynamic): Dynamic => {
-          !input &&
-            options.reason === "escape-key" &&
-            options.event.preventDefault();
-          value3(input);
-        }}
-      >
-        <span ref={value4} className={"contents"}>
-          <runtime.PopoverPopoverRootTriggerPopupConfig.Trigger
-            render={value10}
-          />
-        </span>
-        <runtime.PopoverPopoverRootTriggerPopupConfig.Popup
-          data-tweak-popup={""}
-          side={value5.side}
-          style={
-            value5.maxHeight !== undefined
-              ? {
-                  maxHeight: value5.maxHeight,
-                }
-              : undefined
-          }
-          align={"start"}
-          padding={
-            hasTweakValueEditor(meta) || meta.editor === "color" ? "none" : "md"
-          }
-          aria-label={name}
-          className={
-            hasTweakValueEditor(meta)
-              ? "w-72"
-              : meta.editor === "color"
-                ? undefined
-                : "w-80"
-          }
-          onPointerDown={(input?: Dynamic): Dynamic => input.stopPropagation()}
-        >
-          <TweakOptionsEditor
-            name={name}
-            meta={meta}
-            cur={value8}
-            onChange={onChange}
-          />
-        </runtime.PopoverPopoverRootTriggerPopupConfig.Popup>
-      </runtime.PopoverPopoverRootTriggerPopupConfig.Root>
-    );
-  }
-  function hasTweakValueEditor(input?: Dynamic): Dynamic {
-    return (
-      input.editor !== "color" && input.editor !== "text" && !!input.editor
-    );
-  }
-  function TweakOptionsEditor({
-    name: name,
-    meta: meta,
-    cur: cur,
-    onChange: onChange,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = (0, react_Uu.useMemo)(
-        (): Dynamic =>
-          (Array.isArray(meta.options) ? meta.options : []).slice(0, 64),
-        [meta.options],
-      ),
-      value2: Dynamic =
-        (0, runtime.propColorEditorKind)(value) === "palette-cards",
-      value3: Dynamic = (0, react_Uu.useMemo)(
-        (): Dynamic =>
-          value2
-            ? []
-            : value.filter(
-                (input?: Dynamic): Dynamic => typeof input == "string",
-              ),
-        [value.join("\0"), value.length, value2],
-      ),
-      value4: Dynamic = (0, react_Uu.useMemo)(
-        (): Dynamic => (0, runtime.propColorOptionKeys)(value3),
-        [value3],
-      ),
-      value5: Dynamic = (0, runtime.useDesignSystems)(),
-      value6: Dynamic = (0, react_Uu.useMemo)(
-        (): Dynamic =>
-          (0, runtime.designSystemPropColorOptions)(value3, value4, value5),
-        [value3, value4, value5],
-      );
-    if (meta.editor === "text" || !meta.editor) {
-      let value8: Dynamic = (0, runtime.primitivePropText)(cur);
-      return (
-        <label className={"flex flex-col gap-1.5"}>
-          <span className={"text-caption font-medium text-secondary"}>
-            {name}
-          </span>
-          <runtime.TextArea
-            autoFocus={true}
-            rows={Math.min(4, Math.max(2, Math.ceil(value8.length / 40)))}
-            value={value8}
-            aria-label={name}
-            onChange={(event?: Dynamic): Dynamic =>
-              onChange(event.target.value)
-            }
-          />
-        </label>
-      );
-    }
-    if (hasTweakValueEditor(meta))
-      return (
-        <runtime.PropertyPanelRoot className={"py-1.5 [--pp-label-w:52px]"}>
-          <runtime.ComponentPropInput
-            name={name}
-            meta={meta}
-            value={cur}
-            onChange={onChange}
-            tweak={true}
-          />
-        </runtime.PropertyPanelRoot>
-      );
-    if (value2)
-      return (
-        <div className={"w-64 p-md"}>
-          <runtime.PropPaletteCards
-            aria-label={name}
-            options={value}
-            value={cur}
-            onChange={onChange}
-          />
-        </div>
-      );
-    let value7: Dynamic =
-      typeof cur == "string" && cur.trim() !== "" ? cur.trim() : null;
-    return (
-      <runtime.ColorPickerWithSwatches
-        title={name}
-        value={value7 ?? "#000000"}
-        unset={value7 === null}
-        swatches={value6}
-        onChange={(input?: Dynamic): Dynamic =>
-          onChange((0, runtime.restorePropColorOption)(value3, value4, input))
-        }
-        className={runtime.ColorPickerLabel}
-      />
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "react_Uu",
-    () => react_Uu,
-    (value) => {
-      react_Uu = value;
-    },
+      className={ColorPickerLabel}
+    />
   );
-  bindRuntimeValue(
-    runtime,
-    "jsx_wc",
-    () => jsx_wc,
-    (value) => {
-      jsx_wc = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "artboardTweaksRowHeight",
-    () => artboardTweaksRowHeight,
-    (value) => {
-      artboardTweaksRowHeight = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "artboardTweaksChipHeight",
-    () => artboardTweaksChipHeight,
-    (value) => {
-      artboardTweaksChipHeight = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "artboardTweaksChipFontSize",
-    () => artboardTweaksChipFontSize,
-    (value) => {
-      artboardTweaksChipFontSize = value;
-    },
-  );
-  bindRuntimeValue(runtime, "ArtboardTweaksRow", () => ArtboardTweaksRow);
-  bindRuntimeValue(
-    runtime,
-    "tweaksSecondaryTextClass",
-    () => tweaksSecondaryTextClass,
-    (value) => {
-      tweaksSecondaryTextClass = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "tweaksValueTextClass",
-    () => tweaksValueTextClass,
-    (value) => {
-      tweaksValueTextClass = value;
-    },
-  );
-  bindRuntimeValue(runtime, "describeTweakValue", () => describeTweakValue);
-  bindRuntimeValue(runtime, "TweakValuePopover", () => TweakValuePopover);
-  bindRuntimeValue(runtime, "hasTweakValueEditor", () => hasTweakValueEditor);
-  bindRuntimeValue(runtime, "TweakOptionsEditor", () => TweakOptionsEditor);
-  return () => {
-    react_Uu = (0, runtime.toModuleNamespace)((0, runtime.load_react)(), 1);
-    (0, runtime.initializeCdsIndex)();
-    jsx_wc = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react_jsx_runtime)(),
-      1,
-    );
-    artboardTweaksRowHeight = 36;
-    artboardTweaksChipHeight = 20;
-    artboardTweaksChipFontSize = 14;
-    tweaksSecondaryTextClass = "text-secondary";
-    tweaksValueTextClass = "text-primary tabular-nums";
-  };
 }
+export {
+  artboardTweaksChipFontSize,
+  artboardTweaksChipHeight,
+  ArtboardTweaksRow,
+  artboardTweaksRowHeight,
+  describeTweakValue,
+  hasTweakValueEditor,
+  react_Uu,
+  TweakOptionsEditor,
+  tweaksSecondaryTextClass,
+  tweaksValueTextClass,
+  TweakValuePopover,
+};

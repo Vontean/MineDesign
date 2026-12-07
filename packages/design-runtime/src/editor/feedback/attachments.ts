@@ -1,79 +1,52 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { emitEditorEvent } from "../events/runtime";
 
-export function installEditorFeedbackAttachments(
-  runtime: RuntimeBindings,
-): () => void {
-  var feedbackControlCharacterPattern: Dynamic;
-  var FeedbackAttachmentsCache: Dynamic;
-  function escapeFeedbackHtml(input?: Dynamic): Dynamic {
-    return String(input ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
-  }
-  function normalizeFeedbackText(input?: Dynamic): Dynamic {
-    return String(input ?? "").replace(feedbackControlCharacterPattern, "?");
-  }
-  function rememberFeedbackLabel(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    if (context.delegated) return;
-    let value: Dynamic = normalizeFeedbackText(input.trim());
-    value && FeedbackAttachmentsCache.set(options ?? value, value);
-  }
-  function sendEditorAttachments(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    (0, runtime.emitEditorEvent)("autosend-attachments", {
-      label: input,
-      attachments: options,
-      kind: context,
-      via: value.via,
-      queueOnly: value.queueOnly,
-    });
-  }
-  bindRuntimeValue(runtime, "escapeFeedbackHtml", () => escapeFeedbackHtml);
-  bindRuntimeValue(
-    runtime,
-    "feedbackControlCharacterPattern",
-    () => feedbackControlCharacterPattern,
-    (value) => {
-      feedbackControlCharacterPattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "normalizeFeedbackText",
-    () => normalizeFeedbackText,
-  );
-  bindRuntimeValue(
-    runtime,
-    "FeedbackAttachmentsCache",
-    () => FeedbackAttachmentsCache,
-    (value) => {
-      FeedbackAttachmentsCache = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "rememberFeedbackLabel",
-    () => rememberFeedbackLabel,
-  );
-  bindRuntimeValue(
-    runtime,
-    "sendEditorAttachments",
-    () => sendEditorAttachments,
-  );
+var feedbackControlCharacterPattern: Dynamic;
+var FeedbackAttachmentsCache: Dynamic;
+function escapeFeedbackHtml(text: string): Dynamic {
+  return String(text ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+function normalizeFeedbackText(text: string): Dynamic {
+  return String(text ?? "").replace(feedbackControlCharacterPattern, "?");
+}
+function rememberFeedbackLabel(
+  label?: Dynamic,
+  cacheKey?: Dynamic,
+  labelOptions?: Dynamic,
+): Dynamic {
+  if (labelOptions.delegated) return;
+  let normalizedLabel: Dynamic = normalizeFeedbackText(label.trim());
+  normalizedLabel && FeedbackAttachmentsCache.set(cacheKey ?? normalizedLabel, normalizedLabel);
+}
+function sendEditorAttachments(
+  label?: Dynamic,
+  attachments?: Dynamic,
+  attachmentKind?: Dynamic,
+  sendOptions?: Dynamic,
+): Dynamic {
+  emitEditorEvent("autosend-attachments", {
+    label: label,
+    attachments: attachments,
+    kind: attachmentKind,
+    via: sendOptions.via,
+    queueOnly: sendOptions.queueOnly,
+  });
+}
+export {
+  escapeFeedbackHtml,
+  FeedbackAttachmentsCache,
+  feedbackControlCharacterPattern,
+  normalizeFeedbackText,
+  rememberFeedbackLabel,
+  sendEditorAttachments,
+};
+export function installEditorFeedbackAttachments(): () => void {
   return () => {
     feedbackControlCharacterPattern = new RegExp(
       `[<>\r
