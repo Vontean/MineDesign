@@ -4192,6 +4192,7 @@ function DesignEditorSession({
   let mdnFeedback =
       getCachedHostCapability("feedback") ?? null,
     mdnText = useUiText(),
+    // showingComments 为真时 mdnFeedback 一定非空（下方 FeedbackPanel 的 host 依赖这一点）
     showingComments = mdnFeedback != null && inspectorComments?.selected,
     mdnFeedbackCount = (0,
     React.useSyncExternalStore)(
@@ -4786,7 +4787,7 @@ function DesignEditorSession({
             <CdsIsland density={"compact"} className={"contents"}>
               <DesignPropertiesSidebar>
                 {inspectorHeader}
-                {showingComments ? (<FeedbackPanel host={mdnFeedback} {...inspectorComments} />) : (<div
+                {showingComments ? (<FeedbackPanel host={mdnFeedback!} {...inspectorComments} />) : (<div
                     data-testid={"dc-anchored-content"}
                     className={cn(
                       "flex min-h-0 flex-1 flex-col overflow-y-auto border-t select-none [&_input]:select-text [&_textarea]:select-text",
@@ -4811,7 +4812,7 @@ function DesignEditorSession({
                 headerAt={"top"}
                 data-testid={"dc-edit-side-panel"}
               >
-                {showingComments ? (<FeedbackPanel host={mdnFeedback} {...inspectorComments} />) : (editorMode === "pro" && inspectorSheetTab === "outline" ? (<DcOutline
+                {showingComments ? (<FeedbackPanel host={mdnFeedback!} {...inspectorComments} />) : (editorMode === "pro" && inspectorSheetTab === "outline" ? (<DcOutline
                     fill={true}
                     artboards={artboardOutlineEntries}
                     nodes={rootOutline}
