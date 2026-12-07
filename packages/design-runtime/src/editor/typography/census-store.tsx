@@ -9,8 +9,12 @@ export interface TypographyCensusData {
   sizeFamilies: Record<string, unknown>;
 }
 var reactTypographyCensusStore: typeof import("react");
-var TypographyCensusStoreSizesSizeRolesSizeFamiliesConfig: TypographyCensusData;
-var TypographyCensusStoreResolvedValue: TypographyCensusData;
+const TypographyCensusStoreSizesSizeRolesSizeFamiliesConfig: TypographyCensusData = {
+  sizes: [],
+  sizeRoles: {},
+  sizeFamilies: {},
+};
+let TypographyCensusStoreResolvedValue: TypographyCensusData = TypographyCensusStoreSizesSizeRolesSizeFamiliesConfig;
 var TypographyCensusStoreAlias: string;
 const TypographyCensusStoreSubscribers = new Set<() => void>();
 function updateTypographyCensus(census: TypographyCensusData): void {
@@ -59,13 +63,6 @@ export function installEditorTypographyCensusStore(): () => void {
       load_react(),
       1,
     );
-    TypographyCensusStoreSizesSizeRolesSizeFamiliesConfig = {
-      sizes: [],
-      sizeRoles: {},
-      sizeFamilies: {},
-    };
-    TypographyCensusStoreResolvedValue =
-      TypographyCensusStoreSizesSizeRolesSizeFamiliesConfig;
     TypographyCensusStoreAlias = JSON.stringify(
       TypographyCensusStoreSizesSizeRolesSizeFamiliesConfig,
     );

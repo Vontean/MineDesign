@@ -44,11 +44,32 @@ var jsxNotesLinkEditing: typeof import("react/jsx-runtime");
 const NotesLinkEditingLabel = "[data-note-typing-strip], [data-mc-popover]";
 const NotesLinkEditingClosest = (node?: Node | null): boolean =>
   node instanceof Element && node.closest(NotesLinkEditingLabel) !== null;
-var Fef3a2Value: string;
+const Fef3a2Value: string = "#ffec99";
 const noteLinkHighlightColor = "#1e1e1e";
-var noteTextColors: Record<string, string>;
-var noteFillColors: Record<string, string>;
-var NotesLinkEditingHandler: (colorName: string) => string;
+const noteTextColors: Record<string, string> = {
+  gray: "#73726c",
+  red: "#c62828",
+  orange: "#a05c00",
+  green: "#2e7d32",
+  teal: "#3f7566",
+  blue: "#2a78d6",
+  purple: "#6a64a8",
+  pink: "#ad4d72",
+};
+const noteFillColors: Record<string, string> = {
+  gray: "#e9ecef",
+  red: "#ffc9c9",
+  orange: "#ffd8a8",
+  green: "#b2f2bb",
+  teal: "#96f2d7",
+  blue: "#a5d8ff",
+  purple: "#d0bfff",
+  pink: "#fcc2d7",
+};
+const NotesLinkEditingHandler: (colorName: string) => string = (colorName: string): string =>
+  colorName === "default"
+    ? Fef3a2Value
+    : noteFillColors[colorName];
 const resolveAnnotationTextColor = (
   kind: string,
   colorName: string,
@@ -65,8 +86,35 @@ const resolveAnnotationTextColor = (
         textColor +
         " var(--om-title-ink, 100%), var(--cds-text-primary))";
 };
-var NotesLinkEditingLh: (annotation: NoteSizeAnnotation) => number;
-var NotesLinkEditingKind: (source: NoteSizeAnnotation) => number;
+const NotesLinkEditingLh: (annotation: NoteSizeAnnotation) => number = (annotation: NoteSizeAnnotation): number => {
+  let { size: fontSize } = annotationTextStyle(annotation),
+    metrics = PlatformFileContentMin(fontSize);
+  return Math.round(fontSize * metrics.lh) + 2 * metrics.py;
+};
+const NotesLinkEditingKind: (source: NoteSizeAnnotation) => number = (source: NoteSizeAnnotation): number => {
+  if (source.kind !== "title1")
+    // 便签标注都带宽度（NoteAnnotation.w 必填）。
+    return source.w!;
+  let { size: fontSize } = annotationTextStyle(source),
+    widestLine = source.text!
+      .split(
+        `
+`,
+      )
+      .reduce(
+        (widest: number, line: string): number =>
+          Math.max(
+            widest,
+            PlatformFileContentMatch(line, fontSize),
+          ),
+        0,
+      );
+  return Math.min(
+    // 调用方传的是标注记录；PlatformFileContentMaxW 只读 maxW。
+    PlatformFileContentMaxW(source as AnnotationRecord),
+    widestLine + 2 * PlatformFileContentMin(fontSize).px,
+  );
+};
 const NotesLinkEditingSize = (annotation: CanvasAnnotation): CSSProperties => {
   let textStyle = annotationTextStyle(annotation),
     metrics = PlatformFileContentMin(textStyle.size);
@@ -381,60 +429,5 @@ export function installEditorNotesLinkEditing(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    // MineDesign：便签与形状底色取 Excalidraw 的背景色板（open-color 第 2 档），文字用它的默认墨色
-    Fef3a2Value = "#ffec99";
-    noteTextColors = {
-      gray: "#73726c",
-      red: "#c62828",
-      orange: "#a05c00",
-      green: "#2e7d32",
-      teal: "#3f7566",
-      blue: "#2a78d6",
-      purple: "#6a64a8",
-      pink: "#ad4d72",
-    };
-    noteFillColors = {
-      gray: "#e9ecef",
-      red: "#ffc9c9",
-      orange: "#ffd8a8",
-      green: "#b2f2bb",
-      teal: "#96f2d7",
-      blue: "#a5d8ff",
-      purple: "#d0bfff",
-      pink: "#fcc2d7",
-    };
-    NotesLinkEditingHandler = (colorName: string): string =>
-      colorName === "default"
-        ? Fef3a2Value
-        : noteFillColors[colorName];
-    NotesLinkEditingLh = (annotation: NoteSizeAnnotation): number => {
-      let { size: fontSize } = annotationTextStyle(annotation),
-        metrics = PlatformFileContentMin(fontSize);
-      return Math.round(fontSize * metrics.lh) + 2 * metrics.py;
-    };
-    NotesLinkEditingKind = (source: NoteSizeAnnotation): number => {
-      if (source.kind !== "title1")
-        // 便签标注都带宽度（NoteAnnotation.w 必填）。
-        return source.w!;
-      let { size: fontSize } = annotationTextStyle(source),
-        widestLine = source.text!
-          .split(
-            `
-`,
-          )
-          .reduce(
-            (widest: number, line: string): number =>
-              Math.max(
-                widest,
-                PlatformFileContentMatch(line, fontSize),
-              ),
-            0,
-          );
-      return Math.min(
-        // 调用方传的是标注记录；PlatformFileContentMaxW 只读 maxW。
-        PlatformFileContentMaxW(source as AnnotationRecord),
-        widestLine + 2 * PlatformFileContentMin(fontSize).px,
-      );
-    };
   };
 }

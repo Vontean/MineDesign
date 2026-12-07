@@ -37,20 +37,14 @@ import { installCollaborationPeerCursors } from "./collaboration/peer-cursors";
 import { installCollaborationPeerSelections } from "./collaboration/peer-selections";
 import { installEditorHtmlTagNormalization } from "./editor/html/tag-normalization";
 import { installEditorTypographyFontCatalog } from "./fonts/font-catalog";
-import { installEditorCssValues } from "./editor/css/values";
 import { installEditorCssShorthand } from "./editor/css/shorthand";
 import { installEditorInspectorPropertySchema } from "./editor/inspector/property-schema";
 import { installEditorSvgArrows } from "./editor/svg/arrows";
 import { installEditorHtmlAuthoring } from "./editor/html/authoring";
-import { installEditorModelDomText } from "./editor/model/dom-text";
 import { installEditorTypographyFontVariants } from "./editor/typography/font-variants";
 import { installEditorInspectorStyleMetadata } from "./editor/inspector/style-metadata";
-import { installEditorTypographyCensus } from "./editor/typography/census";
-import { installEditorClipboardLayoutSnapshots } from "./editor/clipboard/layout-snapshots";
 import { installEditorClipboardTemplateFlattening } from "./editor/clipboard/template-flattening";
 import { installEditorCssEditValidation } from "./editor/css/edit-validation";
-import { installEditorPickerHiddenTags } from "./editor/picker/hidden-tags";
-import { installEditorPickerBridge } from "./editor/picker/bridge";
 import { installCanvasViewportStore } from "./canvas/viewport-store";
 import { installCollaborationSelectionPaths } from "./collaboration/selection-paths";
 import { installEditorClipboardNative } from "./editor/clipboard/native";
@@ -86,7 +80,6 @@ import { installEditorAccessibilityAnnouncements } from "./editor/accessibility/
 import { installEditorClipboardWorkingFiles } from "./editor/clipboard/working-files";
 import { installEditorVectorToolState } from "./editor/vector/tool-state";
 import { installCanvasPanZoom } from "./canvas/pan-zoom";
-import { installEditorNotesAutoformat } from "./editor/notes/autoformat";
 import { installEditorNotesLinkEditing } from "./editor/notes/link-editing";
 import { installCanvasNote } from "./canvas/note";
 import { installCanvasMeasurements } from "./canvas/measurements";
@@ -98,7 +91,6 @@ import { installCanvasPendingArtboards } from "./canvas/pending-artboards";
 import { installEditorHooksLatestCallback } from "./editor/hooks/latest-callback";
 import { installEditorVectorPathEditor } from "./editor/vector/path-editor";
 import { installEditorMediaVideoPlayback } from "./editor/media/video-playback";
-import { installEditorSvgLayout } from "./editor/svg/layout";
 import { installCanvasImageDecodeScheduler } from "./canvas/image-decode-scheduler";
 import { installCanvasAnnotationShapeStyle } from "./canvas/annotation-shape-style";
 import { installCanvasShape } from "./canvas/shape";
@@ -106,7 +98,6 @@ import { installEditorHooksAlternateCursor } from "./editor/hooks/alternate-curs
 import { installEditorHooksElementAndDismissal } from "./editor/hooks/element-and-dismissal";
 import { installEditorCodeScriptLiterals } from "./editor/code/script-literals";
 import { installEditorCodeDesignColorTokens } from "./editor/code/design-color-tokens";
-import { installEditorFeedbackAttachments } from "./editor/feedback/attachments";
 import { installEditorInspectorContextPart2 } from "./editor/inspector/context-part-2";
 import { installEditorPropertiesPrimitives } from "./editor/properties/primitives";
 import { installEditorChromeRoot } from "./editor/chrome/root";
@@ -141,7 +132,6 @@ import { installEditorTypographySpacing } from "./editor/typography/spacing";
 import { installEditorSessionTouchAndHistory } from "./editor/session/touch-and-history";
 import { installEditorInspectorPopoverPosition } from "./editor/inspector/popover-position";
 import { installEditorInspectorColorPick } from "./editor/inspector/color-pick";
-import { installEditorModelSelectionRelocation } from "./editor/model/selection-relocation";
 import { installEditorInspectorEditor } from "./editor/inspector/editor";
 import { installEditorChromeToolSelector } from "./editor/chrome/tool-selector";
 import { installEditorTools } from "./editor/tools";
@@ -255,20 +245,14 @@ export function createDesignRuntime(
     installCollaborationPeerSelections(),
     installEditorHtmlTagNormalization(),
     installEditorTypographyFontCatalog(),
-    installEditorCssValues(),
     installEditorCssShorthand(),
     installEditorInspectorPropertySchema(),
     installEditorSvgArrows(),
     installEditorHtmlAuthoring(),
-    installEditorModelDomText(),
     installEditorTypographyFontVariants(),
     installEditorInspectorStyleMetadata(),
-    installEditorTypographyCensus(),
-    installEditorClipboardLayoutSnapshots(),
     installEditorClipboardTemplateFlattening(),
     installEditorCssEditValidation(),
-    installEditorPickerHiddenTags(),
-    installEditorPickerBridge(),
     installCanvasViewportStore(),
     installCollaborationSelectionPaths(),
     installEditorClipboardNative(),
@@ -304,7 +288,6 @@ export function createDesignRuntime(
     installEditorClipboardWorkingFiles(),
     installEditorVectorToolState(),
     installCanvasPanZoom(),
-    installEditorNotesAutoformat(),
     installEditorNotesLinkEditing(),
     installCanvasNote(),
     installCanvasMeasurements(),
@@ -316,7 +299,6 @@ export function createDesignRuntime(
     installEditorHooksLatestCallback(),
     installEditorVectorPathEditor(),
     installEditorMediaVideoPlayback(),
-    installEditorSvgLayout(),
     installCanvasImageDecodeScheduler(),
     installCanvasAnnotationShapeStyle(),
     installCanvasShape(),
@@ -324,7 +306,6 @@ export function createDesignRuntime(
     installEditorHooksElementAndDismissal(),
     installEditorCodeScriptLiterals(),
     installEditorCodeDesignColorTokens(),
-    installEditorFeedbackAttachments(),
     installEditorInspectorContextPart2(),
     installEditorPropertiesPrimitives(),
     installEditorChromeRoot(),
@@ -359,7 +340,6 @@ export function createDesignRuntime(
     installEditorSessionTouchAndHistory(),
     installEditorInspectorPopoverPosition(),
     installEditorInspectorColorPick(),
-    installEditorModelSelectionRelocation(),
     installEditorInspectorEditor(),
     installEditorChromeToolSelector(),
     installEditorTools(),

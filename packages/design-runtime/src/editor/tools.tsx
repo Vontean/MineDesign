@@ -24,12 +24,26 @@ const runtimeDesignTool = (tool: string): string =>
   tool === "note" || tool === "hand" ? "select" : tool;
 const shapeDesignTools = ["rect", "oval", "arrow", "line"];
 var insertDesignTools: string[];
-var designToolLabels: Record<string, string>;
-var ShapeToolGlyph: (iconName: CustomIconData) => React.ReactElement;
+const designToolLabels: Record<string, string> = {
+  get hand() { return uiMessage("inspector.tools.hand"); },
+  get text() { return uiMessage("inspector.tools.text"); },
+  get frame() { return uiMessage("inspector.tools.frame"); },
+  get note() { return uiMessage("inspector.tools.note"); },
+  get draw() { return uiMessage("inspector.tools.draw"); },
+  get rect() { return uiMessage("inspector.tools.rectangle"); },
+  get oval() { return uiMessage("inspector.tools.oval"); },
+  get arrow() { return uiMessage("inspector.tools.arrow"); },
+  get line() { return uiMessage("inspector.tools.line"); },
+};
+const ShapeToolGlyph: (iconName: CustomIconData) => React.ReactElement = (iconName: CustomIconData): React.ReactElement => (
+  <Icon customIcon={iconName} size={"auto"} className={"shrink-0"} />
+);
 const shapesMenuIcon = {
   icon: "Shapes",
 };
-var insertMenuIcon: { icon: string };
+const insertMenuIcon: { icon: string } = {
+  icon: "Add",
+};
 var designToolIcons: Record<string, { icon?: string; glyph?: React.ReactNode }>;
 const defaultRectangleSize = 120;
 const defaultOvalSize = 96;
@@ -173,23 +187,6 @@ export function installEditorTools(): () => void {
       "draw",
       ...shapeDesignTools,
     ];
-    designToolLabels = {
-      get hand() { return uiMessage("inspector.tools.hand"); },
-      get text() { return uiMessage("inspector.tools.text"); },
-      get frame() { return uiMessage("inspector.tools.frame"); },
-      get note() { return uiMessage("inspector.tools.note"); },
-      get draw() { return uiMessage("inspector.tools.draw"); },
-      get rect() { return uiMessage("inspector.tools.rectangle"); },
-      get oval() { return uiMessage("inspector.tools.oval"); },
-      get arrow() { return uiMessage("inspector.tools.arrow"); },
-      get line() { return uiMessage("inspector.tools.line"); },
-    };
-    ShapeToolGlyph = (iconName: CustomIconData): React.ReactElement => (
-      <Icon customIcon={iconName} size={"auto"} className={"shrink-0"} />
-    );
-    insertMenuIcon = {
-      icon: "Add",
-    };
     designToolIcons = {
       hand: {
         icon: "Hand",

@@ -30,7 +30,7 @@ import type {
 import { PickerHiddenTagsPattern } from "./hidden-tags";
 import { buildPickerRuntimeScript } from "./runtime-script";
 
-var PickerBridgePattern: RegExp;
+const PickerBridgePattern: RegExp = /^[0-9a-f]{16}$/;
 const PickerBridgeHandler = (numericValue?: number | null): string =>
   numericValue != null && Number.isFinite(numericValue) ? String(numericValue) : "null";
 const PickerBridgeStringify = (modifiers: PickerDragModifiers): string =>
@@ -40,13 +40,26 @@ const PickerBridgeStringify = (modifiers: PickerDragModifiers): string =>
     meta: modifiers.meta === true,
     shift: modifiers.shift === true,
   });
-var PickerBridgeJoin: (
+const PickerBridgeJoin: (
   id: string | undefined,
   tid: number | null | undefined,
   clientX: number | null | undefined,
   clientY: number | null | undefined,
   modifiers: PickerDragModifiers,
-) => string;
+) => string = (
+  id: string | undefined,
+  tid: number | null | undefined,
+  clientX: number | null | undefined,
+  clientY: number | null | undefined,
+  modifiers: PickerDragModifiers,
+): string =>
+  [
+    "'" + id + "'",
+    ...(tid == null ? [] : [String(tid)]),
+    PickerBridgeHandler(clientX),
+    PickerBridgeHandler(clientY),
+    PickerBridgeStringify(modifiers),
+  ].join(",");
 const PickerBridgeLimit = 500;
 const PickerBridgeTagPattern = /^[a-z][a-z0-9-]{0,30}$/;
 const PickerBridgeConstant = 120;
@@ -1190,22 +1203,3 @@ export {
   updatePickerMove,
   verifyPickerSelection,
 };
-export function installEditorPickerBridge(): () => void {
-  return () => {
-    PickerBridgePattern = /^[0-9a-f]{16}$/;
-    PickerBridgeJoin = (
-      id: string | undefined,
-      tid: number | null | undefined,
-      clientX: number | null | undefined,
-      clientY: number | null | undefined,
-      modifiers: PickerDragModifiers,
-    ): string =>
-      [
-        "'" + id + "'",
-        ...(tid == null ? [] : [String(tid)]),
-        PickerBridgeHandler(clientX),
-        PickerBridgeHandler(clientY),
-        PickerBridgeStringify(modifiers),
-      ].join(",");
-  };
-}

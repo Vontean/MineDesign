@@ -49,10 +49,10 @@ const ModelSelectionRelocationReplace = (text: string): string =>
         /[\u0000-\u0004\\]/g,
         (char: string): string => "\\" + char.charCodeAt(0),
       );
-var ModelSelectionRelocationElementCache: WeakMap<
+const ModelSelectionRelocationElementCache: WeakMap<
   DcEditorModelInstance,
   { nowModel: DcEditorModelInstance; pair: ModelRelocationPair }
->;
+> = new WeakMap();
 let ModelSelectionRelocationConstant = 0;
 const ModelSelectionRelocationMap = (ids: (number | null)[]): (number | null)[] =>
   ids.map(
@@ -657,8 +657,3 @@ export {
   relocateTextElementId,
   unchangedAncestorRelocation,
 };
-export function installEditorModelSelectionRelocation(): () => void {
-  return () => {
-    ModelSelectionRelocationElementCache = new WeakMap();
-  };
-}

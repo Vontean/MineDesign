@@ -22,8 +22,8 @@ export interface VideoPlaybackStore {
   detach(): void;
 }
 
-var B6b0a7Value: string;
-var defaultAnnotationStrokeColor: string;
+const B6b0a7Value: string = "#b6b0a7";
+const defaultAnnotationStrokeColor: string = "#8a8378";
 const MediaVideoPlaybackPlayPauseSeekConfig = {
   get play() { return uiMessage("inspector.videoPlayback.play"); },
   pause: "Pause",
@@ -117,8 +117,6 @@ export {
 };
 export function installEditorMediaVideoPlayback(): () => void {
   return () => {
-    B6b0a7Value = "#b6b0a7";
-    defaultAnnotationStrokeColor = "#8a8378";
     initializeCdsIndex();
   };
 }

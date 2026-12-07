@@ -143,7 +143,10 @@ const ClipboardLayoutSnapshotsLeftTopRightSet = new Set([
   "height",
 ]);
 const ClipboardLayoutSnapshotsPattern = /^-?\d{1,6}(?:\.\d{1,4})?px$/;
-var ClipboardLayoutSnapshotsMarginGridAreaConfig: Record<string, string>;
+const ClipboardLayoutSnapshotsMarginGridAreaConfig: Record<string, string> = {
+  margin: "0px",
+  "grid-area": "auto",
+};
 const ClipboardLayoutSnapshotsBeforeAfterIntoSet = new Set([
   "before",
   "after",
@@ -615,11 +618,3 @@ export {
   parsePastedElementRects,
   parseVectorElements,
 };
-export function installEditorClipboardLayoutSnapshots(): () => void {
-  return () => {
-    ClipboardLayoutSnapshotsMarginGridAreaConfig = {
-      margin: "0px",
-      "grid-area": "auto",
-    };
-  };
-}

@@ -6,7 +6,7 @@ const feedbackControlCharacterPattern = new RegExp(
 \x85\u2028\u2029]`,
   "g",
 );
-var FeedbackAttachmentsCache: Map<string, string>;
+const FeedbackAttachmentsCache: Map<string, string> = new Map();
 function escapeFeedbackHtml(text: string): string {
   return String(text ?? "")
     .replace(/&/g, "&amp;")
@@ -47,8 +47,3 @@ export {
   rememberFeedbackLabel,
   sendEditorAttachments,
 };
-export function installEditorFeedbackAttachments(): () => void {
-  return () => {
-    FeedbackAttachmentsCache = new Map();
-  };
-}

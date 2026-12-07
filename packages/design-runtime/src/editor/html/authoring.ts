@@ -46,12 +46,42 @@ const nonContainerTags = new Set([
 ]);
 const HtmlAuthoringTextTspanTextpathSet = new Set(["text", "tspan", "textpath"]);
 const HtmlAuthoringFFFFDFFFDPattern = /[\uE000-\uF8FF\u{F0000}-\u{FFFFD}\u{100000}-\u{10FFFD}]/gu;
-var blockTags: Set<string>;
-var HtmlAuthoringH1H2H3Set: Set<string>;
-var HtmlAuthoringTrTdThConfig: Record<string, Set<string>>;
-var HtmlAuthoringTableTheadTbodyConfig: Record<string, Set<string>>;
-var phrasingParentTags: Set<string>;
-var HtmlAuthoringLiDtDdSet: Set<string>;
+const blockTags: Set<string> = new Set(
+  "address article aside blockquote details div dl fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr main menu nav ol p pre section table ul".split(
+    " ",
+  ),
+);
+const HtmlAuthoringH1H2H3Set: Set<string> = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
+const HtmlAuthoringTrTdThConfig: Record<string, Set<string>> = {
+  tr: new Set(["thead", "tbody", "tfoot", "table"]),
+  td: new Set(["tr"]),
+  th: new Set(["tr"]),
+  thead: new Set(["table"]),
+  tbody: new Set(["table"]),
+  tfoot: new Set(["table"]),
+  caption: new Set(["table"]),
+  colgroup: new Set(["table"]),
+  col: new Set(["colgroup"]),
+};
+const HtmlAuthoringTableTheadTbodyConfig: Record<string, Set<string>> = {
+  table: new Set(["caption", "colgroup", "thead", "tbody", "tfoot", "tr"]),
+  thead: new Set(["tr"]),
+  tbody: new Set(["tr"]),
+  tfoot: new Set(["tr"]),
+  tr: new Set(["td", "th"]),
+  colgroup: new Set(["col"]),
+};
+const phrasingParentTags: Set<string> = new Set(
+  "span a b i em strong u s small sub sup code label button abbr cite q mark time kbd samp var h1 h2 h3 h4 h5 h6".split(
+    " ",
+  ),
+);
+const HtmlAuthoringLiDtDdSet: Set<string> = new Set([
+  ...blockTags,
+  "li",
+  "dt",
+  "dd",
+]);
 function stripLeadingCssAtRules(css: string): boolean {
   let strippedCss: string = css.replace(/\/\*[\s\S]*?\*\//g, "").trim(),
     atRulePattern: RegExp =
@@ -178,41 +208,5 @@ export function installEditorHtmlAuthoring(): () => void {
         (utilityRule: UtilityRule): string => utilityRule.className,
       ),
     );
-    blockTags = new Set(
-      "address article aside blockquote details div dl fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr main menu nav ol p pre section table ul".split(
-        " ",
-      ),
-    );
-    HtmlAuthoringH1H2H3Set = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
-    HtmlAuthoringTrTdThConfig = {
-      tr: new Set(["thead", "tbody", "tfoot", "table"]),
-      td: new Set(["tr"]),
-      th: new Set(["tr"]),
-      thead: new Set(["table"]),
-      tbody: new Set(["table"]),
-      tfoot: new Set(["table"]),
-      caption: new Set(["table"]),
-      colgroup: new Set(["table"]),
-      col: new Set(["colgroup"]),
-    };
-    HtmlAuthoringTableTheadTbodyConfig = {
-      table: new Set(["caption", "colgroup", "thead", "tbody", "tfoot", "tr"]),
-      thead: new Set(["tr"]),
-      tbody: new Set(["tr"]),
-      tfoot: new Set(["tr"]),
-      tr: new Set(["td", "th"]),
-      colgroup: new Set(["col"]),
-    };
-    phrasingParentTags = new Set(
-      "span a b i em strong u s small sub sup code label button abbr cite q mark time kbd samp var h1 h2 h3 h4 h5 h6".split(
-        " ",
-      ),
-    );
-    HtmlAuthoringLiDtDdSet = new Set([
-      ...blockTags,
-      "li",
-      "dt",
-      "dd",
-    ]);
   };
 }

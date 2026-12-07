@@ -4,9 +4,15 @@ import { DcTplAttribute } from "../html/authoring";
 import { toModuleNamespace } from "../../module-helpers";
 
 var reactHooksAlternateCursor: typeof import("react") & { default: typeof import("react") };
-var HooksAlternateCursorProgressCrosshairConfig: Record<string, number>;
-var HooksAlternateCursorRegistry: Record<string, HTMLStyleElement>;
-var cursorOverrideStyles: Record<string, string>;
+const HooksAlternateCursorProgressCrosshairConfig: Record<string, number> = {
+  progress: 0,
+  crosshair: 0,
+};
+const HooksAlternateCursorRegistry: Record<string, HTMLStyleElement> = {};
+const cursorOverrideStyles: Record<string, string> = {
+  progress: "* { cursor: progress !important; }",
+  crosshair: "* { cursor: crosshair !important; }",
+};
 const HooksAlternateCursorCrosshairProgressValues = ["crosshair", "progress"];
 const HooksAlternateCursorHandler = (element: Element): number =>
   parseInt(element?.getAttribute(DcTplAttribute) ?? "-1", 10);
@@ -77,14 +83,5 @@ export function installEditorHooksAlternateCursor(): () => void {
       load_react(),
       1,
     );
-    HooksAlternateCursorProgressCrosshairConfig = {
-      progress: 0,
-      crosshair: 0,
-    };
-    HooksAlternateCursorRegistry = {};
-    cursorOverrideStyles = {
-      progress: "* { cursor: progress !important; }",
-      crosshair: "* { cursor: crosshair !important; }",
-    };
   };
 }

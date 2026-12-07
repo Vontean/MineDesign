@@ -27,10 +27,10 @@ export interface SvgShortenedLine {
   ey: number;
 }
 
-var SvgArrowsConstant: number;
-var arrowHeadCenterY: number;
-var arrowHeadTipInset: number;
-var SvgArrowsCss: string;
+const SvgArrowsConstant: number = 4;
+const arrowHeadCenterY: number = 2;
+const arrowHeadTipInset: number = 2;
+const SvgArrowsCss: string = `M0 0 L${SvgArrowsConstant} ${arrowHeadCenterY} L0 ${2 * arrowHeadCenterY} Z`;
 const openArrowHeadHalfHeight = 1.7;
 var openArrowHeadPath: string;
 var SvgArrowsFilledOpenConfig: Record<string, { d: string; refX: number }>;
@@ -564,10 +564,6 @@ export {
 };
 export function installEditorSvgArrows(): () => void {
   return () => {
-    SvgArrowsConstant = 4;
-    arrowHeadCenterY = 2;
-    arrowHeadTipInset = 2;
-    SvgArrowsCss = `M0 0 L${SvgArrowsConstant} ${arrowHeadCenterY} L0 ${2 * arrowHeadCenterY} Z`;
     openArrowHeadPath = ((): string => {
       let value = Math.hypot(SvgArrowsConstant, openArrowHeadHalfHeight),
         halfHeight = (openArrowHeadHalfHeight / value) * 0.5,

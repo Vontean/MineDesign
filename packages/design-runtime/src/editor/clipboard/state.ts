@@ -68,11 +68,11 @@ var ClipboardStateCurrentState: string | null;
 let ClipboardStateConstant = 0;
 var ClipboardStateAlias: string | null;
 var ClipboardStateBufferRendition: string | null;
-var ClipboardStateSliceValue: string[];
-var ClipboardStateFilterValue: ClipboardMark[];
+let ClipboardStateSliceValue: string[] = [];
+let ClipboardStateFilterValue: ClipboardMark[] = [];
 let ClipboardStateSequenceCounter = 0;
 let localClipboardSequence = 0;
-var ClipboardStateDeferredTasks: ClipboardDeferredTask[];
+let ClipboardStateDeferredTasks: ClipboardDeferredTask[] = [];
 const ClipboardStateDelayMs = 3e3;
 const ClipboardStateObservedElements: WeakSet<object> = new WeakSet();
 const ClipboardStateLimit = 2e3;
@@ -89,11 +89,16 @@ const hasPendingClipboardMarks = (
 let ClipboardStateGeneration = 0;
 const ClipboardStateMarkMaxAgeMs = 3e4;
 var ClipboardStateArtboardItems: ClipboardArtboardClip[] | null;
-var ClipboardStateArtboardAnnotations: ClipboardNotePlacement[];
+let ClipboardStateArtboardAnnotations: ClipboardNotePlacement[] = [];
 let ClipboardStateNowValue = 0;
 var ClipboardStateArtboardStamp: string | null;
 var ClipboardStateArtboardRendition: string | null;
-var ClipboardStateReplace: (text: string) => string;
+const ClipboardStateReplace: (text: string) => string = (text: string): string =>
+  text.replace(
+    /\r\n?/g,
+    `
+`,
+  );
 function clipboardObjectStamp(clipboardObject?: ClipboardObject | null): string | null {
   if (clipboardObject?.kind !== DesignElementsKey && clipboardObject?.kind !== DesignArtboardsKey)
     return null;
@@ -466,18 +471,8 @@ export function installEditorClipboardState(): () => void {
     ClipboardStateCurrentState = null;
     ClipboardStateAlias = null;
     ClipboardStateBufferRendition = null;
-    ClipboardStateSliceValue = [];
-    ClipboardStateFilterValue = [];
-    ClipboardStateDeferredTasks = [];
     ClipboardStateArtboardItems = null;
-    ClipboardStateArtboardAnnotations = [];
     ClipboardStateArtboardStamp = null;
     ClipboardStateArtboardRendition = null;
-    ClipboardStateReplace = (text: string): string =>
-      text.replace(
-        /\r\n?/g,
-        `
-`,
-      );
   };
 }

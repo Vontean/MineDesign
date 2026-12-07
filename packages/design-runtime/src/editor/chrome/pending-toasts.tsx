@@ -18,7 +18,7 @@ interface PendingEditorToast {
 type ChromePinnedToast = Parameters<ReturnType<typeof useToastManager>["setPinned"]>[0];
 
 var reactChromePendingToasts: typeof import("react") & { default: typeof import("react") };
-var ChromePendingToastsFilterValue: PendingEditorToast[];
+let ChromePendingToastsFilterValue: PendingEditorToast[] = [];
 var ChromePendingToastsCurrentState: null;
 let ChromePendingToastsConstant = 1;
 const ChromePendingToastsSubscribers = new Set<(toasts: PendingEditorToast[]) => void>();
@@ -144,7 +144,6 @@ export function installEditorChromePendingToasts(): () => void {
       1,
     );
     initializeCdsIndex();
-    ChromePendingToastsFilterValue = [];
     ChromePendingToastsCurrentState = null;
   };
 }

@@ -59,9 +59,31 @@ interface ArtboardGuideNumberRowHandlers {
   onScrubEnd(): void;
 }
 var jsxInspectorArtboardGuides: typeof import("react/jsx-runtime");
-var InspectorArtboardGuidesColumnsRowsGridConfig: Record<string, string>;
-var InspectorArtboardGuidesColumnsRowsConfig: Record<string, Record<GuideAlignment, string>>;
-var InspectorArtboardGuidesStretchStartCenterValues: GuideAlignment[];
+const InspectorArtboardGuidesColumnsRowsGridConfig: Record<string, string> = {
+  get columns() { return uiMessage("inspector.artboardGuides.columns"); },
+  get rows() { return uiMessage("inspector.artboardGuides.rows"); },
+  grid: "Grid",
+};
+const InspectorArtboardGuidesColumnsRowsConfig: Record<string, Record<GuideAlignment, string>> = {
+  columns: {
+    stretch: "Stretch",
+    start: "Left",
+    center: "Center",
+    end: "Right",
+  },
+  rows: {
+    stretch: "Stretch",
+    start: "Top",
+    center: "Center",
+    end: "Bottom",
+  },
+};
+const InspectorArtboardGuidesStretchStartCenterValues: GuideAlignment[] = [
+  "stretch",
+  "start",
+  "center",
+  "end",
+];
 var ArtboardGuidesPanel: ReactTypes.MemoExoticComponent<ReactTypes.ComponentType<ArtboardGuidesPanelProps>>;
 function artboardGuideDescription(source: ResolvedArtboardGuide): string {
   if (source.kind === "grid") return `${source.size}px`;
@@ -371,31 +393,6 @@ export function installEditorInspectorArtboardGuides(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    InspectorArtboardGuidesColumnsRowsGridConfig = {
-      get columns() { return uiMessage("inspector.artboardGuides.columns"); },
-      get rows() { return uiMessage("inspector.artboardGuides.rows"); },
-      grid: "Grid",
-    };
-    InspectorArtboardGuidesColumnsRowsConfig = {
-      columns: {
-        stretch: "Stretch",
-        start: "Left",
-        center: "Center",
-        end: "Right",
-      },
-      rows: {
-        stretch: "Stretch",
-        start: "Top",
-        center: "Center",
-        end: "Bottom",
-      },
-    };
-    InspectorArtboardGuidesStretchStartCenterValues = [
-      "stretch",
-      "start",
-      "center",
-      "end",
-    ];
     ArtboardGuidesPanel = (0, reactChromeInspectorSheet.memo)(
       function ({ settings: settings }: ArtboardGuidesPanelProps): ReactTypes.JSX.Element {
         // 画板设置由 useCanvasArtboardSettings 生成，参考线字段齐全，这里按面板视图收窄。

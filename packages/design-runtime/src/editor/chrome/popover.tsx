@@ -44,7 +44,7 @@ interface EditorPopoverProps {
 }
 
 var jsxChromePopover: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
-var ChromePopoverItems: symbol[];
+const ChromePopoverItems: symbol[] = [];
 function usePopoverDismissal({ onClose: onClose }: { onClose(): void }): React.ReactPortal {
   let latestOnCloseRef = (0, reactChromeFocus.useRef)(onClose);
   latestOnCloseRef.current = onClose;
@@ -445,6 +445,5 @@ export function installEditorChromePopover(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    ChromePopoverItems = [];
   };
 }

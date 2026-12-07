@@ -11,7 +11,13 @@ var CssEditValidationRegistry: Record<string, RegExp | null>;
 const CssEditValidationCenterCoverPattern = /^url\("([^"\\\r\n]+)"\)( center \/ (cover|contain|auto|\d{1,4}(?:\.\d{1,3})?(?:px|%)(?: \d{1,4}(?:\.\d{1,3})?(?:px|%))?) no-repeat)?$/;
 const CssEditValidationHttpsPattern = /^https?:\/\/[^\s"'()\\<>;{}\x00-\x1f\x7f]{1,290}$/i;
 const CssEditValidationAZaZAZaZPattern = /^\.\/(?:[A-Za-z0-9_-][A-Za-z0-9_.%@+~-]{0,99}\/){0,8}[A-Za-z0-9_-][A-Za-z0-9_.%@+~-]{0,199}$/;
-var CssEditValidationColorBackgroundColorFillConfig: Record<string, Set<string>>;
+const CssEditValidationColorBackgroundColorFillConfig: Record<string, Set<string>> = {
+  color: new Set(["text"]),
+  "background-color": new Set(["box"]),
+  fill: new Set(["shape"]),
+  stroke: new Set(["line"]),
+  "border-color": new Set(["line"]),
+};
 var CssEditValidationSubscribers: Set<string>;
 const CssEditValidationBackgroundBackgroundColorSet = new Set([
   "background",
@@ -270,13 +276,6 @@ export function installEditorCssEditValidation(): () => void {
       "background-clip": /^text$/,
       "-webkit-background-clip": /^text$/,
       "-webkit-text-fill-color": /^(transparent|currentcolor)$/i,
-    };
-    CssEditValidationColorBackgroundColorFillConfig = {
-      color: new Set(["text"]),
-      "background-color": new Set(["box"]),
-      fill: new Set(["shape"]),
-      stroke: new Set(["line"]),
-      "border-color": new Set(["line"]),
     };
     CssEditValidationSubscribers = new Set(
       Object.keys(CssEditValidationRegistry),

@@ -49,7 +49,16 @@ const svgHasDefs = (model: LayoutModel, rootId: number): boolean =>
   model
     .childTids(rootId)
     .some((childId: number): boolean => model.tagName(childId) === "defs");
-var SvgLayoutStrokeStrokeWidthStrokeLinecapConfig: Record<string, string>;
+const SvgLayoutStrokeStrokeWidthStrokeLinecapConfig: Record<string, string> = {
+  get stroke() { return uiMessage("inspector.layout.none"); },
+  "stroke-width": "1px",
+  "stroke-linecap": "butt",
+  "stroke-linejoin": "miter",
+  get "stroke-dasharray"() { return uiMessage("inspector.layout.none"); },
+  "stroke-dashoffset": "0px",
+  "stroke-opacity": "1",
+  "stroke-miterlimit": "4",
+};
 function setCaseSensitiveModelAttribute(
   model: LayoutModel,
   elementId: number,
@@ -370,17 +379,3 @@ export {
   SvgLayoutStrokeStrokeWidthStrokeLinecapValues,
   SvgLayoutStrokeWidthStrokeDasharrayStrokeDashoffsetSet,
 };
-export function installEditorSvgLayout(): () => void {
-  return () => {
-    SvgLayoutStrokeStrokeWidthStrokeLinecapConfig = {
-      get stroke() { return uiMessage("inspector.layout.none"); },
-      "stroke-width": "1px",
-      "stroke-linecap": "butt",
-      "stroke-linejoin": "miter",
-      get "stroke-dasharray"() { return uiMessage("inspector.layout.none"); },
-      "stroke-dashoffset": "0px",
-      "stroke-opacity": "1",
-      "stroke-miterlimit": "4",
-    };
-  };
-}

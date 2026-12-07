@@ -22,7 +22,12 @@ export interface PropertySpecification {
   scrubFrom?: number;
   [extra: string]: unknown;
 }
-var InspectorPropertySchemaBackgroundFontWeightFontStyleConfig: Record<string, string>;
+const InspectorPropertySchemaBackgroundFontWeightFontStyleConfig: Record<string, string> = {
+  background: "background-color",
+  "font-weight": "font-style",
+  "font-style": "text-decoration-line",
+  "backdrop-filter": "-webkit-backdrop-filter",
+};
 const InspectorPropertySchemaItems = [
   "background-image",
   "background-size",
@@ -33,7 +38,9 @@ const InspectorPropertySchemaItems = [
   "-webkit-text-fill-color",
 ];
 const InspectorPropertySchemaTextPattern = /^\s*text\s*$/i;
-var InspectorPropertySchemaBackdropFilterConfig: Record<string, string>;
+const InspectorPropertySchemaBackdropFilterConfig: Record<string, string> = {
+  "backdrop-filter": "-webkit-backdrop-filter",
+};
 const InspectorPropertySchemaHandler = (
   prop: string,
   defaultLabel: string | (() => string),
@@ -128,15 +135,6 @@ export {
 };
 export function installEditorInspectorPropertySchema(): () => void {
   return () => {
-    InspectorPropertySchemaBackgroundFontWeightFontStyleConfig = {
-      background: "background-color",
-      "font-weight": "font-style",
-      "font-style": "text-decoration-line",
-      "backdrop-filter": "-webkit-backdrop-filter",
-    };
-    InspectorPropertySchemaBackdropFilterConfig = {
-      "backdrop-filter": "-webkit-backdrop-filter",
-    };
     propertySpecifications = [
       {
         prop: "font-family",

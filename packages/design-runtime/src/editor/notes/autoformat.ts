@@ -22,7 +22,7 @@ const NotesAutoformatItems = [
   ["1. ", "ol"],
   ["> ", "quote"],
 ];
-var NotesAutoformatElementCache: WeakMap<Element, NoteAutoformatCacheEntry>;
+const NotesAutoformatElementCache: WeakMap<Element, NoteAutoformatCacheEntry> = new WeakMap();
 let noteAutoformatExecuting = false;
 const ContenteditableFalseValue = '[contenteditable="false"]';
 const NotesAutoformatParentNode = (
@@ -279,8 +279,3 @@ export {
   NotesAutoformatOnPasteOnDropOnDragStartConfig,
   NotesAutoformatParentNode,
 };
-export function installEditorNotesAutoformat(): () => void {
-  return () => {
-    NotesAutoformatElementCache = new WeakMap();
-  };
-}

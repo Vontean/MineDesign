@@ -46,7 +46,37 @@ const TypographyCensusItems: [RegExp, string][] = [
   [/\bnav|menu|link/i, "Link"],
   [/label|tag\b|badge|chip|pill/i, "Label"],
 ];
-var TypographyCensusH1H2H3Config: Record<string, string>;
+const TypographyCensusH1H2H3Config: Record<string, string> = {
+  get h1() { return uiMessage("inspector.census.heading1"); },
+  get h2() { return uiMessage("inspector.census.heading2"); },
+  get h3() { return uiMessage("inspector.census.heading3"); },
+  get h4() { return uiMessage("inspector.census.heading4"); },
+  get h5() { return uiMessage("inspector.census.heading5"); },
+  get h6() { return uiMessage("inspector.census.heading6"); },
+  get p() { return uiMessage("inspector.census.body"); },
+  get li() { return uiMessage("inspector.census.body"); },
+  get td() { return uiMessage("inspector.census.body"); },
+  get th() { return uiMessage("inspector.census.body"); },
+  get dd() { return uiMessage("inspector.census.body"); },
+  get dt() { return uiMessage("inspector.census.body"); },
+  get div() { return uiMessage("inspector.census.body"); },
+  button: "Button",
+  get a() { return uiMessage("inspector.census.link"); },
+  blockquote: "Quote",
+  q: "Quote",
+  get code() { return uiMessage("inspector.census.code"); },
+  get pre() { return uiMessage("inspector.census.code"); },
+  get kbd() { return uiMessage("inspector.census.code"); },
+  get small() { return uiMessage("inspector.census.caption"); },
+  get figcaption() { return uiMessage("inspector.census.caption"); },
+  get caption() { return uiMessage("inspector.census.caption"); },
+  get label() { return uiMessage("inspector.census.label"); },
+  get span() { return uiMessage("inspector.census.caption"); },
+  b: "Strong",
+  strong: "Strong",
+  get em() { return uiMessage("inspector.census.body"); },
+  get i() { return uiMessage("inspector.census.body"); },
+};
 function textRoleDisplayOrder(): string[] {
   return [
     "Display",
@@ -550,38 +580,3 @@ export {
   TypographyCensusRgbaPattern,
   TypographyCensusSubscribers,
 };
-export function installEditorTypographyCensus(): () => void {
-  return () => {
-    TypographyCensusH1H2H3Config = {
-      get h1() { return uiMessage("inspector.census.heading1"); },
-      get h2() { return uiMessage("inspector.census.heading2"); },
-      get h3() { return uiMessage("inspector.census.heading3"); },
-      get h4() { return uiMessage("inspector.census.heading4"); },
-      get h5() { return uiMessage("inspector.census.heading5"); },
-      get h6() { return uiMessage("inspector.census.heading6"); },
-      get p() { return uiMessage("inspector.census.body"); },
-      get li() { return uiMessage("inspector.census.body"); },
-      get td() { return uiMessage("inspector.census.body"); },
-      get th() { return uiMessage("inspector.census.body"); },
-      get dd() { return uiMessage("inspector.census.body"); },
-      get dt() { return uiMessage("inspector.census.body"); },
-      get div() { return uiMessage("inspector.census.body"); },
-      button: "Button",
-      get a() { return uiMessage("inspector.census.link"); },
-      blockquote: "Quote",
-      q: "Quote",
-      get code() { return uiMessage("inspector.census.code"); },
-      get pre() { return uiMessage("inspector.census.code"); },
-      get kbd() { return uiMessage("inspector.census.code"); },
-      get small() { return uiMessage("inspector.census.caption"); },
-      get figcaption() { return uiMessage("inspector.census.caption"); },
-      get caption() { return uiMessage("inspector.census.caption"); },
-      get label() { return uiMessage("inspector.census.label"); },
-      get span() { return uiMessage("inspector.census.caption"); },
-      b: "Strong",
-      strong: "Strong",
-      get em() { return uiMessage("inspector.census.body"); },
-      get i() { return uiMessage("inspector.census.body"); },
-    };
-  };
-}

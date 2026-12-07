@@ -37,7 +37,7 @@ interface LinkPopoverVirtualAnchor {
 export interface LinkPopoverExports {
   DcLinkPopover?: ReactTypes.ComponentType<DcLinkPopoverProps>;
 }
-var linkPopoverExports: LinkPopoverExports;
+const linkPopoverExports: LinkPopoverExports = {};
 var reactInspectorLinkPopover: typeof import("react");
 var jsxInspectorLinkPopover: typeof import("react/jsx-runtime");
 var initializeInspectorLinkPopover: () => void;
@@ -240,7 +240,6 @@ export {
 };
 export function installEditorInspectorLinkPopover(): () => void {
   return () => {
-    linkPopoverExports = {};
     defineLiveExports(linkPopoverExports, {
       DcLinkPopover: (): typeof DcLinkPopover => DcLinkPopover,
     });

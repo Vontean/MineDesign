@@ -28,7 +28,17 @@ interface KnownWebFontRecord {
   statics?: number[];
   italic?: boolean;
 }
-var TypographyFontVariants100200300Config: Record<number, string>;
+const TypographyFontVariants100200300Config: Record<number, string> = {
+  100: "Thin",
+  200: "Extra light",
+  300: "Light",
+  400: "Regular",
+  500: "Medium",
+  600: "Semibold",
+  700: "Bold",
+  800: "Extra bold",
+  900: "Black",
+};
 const TypographyFontVariantsItems = [100, 200, 300, 400, 500, 600, 700, 800, 900];
 const DEFAULT_FONT_VARIANTS = [
   {
@@ -229,17 +239,6 @@ export {
 };
 export function installEditorTypographyFontVariants(): () => void {
   return () => {
-    TypographyFontVariants100200300Config = {
-      100: "Thin",
-      200: "Extra light",
-      300: "Light",
-      400: "Regular",
-      500: "Medium",
-      600: "Semibold",
-      700: "Bold",
-      800: "Extra bold",
-      900: "Black",
-    };
     TypographyFontVariantsFlatMapValue = TypographyFontVariantsItems.flatMap(
       (weight: number): FontVariant[] => [
         {

@@ -42,7 +42,12 @@ export interface StyleSchemaPropertyConfig {
   routed?: readonly string[];
 }
 
-var StyleSchemaValuesSansSerifMonoConfig: Record<string, string>;
+const StyleSchemaValuesSansSerifMonoConfig: Record<string, string> = {
+  sans: "ui-sans-serif, system-ui, sans-serif",
+  serif: "ui-serif, Georgia, serif",
+  mono: "ui-monospace, Menlo, Consolas, monospace",
+  helvetica: "Helvetica Neue, Helvetica, Arial, sans-serif",
+};
 const StyleSchemaValuesHandler = (
   minValue: number,
   maxValue: number,
@@ -214,12 +219,6 @@ export {
 };
 export function installEditorStyleSchemaValues(): () => void {
   return () => {
-    StyleSchemaValuesSansSerifMonoConfig = {
-      sans: "ui-sans-serif, system-ui, sans-serif",
-      serif: "ui-serif, Georgia, serif",
-      mono: "ui-monospace, Menlo, Consolas, monospace",
-      helvetica: "Helvetica Neue, Helvetica, Arial, sans-serif",
-    };
     StyleSchemaValuesItems = [
       {
         field: "blur",

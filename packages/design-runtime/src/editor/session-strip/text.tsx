@@ -72,9 +72,34 @@ export interface TextSessionStripProps {
 }
 
 var jsxSessionStripText: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
-var SessionStripTextNoneBulletNumberConfig: Record<string, string>;
-var SessionStripTextItems: Array<{ value: string; label: string; icon: string }>;
-var SessionStripTextStartCenterEndConfig: Record<string, string>;
+const SessionStripTextNoneBulletNumberConfig: Record<string, string> = {
+  get none() { return uiMessage("inspector.text.none"); },
+  get bullet() { return uiMessage("inspector.text.bulletedList"); },
+  get number() { return uiMessage("inspector.text.numberedList"); },
+};
+const SessionStripTextItems: Array<{ value: string; label: string; icon: string }> = [
+  {
+    value: "none",
+    get label() { return SessionStripTextNoneBulletNumberConfig.none; },
+    icon: "Prohibit",
+  },
+  {
+    value: "bullet",
+    get label() { return SessionStripTextNoneBulletNumberConfig.bullet; },
+    icon: "ListBullet",
+  },
+  {
+    value: "number",
+    get label() { return SessionStripTextNoneBulletNumberConfig.number; },
+    icon: "ListNumbered",
+  },
+];
+const SessionStripTextStartCenterEndConfig: Record<string, string> = {
+  start: "Left",
+  center: "Center",
+  end: "Right",
+  get justify() { return uiMessage("inspector.text.justify"); },
+};
 var textAlignmentIcons: Record<string, string>;
 const SessionStripTextClassNames = "h-control w-72 rounded bg-fill-field px-2 text-body text-primary shadow-field-ring outline-none placeholder:text-muted focus-visible:outline-hidden focus-visible:shadow-focus aria-[invalid]:shadow-[0_0_0_2px_var(--cds-color-border-danger,#d9534f)] pointer-coarse:h-10 pointer-coarse:w-56";
 function SessionLinkInput({
@@ -372,34 +397,6 @@ export function installEditorSessionStripText(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    SessionStripTextNoneBulletNumberConfig = {
-      get none() { return uiMessage("inspector.text.none"); },
-      get bullet() { return uiMessage("inspector.text.bulletedList"); },
-      get number() { return uiMessage("inspector.text.numberedList"); },
-    };
-    SessionStripTextItems = [
-      {
-        value: "none",
-        get label() { return SessionStripTextNoneBulletNumberConfig.none; },
-        icon: "Prohibit",
-      },
-      {
-        value: "bullet",
-        get label() { return SessionStripTextNoneBulletNumberConfig.bullet; },
-        icon: "ListBullet",
-      },
-      {
-        value: "number",
-        get label() { return SessionStripTextNoneBulletNumberConfig.number; },
-        icon: "ListNumbered",
-      },
-    ];
-    SessionStripTextStartCenterEndConfig = {
-      start: "Left",
-      center: "Center",
-      end: "Right",
-      get justify() { return uiMessage("inspector.text.justify"); },
-    };
     textAlignmentIcons = {
       start: TextAlignLeftValue,
       center: TextAlignCenterValue,

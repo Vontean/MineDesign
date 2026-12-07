@@ -42,12 +42,19 @@ interface GestureMessage {
 }
 
 var reactSessionElementState: typeof import("react");
-var SessionElementStateCroppingTargetSelectedConfig: ElementSessionState;
-var SessionElementStateCache: Map<string, ElementSessionState>;
-var SessionElementStateSubscribers: Set<() => void>;
-var SessionElementStateGet: (file: string) => ElementSessionStateView;
-var gestureEntriesByFile: Map<string, GestureEntry[]>;
-var SessionElementStateItems: string[];
+const SessionElementStateCroppingTargetSelectedConfig: ElementSessionState = {
+  cropping: null,
+  target: null,
+  selected: null,
+};
+const SessionElementStateCache: Map<string, ElementSessionState> = new Map();
+const SessionElementStateSubscribers: Set<() => void> = new Set();
+const SessionElementStateGet: (file: string) => ElementSessionStateView = (file: string): ElementSessionStateView =>
+  (SessionElementStateCache.get(file) ??
+    // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+    SessionElementStateCroppingTargetSelectedConfig) as ElementSessionStateView;
+const gestureEntriesByFile: Map<string, GestureEntry[]> = new Map();
+const SessionElementStateItems: string[] = [];
 const SessionElementStateKey = (file: string, entry: GestureEntry): void => {
   entry.key !== undefined &&
     SessionElementStateItems.push(file + "|" + entry.key) > 32 &&
@@ -59,9 +66,20 @@ const SessionElementStateKey = (file: string, entry: GestureEntry): void => {
     ? gestureEntriesByFile.set(file, remaining)
     : gestureEntriesByFile.delete(file);
 };
-var lateGestureByKey: Map<string, LateGestureEntry>;
+const lateGestureByKey: Map<string, LateGestureEntry> = new Map();
 const CropIsNotAvailableHereForMessage = (): string => uiMessage("inspector.elementState.cropIsNotAvailableHere");
-var SessionElementStateUnloadedTurnedAutoConfig: Record<string, string>;
+const SessionElementStateUnloadedTurnedAutoConfig: Record<string, string> = {
+  unloaded:
+    "This has not loaded, or its file is missing, so there is nothing to crop.",
+  turned:
+    "Crop does not work while this is flipped, skewed or unevenly scaled, or sits in a rotated or unevenly scaled container.",
+  auto: "This has no set width or height, so a crop would resize it. Set a width or height first.",
+  offboard: "Bring this back onto the artboard to crop it.",
+  custom:
+    "Its own CSS places or crops this in a form this editor cannot edit. Remove object-position or object-view-box to crop it here.",
+  "foreign-zoom":
+    "This was zoomed in Chrome or Edge. Crop it there: this browser cannot show the zoom.",
+};
 function updateElementSessionState(
   file: string,
   patch: Partial<ElementSessionState>,
@@ -226,32 +244,5 @@ export function installEditorSessionElementState(): () => void {
       load_react(),
       1,
     );
-    SessionElementStateCroppingTargetSelectedConfig = {
-      cropping: null,
-      target: null,
-      selected: null,
-    };
-    SessionElementStateCache = new Map();
-    SessionElementStateSubscribers = new Set();
-    // 运行时 target 可能为 null；读取方以 === null 判断，这里按非 null 视图声明。
-    SessionElementStateGet = (file: string): ElementSessionStateView =>
-      (SessionElementStateCache.get(file) ??
-        // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
-        SessionElementStateCroppingTargetSelectedConfig) as ElementSessionStateView;
-    gestureEntriesByFile = new Map();
-    SessionElementStateItems = [];
-    lateGestureByKey = new Map();
-    SessionElementStateUnloadedTurnedAutoConfig = {
-      unloaded:
-        "This has not loaded, or its file is missing, so there is nothing to crop.",
-      turned:
-        "Crop does not work while this is flipped, skewed or unevenly scaled, or sits in a rotated or unevenly scaled container.",
-      auto: "This has no set width or height, so a crop would resize it. Set a width or height first.",
-      offboard: "Bring this back onto the artboard to crop it.",
-      custom:
-        "Its own CSS places or crops this in a form this editor cannot edit. Remove object-position or object-view-box to crop it here.",
-      "foreign-zoom":
-        "This was zoomed in Chrome or Edge. Crop it there: this browser cannot show the zoom.",
-    };
   };
 }

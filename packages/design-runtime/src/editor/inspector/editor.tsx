@@ -43,8 +43,8 @@ var InspectorEditorLazyComponent: ReactTypes.LazyExoticComponent<ReactTypes.Comp
 const TextListValue = "text:list";
 const maxFallbackColorTokens = 12;
 const maxArtboardColorTokens = 48;
-var noDesignColorTokens: Array<{ name: string; value: string }>;
-var emptyArtboardColors: string[];
+const noDesignColorTokens: Array<{ name: string; value: string }> = [];
+const emptyArtboardColors: string[] = [];
 const emptyDefinedVars = new Set();
 const toastDedupeWindowMs = 5e3;
 const editorStillLoadingMessage = (): string => uiMessage("inspector.editor.editorIsStillLoadingTry");
@@ -225,8 +225,6 @@ export function installEditorInspectorEditor(): () => void {
             }),
           ),
     );
-    noDesignColorTokens = [];
-    emptyArtboardColors = [];
     if (typeof window !== "undefined") {
       let notifyListeners = (): void =>
         pickerInteractionListeners.forEach(

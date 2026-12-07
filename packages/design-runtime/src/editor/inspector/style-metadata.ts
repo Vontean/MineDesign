@@ -38,7 +38,11 @@ const InspectorStyleMetadataLineHeightTextAlignSet = new Set([
   "line-height",
   "text-align",
 ]);
-var InspectorStyleMetadataSubscribers: Set<string>;
+const InspectorStyleMetadataSubscribers: Set<string> = new Set(
+  "p h1 h2 h3 h4 h5 h6 span li dt dd td th blockquote q cite label figcaption caption code pre em strong b i u s small mark sub sup".split(
+    " ",
+  ),
+);
 var intrinsicContentTags: Set<string>;
 const InspectorStyleMetadataBackgroundColorPattern = /^(?:background(?:-color|-image)?|border(?:-(?:top|right|bottom|left))?(?:-width)?)$/;
 const InspectorStyleMetadataLabel = "A shadow would paint over gradient or image text \u2014 switch Text \u203A Color back to a plain colour first";
@@ -108,11 +112,6 @@ export function installEditorInspectorStyleMetadata(): () => void {
         "borderTopStyle",
       ]),
     ];
-    InspectorStyleMetadataSubscribers = new Set(
-      "p h1 h2 h3 h4 h5 h6 span li dt dd td th blockquote q cite label figcaption caption code pre em strong b i u s small mark sub sup".split(
-        " ",
-      ),
-    );
     intrinsicContentTags = new Set([
       "img",
       "br",

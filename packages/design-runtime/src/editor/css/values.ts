@@ -81,7 +81,18 @@ const CssValuesSubscribers = new Set([
   "ms",
   "fr",
 ]);
-var CssValuesWhiteBlackRedConfig: Record<string, string>;
+const CssValuesWhiteBlackRedConfig: Record<string, string> = {
+  white: "#FFFFFF",
+  black: "#000000",
+  red: "#FF0000",
+  green: "#008000",
+  blue: "#0000FF",
+  yellow: "#FFFF00",
+  orange: "#FFA500",
+  purple: "#800080",
+  gray: "#808080",
+  grey: "#808080",
+};
 function setStyleProperty(
   styleText: string | null | undefined,
   propertyName: string,
@@ -327,19 +338,3 @@ export {
   splitColorAlpha,
   stepCssNumber,
 };
-export function installEditorCssValues(): () => void {
-  return () => {
-    CssValuesWhiteBlackRedConfig = {
-      white: "#FFFFFF",
-      black: "#000000",
-      red: "#FF0000",
-      green: "#008000",
-      blue: "#0000FF",
-      yellow: "#FFFF00",
-      orange: "#FFA500",
-      purple: "#800080",
-      gray: "#808080",
-      grey: "#808080",
-    };
-  };
-}

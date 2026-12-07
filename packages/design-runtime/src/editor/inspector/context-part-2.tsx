@@ -22,7 +22,13 @@ export interface InspectorScrubContextValue {
   editsAreUndoSteps?: boolean;
 }
 var reactForUseInspectorContext: typeof import("react");
-var InspectorContextDsColorTokensArtboardColorsDesignColorTokensConfig: InspectorScrubContextValue;
+const InspectorContextDsColorTokensArtboardColorsDesignColorTokensConfig: InspectorScrubContextValue = {
+  dsColorTokens: [],
+  artboardColors: [],
+  designColorTokens: [],
+  setOverlayHidden: (): void => {},
+  setScrubbing: (): void => {},
+};
 var InspectorContext: Context<InspectorScrubContextValue>;
 var reactForPropColorInput: typeof import("react");
 var InspectorContextIconsValue: Record<string, unknown>;
@@ -66,13 +72,6 @@ export function installEditorInspectorContextPart2(): () => void {
       load_react(),
       1,
     );
-    InspectorContextDsColorTokensArtboardColorsDesignColorTokensConfig = {
-      dsColorTokens: [],
-      artboardColors: [],
-      designColorTokens: [],
-      setOverlayHidden: (): void => {},
-      setScrubbing: (): void => {},
-    };
     InspectorContext = (0, reactForUseInspectorContext.createContext)(
       InspectorContextDsColorTokensArtboardColorsDesignColorTokensConfig,
     );

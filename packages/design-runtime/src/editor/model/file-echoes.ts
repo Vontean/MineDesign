@@ -19,12 +19,12 @@ interface ExpectedChange {
   landed: boolean;
 }
 
-var ModelFileEchoesCache: Map<string | undefined, FileEcho>;
+const ModelFileEchoesCache: Map<string | undefined, FileEcho> = new Map();
 const ModelFileEchoesConstant = 5e3;
-var ModelFileEchoesRegistry: { hot?: { dispose(unsubscribe: () => void): void } };
-var expectedChangesByProject: Map<string | undefined, Map<string, ExpectedChange>>;
+const ModelFileEchoesRegistry: { hot?: { dispose(unsubscribe: () => void): void } } = {};
+const expectedChangesByProject: Map<string | undefined, Map<string, ExpectedChange>> = new Map();
 const ModelFileEchoesResolvedValue = 10 * 6e4;
-var landedChangesByProject: Map<string | undefined, Map<string, number>>;
+const landedChangesByProject: Map<string | undefined, Map<string, number>> = new Map();
 function normalizeSmartPunctuation(text: string) {
   return text
     .replace(/[\u2018\u2019\u201A\u201B\u2039\u203A]/g, "'")
@@ -138,10 +138,6 @@ export {
 };
 export function installEditorModelFileEchoes(): () => void {
   return () => {
-    ModelFileEchoesCache = new Map();
-    ModelFileEchoesRegistry = {};
-    expectedChangesByProject = new Map();
-    landedChangesByProject = new Map();
     {
       let unsubscribe: () => void = getEditorEventRuntime().onOmEvent(
         "files-changed",

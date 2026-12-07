@@ -3,7 +3,7 @@
 const PickerHiddenTagsPattern = /^[a-z0-9-]{1,48}$/;
 const PickerHiddenTagsSubscribers = new Set<string>();
 const PickerHiddenTagsListeners = new Set<() => void>();
-var PickerHiddenTagsItems: string[];
+let PickerHiddenTagsItems: string[] = [];
 function notifyHiddenPickerTags(): void {
   PickerHiddenTagsItems = [...PickerHiddenTagsSubscribers];
   for (let value of PickerHiddenTagsListeners) value();
@@ -37,8 +37,3 @@ export {
   registerHiddenPickerTag,
   subscribeHiddenPickerTags,
 };
-export function installEditorPickerHiddenTags(): () => void {
-  return () => {
-    PickerHiddenTagsItems = [];
-  };
-}

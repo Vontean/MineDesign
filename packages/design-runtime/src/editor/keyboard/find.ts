@@ -19,7 +19,7 @@ export interface FocusedOutlineRow {
 const DataPropertyRowDataTweaksSurfaceRoleSeparatorValue = '[data-property-row],[data-tweaks-surface],[role="separator"]';
 const McFindAttribute = "data-mc-find";
 const KeyboardFindXCVValues = ["x", "c", "v", "z", "y", "a", "d"];
-var KeyboardFindElementCache: WeakMap<Element, FindOwnerHandler>;
+const KeyboardFindElementCache: WeakMap<Element, FindOwnerHandler> = new WeakMap();
 const KeyboardFindObservedElements = new WeakSet<EventTarget>();
 const KeyboardFindRangeCheckboxPattern = /^(range|checkbox|radio|button|submit|reset|color|file|image)$/;
 const DcKeyBrowsedAttribute = "data-dc-key-browsed";
@@ -294,7 +294,6 @@ export {
 };
 export function installEditorKeyboardFind(): () => void {
   return () => {
-    KeyboardFindElementCache = new WeakMap();
     typeof window !== "undefined" && installFindKeyboardHandlers(window);
   };
 }

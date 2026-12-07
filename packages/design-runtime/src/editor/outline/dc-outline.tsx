@@ -44,7 +44,10 @@ interface OutlineDropTarget {
 
 const OutlineDcOutlineConstant = 500;
 const OutlineDcOutlineLongSuppressDelay = 3e4;
-var OutlineDcOutlineHandler: (target?: EventTarget | null) => boolean;
+const OutlineDcOutlineHandler: (target?: EventTarget | null) => boolean = (target?: EventTarget | null): boolean =>
+  (target as Element | null)?.closest?.(
+    'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+  ) != null;
 const OutlineDcOutlineTarget = (event: Event): void => {
   OutlineDcOutlineHandler(event.target) || event.preventDefault();
 };
@@ -1339,11 +1342,6 @@ export function set_nativeContextMenuTimeout(timeoutId: any): any {
 export function installEditorOutlineDcOutline(): () => void {
   return () => {
     initializePlatformCdsIsland();
-    // 保持原实现：非元素目标的 closest 不存在，可选调用会兜住并返回 false。
-    OutlineDcOutlineHandler = (target?: EventTarget | null): boolean =>
-      (target as Element | null)?.closest?.(
-        'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
-      ) != null;
     nativeContextMenuTimeout = null;
   };
 }

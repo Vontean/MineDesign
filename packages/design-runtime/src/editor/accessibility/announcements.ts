@@ -50,7 +50,10 @@ interface ColorTokenView {
 }
 
 const AccessibilityAnnouncementsLabel = (): string => uiMessage("inspector.announcements.backgroundColor");
-var AccessibilityAnnouncementsUndoRedoConfig: Record<string, string>;
+const AccessibilityAnnouncementsUndoRedoConfig: Record<string, string> = {
+  get undo() { return uiMessage("inspector.announcements.nothingToUndo"); },
+  get redo() { return uiMessage("inspector.announcements.nothingToRedo"); },
+};
 const NothingChangedThatStepNoLongerMessage = (): string => uiMessage("inspector.announcements.nothingChangedThatStepNo");
 const undoRedoPastTense = {
   undo: "Undone",
@@ -91,10 +94,25 @@ const pictureDeletedMessage = (): string => uiMessage("inspector.announcements.p
 const videoDeletedMessage = (): string => uiMessage("inspector.announcements.videoDeleted");
 const linkRemovedMessage = (): string => uiMessage("inspector.announcements.linkRemoved");
 const emptyTextBoxRemovedMessage = (): string => uiMessage("inspector.announcements.emptyTextBoxRemoved");
-var AccessibilityAnnouncementsHrefSrcAltConfig: Record<string, string>;
+const AccessibilityAnnouncementsHrefSrcAltConfig: Record<string, string> = {
+  href: "Destination",
+  get src() { return uiMessage("inspector.announcements.source"); },
+  alt: "Alt text",
+  target: "Target",
+  get placeholder() { return uiMessage("inspector.announcements.placeholder"); },
+};
 const AccessibilityAnnouncementsPattern = /^-?\d+(\.\d+)?\s?(px|%|em|rem|pt|vw|vh|ch|deg|ms|s|fr)?$/;
-var AccessibilityAnnouncementsPaddingMarginConfig: Record<string, string | undefined>;
-var AccessibilityAnnouncementsUnexpectedUnexpectedUnexpectedConfig: Record<string, string>;
+const AccessibilityAnnouncementsPaddingMarginConfig: Record<string, string | undefined> = {
+  get padding() { return uiMessage("inspector.announcements.padding"); },
+  get margin() { return uiMessage("inspector.announcements.margin"); },
+};
+const AccessibilityAnnouncementsUnexpectedUnexpectedUnexpectedConfig: Record<string, string> = {
+  "unexpected {": "unexpected opening brace",
+  "unexpected }": "unexpected closing brace",
+  "unexpected ;": "unexpected semicolon",
+  "unbalanced )": "unbalanced closing parenthesis",
+  "unbalanced ( or quote": "unbalanced parenthesis or quote",
+};
 const commentModePausedMessage = (): string => uiMessage("inspector.announcements.commentModePaused");
 // 画板数量的完整短语；单复数由语言决定
 const AccessibilityAnnouncementsHandler = (count: number): string =>
@@ -963,33 +981,11 @@ export {
 };
 export function installEditorAccessibilityAnnouncements(): () => void {
   return () => {
-    AccessibilityAnnouncementsUndoRedoConfig = {
-      get undo() { return uiMessage("inspector.announcements.nothingToUndo"); },
-      get redo() { return uiMessage("inspector.announcements.nothingToRedo"); },
-    };
     AccessibilityAnnouncementsResolvedValue =
       "Tab: next layer \xB7 " +
       (isApplePlatform()
         ? "Return: deeper \xB7 \u21E7Return: up"
         : "Enter: deeper \xB7 Shift+Enter: up") +
       " \xB7 Esc: leave";
-    AccessibilityAnnouncementsHrefSrcAltConfig = {
-      href: "Destination",
-      get src() { return uiMessage("inspector.announcements.source"); },
-      alt: "Alt text",
-      target: "Target",
-      get placeholder() { return uiMessage("inspector.announcements.placeholder"); },
-    };
-    AccessibilityAnnouncementsPaddingMarginConfig = {
-      get padding() { return uiMessage("inspector.announcements.padding"); },
-      get margin() { return uiMessage("inspector.announcements.margin"); },
-    };
-    AccessibilityAnnouncementsUnexpectedUnexpectedUnexpectedConfig = {
-      "unexpected {": "unexpected opening brace",
-      "unexpected }": "unexpected closing brace",
-      "unexpected ;": "unexpected semicolon",
-      "unbalanced )": "unbalanced closing parenthesis",
-      "unbalanced ( or quote": "unbalanced parenthesis or quote",
-    };
   };
 }

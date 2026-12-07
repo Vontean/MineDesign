@@ -26,7 +26,7 @@ const openCdsOverlaySelector = [
 ].join(", ");
 const undoStepOverlayAttribute = "data-mc-undo-steps";
 const heldUndoStepOverlayAttribute = "data-mc-undo-steps-held";
-var undoStepPointerState: WeakMap<Element, Set<number>>;
+const undoStepPointerState: WeakMap<Element, Set<number>> = new WeakMap();
 // 该对象会整体展开到未类型化的属性面板上；精确形状会让那些文件里原本被 any
 // 掩盖的 props 不匹配报错，故保留动态边界（见最终汇报）。
 var undoStepOverlayProps: Dynamic;
@@ -106,7 +106,6 @@ export function installEditorChromeOverlayState(): () => void {
       load_react(),
       1,
     );
-    undoStepPointerState = new WeakMap();
     undoStepOverlayProps = {
       [undoStepOverlayAttribute]: "",
       onPointerDownCapture: holdOverlayUndoStep,

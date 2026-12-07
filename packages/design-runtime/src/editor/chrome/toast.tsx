@@ -24,7 +24,12 @@ interface EditorToastApi {
 
 var reactChromeToast: typeof import("react") & { default: typeof import("react") };
 var jsxChromeToast: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
-var ChromeToastInfoSuccessWarningConfig: Record<string, ChromeToastVariant>;
+const ChromeToastInfoSuccessWarningConfig: Record<string, ChromeToastVariant> = {
+  info: "neutral",
+  success: "neutral",
+  warning: "warning",
+  error: "danger",
+};
 var EditorToastContext: React.Context<EditorToastApi | null>;
 // 标题与描述按不透明值传入：保持原实现，非渲染值同样会在渲染时报错。
 function EditorToastProvider({ children: children }: { children?: React.ReactNode }) {
@@ -113,12 +118,6 @@ export function installEditorChromeToast(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    ChromeToastInfoSuccessWarningConfig = {
-      info: "neutral",
-      success: "neutral",
-      warning: "warning",
-      error: "danger",
-    };
     // Context 的类型参数只在编译期存在；运行时与 null 初值一致。
     EditorToastContext = (0, reactChromeToast.createContext)(null) as React.Context<EditorToastApi | null>;
   };

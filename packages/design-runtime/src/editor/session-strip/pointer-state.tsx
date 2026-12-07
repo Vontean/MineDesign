@@ -86,7 +86,7 @@ const SessionStripPointerStateHandler = (callback: FrameRequestCallback): void =
     requestAnimationFrame(() => requestAnimationFrame(callback));
 };
 const elementMovementThresholdPx = 4;
-var SessionStripPointerStateElementCache: WeakMap<Element, SessionStripOcclusionEntry>;
+const SessionStripPointerStateElementCache: WeakMap<Element, SessionStripOcclusionEntry> = new WeakMap();
 var SessionStripContext: React.Context<boolean>;
 function recentStripPointer(
   pointer: SessionStripPointerRecord | null,
@@ -450,7 +450,6 @@ export function installEditorSessionStripPointerState(): () => void {
     typeof document !== "undefined" && observeSessionStripPointers(document);
     SessionStripPointerStateCurrentState = null;
     pointerSuppressionDeadline = null;
-    SessionStripPointerStateElementCache = new WeakMap();
     SessionStripContext = (0, reactSessionStripPointerState.createContext)(
       true,
     );
