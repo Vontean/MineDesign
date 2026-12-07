@@ -6,14 +6,19 @@
   "type": "module",
   "exports": {
     ".": "./src/runtime.ts",
-    "./app.css": "./src/app.css"
+    "./app.css": "./src/app.css",
+    "./docs.css": "./src/docs.css"
   },
   "dependencies": {
     "@base-ui/react": "1.6.0",
+    "@minedesign/cds": "*",
+    "@minedesign/contracts": "*",
+    "@minedesign/editor-host": "*",
     "@tanstack/react-virtual": "3.14.9",
     "@tanstack/virtual-core": "3.17.7",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "lottie-web": "^5.13.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "tailwind-merge": "3.6.0"

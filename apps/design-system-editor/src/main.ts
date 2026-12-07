@@ -1,4 +1,5 @@
 import '@minedesign/design-system-runtime/app.css';
+import '@minedesign/design-system-runtime/docs.css';
 import { createDesignSystemRuntime } from '@minedesign/design-system-runtime';
 import { installDesignSystemEditorHost } from '@minedesign/editor-host/design-system';
 

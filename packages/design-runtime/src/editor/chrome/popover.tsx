@@ -2,430 +2,410 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
-export function installEditorChromePopover(
-  runtime: RuntimeBindings,
-): () => void {
-  var jsxChromePopover: Dynamic;
-  var ChromePopoverItems: Dynamic;
-  function usePopoverDismissal({ onClose: onClose }: Dynamic): Dynamic {
-    let value: Dynamic = (0, runtime.reactChromeFocus.useRef)(onClose);
-    value.current = onClose;
-    let value2: Dynamic = (0, runtime.reactChromeFocus.useRef)(null),
-      value3: Dynamic = (0, runtime.reactChromeFocus.useRef)(false),
-      [value4, value5]: Dynamic = (0, runtime.reactChromeFocus.useState)(false),
-      value6: Dynamic = (0, runtime.reactChromeFocus.useRef)(false);
-    (0, runtime.reactChromeFocus.useEffect)((): Dynamic => {
-      let callback: Dynamic = (): Dynamic => {
-          value6.current = true;
-          value2.current && (value2.current.style.pointerEvents = "none");
-          value5(true);
-        },
-        callback2: Dynamic = (): Dynamic => {
-          value6.current = false;
-          value2.current && (value2.current.style.pointerEvents = "");
-          value5(false);
-        };
-      (document as Dynamic).addEventListener("dragstart", callback, true);
-      (document as Dynamic).addEventListener("dragend", callback2, true);
-      (document as Dynamic).addEventListener("drop", callback2, true);
-      let current: Dynamic = value2.current,
-        callback3: Dynamic = (event?: Dynamic): Dynamic => {
-          event.preventDefault();
-          if (!current) return;
-          current.style.pointerEvents = "none";
-          (0, runtime.blurPopoverTextInput)();
-          value.current();
-          let value7: Dynamic = (document as Dynamic).elementFromPoint?.(
-            event.clientX,
-            event.clientY,
-          );
-          value7 &&
-            value7 !== current &&
-            value7.dispatchEvent(new WheelEvent("wheel", event));
-        },
-        callback4: Dynamic = (event?: Dynamic): Dynamic => {
-          event.preventDefault();
-          current && (current.style.pointerEvents = "none");
-          (0, runtime.blurPopoverTextInput)();
-          value.current();
-        };
-      current?.addEventListener("wheel", callback3, {
-        passive: false,
-      });
-      current?.addEventListener("gesturestart", callback4, {
-        passive: false,
-      });
-      current?.addEventListener("gesturechange", callback4, {
-        passive: false,
-      });
-      return (): Dynamic => {
-        (document as Dynamic).removeEventListener("dragstart", callback, true);
-        (document as Dynamic).removeEventListener("dragend", callback2, true);
-        (document as Dynamic).removeEventListener("drop", callback2, true);
-        current?.removeEventListener("wheel", callback3);
-        current?.removeEventListener("gesturestart", callback4);
-        current?.removeEventListener("gesturechange", callback4);
+import { PopoverPopoverRootTriggerPopupConfig } from "@minedesign/cds/popover/popover";
+import { load_react_jsx_runtime } from "../../dependencies";
+import { blurPopoverTextInput, choosePopoverPlacement, ChromeFocusConstant, ChromeFocusContext, reactChromeFocus, reactDomChromeFocus } from "./focus";
+import { ChromeMenuItemTarget, getFocusableElements, isBaseUiFocusGuard } from "./menu-item";
+import { hasOpenCdsOverlay, joinClassNames, openCdsOverlaySelector, undoStepOverlayProps } from "./overlay-state";
+import { reactForEditorPopover } from "./theme";
+import { toModuleNamespace } from "../../module-helpers";
+
+var jsxChromePopover: Dynamic;
+var ChromePopoverItems: Dynamic;
+function usePopoverDismissal({ onClose: onClose }: Dynamic): Dynamic {
+  let latestOnCloseRef: Dynamic = (0, reactChromeFocus.useRef)(onClose);
+  latestOnCloseRef.current = onClose;
+  let scrimRef: Dynamic = (0, reactChromeFocus.useRef)(null),
+    isPointerPressedRef: Dynamic = (0, reactChromeFocus.useRef)(false),
+    [isDragging, setIsDragging]: Dynamic = (0, reactChromeFocus.useState)(false),
+    isDraggingRef: Dynamic = (0, reactChromeFocus.useRef)(false);
+  (0, reactChromeFocus.useEffect)((): Dynamic => {
+    let handleDragStart: Dynamic = (): Dynamic => {
+        isDraggingRef.current = true;
+        scrimRef.current && (scrimRef.current.style.pointerEvents = "none");
+        setIsDragging(true);
+      },
+      handleDragEnd: Dynamic = (): Dynamic => {
+        isDraggingRef.current = false;
+        scrimRef.current && (scrimRef.current.style.pointerEvents = "");
+        setIsDragging(false);
       };
-    }, []);
-    return (0, runtime.reactDomChromeFocus.createPortal)(
-      <div
-        ref={value2}
-        data-mc-scrim={""}
-        aria-hidden={"true"}
-        className={"fixed inset-0 z-scrim"}
-        style={{
-          pointerEvents: value4 ? "none" : undefined,
-        }}
-        onPointerDown={(event?: Dynamic): Dynamic => {
-          event.preventDefault();
-          event.stopPropagation();
-          (0, runtime.blurPopoverTextInput)();
-          event.button === 0
-            ? (value3.current = true)
-            : ((event.currentTarget.style.pointerEvents = "none"), onClose());
-        }}
-        onPointerCancel={(): Dynamic => {
-          value3.current && ((value3.current = false), onClose());
-        }}
-        onClick={(input?: Dynamic): Dynamic => {
-          input.stopPropagation();
-          value3.current && ((value3.current = false), onClose());
-        }}
-        onContextMenu={(event?: Dynamic): Dynamic => {
-          event.preventDefault();
-          event.stopPropagation();
-          (0, runtime.blurPopoverTextInput)();
-          onClose();
-        }}
-        onDragEnter={(): Dynamic => {
-          value6.current || ((0, runtime.blurPopoverTextInput)(), onClose());
-        }}
-      />,
-      (document as Dynamic).body,
-    );
-  }
-  function suppressEscapeRelease(input?: Dynamic): Dynamic {
-    let value: Dynamic = input,
-      flag: Dynamic = false,
-      flag2: Dynamic = false,
-      callback: Dynamic = (): Dynamic => {
-        (window as Dynamic).removeEventListener("keydown", callback2, true);
-        (window as Dynamic).removeEventListener("keyup", callback2, true);
-        (window as Dynamic).removeEventListener("click", callback4, true);
-        (window as Dynamic).removeEventListener("blur", callback3);
-      },
-      callback2: Dynamic = (input2?: Dynamic): Dynamic => {
-        input2.key === "Enter" &&
-          ((value = input2.type === "keydown"),
-          (flag = value && input2.repeat),
-          flag2 && !flag && callback());
-      },
-      callback3: Dynamic = (): Dynamic => {
-        value = flag = false;
-        flag2 && callback();
-      },
-      callback4: Dynamic = (event?: Dynamic): Dynamic => {
-        !flag ||
-          event.detail !== 0 ||
-          (event.preventDefault(), event.stopPropagation());
-      };
-    (window as Dynamic).addEventListener("keydown", callback2, true);
-    (window as Dynamic).addEventListener("keyup", callback2, true);
-    (window as Dynamic).addEventListener("click", callback4, true);
-    (window as Dynamic).addEventListener("blur", callback3);
-    return (): Dynamic => {
-      flag2 = true;
-      value || callback();
-    };
-  }
-  function useEscapeReleaseSuppression(input?: Dynamic): Dynamic {
-    (0, runtime.reactChromeTheme_3.useEffect)(
-      (): Dynamic => (input ? suppressEscapeRelease(false) : undefined),
-      [input],
-    );
-  }
-  function clearEscapeReleaseSuppression(): Dynamic {
-    suppressEscapeRelease(true)();
-  }
-  function EditorPopover({
-    open: open,
-    onClose: onClose,
-    trigger: trigger,
-    onOpen: onOpen,
-    children: children,
-    align = "right",
-    side: side,
-    planHeight: planHeight,
-    positionAnchor: positionAnchor,
-    popupAttrs: popupAttrs,
-    editsAreUndoSteps = false,
-    padding = "default",
-    className: className,
-    "aria-label": ariaLabel,
-    focusOnOpen = false,
-    initialFocus: initialFocus,
-    keepFocus = false,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = (0, runtime.reactChromeTheme_3.useRef)(null);
-    useEscapeReleaseSuppression(open && focusOnOpen);
-    let value2: Dynamic = (0, runtime.reactChromeTheme_3.useRef)(null),
-      value3: Dynamic = (0, runtime.reactChromeTheme_3.useContext)(
-        runtime.ChromeFocusContext,
-      ),
-      value4: Dynamic = side === undefined ? value3 : undefined,
-      value5: Dynamic = side ?? value4 ?? "bottom",
-      value6: Dynamic = value5 === "bottom" || value5 === "top",
-      [value7, value8]: Dynamic = (0, runtime.reactChromeTheme_3.useState)({
-        side: value6 ? value5 : "bottom",
-        maxHeight: undefined,
-      });
-    (0, runtime.reactChromeTheme_3.useLayoutEffect)((): Dynamic => {
-      open &&
-        value8(
-          value6 && planHeight !== undefined
-            ? (0, runtime.choosePopoverPlacement)(
-                positionAnchor?.() ?? value2.current?.parentElement,
-                planHeight,
-                value5,
-                value4 !== undefined ? runtime.ChromeFocusConstant : undefined,
-              )
-            : {
-                side: value6 ? value5 : "bottom",
-                maxHeight: undefined,
-              },
+    (document as Dynamic).addEventListener("dragstart", handleDragStart, true);
+    (document as Dynamic).addEventListener("dragend", handleDragEnd, true);
+    (document as Dynamic).addEventListener("drop", handleDragEnd, true);
+    let current: Dynamic = scrimRef.current,
+      handleWheel: Dynamic = (event?: Dynamic): Dynamic => {
+        event.preventDefault();
+        if (!current) return;
+        current.style.pointerEvents = "none";
+        blurPopoverTextInput();
+        latestOnCloseRef.current();
+        let elementUnderPointer: Dynamic = (document as Dynamic).elementFromPoint?.(
+          event.clientX,
+          event.clientY,
         );
-    }, [open]);
-    let value9: Dynamic = value6 && planHeight !== undefined,
-      value10: Dynamic = value6 ? value7.side : value5,
-      value11: Dynamic = (0, runtime.reactChromeTheme_3.useRef)(onClose);
-    value11.current = onClose;
-    let value12: Dynamic = (0, runtime.reactChromeTheme_3.useRef)(onOpen);
-    value12.current = onOpen;
-    let value13: Dynamic = (0, runtime.reactChromeTheme_3.useRef)(false);
-    (0, runtime.reactChromeTheme_3.useEffect)((): Dynamic => {
-      if (!open) return;
-      value13.current = false;
-      let value14: Dynamic = Symbol("popover");
-      ChromePopoverItems.push(value14);
-      let callback: Dynamic = (): Dynamic =>
-          ChromePopoverItems[ChromePopoverItems.length - 1] === value14,
-        callback2: Dynamic = (event?: Dynamic): Dynamic => {
-          if (!callback()) return;
-          let target: Dynamic = event.target;
-          if (
-            (target instanceof Element &&
-              target.hasAttribute("data-mc-scrim")) ||
-            (0, runtime.hasOpenCdsOverlay)() ||
-            (target instanceof Element &&
-              target.closest(runtime.openCdsOverlaySelector) !== null)
-          )
-            return;
-          let value15: Dynamic =
-              value2.current?.parentElement?.contains(target) ?? false,
-            value16: Dynamic = value.current?.contains(target) ?? false;
-          !value15 && !value16 && value11.current();
-        },
-        callback3: Dynamic = (event?: Dynamic): Dynamic => {
-          let target: Dynamic = event.target;
-          target instanceof Element &&
-            target.closest("[data-mc-strip]") !== null &&
-            callback2(event);
-        },
-        callback4: Dynamic = (event?: Dynamic): Dynamic => {
-          event.defaultPrevented ||
-            !callback() ||
-            (0, runtime.hasOpenCdsOverlay)() ||
-            (event.key === "Escape" &&
-              (event.preventDefault(), value11.current()));
-        },
-        callback5: Dynamic = (event?: Dynamic): Dynamic => {
-          if (
-            event.key !== "Escape" ||
-            event.defaultPrevented ||
-            event.isComposing ||
-            !callback() ||
-            (0, runtime.hasOpenCdsOverlay)()
-          )
-            return;
-          let target: Dynamic = event.target;
-          (target &&
-            (value.current?.contains(target) ||
-              target.closest("[data-mc-popover]") !== null) &&
-            (target.tagName === "INPUT" ||
-              target.tagName === "TEXTAREA" ||
-              target.isContentEditable)) ||
-            (event.preventDefault(),
-            event.stopPropagation(),
-            value11.current());
-        };
-      (document as Dynamic).addEventListener("pointerdown", callback2);
-      (document as Dynamic).addEventListener("pointerdown", callback3, {
-        capture: true,
-      });
-      (window as Dynamic).addEventListener("keydown", callback4);
-      (window as Dynamic).addEventListener("keydown", callback5, {
-        capture: true,
-      });
-      return (): Dynamic => {
-        let value15: Dynamic = ChromePopoverItems.indexOf(value14);
-        value15 >= 0 && ChromePopoverItems.splice(value15, 1);
-        (document as Dynamic).removeEventListener("pointerdown", callback2);
-        (document as Dynamic).removeEventListener("pointerdown", callback3, {
-          capture: true,
-        });
-        (window as Dynamic).removeEventListener("keydown", callback4);
-        (window as Dynamic).removeEventListener("keydown", callback5, {
-          capture: true,
-        });
+        elementUnderPointer &&
+          elementUnderPointer !== current &&
+          elementUnderPointer.dispatchEvent(new WheelEvent("wheel", event));
+      },
+      handleGesture: Dynamic = (event?: Dynamic): Dynamic => {
+        event.preventDefault();
+        current && (current.style.pointerEvents = "none");
+        blurPopoverTextInput();
+        latestOnCloseRef.current();
       };
-    }, [open]);
-    return (
-      <jsxChromePopover.Fragment>
-        <span ref={value2} className={"hidden"} aria-hidden={"true"} />
-        {open ? ((() => {
-              const _Component = usePopoverDismissal;
-              return <_Component onClose={(): Dynamic => value11.current()} />;
-            })()) : (null)}
-        <runtime.PopoverPopoverRootTriggerPopupConfig.Root
-          open={open}
-          onOpenChange={(input?: Dynamic, options?: Dynamic): Dynamic => {
-            if (input) {
-              value12.current?.();
-              return;
-            }
-            if (options.reason === "escape-key") {
-              options.event.defaultPrevented ||
-                (options.event.preventDefault(),
-                value13.current || value11.current(),
-                (value13.current = true));
-              options.cancel();
-              return;
-            }
-            if (
-              options.reason === "trigger-press" ||
-              options.reason === "imperative-action" ||
-              options.reason === "close-press" ||
-              (options.reason === "focus-out" &&
-                (0, runtime.isBaseUiFocusGuard)(options))
-            ) {
-              value13.current || value11.current();
-              value13.current = true;
-              return;
-            }
-            options.cancel();
-          }}
+    current?.addEventListener("wheel", handleWheel, {
+      passive: false,
+    });
+    current?.addEventListener("gesturestart", handleGesture, {
+      passive: false,
+    });
+    current?.addEventListener("gesturechange", handleGesture, {
+      passive: false,
+    });
+    return (): Dynamic => {
+      (document as Dynamic).removeEventListener("dragstart", handleDragStart, true);
+      (document as Dynamic).removeEventListener("dragend", handleDragEnd, true);
+      (document as Dynamic).removeEventListener("drop", handleDragEnd, true);
+      current?.removeEventListener("wheel", handleWheel);
+      current?.removeEventListener("gesturestart", handleGesture);
+      current?.removeEventListener("gesturechange", handleGesture);
+    };
+  }, []);
+  return (0, reactDomChromeFocus.createPortal)(
+    <div
+      ref={scrimRef}
+      data-mc-scrim={""}
+      aria-hidden={"true"}
+      className={"fixed inset-0 z-scrim"}
+      style={{
+        pointerEvents: isDragging ? "none" : undefined,
+      }}
+      onPointerDown={(event?: Dynamic): Dynamic => {
+        event.preventDefault();
+        event.stopPropagation();
+        blurPopoverTextInput();
+        event.button === 0
+          ? (isPointerPressedRef.current = true)
+          : ((event.currentTarget.style.pointerEvents = "none"), onClose());
+      }}
+      onPointerCancel={(): Dynamic => {
+        isPointerPressedRef.current && ((isPointerPressedRef.current = false), onClose());
+      }}
+      onClick={(event?: Dynamic): Dynamic => {
+        event.stopPropagation();
+        isPointerPressedRef.current && ((isPointerPressedRef.current = false), onClose());
+      }}
+      onContextMenu={(event?: Dynamic): Dynamic => {
+        event.preventDefault();
+        event.stopPropagation();
+        blurPopoverTextInput();
+        onClose();
+      }}
+      onDragEnter={(): Dynamic => {
+        isDraggingRef.current || (blurPopoverTextInput(), onClose());
+      }}
+    />,
+    (document as Dynamic).body,
+  );
+}
+function suppressEscapeRelease(isEnterInitiallyDown?: Dynamic): Dynamic {
+  let isEnterDown: Dynamic = isEnterInitiallyDown,
+    isEnterRepeating: Dynamic = false,
+    isReleaseRequested: Dynamic = false,
+    removeListeners: Dynamic = (): Dynamic => {
+      (window as Dynamic).removeEventListener("keydown", handleEnterKey, true);
+      (window as Dynamic).removeEventListener("keyup", handleEnterKey, true);
+      (window as Dynamic).removeEventListener("click", handleClick, true);
+      (window as Dynamic).removeEventListener("blur", handleBlur);
+    },
+    handleEnterKey: Dynamic = (keyEvent?: Dynamic): Dynamic => {
+      keyEvent.key === "Enter" &&
+        ((isEnterDown = keyEvent.type === "keydown"),
+        (isEnterRepeating = isEnterDown && keyEvent.repeat),
+        isReleaseRequested && !isEnterRepeating && removeListeners());
+    },
+    handleBlur: Dynamic = (): Dynamic => {
+      isEnterDown = isEnterRepeating = false;
+      isReleaseRequested && removeListeners();
+    },
+    handleClick: Dynamic = (event?: Dynamic): Dynamic => {
+      !isEnterRepeating ||
+        event.detail !== 0 ||
+        (event.preventDefault(), event.stopPropagation());
+    };
+  (window as Dynamic).addEventListener("keydown", handleEnterKey, true);
+  (window as Dynamic).addEventListener("keyup", handleEnterKey, true);
+  (window as Dynamic).addEventListener("click", handleClick, true);
+  (window as Dynamic).addEventListener("blur", handleBlur);
+  return (): Dynamic => {
+    isReleaseRequested = true;
+    isEnterDown || removeListeners();
+  };
+}
+function useEscapeReleaseSuppression(isActive?: Dynamic): Dynamic {
+  (0, reactForEditorPopover.useEffect)(
+    (): Dynamic => (isActive ? suppressEscapeRelease(false) : undefined),
+    [isActive],
+  );
+}
+function clearEscapeReleaseSuppression(): Dynamic {
+  suppressEscapeRelease(true)();
+}
+function EditorPopover({
+  open: open,
+  onClose: onClose,
+  trigger: trigger,
+  onOpen: onOpen,
+  children: children,
+  align = "right",
+  side: side,
+  planHeight: planHeight,
+  positionAnchor: positionAnchor,
+  popupAttrs: popupAttrs,
+  editsAreUndoSteps = false,
+  padding = "default",
+  className: className,
+  "aria-label": ariaLabel,
+  focusOnOpen = false,
+  initialFocus: initialFocus,
+  keepFocus = false,
+}: Dynamic): Dynamic {
+  useUiLocale();
+  let popupRef: Dynamic = (0, reactForEditorPopover.useRef)(null);
+  useEscapeReleaseSuppression(open && focusOnOpen);
+  let anchorMarkerRef: Dynamic = (0, reactForEditorPopover.useRef)(null),
+    focusContextSide: Dynamic = (0, reactForEditorPopover.useContext)(
+      ChromeFocusContext,
+    ),
+    contextSide: Dynamic = side === undefined ? focusContextSide : undefined,
+    resolvedSide: Dynamic = side ?? contextSide ?? "bottom",
+    isVerticalSide: Dynamic = resolvedSide === "bottom" || resolvedSide === "top",
+    [placement, setPlacement]: Dynamic = (0, reactForEditorPopover.useState)({
+      side: isVerticalSide ? resolvedSide : "bottom",
+      maxHeight: undefined,
+    });
+  (0, reactForEditorPopover.useLayoutEffect)((): Dynamic => {
+    open &&
+      setPlacement(
+        isVerticalSide && planHeight !== undefined
+          ? choosePopoverPlacement(
+              positionAnchor?.() ?? anchorMarkerRef.current?.parentElement,
+              planHeight,
+              resolvedSide,
+              contextSide !== undefined ? ChromeFocusConstant : undefined,
+            )
+          : {
+              side: isVerticalSide ? resolvedSide : "bottom",
+              maxHeight: undefined,
+            },
+      );
+  }, [open]);
+  let shouldLimitHeight: Dynamic = isVerticalSide && planHeight !== undefined,
+    popupSide: Dynamic = isVerticalSide ? placement.side : resolvedSide,
+    onCloseRef: Dynamic = (0, reactForEditorPopover.useRef)(onClose);
+  onCloseRef.current = onClose;
+  let onOpenRef: Dynamic = (0, reactForEditorPopover.useRef)(onOpen);
+  onOpenRef.current = onOpen;
+  let hasClosedRef: Dynamic = (0, reactForEditorPopover.useRef)(false);
+  (0, reactForEditorPopover.useEffect)((): Dynamic => {
+    if (!open) return;
+    hasClosedRef.current = false;
+    let popoverToken: Dynamic = Symbol("popover");
+    ChromePopoverItems.push(popoverToken);
+    let isTopmostPopover: Dynamic = (): Dynamic =>
+        ChromePopoverItems[ChromePopoverItems.length - 1] === popoverToken,
+      handlePointerDownOutside: Dynamic = (event?: Dynamic): Dynamic => {
+        if (!isTopmostPopover()) return;
+        let target: Dynamic = event.target;
+        if (
+          (target instanceof Element &&
+            target.hasAttribute("data-mc-scrim")) ||
+          hasOpenCdsOverlay() ||
+          (target instanceof Element &&
+            target.closest(openCdsOverlaySelector) !== null)
+        )
+          return;
+        let isInsideAnchorParent: Dynamic =
+            anchorMarkerRef.current?.parentElement?.contains(target) ?? false,
+          isInsidePopup: Dynamic = popupRef.current?.contains(target) ?? false;
+        !isInsideAnchorParent && !isInsidePopup && onCloseRef.current();
+      },
+      handleStripPointerDown: Dynamic = (event?: Dynamic): Dynamic => {
+        let target: Dynamic = event.target;
+        target instanceof Element &&
+          target.closest("[data-mc-strip]") !== null &&
+          handlePointerDownOutside(event);
+      },
+      handleWindowKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+        event.defaultPrevented ||
+          !isTopmostPopover() ||
+          hasOpenCdsOverlay() ||
+          (event.key === "Escape" &&
+            (event.preventDefault(), onCloseRef.current()));
+      },
+      handleEscapeCapture: Dynamic = (event?: Dynamic): Dynamic => {
+        if (
+          event.key !== "Escape" ||
+          event.defaultPrevented ||
+          event.isComposing ||
+          !isTopmostPopover() ||
+          hasOpenCdsOverlay()
+        )
+          return;
+        let target: Dynamic = event.target;
+        (target &&
+          (popupRef.current?.contains(target) ||
+            target.closest("[data-mc-popover]") !== null) &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.isContentEditable)) ||
+          (event.preventDefault(),
+          event.stopPropagation(),
+          onCloseRef.current());
+      };
+    (document as Dynamic).addEventListener("pointerdown", handlePointerDownOutside);
+    (document as Dynamic).addEventListener("pointerdown", handleStripPointerDown, {
+      capture: true,
+    });
+    (window as Dynamic).addEventListener("keydown", handleWindowKeyDown);
+    (window as Dynamic).addEventListener("keydown", handleEscapeCapture, {
+      capture: true,
+    });
+    return (): Dynamic => {
+      let tokenIndex: Dynamic = ChromePopoverItems.indexOf(popoverToken);
+      tokenIndex >= 0 && ChromePopoverItems.splice(tokenIndex, 1);
+      (document as Dynamic).removeEventListener("pointerdown", handlePointerDownOutside);
+      (document as Dynamic).removeEventListener("pointerdown", handleStripPointerDown, {
+        capture: true,
+      });
+      (window as Dynamic).removeEventListener("keydown", handleWindowKeyDown);
+      (window as Dynamic).removeEventListener("keydown", handleEscapeCapture, {
+        capture: true,
+      });
+    };
+  }, [open]);
+  return (
+    <jsxChromePopover.Fragment>
+      <span ref={anchorMarkerRef} className={"hidden"} aria-hidden={"true"} />
+      {open ? ((() => {
+            const _Component = usePopoverDismissal;
+            return <_Component onClose={(): Dynamic => onCloseRef.current()} />;
+          })()) : (null)}
+      <PopoverPopoverRootTriggerPopupConfig.Root
+        open={open}
+        onOpenChange={(isOpening?: Dynamic, changeDetails?: Dynamic): Dynamic => {
+          if (isOpening) {
+            onOpenRef.current?.();
+            return;
+          }
+          if (changeDetails.reason === "escape-key") {
+            changeDetails.event.defaultPrevented ||
+              (changeDetails.event.preventDefault(),
+              hasClosedRef.current || onCloseRef.current(),
+              (hasClosedRef.current = true));
+            changeDetails.cancel();
+            return;
+          }
+          if (
+            changeDetails.reason === "trigger-press" ||
+            changeDetails.reason === "imperative-action" ||
+            changeDetails.reason === "close-press" ||
+            (changeDetails.reason === "focus-out" &&
+              isBaseUiFocusGuard(changeDetails))
+          ) {
+            hasClosedRef.current || onCloseRef.current();
+            hasClosedRef.current = true;
+            return;
+          }
+          changeDetails.cancel();
+        }}
+      >
+        {trigger !== undefined ? (<PopoverPopoverRootTriggerPopupConfig.Trigger
+            render={trigger}
+          />) : (null)}
+        <PopoverPopoverRootTriggerPopupConfig.Popup
+          ref={popupRef}
+          aria-label={ariaLabel}
+          anchor={(): Dynamic =>
+            positionAnchor?.() ?? anchorMarkerRef.current?.parentElement ?? null
+          }
+          side={popupSide}
+          align={!isVerticalSide || align === "left" ? "start" : "end"}
+          sideOffset={resolvedSide === "right" ? 12 : resolvedSide === "left" ? 8 : 4}
+          style={
+            shouldLimitHeight && placement.maxHeight !== undefined
+              ? {
+                  maxHeight: `min(${placement.maxHeight}px, var(--available-height))`,
+                }
+              : undefined
+          }
+          padding={"none"}
+          initialFocus={focusOnOpen ? initialFocus : false}
+          finalFocus={
+            focusOnOpen ? (trigger !== undefined ? true : undefined) : false
+          }
+          onKeyDown={
+            focusOnOpen && trigger === undefined
+              ? (event?: Dynamic): Dynamic => {
+                  if (event.key !== "Tab") return;
+                  let current: Dynamic = popupRef.current;
+                  if (
+                    !current ||
+                    !current.contains((document as Dynamic).activeElement)
+                  )
+                    return;
+                  let focusableElements: Dynamic = getFocusableElements(
+                    current,
+                  );
+                  if (focusableElements.length === 0) return;
+                  let firstFocusable: Dynamic = focusableElements[0],
+                    lastFocusable: Dynamic = focusableElements[focusableElements.length - 1];
+                  event.shiftKey &&
+                  (document as Dynamic).activeElement === firstFocusable
+                    ? (event.preventDefault(), lastFocusable?.focus())
+                    : !event.shiftKey &&
+                      (document as Dynamic).activeElement === lastFocusable &&
+                      (event.preventDefault(), firstFocusable?.focus());
+                }
+              : undefined
+          }
+          data-mc-popover={""}
+          {...(editsAreUndoSteps ? undoStepOverlayProps : {})}
         >
-          {trigger !== undefined ? (<runtime.PopoverPopoverRootTriggerPopupConfig.Trigger
-              render={trigger}
-            />) : (null)}
-          <runtime.PopoverPopoverRootTriggerPopupConfig.Popup
-            ref={value}
-            aria-label={ariaLabel}
-            anchor={(): Dynamic =>
-              positionAnchor?.() ?? value2.current?.parentElement ?? null
-            }
-            side={value10}
-            align={!value6 || align === "left" ? "start" : "end"}
-            sideOffset={value5 === "right" ? 12 : value5 === "left" ? 8 : 4}
-            style={
-              value9 && value7.maxHeight !== undefined
-                ? {
-                    maxHeight: `min(${value7.maxHeight}px, var(--available-height))`,
-                  }
-                : undefined
-            }
-            padding={"none"}
-            initialFocus={focusOnOpen ? initialFocus : false}
-            finalFocus={
-              focusOnOpen ? (trigger !== undefined ? true : undefined) : false
-            }
-            onKeyDown={
-              focusOnOpen && trigger === undefined
-                ? (event?: Dynamic): Dynamic => {
-                    if (event.key !== "Tab") return;
-                    let current: Dynamic = value.current;
-                    if (
-                      !current ||
-                      !current.contains((document as Dynamic).activeElement)
-                    )
-                      return;
-                    let value14: Dynamic = (0, runtime.getFocusableElements)(
-                      current,
-                    );
-                    if (value14.length === 0) return;
-                    let value15: Dynamic = value14[0],
-                      value16: Dynamic = value14[value14.length - 1];
-                    event.shiftKey &&
-                    (document as Dynamic).activeElement === value15
-                      ? (event.preventDefault(), value16?.focus())
-                      : !event.shiftKey &&
-                        (document as Dynamic).activeElement === value16 &&
-                        (event.preventDefault(), value15?.focus());
-                  }
-                : undefined
-            }
-            data-mc-popover={""}
-            {...(editsAreUndoSteps ? runtime.undoStepOverlayProps : {})}
+          <div
+            {...popupAttrs}
+            className={joinClassNames(
+              "min-w-48",
+              padding === "none" ? undefined : "p-1",
+              className,
+            )}
+            onMouseDown={keepFocus ? ChromeMenuItemTarget : undefined}
           >
-            <div
-              {...popupAttrs}
-              className={(0, runtime.joinClassNames)(
-                "min-w-48",
-                padding === "none" ? undefined : "p-1",
-                className,
-              )}
-              onMouseDown={keepFocus ? runtime.ChromeMenuItemTarget : undefined}
-            >
-              <runtime.ChromeFocusContext.Provider value={undefined}>
-                {children}
-              </runtime.ChromeFocusContext.Provider>
-            </div>
-          </runtime.PopoverPopoverRootTriggerPopupConfig.Popup>
-        </runtime.PopoverPopoverRootTriggerPopupConfig.Root>
-      </jsxChromePopover.Fragment>
-    );
-  }
-  bindRuntimeValue(runtime, "usePopoverDismissal", () => usePopoverDismissal);
-  bindRuntimeValue(
-    runtime,
-    "jsxChromePopover",
-    () => jsxChromePopover,
-    (value) => {
-      jsxChromePopover = value;
-    },
+            <ChromeFocusContext.Provider value={undefined}>
+              {children}
+            </ChromeFocusContext.Provider>
+          </div>
+        </PopoverPopoverRootTriggerPopupConfig.Popup>
+      </PopoverPopoverRootTriggerPopupConfig.Root>
+    </jsxChromePopover.Fragment>
   );
-  bindRuntimeValue(
-    runtime,
-    "ChromePopoverItems",
-    () => ChromePopoverItems,
-    (value) => {
-      ChromePopoverItems = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "suppressEscapeRelease",
-    () => suppressEscapeRelease,
-  );
-  bindRuntimeValue(
-    runtime,
-    "useEscapeReleaseSuppression",
-    () => useEscapeReleaseSuppression,
-  );
-  bindRuntimeValue(
-    runtime,
-    "clearEscapeReleaseSuppression",
-    () => clearEscapeReleaseSuppression,
-  );
-  bindRuntimeValue(runtime, "EditorPopover", () => EditorPopover);
+}
+export {
+  ChromePopoverItems,
+  clearEscapeReleaseSuppression,
+  EditorPopover,
+  jsxChromePopover,
+  suppressEscapeRelease,
+  useEscapeReleaseSuppression,
+  usePopoverDismissal,
+};
+export function installEditorChromePopover(): () => void {
   return () => {
-    jsxChromePopover = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react_jsx_runtime)(),
+    jsxChromePopover = toModuleNamespace(
+      load_react_jsx_runtime(),
       1,
     );
     ChromePopoverItems = [];

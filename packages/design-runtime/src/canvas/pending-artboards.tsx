@@ -2,193 +2,169 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../runtime-types";
-export function installCanvasPendingArtboards(
-  runtime: RuntimeBindings,
-): () => void {
-  var jsxCanvasPendingArtboards: Dynamic;
-  var CanvasPendingArtboardsActiveWaitingArrivedConfig: Dynamic;
-  var CanvasPendingArtboardsElementCache: Dynamic;
-  function PendingArtboardTitle({
-    spec: spec,
-    tone: tone,
-    className: className,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = (0, runtime.useViewportStore)();
-    return (
-      <div
-        ref={value.stamp}
-        aria-hidden={"true"}
-        data-mega-pending-title={""}
-        data-testid={"mega-pending-title-" + spec.file}
-        className={(0, runtime.joinClassNames)(
-          "pointer-events-none absolute bottom-full left-0 flex h-6 items-center text-xs select-none",
-          CanvasPendingArtboardsActiveWaitingArrivedConfig[tone],
-          className,
-        )}
-        style={{
-          width: `calc(${spec.w}px * var(--mega-scale))`,
-          transform: "scale(var(--mega-inv-scale))",
-          transformOrigin: "left bottom",
-          marginBottom: "calc(4px * var(--mega-inv-scale))",
-        }}
-      >
-        <span className={"truncate"}>
-          {spec.title ?? (spec.file.replace(/\.dc\.html$/, ""))}
-        </span>
-      </div>
-    );
-  }
-  function PendingArtboardFace({
-    spec: spec,
-    sheen: sheen,
-    className: className,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    return (
-      <div
-        aria-hidden={"true"}
-        data-testid={"mega-pending-face-" + spec.file}
-        className={(0, runtime.joinClassNames)(
-          "pointer-events-none absolute inset-0 bg-om-bg-canvas mc-claude-box",
-          sheen && "mc-claude-sheen",
-          className,
-        )}
-        style={{
-          borderRadius: (0, runtime.artboardRadiusCss)(spec.radius),
-        }}
-      />
-    );
-  }
-  function PendingArtboards({
-    boards: boards,
-    sheen: sheen,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    return boards.map(
-      (input?: Dynamic): Dynamic =>
-        (() => {
-          const _Component = "div";
-          const _props = {
-            "data-mega-pending": input.spec.file,
-            "data-active": input.active ? "" : undefined,
-            className: "pointer-events-none absolute",
-            style: {
-              left: input.spec.x,
-              top: input.spec.y,
-              width: input.spec.w,
-              height: input.spec.h,
-            },
-            children: [
-              <PendingArtboardTitle
-                spec={input.spec}
-                tone={input.active ? "active" : "waiting"}
-              />,
-              <PendingArtboardFace
-                spec={input.spec}
-                sheen={sheen && input.active}
-              />,
-            ],
-          } as const;
-          const _key = input.spec.file;
-          return <_Component key={_key} {..._props} />;
-        })(),
-    );
-  }
-  function artboardAboveDistances(input?: Dynamic): Dynamic {
-    let entry: Dynamic = CanvasPendingArtboardsElementCache.get(input);
-    if (entry) return entry;
-    let entries: Dynamic = new Map();
-    for (let value of input as Dynamic) {
-      if (value.frameless) continue;
-      let value2: Dynamic = 1 / 0;
-      for (let value3 of input as Dynamic) {
-        if (
-          value3 === value ||
-          value3.x >= value.x + value.w ||
-          value3.x + value3.w <= value.x
-        )
-          continue;
-        let value4: Dynamic = value.y - (value3.y + value3.h);
-        value4 >= 0 && value4 < value2 && (value2 = value4);
-      }
-      value2 !== 1 / 0 && entries.set(value.file, value2);
+import { useViewportStore } from "./viewport-store";
+import { load_react_jsx_runtime } from "../dependencies";
+import { joinClassNames } from "../editor/chrome/overlay-state";
+import { toModuleNamespace } from "../module-helpers";
+import { artboardRadiusCss } from "../platform/file-content";
+import type { Artboard } from "../contracts/canvas";
+
+var jsxCanvasPendingArtboards: Dynamic;
+var CanvasPendingArtboardsActiveWaitingArrivedConfig: Dynamic;
+var CanvasPendingArtboardsElementCache: Dynamic;
+function PendingArtboardTitle({
+  spec: spec,
+  tone: tone,
+  className: className,
+}: Dynamic): Dynamic {
+  useUiLocale();
+  let viewportStore: Dynamic = useViewportStore();
+  return (
+    <div
+      ref={viewportStore.stamp}
+      aria-hidden={"true"}
+      data-mega-pending-title={""}
+      data-testid={"mega-pending-title-" + spec.file}
+      className={joinClassNames(
+        "pointer-events-none absolute bottom-full left-0 flex h-6 items-center text-xs select-none",
+        CanvasPendingArtboardsActiveWaitingArrivedConfig[tone],
+        className,
+      )}
+      style={{
+        width: `calc(${spec.w}px * var(--mega-scale))`,
+        transform: "scale(var(--mega-inv-scale))",
+        transformOrigin: "left bottom",
+        marginBottom: "calc(4px * var(--mega-inv-scale))",
+      }}
+    >
+      <span className={"truncate"}>
+        {spec.title ?? (spec.file.replace(/\.dc\.html$/, ""))}
+      </span>
+    </div>
+  );
+}
+function PendingArtboardFace({
+  spec: spec,
+  sheen: sheen,
+  className: className,
+}: Dynamic): Dynamic {
+  useUiLocale();
+  return (
+    <div
+      aria-hidden={"true"}
+      data-testid={"mega-pending-face-" + spec.file}
+      className={joinClassNames(
+        "pointer-events-none absolute inset-0 bg-om-bg-canvas mc-claude-box",
+        sheen && "mc-claude-sheen",
+        className,
+      )}
+      style={{
+        borderRadius: artboardRadiusCss(spec.radius),
+      }}
+    />
+  );
+}
+function PendingArtboards({
+  boards: boards,
+  sheen: sheen,
+}: Dynamic): Dynamic {
+  useUiLocale();
+  return boards.map(
+    (pending?: Dynamic): Dynamic =>
+      (() => {
+        const _Component = "div";
+        const _props = {
+          "data-mega-pending": pending.spec.file,
+          "data-active": pending.active ? "" : undefined,
+          className: "pointer-events-none absolute",
+          style: {
+            left: pending.spec.x,
+            top: pending.spec.y,
+            width: pending.spec.w,
+            height: pending.spec.h,
+          },
+          children: [
+            <PendingArtboardTitle
+              spec={pending.spec}
+              tone={pending.active ? "active" : "waiting"}
+            />,
+            <PendingArtboardFace
+              spec={pending.spec}
+              sheen={sheen && pending.active}
+            />,
+          ],
+        } as const;
+        const _key = pending.spec.file;
+        return <_Component key={_key} {..._props} />;
+      })(),
+  );
+}
+function artboardAboveDistances(artboards: Artboard[]): Dynamic {
+  let cachedDistances: Dynamic = CanvasPendingArtboardsElementCache.get(artboards);
+  if (cachedDistances) return cachedDistances;
+  let distances: Dynamic = new Map();
+  for (let artboard of artboards as Dynamic) {
+    if (artboard.frameless) continue;
+    let minDistance: Dynamic = 1 / 0;
+    for (let otherArtboard of artboards as Dynamic) {
+      if (
+        otherArtboard === artboard ||
+        otherArtboard.x >= artboard.x + artboard.w ||
+        otherArtboard.x + otherArtboard.w <= artboard.x
+      )
+        continue;
+      let gap: Dynamic = artboard.y - (otherArtboard.y + otherArtboard.h);
+      gap >= 0 && gap < minDistance && (minDistance = gap);
     }
-    CanvasPendingArtboardsElementCache.set(input, entries);
-    return entries;
+    minDistance !== 1 / 0 && distances.set(artboard.file, minDistance);
   }
-  function artboardTitleHeight(input?: Dynamic): Dynamic {
-    return 28 / input;
-  }
-  function shouldHideArtboardTitle(input?: Dynamic): Dynamic {
-    return !(
-      input.phoneCanvas ||
-      input.selected ||
-      input.renaming ||
-      input.playing ||
-      input.tweaksOpen ||
-      input.armedByTouch ||
-      input.hovered
-    );
-  }
-  function isAboveTitleRect(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    return (
-      input >= context.left &&
-      input <= context.right &&
-      options <= context.top &&
-      options >= context.top - 4
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "jsxCanvasPendingArtboards",
-    () => jsxCanvasPendingArtboards,
-    (value) => {
-      jsxCanvasPendingArtboards = value;
-    },
+  CanvasPendingArtboardsElementCache.set(artboards, distances);
+  return distances;
+}
+function artboardTitleHeight(zoomScale?: Dynamic): Dynamic {
+  return 28 / zoomScale;
+}
+function shouldHideArtboardTitle(titleState?: Dynamic): Dynamic {
+  return !(
+    titleState.phoneCanvas ||
+    titleState.selected ||
+    titleState.renaming ||
+    titleState.playing ||
+    titleState.tweaksOpen ||
+    titleState.armedByTouch ||
+    titleState.hovered
   );
-  bindRuntimeValue(
-    runtime,
-    "CanvasPendingArtboardsActiveWaitingArrivedConfig",
-    () => CanvasPendingArtboardsActiveWaitingArrivedConfig,
-    (value) => {
-      CanvasPendingArtboardsActiveWaitingArrivedConfig = value;
-    },
+}
+function isAboveTitleRect(
+  pointerX?: Dynamic,
+  pointerY?: Dynamic,
+  titleRect?: Dynamic,
+): Dynamic {
+  return (
+    pointerX >= titleRect.left &&
+    pointerX <= titleRect.right &&
+    pointerY <= titleRect.top &&
+    pointerY >= titleRect.top - 4
   );
-  bindRuntimeValue(runtime, "PendingArtboardTitle", () => PendingArtboardTitle);
-  bindRuntimeValue(runtime, "PendingArtboardFace", () => PendingArtboardFace);
-  bindRuntimeValue(runtime, "PendingArtboards", () => PendingArtboards);
-  bindRuntimeValue(
-    runtime,
-    "CanvasPendingArtboardsElementCache",
-    () => CanvasPendingArtboardsElementCache,
-    (value) => {
-      CanvasPendingArtboardsElementCache = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "artboardAboveDistances",
-    () => artboardAboveDistances,
-  );
-  bindRuntimeValue(runtime, "artboardTitleHeight", () => artboardTitleHeight);
-  bindRuntimeValue(
-    runtime,
-    "shouldHideArtboardTitle",
-    () => shouldHideArtboardTitle,
-  );
-  bindRuntimeValue(runtime, "isAboveTitleRect", () => isAboveTitleRect);
+}
+export {
+  artboardAboveDistances,
+  artboardTitleHeight,
+  CanvasPendingArtboardsActiveWaitingArrivedConfig,
+  CanvasPendingArtboardsElementCache,
+  isAboveTitleRect,
+  jsxCanvasPendingArtboards,
+  PendingArtboardFace,
+  PendingArtboards,
+  PendingArtboardTitle,
+  shouldHideArtboardTitle,
+};
+export function installCanvasPendingArtboards(): () => void {
   return () => {
-    jsxCanvasPendingArtboards = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react_jsx_runtime)(),
+    jsxCanvasPendingArtboards = toModuleNamespace(
+      load_react_jsx_runtime(),
       1,
     );
     CanvasPendingArtboardsActiveWaitingArrivedConfig = {

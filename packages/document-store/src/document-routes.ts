@@ -26,7 +26,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { contentTypeOf, DocumentStore, watchExternalEdits, type DocumentLayout } from './document-store.ts';
-import { DECK_ROUTES, type DocumentChangeEvent, type GenericPublishError, type WireEntry } from '../../contracts/src/file-protocol.ts';
+import { BLOB_ID_PATTERN, DECK_ROUTES, type DeckChangeEvent, type GenericPublishError, type WireEntry } from '../../contracts/src/file-protocol.ts';
 
 /** 这次请求的权限与响应头（网关与 Web 服务不同）。 */
 export interface DocumentRouteOptions {
@@ -76,12 +76,20 @@ export interface DocumentServerOptions {
   maxDecks?: number;
 }
 
+/** 编辑器页面在发布请求里带的页面 id，与事件流的 `?client=` 相同。 */
+const CLIENT_HEADER = 'x-minedesign-client';
+
+function clientIdOf(value: string | string[] | null | undefined): string | null {
+  return typeof value === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(value) ? value : null;
+}
+
 interface OpenDeck {
   grant: string;
   kind: EditorKind;
   dir: string;
   store: DocumentStore;
-  clients: Set<ServerResponse>;
+  /** 事件流连接与它所属编辑器页面的 id（`?client=`）；没带 id 的连接为 null。 */
+  clients: Map<ServerResponse, string | null>;
   stopWatch: (() => void) | null;
 }
 
@@ -104,6 +112,8 @@ const MAX_ASSET_BYTES = 256 * 1024 * 1024;
 const SSE_KEEPALIVE_MS = 25_000;
 const GRANT_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 const BLOB_PATH = /^_blob\/([0-9a-f]{32})$/;
+/** 释放存储时删除一个素材；id 的格式在处理时校验。 */
+const ASSET_DELETE_PATH = new RegExp(`^${DECK_ROUTES.assets}/(.+)/delete$`);
 
 /**
  * 素材与 deck 文件按「数据」给：不当页面执行（例如 SVG 被直接打开）。设计系统的预览用 `<script src>`、`<link>`、`<img>`、
@@ -313,7 +323,7 @@ export class DocumentServer {
       kind,
       dir,
       store: this.#createStore(dir, kind),
-      clients: new Set(),
+      clients: new Map(),
       stopWatch: null,
     };
     this.#byGrant.set(deck.grant, deck);
@@ -407,6 +417,15 @@ export class DocumentServer {
 
   async #route(deck: OpenDeck, rest: string, request: IncomingMessage, response: ServerResponse, options: DocumentRouteOptions): Promise<void> {
     const method = request.method ?? 'GET';
+    const deleting = ASSET_DELETE_PATH.exec(rest);
+    if (deleting) {
+      await this.#deleteAsset(deck, deleting[1]!, request, response, options);
+      return;
+    }
+    if (rest === DECK_ROUTES.assets && method === 'GET') {
+      sendJson(response, 200, await deck.store.listBlobs());
+      return;
+    }
     if (rest === DECK_ROUTES.publish || rest === DECK_ROUTES.assets) {
       if (method !== 'POST') {
         response.writeHead(405, { Allow: 'POST' }).end();
@@ -484,6 +503,11 @@ export class DocumentServer {
     }
     const outcome = await deck.store.publish(files);
     sendJson(response, outcome.status, outcome.body);
+    // 编辑器自己的保存不经文件监听（ownWrites 会过滤）；同一作品的其他页面靠这里收到改动（#41）
+    const client = clientIdOf(request.headers[CLIENT_HEADER]);
+    if (outcome.status === 200 && client !== null && deck.clients.size > 0) {
+      this.#broadcast(deck, { type: 'external-change', paths: Object.keys(files), ver: (await deck.store.listing()).ver }, client);
+    }
   }
 
   async #upload(deck: OpenDeck, request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -497,6 +521,30 @@ export class DocumentServer {
     sendJson(response, 200, await deck.store.putBlob(bytes, contentType));
   }
 
+  /** `POST __deck/assets/<id>/delete`（插件页的请求代理只放行 GET、HEAD、POST，所以删除也用 POST）：释放存储时删掉当前作品 `_blobs/` 里的一个素材。 */
+  async #deleteAsset(deck: OpenDeck, id: string, request: IncomingMessage, response: ServerResponse, options: DocumentRouteOptions): Promise<void> {
+    if (request.method !== 'POST') {
+      response.writeHead(405, { Allow: 'POST' }).end();
+      return;
+    }
+    request.resume();
+    if (!sameOrigin(request)) {
+      publishError(response, 403, 'not_writer', 'cross-origin request');
+      return;
+    }
+    if (!options.canEdit) {
+      publishError(response, 403, 'not_writer', 'this session is read-only');
+      return;
+    }
+    if (!BLOB_ID_PATTERN.test(id)) {
+      publishError(response, 400, 'invalid_content', 'invalid asset id');
+      return;
+    }
+    const outcome = await deck.store.deleteBlob(id);
+    if ('inUse' in outcome) publishError(response, 409, 'invalid_content', `${outcome.inUse} still uses this asset`);
+    else sendJson(response, 200, outcome);
+  }
+
   #events(deck: OpenDeck, request: IncomingMessage, response: ServerResponse): void {
     response.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
@@ -505,7 +553,7 @@ export class DocumentServer {
       'X-Accel-Buffering': 'no',
     });
     response.write(': connected\n\n');
-    deck.clients.add(response);
+    deck.clients.set(response, clientIdOf(new URL(request.url ?? '', 'http://localhost').searchParams.get('client')));
     deck.stopWatch ??= watchExternalEdits(
       deck.store,
       event => this.#broadcast(deck, event),
@@ -525,9 +573,10 @@ export class DocumentServer {
     response.on('close', done);
   }
 
-  #broadcast(deck: OpenDeck, event: DocumentChangeEvent): void {
+  /** 推送给事件流；except 是发起这次改动的编辑器页面，它自己不需要回声。 */
+  #broadcast(deck: OpenDeck, event: DeckChangeEvent, except: string | null = null): void {
     const frame = `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
-    for (const client of deck.clients) client.write(frame);
+    for (const [client, id] of deck.clients) if (except === null || id !== except) client.write(frame);
   }
 
   async #serveBlob(request: IncomingMessage, response: ServerResponse, id: string, decks: readonly OpenDeck[]): Promise<void> {
@@ -630,7 +679,7 @@ export class DocumentServer {
   #release(deck: OpenDeck): void {
     deck.stopWatch?.();
     deck.stopWatch = null;
-    for (const client of deck.clients) client.end();
+    for (const client of deck.clients.keys()) client.end();
     deck.clients.clear();
   }
 

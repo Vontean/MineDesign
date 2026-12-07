@@ -1,49 +1,41 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { modelSelectionIdentityGuard, relocateModelElementIds } from "./selection-relocation";
 
-export function installEditorModelAdoption(
-  runtime: RuntimeBindings,
-): () => void {
-  function adoptModelAndRelocateSelection(input?: Dynamic): Dynamic {
-    let value: Dynamic = null,
-      value2: Dynamic;
-    try {
-      input.adopt();
-      value2 = input.own();
-      if (value2 === undefined || value2 === input.prev) return;
-      let prev: Dynamic = input.prev,
-        value3: Dynamic = value2;
-      prev &&
-        (value = (input2?: Dynamic): Dynamic =>
-          (0, runtime.relocateModelElementIds)(prev, value3, input2));
-    } catch (value3: Dynamic) {
-      input.log("the selection could not be followed and is dropped", value3);
-    }
-    try {
-      input.pending.drop();
-      let value3: Dynamic = value2;
-      input.tellHost(
-        value,
-        !value3 || input.heldElsewhere()
-          ? null
-          : (input2?: Dynamic, options?: Dynamic): Dynamic =>
-              input.pending.arm(
-                options,
-                (0, runtime.modelSelectionIdentityGuard)(value3, input2),
-              ),
-      );
-    } catch (value3: Dynamic) {
-      input.log("the host could not correct its selection", value3);
-    }
+function adoptModelAndRelocateSelection(adoption?: Dynamic): Dynamic {
+  let relocateSelection: Dynamic = null,
+    ownedModel: Dynamic;
+  try {
+    adoption.adopt();
+    ownedModel = adoption.own();
+    if (ownedModel === undefined || ownedModel === adoption.prev) return;
+    let prev: Dynamic = adoption.prev,
+      ownedModelSnapshot: Dynamic = ownedModel;
+    prev &&
+      (relocateSelection = (ids?: Dynamic): Dynamic =>
+        relocateModelElementIds(prev, ownedModelSnapshot, ids));
+  } catch (relocationError: Dynamic) {
+    adoption.log("the selection could not be followed and is dropped", relocationError);
   }
-  bindRuntimeValue(
-    runtime,
-    "adoptModelAndRelocateSelection",
-    () => adoptModelAndRelocateSelection,
-  );
-  return () => {};
+  try {
+    adoption.pending.drop();
+    let ownedModelSnapshot: Dynamic = ownedModel;
+    adoption.tellHost(
+      relocateSelection,
+      !ownedModelSnapshot || adoption.heldElsewhere()
+        ? null
+        : (ids?: Dynamic, armOptions?: Dynamic): Dynamic =>
+            adoption.pending.arm(
+              armOptions,
+              modelSelectionIdentityGuard(ownedModelSnapshot, ids),
+            ),
+    );
+  } catch (hostError: Dynamic) {
+    adoption.log("the host could not correct its selection", hostError);
+  }
 }
+export {
+  adoptModelAndRelocateSelection,
+};

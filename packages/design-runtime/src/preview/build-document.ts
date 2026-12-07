@@ -1,431 +1,295 @@
-/** Restored application module; prepare first, initialize in original order. */
+/** 把画板及其依赖拼成预览 iframe 的整页文档（srcdoc）：注入运行时、文件表与各段守护脚本。 */
+import { injected_wZt } from "../dependencies";
+import { exportBabelStandaloneUrl } from "./babel-standalone";
+import { scriptPathPattern, imagePathPattern, type ProjectFiles } from "./asset-rewriting";
+import { getProjectFileDependencies } from "./component-imports";
+import { collectProjectDependencyFiles, resolveComponentFile, type ComponentSource } from "./dependency-graph";
+import { addressRefusedListenerScript, rewritePreviewAssets } from "./dependency-injection";
+import { findHtmlTags, getHtmlAttribute, maskHtmlRawContent, type TextRange } from "./html-scanner";
 import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../runtime-types";
+  fontVariantLoaderScript,
+  getBabelFileUrl,
+  inlineScriptHtml,
+  previewAssetLoaderRuntimeScript,
+  previewBlobBridgeRuntimeScript,
+  previewDocumentRuntimeScript,
+  previewEvaluationRuntimeScript,
+  previewGuardRuntimeScript,
+  previewResizeRuntimeScript,
+  previewViewportRuntimeScript,
+  selectRuntimeUrl,
+  supportsBlobScripts,
+  type RuntimeAssets,
+} from "./runtime-loading";
 
-export function installPreviewBuildDocument(
-  runtime: RuntimeBindings,
-): () => void {
-  var PreviewBuildDocumentTest: Dynamic;
-  var PreviewBuildDocumentResolvedValue: Dynamic;
-  var framelessPreviewChromeHtml: Dynamic;
-  var PreviewBuildDocumentStringify: Dynamic;
-  var TheArtboardRuntimeDidNotLoadMessage: Dynamic;
-  var PreviewBuildDocumentResolvedValue_2: Dynamic;
-  var PreviewBuildDocumentStringify_2: Dynamic;
-  var previewCaptureScript: Dynamic;
-  var previewEvaluationScript: Dynamic;
-  var PreviewBuildDocumentResolvedValue_3: Dynamic;
-  function componentRuntimeDependencies(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-    extra?: Dynamic,
-  ): Dynamic {
-    let value2: Dynamic = Object.keys(input).filter(
-      (input2?: Dynamic): Dynamic =>
-        !context.has(input2) &&
-        !runtime.PreviewAssetRewritingWebpAvifPattern.test(input2),
-    );
-    if (
-      value2.length === 0 ||
-      (0, runtime.getProjectFileDependencies)(value.content, value2).length ===
-        0
-    )
-      return {};
-    let value3: Dynamic = (0, runtime.resolveComponentFile)(input, {
-        ...value,
-        kind: "html",
-      }),
-      value4: Dynamic =
-        value3 != null
-          ? {
-              ...input,
-              [value3]: value.content,
-            }
-          : input,
-      state: Dynamic = {};
-    for (let [value5, value6] of Object.entries(
-      (0, runtime.collectProjectDependencyFiles)(value4, options),
-    ) as Dynamic)
-      context.has(value5) ||
-        runtime.PreviewAssetRewritingWebpAvifPattern.test(value5) ||
-        (state[value5] = value5.endsWith(".dc.html")
-          ? (0, runtime.rewritePreviewAssets)(
-              value6,
-              input,
-              value5,
-              value5 === options
-                ? {}
-                : {
-                    covered: extra,
-                  },
-            )
-          : value6);
-    return state;
-  }
-  function prepareExportDcDocument(input?: Dynamic): Dynamic {
-    return replaceRuntimeScriptTags(
-      input,
-      `<script src="./vendor/react.js"><\/script>
+/** 正文达到这个字符数的文件不内联，改放进分片（part）。 */
+export const defaultPartMinLength = 64 * 1024;
+/** 画板无边框预览时去掉背景并收起错误标记。 */
+export const framelessPreviewChromeHtml =
+  "<style>html,body{background:transparent!important}html[data-dc-frameless] .sc-logic-error{top:2px;left:auto;right:2px;width:10px;height:10px;max-width:none;padding:0;border-radius:5px;font-size:0;overflow:hidden}</style><script>document.documentElement.setAttribute('data-dc-frameless','')<\/script>";
+/** 预览报告运行时没有加载时附带的错误文本。 */
+export const TheArtboardRuntimeDidNotLoadMessage = "the artboard runtime did not load";
+
+const runtimeBootCheckScript =
+  "(function (s) { if (!window.React || !window.ReactDOM || typeof window.__dcUpdate !== 'function') { try { s = s && s.previousElementSibling; window.parent.postMessage({ __dc_boot_failed: 1, e: '" +
+  TheArtboardRuntimeDidNotLoadMessage +
+  "', u: s && s.getAttribute('src') }, '*'); } catch (e) {} } })(document.currentScript);";
+/** 分片脚本：把 `__dcParts` 里 `file:` 开头的分片并进 `__dcFiles`。 */
+export const previewCaptureScript =
+  " (function (p) { for (var k in p) { if (Object.prototype.hasOwnProperty.call(p, k) && k.indexOf('file:') === 0) window.__dcFiles[k.slice(5)] = p[k]; } document.addEventListener('DOMContentLoaded', function () { try { delete window.__dcParts; delete window.__dcPartBlobs; } catch (e) {} }); })(window.__dcParts || {});";
+export const previewEvaluationScript = injected_wZt;
+/** 只带脚本执行通道的空白文档，用作拖动幽灵与待启动预览的占位。 */
+export const evaluationOnlyDocumentHtml =
+  '<!doctype html><meta charset="utf-8">' + inlineScriptHtml(previewEvaluationScript);
+
+/** 链接脚本加载后检查它们是否都登记了文件，缺失就向编辑器报告启动失败。 */
+export const linkedFilesBootCheckScript = (linkedPaths: string[]): string =>
+  "(function (k, f) { for (var i = 0; i < k.length; i += 1) { if (!Object.prototype.hasOwnProperty.call(f, k[i])) { try { window.parent.postMessage({ __dc_boot_failed: 1, e: " +
+  JSON.stringify(TheArtboardRuntimeDidNotLoadMessage) +
+  " }, '*'); } catch (e) {} return; } } })(" +
+  JSON.stringify(linkedPaths).replace(/</g, "\\u003c") +
+  ", window.__dcFiles || {});";
+
+const isSupportScriptSrc = (src: string | null): boolean =>
+  src !== null &&
+  /^(?:\.\/|\/)?support\.js$/.test(src.replace(/[\t\n\r]/g, "").replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, ""));
+
+/** 预览文档的缓存键：构建选项相同则生成的文档相同。 */
+export const previewDocumentCacheKey = (cacheOptions: {
+  partMin: number | undefined;
+  frameless: boolean;
+  assets: RuntimeAssets;
+  installed: unknown;
+  address: string | undefined;
+}): string =>
+  JSON.stringify([
+    cacheOptions.partMin,
+    cacheOptions.frameless,
+    supportsBlobScripts(),
+    selectRuntimeUrl(cacheOptions.assets) ?? null,
+    cacheOptions.installed,
+    cacheOptions.address ?? "",
+  ]);
+
+/** 运行时更新某个组件时带来的内容。 */
+export type ComponentUpdate = ComponentSource & { content: string };
+
+/** 构建预览文档的选项。 */
+export interface PreviewBuildOptions {
+  /** 分片阈值（字符数）；按地址预览时一律内联。 */
+  partMin?: number;
+  /** 无边框预览：背景透明。 */
+  frameless?: boolean;
+  /** 画板按已发布地址加载：projectRoot 是项目路径，base 是页面地址。 */
+  atAddress?: { projectRoot: string; base: string };
+  /** 为大样式表提供可直接引用的地址。 */
+  sheetUrlFor?: (sheetPath: string) => string | undefined;
+  /** 为设计系统已发布的文件提供地址。 */
+  installedUrlFor?: (filePath: string, text: string) => string | undefined;
+  /** 为较大的文件提供脚本地址。 */
+  fileUrlFor?: (filePath: string, text: string) => string | undefined;
+}
+
+/** 预览文档与它的附属内容。 */
+export interface PreviewBuild {
+  /** 完整的 html 文档 */
+  doc: string;
+  /** 分片：键以 `sheet:` 或 `file:` 开头 */
+  parts: Record<string, string>;
+  /** 大样式表路径 → 地址 */
+  sheetUrls: Record<string, string>;
+  /** 按地址引用的文件路径 → 地址 */
+  byAddress: Record<string, string>;
+}
+
+/**
+ * 组件新引入、但预览运行时还没加载的依赖文件（已改写素材引用），键是项目路径。
+ * component 没有新依赖时返回空对象。
+ */
+export function componentRuntimeDependencies(
+  files: ProjectFiles,
+  artboardPath: string,
+  loadedPaths: ReadonlySet<string>,
+  component: ComponentUpdate,
+  coveredSheets: ReadonlySet<string>,
+): ProjectFiles {
+  const candidatePaths = Object.keys(files).filter(
+    (filePath) => !loadedPaths.has(filePath) && !imagePathPattern.test(filePath),
+  );
+  if (candidatePaths.length === 0 || getProjectFileDependencies(component.content, candidatePaths).length === 0)
+    return {};
+  const componentPath = resolveComponentFile(files, { ...component, kind: "html" });
+  const filesWithComponent = componentPath != null ? { ...files, [componentPath]: component.content } : files;
+  const dependencyFiles: ProjectFiles = {};
+  for (const [filePath, fileText] of Object.entries(collectProjectDependencyFiles(filesWithComponent, artboardPath)))
+    loadedPaths.has(filePath) ||
+      imagePathPattern.test(filePath) ||
+      (dependencyFiles[filePath] = filePath.endsWith(".dc.html")
+        ? rewritePreviewAssets(
+            fileText,
+            files,
+            filePath,
+            filePath === artboardPath ? {} : { covered: coveredSheets },
+          )
+        : fileText);
+  return dependencyFiles;
+}
+
+/** 独立导出的设计稿：把运行时脚本标签换成同目录的 vendor 与 support.js。 */
+export function prepareExportDcDocument(html: string): string {
+  return replaceRuntimeScriptTags(
+    html,
+    `<script src="./vendor/react.js"><\/script>
 <script src="./vendor/react-dom.js"><\/script>
 <script src="./support.js"><\/script>`,
-    );
-  }
-  function replaceRuntimeScriptTags(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = (0, runtime.maskHtmlRawContent)(input),
-      callback: Dynamic = (input2?: Dynamic): Dynamic => {
-        for (let [value4, value5] of (0, runtime.findHtmlTags)(
-          value,
-          "script",
-        ) as Dynamic) {
-          let value6: Dynamic = /^\s*<\/script\s*>/i.exec(
-            value.slice(value5, value5 + 64),
-          );
-          if (
-            value6 !== null &&
-            input2(
-              (0, runtime.getHtmlAttribute)(input.slice(value4, value5), "src"),
-              value4,
-            )
-          )
-            return [value4, value5 + value6[0].length];
-        }
-      },
-      value2: Dynamic =
-        callback(PreviewBuildDocumentTest) ??
-        (context
-          ? callback(
-              (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-                input2 !== null && context(input2, options2),
-            )
-          : undefined),
-      value3: Dynamic = value2
-        ? undefined
-        : (0, runtime.findHtmlTags)(value, "head")[0];
-    return value2
-      ? input.slice(0, value2[0]) + options + input.slice(value2[1])
-      : value3
-        ? input.slice(0, value3[1]) +
-          `
-` +
-          options +
-          input.slice(value3[1])
-        : "<!doctype html><html><head>" +
-          options +
-          "</head><body>" +
-          input +
-          "</body></html>";
-  }
-  function buildPreviewDocument(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-    extra: Dynamic = {},
-  ): Dynamic {
-    let value2: Dynamic =
-      extra.atAddress !== undefined
-        ? 1 / 0
-        : (extra.partMin ?? PreviewBuildDocumentResolvedValue);
-    if (input[options] == null)
-      throw new Error(`no such file in the document: ${options}`);
-    let state: Dynamic = {},
-      value3: Dynamic =
-        extra.atAddress !== undefined
-          ? {
-              ...input,
-            }
-          : (0, runtime.collectProjectDependencyFiles)(input, options),
-      value4: Dynamic = value ?? new Set();
-    value4.clear();
-    let state2: Dynamic = {},
-      state3: Dynamic = {};
-    value3[options] = (0, runtime.rewritePreviewAssets)(
-      value3[options],
-      value3,
-      options,
-      {
-        inlined: value4,
-        parts: {
-          min: value2,
-          out: state,
-          urlFor: extra.sheetUrlFor,
-          urls: state2,
-        },
-        ...(extra.installedUrlFor
-          ? {
-              installedUrlFor: extra.installedUrlFor,
-              byAddress: state3,
-            }
-          : {}),
-      },
-    );
-    for (let [value13, value14] of Object.entries(value3) as Dynamic)
-      !value13.endsWith(".dc.html") ||
-        value13 === options ||
-        (value3[value13] = (0, runtime.rewritePreviewAssets)(
-          value14,
-          value3,
-          value13,
-          {
-            covered: value4,
-          },
-        ));
-    let value5: Dynamic = value3[options];
-    if (
-      !Object.entries(value3).some(
-        ([input2, input3]: Dynamic): Dynamic =>
-          runtime.PreviewAssetRewritingPattern.test(input2) ||
-          (input2.endsWith(".dc.html") &&
-            /\bfetch\s*\(|\bXMLHttpRequest\b/.test(input3)),
-      )
-    )
-      for (let value13 of Object.keys(value3) as Dynamic)
-        runtime.PreviewAssetRewritingWebpAvifPattern.test(value13) &&
-          delete value3[value13];
-    let state4: Dynamic = {},
-      state5: Dynamic = {};
-    for (let [value13, value14] of Object.entries(value3) as Dynamic) {
-      let value15: Dynamic =
-        value14.length >= value2 ||
-        value13 === options ||
-        value13 === "__proto__"
-          ? undefined
-          : extra.fileUrlFor?.(value13, value14);
-      value14.length >= value2
-        ? (state["file:" + value13] = value14)
-        : value15 !== undefined
-          ? (state5[value13] = value15)
-          : (state4[value13] = value14);
+  );
+}
+
+/**
+ * 把文档里的运行时脚本标签（support.js，或 isRuntimeScriptSrc 认定的脚本）换成 replacementHtml；
+ * 找不到时插到 head 开头，连 head 也没有就整个包进新文档。
+ */
+export function replaceRuntimeScriptTags(
+  html: string,
+  replacementHtml: string,
+  isRuntimeScriptSrc?: (src: string, tagStart: number) => boolean,
+): string {
+  const maskedHtml = maskHtmlRawContent(html);
+  const findScriptRange = (matchesScript: (src: string | null, tagStart: number) => boolean): TextRange | undefined => {
+    for (const [tagStart, tagEnd] of findHtmlTags(maskedHtml, "script")) {
+      const closingTag = /^\s*<\/script\s*>/i.exec(maskedHtml.slice(tagEnd, tagEnd + 64));
+      if (closingTag !== null && matchesScript(getHtmlAttribute(html.slice(tagStart, tagEnd), "src"), tagStart))
+        return [tagStart, tagEnd + closingTag[0].length];
     }
-    // MineDesign: the artboard runtime loads Babel from this URL instead of the CDN the CSP blocks (getBabelFileUrl).
-    let babelFile: Dynamic = (0, runtime.getBabelFileUrl)(),
-      babelResources: Dynamic = babelFile
-        ? ` window.__resources = ${JSON.stringify({ [runtime.exportBabelStandaloneUrl]: babelFile }).replace(/</g, "\\u003c")};`
-        : "";
-    let value6: Dynamic = Object.keys(state).length > 0,
-      value7: Dynamic = (0, runtime.selectRuntimeUrl)(context),
-      atAddress: Dynamic = extra.atAddress,
-      value8: Dynamic =
-        atAddress === undefined
-          ? ""
-          : "<script>window.__dcProjectRoot = " +
-            JSON.stringify(atAddress.projectRoot).replace(/</g, "\\u003c") +
-            ";<\/script>" +
-            (0, runtime.inlineScriptHtml)(
-              runtime.PreviewDependencyInjectionResolvedValue_2,
-            ),
-      value9: Dynamic =
-        (atAddress === undefined
-          ? ""
-          : '<base href="' +
-            atAddress.base
-              .replace(/&/g, "&amp;")
-              .replace(/"/g, "&quot;")
-              .replace(/</g, "&lt;") +
-            '">') +
-        (0, runtime.inlineScriptHtml)(runtime.previewGuardRuntimeScript) +
-        (0, runtime.inlineScriptHtml)(runtime.previewResizeRuntimeScript) +
-        (0, runtime.inlineScriptHtml)(runtime.previewEvaluationRuntimeScript) +
-        value8,
-      value10: Dynamic = [
-        ...(atAddress === undefined
-          ? [
-              `<base href="/appifact/${options.split("/").map(encodeURIComponent).join("/")}">`,
-            ]
-          : []),
-        `<script>window.__dcFiles = ${JSON.stringify(state4).replace(/</g, "\\u003c")}; window.__dcRootPath = ${JSON.stringify(options).replace(/</g, "\\u003c")};${babelResources}${value6 ? previewCaptureScript : ""}<\/script>`,
-        ...Object.values(state5).map(
-          (input2?: Dynamic): Dynamic => `<script src="${input2}"><\/script>`,
-        ),
-        ...(Object.keys(state5).length > 0
-          ? [
-              (0, runtime.inlineScriptHtml)(
-                PreviewBuildDocumentStringify_2(Object.keys(state5)),
-              ),
-            ]
-          : []),
-        (0, runtime.inlineScriptHtml)(
-          runtime.previewBlobBridgeRuntimeScript +
-            runtime.previewAssetLoaderRuntimeScript +
-            runtime.previewViewportRuntimeScript +
-            runtime.previewDocumentRuntimeScript,
-        ),
-        (0, runtime.inlineScriptHtml)(
-          runtime.PreviewRuntimeLoadingResolvedValue,
-        ),
-        ...(value7 !== undefined
-          ? [
-              `<script src="${value7}"><\/script>`,
-              (0, runtime.inlineScriptHtml)(
-                PreviewBuildDocumentResolvedValue_2,
-              ),
-            ]
-          : ["reactUmd", "reactDomUmd", "supportJs"].map(
-              (input2?: Dynamic): Dynamic =>
-                (0, runtime.inlineScriptHtml)(context[input2]),
-            )),
-        ...(extra.frameless ? [framelessPreviewChromeHtml] : []),
-      ].join(`
-`),
-      value11: Dynamic = replaceRuntimeScriptTags(value5, value10),
-      value12: Dynamic = /^\s*<!doctype[^>]*>/i.exec(value11);
-    return {
-      doc: value12
-        ? value11.slice(0, value12[0].length) +
-          `
-` +
-          value9 +
-          value11.slice(value12[0].length)
-        : value9 +
-          `
-` +
-          value11,
-      parts: state,
-      sheetUrls: state2,
-      byAddress: state3,
-    };
+  };
+  const scriptRange =
+    findScriptRange(isSupportScriptSrc) ??
+    (isRuntimeScriptSrc
+      ? findScriptRange((src, tagStart) => src !== null && isRuntimeScriptSrc(src, tagStart))
+      : undefined);
+  const headTag = scriptRange ? undefined : findHtmlTags(maskedHtml, "head")[0];
+  return scriptRange
+    ? html.slice(0, scriptRange[0]) + replacementHtml + html.slice(scriptRange[1])
+    : headTag
+      ? html.slice(0, headTag[1]) + "\n" + replacementHtml + html.slice(headTag[1])
+      : "<!doctype html><html><head>" + replacementHtml + "</head><body>" + html + "</body></html>";
+}
+
+/**
+ * 以 rootPath 为入口生成预览文档。
+ * files 是编辑器文件表；runtimeAssets 提供 React 与运行时脚本；inlinedSheetsSet 若传入，会被清空后收集本次内联的样式表。
+ * 入口文件不在 files 里时抛 Error；其余缺失的依赖保持原样不报错。
+ */
+export function buildPreviewDocument(
+  files: ProjectFiles,
+  rootPath: string,
+  runtimeAssets: RuntimeAssets,
+  inlinedSheetsSet?: Set<string>,
+  buildOptions: PreviewBuildOptions = {},
+): PreviewBuild {
+  const partMinLength = buildOptions.atAddress !== undefined ? 1 / 0 : (buildOptions.partMin ?? defaultPartMinLength);
+  if (files[rootPath] == null) throw new Error(`no such file in the document: ${rootPath}`);
+  const partFiles: Record<string, string> = {};
+  const previewFiles: ProjectFiles =
+    buildOptions.atAddress !== undefined ? { ...files } : collectProjectDependencyFiles(files, rootPath);
+  const inlinedSheets = inlinedSheetsSet ?? new Set<string>();
+  inlinedSheets.clear();
+  const sheetUrlMap: Record<string, string> = {};
+  const installedByAddress: Record<string, string> = {};
+  previewFiles[rootPath] = rewritePreviewAssets(previewFiles[rootPath], previewFiles, rootPath, {
+    inlined: inlinedSheets,
+    parts: {
+      min: partMinLength,
+      out: partFiles,
+      urlFor: buildOptions.sheetUrlFor,
+      urls: sheetUrlMap,
+    },
+    ...(buildOptions.installedUrlFor
+      ? { installedUrlFor: buildOptions.installedUrlFor, byAddress: installedByAddress }
+      : {}),
+  });
+  for (const [filePath, fileText] of Object.entries(previewFiles))
+    !filePath.endsWith(".dc.html") ||
+      filePath === rootPath ||
+      (previewFiles[filePath] = rewritePreviewAssets(fileText, previewFiles, filePath, { covered: inlinedSheets }));
+  const rootHtml = previewFiles[rootPath];
+  if (
+    !Object.entries(previewFiles).some(
+      ([filePath, fileText]) =>
+        scriptPathPattern.test(filePath) ||
+        (filePath.endsWith(".dc.html") && /\bfetch\s*\(|\bXMLHttpRequest\b/.test(fileText)),
+    )
+  )
+    for (const filePath of Object.keys(previewFiles)) imagePathPattern.test(filePath) && delete previewFiles[filePath];
+  const inlineFiles: ProjectFiles = {};
+  const linkedFileUrls: Record<string, string> = {};
+  for (const [filePath, fileText] of Object.entries(previewFiles)) {
+    const linkedUrl =
+      fileText.length >= partMinLength || filePath === rootPath || filePath === "__proto__"
+        ? undefined
+        : buildOptions.fileUrlFor?.(filePath, fileText);
+    fileText.length >= partMinLength
+      ? (partFiles["file:" + filePath] = fileText)
+      : linkedUrl !== undefined
+        ? (linkedFileUrls[filePath] = linkedUrl)
+        : (inlineFiles[filePath] = fileText);
   }
-  bindRuntimeValue(
-    runtime,
-    "componentRuntimeDependencies",
-    () => componentRuntimeDependencies,
-  );
-  bindRuntimeValue(
-    runtime,
-    "prepareExportDcDocument",
-    () => prepareExportDcDocument,
-  );
-  bindRuntimeValue(
-    runtime,
-    "PreviewBuildDocumentTest",
-    () => PreviewBuildDocumentTest,
-    (value) => {
-      PreviewBuildDocumentTest = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "replaceRuntimeScriptTags",
-    () => replaceRuntimeScriptTags,
-  );
-  bindRuntimeValue(
-    runtime,
-    "PreviewBuildDocumentResolvedValue",
-    () => PreviewBuildDocumentResolvedValue,
-    (value) => {
-      PreviewBuildDocumentResolvedValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "framelessPreviewChromeHtml",
-    () => framelessPreviewChromeHtml,
-    (value) => {
-      framelessPreviewChromeHtml = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PreviewBuildDocumentStringify",
-    () => PreviewBuildDocumentStringify,
-    (value) => {
-      PreviewBuildDocumentStringify = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "TheArtboardRuntimeDidNotLoadMessage",
-    () => TheArtboardRuntimeDidNotLoadMessage,
-    (value) => {
-      TheArtboardRuntimeDidNotLoadMessage = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PreviewBuildDocumentResolvedValue_2",
-    () => PreviewBuildDocumentResolvedValue_2,
-    (value) => {
-      PreviewBuildDocumentResolvedValue_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PreviewBuildDocumentStringify_2",
-    () => PreviewBuildDocumentStringify_2,
-    (value) => {
-      PreviewBuildDocumentStringify_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "previewCaptureScript",
-    () => previewCaptureScript,
-    (value) => {
-      previewCaptureScript = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "previewEvaluationScript",
-    () => previewEvaluationScript,
-    (value) => {
-      previewEvaluationScript = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PreviewBuildDocumentResolvedValue_3",
-    () => PreviewBuildDocumentResolvedValue_3,
-    (value) => {
-      PreviewBuildDocumentResolvedValue_3 = value;
-    },
-  );
-  bindRuntimeValue(runtime, "buildPreviewDocument", () => buildPreviewDocument);
-  return () => {
-    PreviewBuildDocumentTest = (input?: Dynamic): Dynamic =>
-      input !== null &&
-      /^(?:\.\/|\/)?support\.js$/.test(
-        input
-          .replace(/[\t\n\r]/g, "")
-          .replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, ""),
-      );
-    PreviewBuildDocumentResolvedValue = 64 * 1024;
-    framelessPreviewChromeHtml =
-      "<style>html,body{background:transparent!important}html[data-dc-frameless] .sc-logic-error{top:2px;left:auto;right:2px;width:10px;height:10px;max-width:none;padding:0;border-radius:5px;font-size:0;overflow:hidden}</style><script>document.documentElement.setAttribute('data-dc-frameless','')<\/script>";
-    PreviewBuildDocumentStringify = (input?: Dynamic): Dynamic =>
-      JSON.stringify([
-        input.partMin,
-        input.frameless,
-        (0, runtime.supportsBlobScripts)(),
-        (0, runtime.selectRuntimeUrl)(input.assets) ?? null,
-        input.installed,
-        input.address ?? "",
-      ]);
-    TheArtboardRuntimeDidNotLoadMessage = "the artboard runtime did not load";
-    PreviewBuildDocumentResolvedValue_2 =
-      "(function (s) { if (!window.React || !window.ReactDOM || typeof window.__dcUpdate !== 'function') { try { s = s && s.previousElementSibling; window.parent.postMessage({ __dc_boot_failed: 1, e: '" +
-      TheArtboardRuntimeDidNotLoadMessage +
-      "', u: s && s.getAttribute('src') }, '*'); } catch (e) {} } })(document.currentScript);";
-    PreviewBuildDocumentStringify_2 = (input?: Dynamic): Dynamic =>
-      "(function (k, f) { for (var i = 0; i < k.length; i += 1) { if (!Object.prototype.hasOwnProperty.call(f, k[i])) { try { window.parent.postMessage({ __dc_boot_failed: 1, e: " +
-      JSON.stringify(TheArtboardRuntimeDidNotLoadMessage) +
-      " }, '*'); } catch (e) {} return; } } })(" +
-      JSON.stringify(input).replace(/</g, "\\u003c") +
-      ", window.__dcFiles || {});";
-    previewCaptureScript =
-      " (function (p) { for (var k in p) { if (Object.prototype.hasOwnProperty.call(p, k) && k.indexOf('file:') === 0) window.__dcFiles[k.slice(5)] = p[k]; } document.addEventListener('DOMContentLoaded', function () { try { delete window.__dcParts; delete window.__dcPartBlobs; } catch (e) {} }); })(window.__dcParts || {});";
-    previewEvaluationScript = runtime.injected_wZt;
-    PreviewBuildDocumentResolvedValue_3 =
-      '<!doctype html><meta charset="utf-8">' +
-      (0, runtime.inlineScriptHtml)(previewEvaluationScript);
+  // MineDesign: the artboard runtime loads Babel from this URL instead of the CDN the CSP blocks (getBabelFileUrl).
+  const babelFile = getBabelFileUrl();
+  const babelResources = babelFile
+    ? ` window.__resources = ${JSON.stringify({ [exportBabelStandaloneUrl]: babelFile }).replace(/</g, "\\u003c")};`
+    : "";
+  const hasPartFiles = Object.keys(partFiles).length > 0;
+  const runtimeUrl = selectRuntimeUrl(runtimeAssets);
+  const addressedProject = buildOptions.atAddress;
+  const projectRootScript =
+    addressedProject === undefined
+      ? ""
+      : "<script>window.__dcProjectRoot = " +
+        JSON.stringify(addressedProject.projectRoot).replace(/</g, "\\u003c") +
+        ";<\/script>" +
+        inlineScriptHtml(addressRefusedListenerScript);
+  const headPrefixHtml =
+    (addressedProject === undefined
+      ? ""
+      : '<base href="' +
+        addressedProject.base.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;") +
+        '">') +
+    inlineScriptHtml(previewGuardRuntimeScript) +
+    inlineScriptHtml(previewResizeRuntimeScript) +
+    inlineScriptHtml(previewEvaluationRuntimeScript) +
+    projectRootScript;
+  const runtimeHeadHtml = [
+    ...(addressedProject === undefined
+      ? [`<base href="/appifact/${rootPath.split("/").map(encodeURIComponent).join("/")}">`]
+      : []),
+    `<script>window.__dcFiles = ${JSON.stringify(inlineFiles).replace(/</g, "\\u003c")}; window.__dcRootPath = ${JSON.stringify(rootPath).replace(/</g, "\\u003c")};${babelResources}${hasPartFiles ? previewCaptureScript : ""}<\/script>`,
+    ...Object.values(linkedFileUrls).map((url) => `<script src="${url}"><\/script>`),
+    ...(Object.keys(linkedFileUrls).length > 0
+      ? [inlineScriptHtml(linkedFilesBootCheckScript(Object.keys(linkedFileUrls)))]
+      : []),
+    inlineScriptHtml(
+      previewBlobBridgeRuntimeScript +
+        previewAssetLoaderRuntimeScript +
+        previewViewportRuntimeScript +
+        previewDocumentRuntimeScript,
+    ),
+    inlineScriptHtml(fontVariantLoaderScript()),
+    ...(runtimeUrl !== undefined
+      ? [`<script src="${runtimeUrl}"><\/script>`, inlineScriptHtml(runtimeBootCheckScript)]
+      : (["reactUmd", "reactDomUmd", "supportJs"] as const).map((assetKey) =>
+          inlineScriptHtml(runtimeAssets[assetKey]),
+        )),
+    ...(buildOptions.frameless ? [framelessPreviewChromeHtml] : []),
+  ].join("\n");
+  const documentHtml = replaceRuntimeScriptTags(rootHtml, runtimeHeadHtml);
+  const doctypeMatch = /^\s*<!doctype[^>]*>/i.exec(documentHtml);
+  return {
+    doc: doctypeMatch
+      ? documentHtml.slice(0, doctypeMatch[0].length) + "\n" + headPrefixHtml + documentHtml.slice(doctypeMatch[0].length)
+      : headPrefixHtml + "\n" + documentHtml,
+    parts: partFiles,
+    sheetUrls: sheetUrlMap,
+    byAddress: installedByAddress,
   };
 }

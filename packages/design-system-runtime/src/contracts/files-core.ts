@@ -367,6 +367,11 @@ export interface BrowserFilesPortExtended extends BrowserFilesPort {
   peekRows(): import("../contracts").FileListing | undefined;
   noteAdopted(version: import("../contracts").FileVersion): void;
 }
+/** 只读清单与文本所需的最小端口；迁移与索引读取不读二进制。 */
+export type FilesReadPort = Pick<
+  BrowserFilesPort,
+  "list" | "readText" | "narrowed" | "mayWrite" | "listUnlessNarrowed"
+>;
 export interface DirtyFileEntry {
   value(): FilePublishInput;
   base: string | null | undefined;

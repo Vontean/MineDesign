@@ -1,237 +1,167 @@
-import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
+import { uiMessage } from "@minedesign/contracts/ui-messages";
+import { createPageId, designPageId, defaultDesignPageLimit as newPageLimit } from "../platform/file-content";
 import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../runtime-types";
+  defaultCanvasPage,
+  type ArtboardDeleteStep,
+  type CanvasArtboard,
+  type CanvasHistoryStep,
+  type CanvasManifest,
+  type DesignPage,
+} from "./manifest-history";
 
-export function installCanvasPageOperations(
-  runtime: RuntimeBindings,
-): () => void {
-  var pluralCanvasObjectCount: Dynamic;
-  var otherCanvasObjectWord: Dynamic;
-  function canvasPageDeleteSnapshot(
-    manifest?: Dynamic,
-    pageId?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = manifest.pages ?? [],
-      value2: Dynamic = value.findIndex(
-        (input?: Dynamic): Dynamic => input.id === pageId,
-      );
-    if (value2 < 0 || value.length < 2) return null;
-    let callback: Dynamic = (input?: Dynamic): Dynamic =>
-      (0, runtime.designPageId)(input, value) === pageId;
-    return {
-      spec: value[value2],
-      index: value2,
-      files: new Set(
-        manifest.artboards
-          .filter(callback)
-          .map((input?: Dynamic): Dynamic => input.file),
-      ),
-      notes: new Set(
-        (manifest.annotations ?? [])
-          .filter(callback)
-          .map((input?: Dynamic): Dynamic => input.id),
-      ),
-    };
-  }
-  function remainingCanvasPageObjects(
-    manifest?: Dynamic,
-    pageId?: Dynamic,
-    deletedFiles?: Dynamic,
-    deletedNotes?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = canvasPageDeleteSnapshot(manifest, pageId);
-    return value
-      ? {
-          artboards: manifest.artboards.filter(
-            (input?: Dynamic): Dynamic =>
-              value.files.has(input.file) && !deletedFiles.has(input.file),
-          ),
-          notes: [...value.notes].filter(
-            (input?: Dynamic): Dynamic => !deletedNotes.has(input),
-          ),
-        }
-      : {
-          artboards: [],
-          notes: [],
-        };
-  }
-  function neighboringCanvasPageId(pages?: Dynamic, pageId?: Dynamic): Dynamic {
-    let value: Dynamic = pages.findIndex(
-      (input?: Dynamic): Dynamic => input.id === pageId,
-    );
-    return value < 0 ? undefined : (pages[value - 1] ?? pages[value + 1])?.id;
-  }
-  function restoreCanvasPageSpec(pages?: Dynamic, snapshot?: Dynamic): Dynamic {
-    let items: Dynamic = [...(pages ?? [])];
-    items.some((input?: Dynamic): Dynamic => input.id === snapshot.spec.id) ||
-      items.splice(Math.min(snapshot.index, items.length), 0, snapshot.spec);
-    return items;
-  }
-  function retargetCanvasPageHistory(
-    step?: Dynamic,
-    pageId?: Dynamic,
-  ): Dynamic {
-    if (step.page !== undefined) {
-      step.launch?.view === "canvas" &&
-        step.launch.page === step.page.spec.id &&
-        (step.launch = {
-          view: "canvas",
-          page: pageId,
-        });
-      step.page = {
-        ...step.page,
-        spec: {
-          ...step.page.spec,
-          id: pageId,
-        },
-      };
-      for (let value of step.entries as Dynamic)
-        value.spec = {
-          ...value.spec,
-          page: pageId,
-        };
-      for (let value of (step.anns ?? []) as Dynamic)
-        value.spec = {
-          ...value.spec,
-          page: pageId,
-        };
-    }
-  }
-  function assignImplicitFirstCanvasPage(
-    objects?: Dynamic,
-    pages?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = pages?.[0]?.id;
-    return objects.map(
-      (input?: Dynamic): Dynamic =>
-        value !== undefined &&
-        input.page !== value &&
-        (0, runtime.designPageId)(input, pages) === value
-          ? {
-              ...input,
-              page: value,
-            }
-          : input,
-    );
-  }
-  function isCanvasPageMatch(
-    matches?: Dynamic,
-    pageId?: Dynamic,
-    firstPageId?: Dynamic,
-  ): Dynamic {
-    return (
-      matches(pageId === firstPageId ? "" : pageId) ||
-      (pageId !== "" && matches(pageId))
-    );
-  }
-  function nextCanvasPageName(pages?: Dynamic): Dynamic {
-    let value: Dynamic = pages.length + 1;
-    for (
-      ;
-      pages.some(
-        (input?: Dynamic): Dynamic => input.name === uiMessage("canvas.pageOperations.page") + String(value),
-      );
+/** 删除一页前对它所含对象的快照。 */
+export interface PageDeleteSnapshot {
+  spec: DesignPage;
+  index: number;
+  /** 页内画板的文件名 */
+  files: Set<string>;
+  /** 页内批注的 id */
+  notes: Set<string>;
+}
 
-    )
-      value += 1;
-    return uiMessage("canvas.pageOperations.page") + String(value);
-  }
-  function canvasPageDeleteConfirmation(
-    pageName?: Dynamic,
-    artboardCount?: Dynamic,
-    noteCount?: Dynamic,
-    hasOtherObjects?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = [
-      artboardCount > 0
-        ? pluralCanvasObjectCount(artboardCount, "artboard", "artboards")
-        : "",
-      noteCount > 0
-        ? pluralCanvasObjectCount(
-            noteCount,
-            uiMessage("canvas.pageOperations.one") + otherCanvasObjectWord(artboardCount > 0) + "object",
-            otherCanvasObjectWord(artboardCount > 0) + "objects",
-          )
-        : "",
-    ].filter((input?: Dynamic): Dynamic => input !== "");
-    return {
-      get title() { return uiMessage("canvas.pageOperations.deletePage2", { value1: String(pageName) }); },
-      message:
-        uiMessage("canvas.pageOperations.its") +
-        value.join(" and ") +
-        " will be deleted too. Undo (" +
-        hasOtherObjects +
-        ") brings " +
-        (artboardCount + noteCount === 1 ? "it" : "them") +
-        " back until the editor reloads.",
-      get confirmLabel() { return uiMessage("canvas.pageOperations.deletePage"); },
-      danger: true,
-    };
-  }
-  bindRuntimeValue(
-    runtime,
-    "canvasPageDeleteSnapshot",
-    () => canvasPageDeleteSnapshot,
+/** 删除页面前的确认框内容。 */
+export interface PageDeleteConfirmation {
+  readonly title: string;
+  readonly message: string;
+  readonly confirmLabel: string;
+  readonly danger: true;
+}
+
+/**
+ * 删除一页前，记下这一页的规格、位置与页内画板、批注。
+ * 页面不存在或只剩这一页时返回 null（最后一页不能删）。
+ */
+export function canvasPageDeleteSnapshot(manifest: CanvasManifest, pageId: string): PageDeleteSnapshot | null {
+  const pages = manifest.pages ?? [];
+  const pageIndex = pages.findIndex((page) => page.id === pageId);
+  if (pageIndex < 0 || pages.length < 2) return null;
+  const belongsToPage = (canvasObject: unknown): boolean => designPageId(canvasObject, pages) === pageId;
+  return {
+    spec: pages[pageIndex],
+    index: pageIndex,
+    files: new Set(manifest.artboards.filter(belongsToPage).map((artboard) => artboard.file)),
+    notes: new Set((manifest.annotations ?? []).filter(belongsToPage).map((note) => note.id)),
+  };
+}
+
+/**
+ * 页面里还没被这次删除带走的对象（等待确认期间新出现的）。
+ * 页面不存在或只剩这一页时两项都为空。
+ */
+export function remainingCanvasPageObjects(
+  manifest: CanvasManifest,
+  pageId: string,
+  deletedFiles: Set<string>,
+  deletedNotes: Set<string>,
+): { artboards: CanvasArtboard[]; notes: string[] } {
+  const snapshot = canvasPageDeleteSnapshot(manifest, pageId);
+  return snapshot
+    ? {
+        artboards: manifest.artboards.filter((artboard) => snapshot.files.has(artboard.file) && !deletedFiles.has(artboard.file)),
+        notes: [...snapshot.notes].filter((noteId) => !deletedNotes.has(noteId)),
+      }
+    : { artboards: [], notes: [] };
+}
+
+/** 删除页面后应切到的页：优先前一页，其次后一页；页面不在列表里时返回 undefined。 */
+export function neighboringCanvasPageId(pages: DesignPage[], pageId: string): string | undefined {
+  const pageIndex = pages.findIndex((page) => page.id === pageId);
+  return pageIndex < 0 ? undefined : (pages[pageIndex - 1] ?? pages[pageIndex + 1])?.id;
+}
+
+/** 把被删除的页面规格按原位置放回列表；已经在列表里则保持不变。 */
+export function restoreCanvasPageSpec(pages: DesignPage[] | undefined, snapshot: { spec: DesignPage; index: number }): DesignPage[] {
+  const items = [...(pages ?? [])];
+  if (!items.some((page) => page.id === snapshot.spec.id)) items.splice(Math.min(snapshot.index, items.length), 0, snapshot.spec);
+  return items;
+}
+
+/**
+ * 页面 id 被占用而需要换新 id 恢复时，就地把删除步骤里的页面、画板、批注与启动视图改指新页面；
+ * 步骤不带页面时什么都不做。
+ */
+export function retargetCanvasPageHistory(step: ArtboardDeleteStep, pageId: string): void {
+  if (step.page === undefined) return;
+  if (step.launch?.view === "canvas" && step.launch.page === step.page.spec.id) step.launch = { view: "canvas", page: pageId };
+  step.page = { ...step.page, spec: { ...step.page.spec, id: pageId } };
+  for (const entry of step.entries) entry.spec = { ...entry.spec, page: pageId };
+  for (const annotation of step.anns ?? []) annotation.spec = { ...annotation.spec, page: pageId };
+}
+
+/** 给第一页里没有显式标页面的对象补上第一页的 id，其余原样返回。 */
+export function assignImplicitFirstCanvasPage<T extends object>(objects: T[], pages: DesignPage[] | undefined): T[] {
+  const firstPageId = pages?.[0]?.id;
+  return objects.map((canvasObject) =>
+    firstPageId !== undefined && (canvasObject as { page?: unknown }).page !== firstPageId && designPageId(canvasObject, pages) === firstPageId
+      ? ({ ...canvasObject, page: firstPageId } as T)
+      : canvasObject,
   );
-  bindRuntimeValue(
-    runtime,
-    "remainingCanvasPageObjects",
-    () => remainingCanvasPageObjects,
-  );
-  bindRuntimeValue(
-    runtime,
-    "neighboringCanvasPageId",
-    () => neighboringCanvasPageId,
-  );
-  bindRuntimeValue(
-    runtime,
-    "restoreCanvasPageSpec",
-    () => restoreCanvasPageSpec,
-  );
-  bindRuntimeValue(
-    runtime,
-    "retargetCanvasPageHistory",
-    () => retargetCanvasPageHistory,
-  );
-  bindRuntimeValue(
-    runtime,
-    "assignImplicitFirstCanvasPage",
-    () => assignImplicitFirstCanvasPage,
-  );
-  bindRuntimeValue(runtime, "isCanvasPageMatch", () => isCanvasPageMatch);
-  bindRuntimeValue(runtime, "nextCanvasPageName", () => nextCanvasPageName);
-  bindRuntimeValue(
-    runtime,
-    "pluralCanvasObjectCount",
-    () => pluralCanvasObjectCount,
-    (value) => {
-      pluralCanvasObjectCount = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "otherCanvasObjectWord",
-    () => otherCanvasObjectWord,
-    (value) => {
-      otherCanvasObjectWord = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "canvasPageDeleteConfirmation",
-    () => canvasPageDeleteConfirmation,
-  );
-  return () => {
-    pluralCanvasObjectCount = (
-      input?: Dynamic,
-      options?: Dynamic,
-      context?: Dynamic,
-    ): Dynamic => (input === 1 ? options : String(input) + " " + context);
-    otherCanvasObjectWord = (input?: Dynamic): Dynamic =>
-      input ? uiMessage("canvas.pageOperations.other") : "";
+}
+
+function nextCanvasPageName(pages: DesignPage[]): string {
+  const prefix = uiMessage("canvas.pageOperations.page");
+  let pageNumber = pages.length + 1;
+  while (pages.some((page) => page.name === prefix + String(pageNumber))) pageNumber += 1;
+  return prefix + String(pageNumber);
+}
+
+/**
+ * 生成要保存的页面列表及对应的撤销步骤。
+ * 新页面沿用默认第一页；已到页数上限时返回 { ok: false, limit }。
+ */
+export function planCanvasPageAddition(manifest: CanvasManifest, randomizeId: boolean):
+  | { ok: false; limit: number }
+  | { ok: true; manifest: CanvasManifest; history: Extract<CanvasHistoryStep, { kind: "page-add" }> } {
+  const existingPages = manifest.pages;
+  const hadPages = existingPages !== undefined && existingPages.length > 0;
+  const pages = hadPages ? [...existingPages] : [defaultCanvasPage];
+  if (pages.length >= newPageLimit) return { ok: false, limit: newPageLimit };
+  const page = {
+    id: createPageId(pages, randomizeId),
+    name: nextCanvasPageName(pages),
+  };
+  return {
+    ok: true,
+    manifest: { ...manifest, pages: [...pages, page] },
+    history: { kind: "page-add", page, ...(hadPages ? {} : { first: pages[0] }) },
+  };
+}
+
+const pluralCount = (count: number, singular: string, plural: string): string =>
+  count === 1 ? singular : String(count) + " " + plural;
+const otherWord = (hasPrecedingObjects: boolean): string => (hasPrecedingObjects ? uiMessage("canvas.pageOperations.other") : "");
+
+/**
+ * 删除页面的确认框内容，说明页内的画板与批注会一并删除，以及撤销快捷键。
+ * 标题与按钮文字在读取时才取当前语言。
+ */
+export function canvasPageDeleteConfirmation(
+  pageName: string,
+  artboardCount: number,
+  noteCount: number,
+  undoShortcut: string,
+): PageDeleteConfirmation {
+  const objectPhrases = [
+    artboardCount > 0 ? pluralCount(artboardCount, "artboard", "artboards") : "",
+    noteCount > 0
+      ? pluralCount(
+          noteCount,
+          uiMessage("canvas.pageOperations.one") + otherWord(artboardCount > 0) + "object",
+          otherWord(artboardCount > 0) + "objects",
+        )
+      : "",
+  ].filter((phrase) => phrase !== "");
+  return {
+    get title() { return uiMessage("canvas.pageOperations.confirmDeletePage", { pageName }); },
+    message:
+      uiMessage("canvas.pageOperations.its") +
+      objectPhrases.join(" and ") +
+      " will be deleted too. Undo (" +
+      undoShortcut +
+      ") brings " +
+      (artboardCount + noteCount === 1 ? "it" : "them") +
+      " back until the editor reloads.",
+    get confirmLabel() { return uiMessage("canvas.pageOperations.deletePage"); },
+    danger: true,
   };
 }

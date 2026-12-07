@@ -1,258 +1,266 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
-export function installEditorPropertiesEffectsSection(
-  runtime: RuntimeBindings,
-): () => void {
-  var PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues: Dynamic;
-  function propertyEffectAddItems(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value: Dynamic = "box",
-    extra?: Dynamic,
-    detail: Dynamic = false,
-    argument: Dynamic = runtime.NotOnDiamondOrArrowShapesMessage,
-  ): Dynamic {
-    let items: Dynamic = [],
-      value2: Dynamic = getShadowProperty(input, value);
-    if ((0, runtime.propertyAppliesToNode)(value2, input)) {
-      let value3: Dynamic = (0, runtime.styleRecordList)(
-          (0, runtime.ownStyleBagValue)(options, value2),
-        ),
-        value4: Dynamic =
-          value3.length >= runtime.StyleSchemaValuesLimit
-            ? {
-                disabledReason: uiMessage("inspector.effectsSection.atMostValue1PerElement", { value1: String(runtime.StyleSchemaValuesLimit) }),
-              }
-            : {},
-        callback: Dynamic =
-          (input2?: Dynamic): Dynamic =>
-          (): Dynamic =>
-            context(value2, [
-              ...value3,
-              (0, runtime.defaultShadowValue)(value2, input2),
-            ]),
-        value5: Dynamic =
-          extra ??
-          (value3.length >= runtime.StyleSchemaValuesLimit
-            ? uiMessage("inspector.effectsSection.atMostValue1PerElement", { value1: String(runtime.StyleSchemaValuesLimit) })
-            : undefined);
-      items.push(
-        value5 !== undefined
-          ? {
-              get label() { return uiMessage("inspector.effectsSection.dropShadow"); },
-              onSelect: (): Dynamic => {},
-              disabledReason: value5,
-            }
-          : {
-              get label() { return uiMessage("inspector.effectsSection.dropShadow"); },
-              onSelect: callback(false),
-            },
-      );
-      items.push(
-        value2 === "textShadow"
-          ? {
-              get label() { return uiMessage("inspector.effectsSection.innerShadow"); },
-              onSelect: (): Dynamic => {},
-              disabledReason: detail
-                ? argument
-                : runtime.InnerShadowNeedsAFillOrMessage,
-            }
-          : {
-              get label() { return uiMessage("inspector.effectsSection.innerShadow"); },
-              onSelect: callback(true),
-              ...value4,
-              ...(detail
-                ? {
-                    disabledReason: argument,
-                  }
-                : {}),
-            },
-      );
-    }
-    for (let value3 of ["filter", "backdropFilter"] as Dynamic) {
-      let value4: Dynamic = (0, runtime.asStyleRecord)(
-        (0, runtime.ownStyleBagValue)(options, value3),
-      );
-      !(0, runtime.propertyAppliesToNode)(value3, input) ||
-        value4?.blur !== undefined ||
-        items.push({
-          label:
-            runtime.PropertiesStyleBagFilterBackdropFilterConfig[value3] ??
-            (0, runtime.propertyEffectLabel)(value3),
-          onSelect: (): Dynamic =>
-            context(
-              value3,
-              (0, runtime.setOptionalEffectField)(
-                value4,
-                "blur",
-                runtime.PropertiesStyleBagConstant,
-              ),
-            ),
-          ...(detail && value3 === "backdropFilter"
-            ? {
-                disabledReason: argument,
-              }
-            : {}),
-        });
-    }
-    return items;
-  }
-  function getShadowProperty(input?: Dynamic, options?: Dynamic): Dynamic {
-    return options === "text" &&
-      (0, runtime.propertyAppliesToNode)("textShadow", input)
-      ? "textShadow"
-      : "boxShadow";
-  }
-  function EffectsSection(input?: Dynamic): Dynamic {
-    useUiLocale();
-    let {
-        kind: value,
-        bag: value2,
-        subsection: value3,
-        blurRows: value6 = true,
-        children: value4,
-        shadowTarget: value7 = "box",
-        dropShadowDisabledReason: value5,
-      }: Dynamic = input,
-      value8: Dynamic = (0, runtime.reactPropertiesStyleBag.useState)(
-        undefined,
+import type * as React from "react";
+import { PropertyActions, type PropertyActionItem } from "./primitives";
+import { PropertySection } from "./section";
+import { BlurEffectRow, setOptionalEffectField, ShadowEffectRow } from "./shadow-effects";
+import { asStyleRecord, createStyleBagEditor, defaultShadowValue, InnerShadowNeedsAFillOrMessage, NotOnDiamondOrArrowShapesMessage, ownStyleBagValue, PropertiesStyleBagConstant, PropertiesStyleBagFilterBackdropFilterConfig, propertyEffectLabel, shadowEffectLabel, styleRecordList } from "./style-bag";
+import { propertyAppliesToNode } from "../style-schema/validation";
+import { StyleSchemaValuesLimit } from "../style-schema/values";
+import type { StyleBag, StyleBagEditor, StyleBagEditorOptions } from "./style-bag";
+import * as reactPropertiesStyleBag from "react";
+
+const PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues = [
+  "boxShadow",
+  "filter",
+  "backdropFilter",
+];
+
+function propertyEffectAddItems(
+  nodeKind: string,
+  styleBag: StyleBag | undefined,
+  commitProperty: (prop: string, value: unknown) => void,
+  shadowTarget: string = "box",
+  dropShadowDisabledReason?: string,
+  hasSilhouette: boolean = false,
+  silhouetteReason: string = NotOnDiamondOrArrowShapesMessage(),
+): PropertyActionItem[] {
+  let items: PropertyActionItem[] = [],
+    shadowProperty = getShadowProperty(nodeKind, shadowTarget);
+  if (propertyAppliesToNode(shadowProperty, nodeKind)) {
+    let shadowList = styleRecordList(
+        ownStyleBagValue(styleBag, shadowProperty),
       ),
-      [value9, value10]: Dynamic =
-        input.setOpenEditor !== undefined
-          ? [input.openEditor, input.setOpenEditor]
-          : value8,
-      state: Dynamic = {
-        ...(0, runtime.createStyleBagEditor)(input),
-        openEditor: value9,
-        setOpenEditor: value10,
-      },
-      items: Dynamic = [
-        ...propertyEffectAddItems(
-          value,
-          value2,
-          (input2?: Dynamic, items2?: Dynamic): Dynamic => {
-            Array.isArray(items2) &&
-              value10({
-                key: input2,
-                index: items2.length - 1,
-              });
-            state.commit(input2, items2);
+      limitDisabled =
+        shadowList.length >= StyleSchemaValuesLimit
+          ? {
+              disabledReason: uiMessage("inspector.effectsSection.atMostPerElement", { limit: String(StyleSchemaValuesLimit) }),
+            }
+          : {},
+      createAddShadow =
+        (isInset: boolean): (() => void) =>
+        () =>
+          commitProperty(shadowProperty, [
+            ...shadowList,
+            defaultShadowValue(shadowProperty, isInset),
+          ]),
+      dropShadowReason =
+        dropShadowDisabledReason ??
+        (shadowList.length >= StyleSchemaValuesLimit
+          ? uiMessage("inspector.effectsSection.atMostPerElement", { limit: String(StyleSchemaValuesLimit) })
+          : undefined);
+    items.push(
+      dropShadowReason !== undefined
+        ? {
+            get label() { return uiMessage("inspector.effectsSection.dropShadow"); },
+            onSelect: () => {},
+            disabledReason: dropShadowReason,
+          }
+        : {
+            get label() { return uiMessage("inspector.effectsSection.dropShadow"); },
+            onSelect: createAddShadow(false),
           },
-          value7,
-          value5,
-          input.silhouette,
-          input.silhouetteReason,
-        ),
-        ...(input.addItems ?? []),
-      ];
-    if (
-      items.length === 0 &&
-      value2 === undefined &&
-      value4 === undefined &&
-      !PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues.some(
-        (input2?: Dynamic): Dynamic =>
-          (0, runtime.propertyAppliesToNode)(input2, value),
-      )
-    )
-      return null;
-    let value11: Dynamic =
-        getShadowProperty(value, value7) === "textShadow"
-          ? ["boxShadow", "textShadow"]
-          : ["boxShadow"],
-      callback: Dynamic = (input2?: Dynamic, options?: Dynamic): Dynamic =>
-        value7 !== "text"
-          ? (0, runtime.shadowEffectLabel)(input2, options)
-          : input2 === "textShadow"
-            ? uiMessage("inspector.effectsSection.dropShadow")
-            : input2 === "boxShadow"
-              ? (0, runtime.asStyleRecord)(options)?.inset === true
-                ? uiMessage("inspector.effectsSection.innerShadow")
-                : uiMessage("inspector.effectsSection.boxShadow")
-              : (0, runtime.shadowEffectLabel)(input2, options);
-    return (
-      <runtime.PropertySection
-        title={uiMessage("inspector.effectsSection.effects")}
-        subsection={value3}
-        iconColumn={true}
-        actions={
-          <runtime.PropertyActions
-            section={"Effects"}
-            items={items}
-            disabled={state.disabled}
-          />
-        }
-      >
-        {value11.flatMap((input2?: Dynamic): Dynamic => {
-          let value12: Dynamic = (0, runtime.styleRecordList)(
-            (0, runtime.ownStyleBagValue)(value2, input2),
-          );
-          return value12.map(
-            (input3?: Dynamic, options?: Dynamic): Dynamic =>
-              (() => {
-                const _Component = runtime.ShadowEffectRow;
-                const _props = {
-                  propKey: input2,
-                  list: value12,
-                  index: options,
-                  rec: input3,
-                  ed: state,
-                  label: callback(input2, input3),
-                } as const;
-                const _key = input2 + String(options);
-                return <_Component key={_key} {..._props} />;
-              })(),
-          );
-        })}
-        {value6 && (["filter", "backdropFilter"].map((input2?: Dynamic): Dynamic => {
-            let value12: Dynamic = (0, runtime.asStyleRecord)(
-              (0, runtime.ownStyleBagValue)(value2, input2),
-            );
-            return value12?.blur !== undefined &&
-              (0, runtime.propertyAppliesToNode)(input2, value) ? (
-              <runtime.BlurEffectRow
-                key={input2}
-                label={
-                  runtime.PropertiesStyleBagFilterBackdropFilterConfig[
-                    input2
-                  ] ?? ((0, runtime.propertyEffectLabel)(input2))
+    );
+    items.push(
+      shadowProperty === "textShadow"
+        ? {
+            get label() { return uiMessage("inspector.effectsSection.innerShadow"); },
+            onSelect: () => {},
+            disabledReason: hasSilhouette
+              ? silhouetteReason
+              : InnerShadowNeedsAFillOrMessage(),
+          }
+        : {
+            get label() { return uiMessage("inspector.effectsSection.innerShadow"); },
+            onSelect: createAddShadow(true),
+            ...limitDisabled,
+            ...(hasSilhouette
+              ? {
+                  disabledReason: silhouetteReason,
                 }
-                propKey={input2}
-                rec={value12}
-                ed={state}
-              />
-            ) : null;
-          }))}
-        {value4}
-      </runtime.PropertySection>
+              : {}),
+          },
     );
   }
-  bindRuntimeValue(
-    runtime,
-    "propertyEffectAddItems",
-    () => propertyEffectAddItems,
-  );
-  bindRuntimeValue(runtime, "getShadowProperty", () => getShadowProperty);
-  bindRuntimeValue(
-    runtime,
-    "PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues",
-    () => PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues,
-    (value) => {
-      PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues = value;
-    },
-  );
-  bindRuntimeValue(runtime, "EffectsSection", () => EffectsSection);
-  return () => {
-    PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues = [
-      "boxShadow",
-      "filter",
-      "backdropFilter",
-    ];
-  };
+  for (let filterKey of ["filter", "backdropFilter"]) {
+    let filterRecord = asStyleRecord(
+      ownStyleBagValue(styleBag, filterKey),
+    );
+    !propertyAppliesToNode(filterKey, nodeKind) ||
+      filterRecord?.blur !== undefined ||
+      items.push({
+        label:
+          PropertiesStyleBagFilterBackdropFilterConfig[filterKey] ??
+          propertyEffectLabel(filterKey),
+        onSelect: () =>
+          commitProperty(
+            filterKey,
+            setOptionalEffectField(
+              filterRecord,
+              "blur",
+              PropertiesStyleBagConstant,
+            ),
+          ),
+        ...(hasSilhouette && filterKey === "backdropFilter"
+          ? {
+              disabledReason: silhouetteReason,
+            }
+          : {}),
+      });
+  }
+  return items;
 }
+function getShadowProperty(nodeKind: string, shadowTarget?: string): "textShadow" | "boxShadow" {
+  return shadowTarget === "text" &&
+    propertyAppliesToNode("textShadow", nodeKind)
+    ? "textShadow"
+    : "boxShadow";
+}
+interface EditorTarget {
+  key: string;
+  index: number;
+}
+
+export interface EffectsSectionProps extends Omit<StyleBagEditorOptions, "bag"> {
+  bag?: StyleBag;
+  subsection?: boolean;
+  blurRows?: boolean;
+  children?: React.ReactNode;
+  shadowTarget?: "box" | "text" | "shape";
+  dropShadowDisabledReason?: string;
+  silhouette?: boolean;
+  silhouetteReason?: string;
+  openEditor?: EditorTarget;
+  setOpenEditor?: React.Dispatch<React.SetStateAction<EditorTarget | undefined>>;
+  addItems?: PropertyActionItem[];
+}
+
+function EffectsSection(props: EffectsSectionProps) {
+  useUiLocale();
+  let {
+      kind: nodeKind,
+      bag: styleBag,
+      subsection: subsection,
+      blurRows: showBlurRows = true,
+      children: extraChildren,
+      shadowTarget: shadowTarget = "box",
+      dropShadowDisabledReason: dropShadowDisabledReason,
+    } = props,
+    localOpenEditor = (0, reactPropertiesStyleBag.useState)(
+      undefined,
+    ) as [EditorTarget | undefined, React.Dispatch<React.SetStateAction<EditorTarget | undefined>>],
+    [openEditor, setOpenEditor] =
+      props.setOpenEditor !== undefined
+        ? [props.openEditor, props.setOpenEditor]
+        : localOpenEditor,
+    state: StyleBagEditor & { openEditor?: EditorTarget; setOpenEditor?: React.Dispatch<React.SetStateAction<EditorTarget | undefined>> } = {
+      ...createStyleBagEditor(props as StyleBagEditorOptions),
+      openEditor: openEditor,
+      setOpenEditor: setOpenEditor,
+    },
+    items = [
+      ...propertyEffectAddItems(
+        nodeKind,
+        styleBag,
+        (propKey: string, records: unknown): void => {
+          Array.isArray(records) &&
+            setOpenEditor({
+              key: propKey,
+              index: records.length - 1,
+            });
+          state.commit(propKey, records);
+        },
+        shadowTarget,
+        dropShadowDisabledReason,
+        props.silhouette,
+        props.silhouetteReason,
+      ),
+      ...(props.addItems ?? []),
+    ];
+  if (
+    items.length === 0 &&
+    styleBag === undefined &&
+    extraChildren === undefined &&
+    !PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues.some(
+      (propKey) =>
+        propertyAppliesToNode(propKey, nodeKind),
+    )
+  )
+    return null;
+  let shadowPropKeys =
+      getShadowProperty(nodeKind, shadowTarget) === "textShadow"
+        ? ["boxShadow", "textShadow"]
+        : ["boxShadow"],
+    shadowLabel = (propKey: string, record: StyleBag): string =>
+      shadowTarget !== "text"
+        ? shadowEffectLabel(propKey, record)
+        : propKey === "textShadow"
+          ? uiMessage("inspector.effectsSection.dropShadow")
+          : propKey === "boxShadow"
+            ? asStyleRecord(record)?.inset === true
+              ? uiMessage("inspector.effectsSection.innerShadow")
+              : uiMessage("inspector.effectsSection.boxShadow")
+            : shadowEffectLabel(propKey, record);
+  return (
+    <PropertySection
+      title={uiMessage("inspector.effectsSection.effects")}
+      subsection={subsection}
+      iconColumn={true}
+      actions={
+        <PropertyActions
+          section={"Effects"}
+          items={items}
+          disabled={state.disabled}
+        />
+      }
+    >
+      {shadowPropKeys.flatMap((propKey) => {
+        let records = styleRecordList(
+          ownStyleBagValue(styleBag, propKey),
+        );
+        return records.map(
+          (record, index) =>
+            (() => {
+              const _Component = ShadowEffectRow;
+              const _props = {
+                propKey: propKey,
+                list: records,
+                index: index,
+                rec: record,
+                ed: state,
+                label: shadowLabel(propKey, record),
+              } as const;
+              const _key = propKey + String(index);
+              return <_Component key={_key} {..._props} />;
+            })(),
+        );
+      })}
+      {showBlurRows && (["filter", "backdropFilter"].map((propKey) => {
+          let record = asStyleRecord(
+            ownStyleBagValue(styleBag, propKey),
+          );
+          return record?.blur !== undefined &&
+            propertyAppliesToNode(propKey, nodeKind) ? (
+            <BlurEffectRow
+              key={propKey}
+              label={
+                PropertiesStyleBagFilterBackdropFilterConfig[
+                  propKey
+                ] ?? (propertyEffectLabel(propKey))
+              }
+              propKey={propKey}
+              rec={record}
+              ed={state}
+            />
+          ) : null;
+        }))}
+      {extraChildren}
+    </PropertySection>
+  );
+}
+export {
+  EffectsSection,
+  getShadowProperty,
+  PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues,
+  propertyEffectAddItems,
+};

@@ -1,362 +1,395 @@
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
-export function installEditorPropertiesShadowEffects(
-  runtime: RuntimeBindings,
-): () => void {
-  var PropertiesShadowEffectsFromEntriesValue: Dynamic;
-  var reactPropertiesShadowEffects: Dynamic;
-  function canonicalStyleColor(input?: Dynamic): Dynamic {
-    let value: Dynamic = (0, runtime.validateStyleColor)(input);
-    return typeof value == "string"
-      ? value
-      : value === true
-        ? input.trim().toLowerCase()
-        : undefined;
-  }
-  function setOptionalEffectField(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    if (context !== undefined)
-      return {
-        ...input,
-        [options]: context,
-      };
-    let { [options]: value, ...value2 }: Dynamic = input ?? {};
-    return Object.keys(value2).length === 0 ? undefined : value2;
-  }
-  function useEffectPopover(
-    input?: Dynamic,
-    options?: Dynamic,
-    context: Dynamic = 0,
-  ): Dynamic {
-    let [value, value2]: Dynamic = (0,
-      runtime.reactPropertiesStyleBag.useState)(undefined),
-      value3: Dynamic =
-        options.setOpenEditor !== undefined ? options.openEditor : value,
-      value4: Dynamic = options.setOpenEditor ?? value2,
-      value5: Dynamic = value3?.key === input && value3.index === context,
-      [value6, value7]: Dynamic = (0, runtime.reactPropertiesStyleBag.useState)(
-        false,
-      ),
-      callback: Dynamic = (input2?: Dynamic): Dynamic =>
-        value4(
-          (input3?: Dynamic): Dynamic =>
-            input2
-              ? {
-                  key: input,
-                  index: context,
-                }
-              : input3?.key === input && input3.index === context
-                ? undefined
-                : input3,
-        ),
-      callback2: Dynamic = (): Dynamic =>
-        value4(
-          (input2?: Dynamic): Dynamic =>
-            input2?.key !== input
-              ? input2
-              : input2.index === context
-                ? undefined
-                : input2.index > context
-                  ? {
-                      key: input,
-                      index: input2.index - 1,
-                    }
-                  : input2,
-        ),
-      value8: Dynamic = (0, runtime.reactPropertiesStyleBag.useRef)(null);
+import type * as React from "react";
+import { ColorEffectButton, PropertyEditorPopover, RemovePropertyButton, ShadowEditor } from "./effect-popup";
+import { PropertyNumberRow, PropertyTextRow } from "./rows";
+import { asFiniteStyleNumber, asStyleString, clampStyleRangeField, PropertiesStyleBagItems, filterRangeFields as effectRangeFields, propertyDefaultEditorValue, propertyValidatorForNode, shadowEffectLabel, styleRangeField, styleRangeFieldValue, type StyleBag, type StyleBagEditor, type StyleRangeField } from "./style-bag";
+import { validateStyleColor } from "../style-schema/color-and-font";
+import { shadowFieldBounds } from "../style-schema/shadow";
+import * as reactPropertiesStyleBag from "react";
+
+interface ShadowEditorBounds {
+  min: number;
+  max: number;
+  step?: number;
+}
+
+interface ShadowEditorValue {
+  x: number;
+  y: number;
+  blur: number;
+  spread?: number;
+  inset?: boolean;
+  color: string;
+  [key: string]: unknown;
+}
+
+interface EffectEditorState extends StyleBagEditor {
+  openEditor?: { key: string; index: number };
+  setOpenEditor?: (
+    update: (current: { key: string; index: number } | undefined) => { key: string; index: number } | undefined,
+  ) => void;
+  whyDisabled?: string;
+}
+
+interface EffectPopover {
+  open: boolean;
+  setOpen(shouldOpen?: boolean): void;
+  removed(): void;
+  byKeyboard: boolean;
+  setByKeyboard(open: boolean): void;
+  wrapRef: React.MutableRefObject<HTMLSpanElement | null>;
+  anchor(): Element | null;
+}
+
+var PropertiesShadowEffectsFromEntriesValue: Record<string, ShadowEditorBounds>;
+
+/** 把颜色文本规范成可写回的值；无效颜色返回 undefined。 */
+function canonicalStyleColor(colorText?: string): string | undefined {
+  let validation = validateStyleColor(colorText);
+  return typeof validation == "string"
+    ? validation
+    : validation === true
+      ? colorText!.trim().toLowerCase()
+      : undefined;
+}
+function setOptionalEffectField(
+  effect: StyleBag | undefined,
+  fieldName: string,
+  fieldValue: unknown,
+): StyleBag | undefined {
+  if (fieldValue !== undefined)
     return {
-      open: value5,
-      setOpen: callback,
-      removed: callback2,
-      byKeyboard: value6,
-      setByKeyboard: value7,
-      wrapRef: value8,
-      anchor: (): Dynamic =>
-        value8.current?.closest("[data-property-row]") ?? null,
+      ...effect,
+      [fieldName]: fieldValue,
     };
-  }
-  function shadowEditorValue(input?: Dynamic, options?: Dynamic): Dynamic {
-    return {
-      x: (0, runtime.asFiniteStyleNumber)(input.x) ?? 0,
-      y: (0, runtime.asFiniteStyleNumber)(input.y) ?? 0,
-      blur: (0, runtime.asFiniteStyleNumber)(input.blur) ?? 0,
-      ...(options
-        ? {
-            spread: (0, runtime.asFiniteStyleNumber)(input.spread) ?? 0,
-          }
-        : {}),
-      color: (0, runtime.asStyleString)(input.color) ?? "#000000",
-    };
-  }
-  function normalizeShadowEditorValue(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    let [value2, value3, value4]: Dynamic = runtime.PropertiesStyleBagItems,
-      state: Dynamic = {
-        x: (0, runtime.clampStyleRangeField)(value2, input.x),
-        y: (0, runtime.clampStyleRangeField)(value3, input.y),
-        blur: (0, runtime.clampStyleRangeField)(value ?? value4, input.blur),
-        color: canonicalStyleColor(input.color) ?? options?.color ?? "#000000",
-      };
-    context &&
-      (state.spread = (0, runtime.clampStyleRangeField)(
-        runtime.styleRangeFieldValue,
-        input.spread ?? 0,
-      ));
-    options?.inset === true && (state.inset = true);
-    return state;
-  }
-  function ShadowEffectRow({
-    propKey: propKey,
-    list: list,
-    index: index,
-    rec: rec,
-    ed: ed2,
-    label: label,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let {
-        open: value,
-        setOpen: value2,
-        removed: value3,
-        byKeyboard: value4,
-        setByKeyboard: value5,
-        wrapRef: value6,
-        anchor: value7,
-      }: Dynamic = useEffectPopover(propKey, ed2, index),
-      value8: Dynamic = propKey === "boxShadow",
-      value9: Dynamic = label ?? (0, runtime.shadowEffectLabel)(propKey, rec),
-      value10: Dynamic =
-        rec !== undefined ? shadowEditorValue(rec, value8) : undefined,
-      value11: Dynamic = (0, runtime.styleRangeField)(
-        (0, runtime.shadowFieldBounds)(
-          (0, runtime.propertyValidatorForNode)(propKey, ed2.kind),
-        ),
-        "blur",
-        "Blur",
-        "len",
-        1,
-        "px",
-      ),
-      value12: Dynamic =
-        value11.max === PropertiesShadowEffectsFromEntriesValue.blur?.max
-          ? PropertiesShadowEffectsFromEntriesValue
-          : {
-              ...PropertiesShadowEffectsFromEntriesValue,
-              blur: {
-                min: value11.min,
-                max: value11.max,
-                step: value11.step,
-              },
-            },
-      callback: Dynamic = (input?: Dynamic): Dynamic => {
-        let value13: Dynamic =
-          input === undefined
-            ? list.filter(
-                (input2?: Dynamic, options?: Dynamic): Dynamic =>
-                  options !== index,
-              )
-            : list.map(
-                (input2?: Dynamic, options?: Dynamic): Dynamic =>
-                  options === index ? input : input2,
-              );
-        return value13.length === 0 ? undefined : value13;
-      },
-      live: Dynamic = ed2.live;
-    return (
-      <runtime.PropertyTextRow
-        label={value9}
-        disabled={ed2.disabled}
-        title={ed2.whyDisabled}
-        trailing={
-          <runtime.RemovePropertyButton
-            label={value9}
-            disabled={ed2.disabled || rec === undefined}
-            onClick={(): Dynamic => {
-              value3();
-              ed2.commit(propKey, callback(undefined));
-            }}
-          />
-        }
-      >
-        <span ref={value6} className={"relative flex min-w-0 flex-1"}>
-          <runtime.PropertyEditorPopover
-            open={value && rec !== undefined}
-            onOpenChange={value2}
-            trigger={
-              <runtime.ColorEffectButton
-                label={value9}
-                color={value10?.color ?? null}
-                text={
-                  value10 !== undefined
-                    ? `${value10.x}, ${value10.y} \xB7 ${value10.blur}px`
-                    : "None"
-                }
-                disabled={ed2.disabled}
-                onClick={(input?: Dynamic): Dynamic => {
-                  rec === undefined &&
-                    ed2.commit(
-                      propKey,
-                      (0, runtime.propertyDefaultEditorValue)(
-                        propKey,
-                        ed2.kind,
-                      ),
-                    );
-                  value5(input.detail === 0);
-                }}
-              />
-            }
-            anchor={value7}
-            focusOnOpen={value4}
-          >
-            <runtime.ShadowEditor
-              title={value9}
-              value={value10 ?? shadowEditorValue({}, value8)}
-              spread={value8}
-              bounds={value12}
-              disabled={ed2.disabled}
-              swatches={ed2.swatches}
-              unifiedPopover={ed2.unifiedColorPopover}
-              onChange={(input?: Dynamic): Dynamic =>
-                ed2.commit(
-                  propKey,
-                  callback(
-                    normalizeShadowEditorValue(input, rec, value8, value11),
-                  ),
-                )
+  let { [fieldName]: removedValue, ...remainingFields } = effect ?? {};
+  return Object.keys(remainingFields).length === 0 ? undefined : remainingFields;
+}
+/** 阴影或模糊效果弹层的开关状态；未提供外部状态时自己保管。 */
+function useEffectPopover(
+  propKey: string,
+  editor: EffectEditorState,
+  index: number = 0,
+): EffectPopover {
+  let [localOpenEditor, setLocalOpenEditor] = (0,
+    reactPropertiesStyleBag.useState)(undefined) as [
+    { key: string; index: number } | undefined,
+    React.Dispatch<React.SetStateAction<{ key: string; index: number } | undefined>>,
+  ],
+    openEditor =
+      editor.setOpenEditor !== undefined ? editor.openEditor : localOpenEditor,
+    setOpenEditor = editor.setOpenEditor ?? setLocalOpenEditor,
+    isOpen: boolean = openEditor?.key === propKey && openEditor.index === index,
+    [openedByKeyboard, setOpenedByKeyboard] = (0, reactPropertiesStyleBag.useState)(
+      false,
+    ) as [boolean, React.Dispatch<React.SetStateAction<boolean>>],
+    setOpen = (shouldOpen?: boolean): void =>
+      setOpenEditor(
+        (currentEditor) =>
+          shouldOpen
+            ? {
+                key: propKey,
+                index: index,
               }
-              {...(live && ed2.liveEnd
+            : currentEditor?.key === propKey && currentEditor.index === index
+              ? undefined
+              : currentEditor,
+      ),
+    closeAfterRemove = (): void =>
+      setOpenEditor(
+        (currentEditor) =>
+          currentEditor?.key !== propKey
+            ? currentEditor
+            : currentEditor.index === index
+              ? undefined
+              : currentEditor.index > index
                 ? {
-                    onLive: (input?: Dynamic): Dynamic =>
-                      live(
-                        propKey,
-                        callback(
-                          normalizeShadowEditorValue(
-                            input,
-                            rec,
-                            value8,
-                            value11,
-                          ),
+                    key: propKey,
+                    index: currentEditor.index - 1,
+                  }
+                : currentEditor,
+      ),
+    wrapRef = (0, reactPropertiesStyleBag.useRef)(null) as React.MutableRefObject<HTMLSpanElement | null>;
+  return {
+    open: isOpen,
+    setOpen: setOpen,
+    removed: closeAfterRemove,
+    byKeyboard: openedByKeyboard,
+    setByKeyboard: setOpenedByKeyboard,
+    wrapRef: wrapRef,
+    anchor: (): Element | null =>
+      wrapRef.current?.closest("[data-property-row]") ?? null,
+  };
+}
+function shadowEditorValue(shadow: StyleBag, hasSpread: boolean): ShadowEditorValue {
+  return {
+    x: asFiniteStyleNumber(shadow.x) ?? 0,
+    y: asFiniteStyleNumber(shadow.y) ?? 0,
+    blur: asFiniteStyleNumber(shadow.blur) ?? 0,
+    ...(hasSpread
+      ? {
+          spread: asFiniteStyleNumber(shadow.spread) ?? 0,
+        }
+      : {}),
+    color: asStyleString(shadow.color) ?? "#000000",
+  };
+}
+function normalizeShadowEditorValue(
+  shadow: ShadowEditorValue,
+  previous: StyleBag | undefined,
+  hasSpread: boolean,
+  blurBounds?: StyleRangeField,
+): ShadowEditorValue {
+  let [xBounds, yBounds, defaultBlurBounds]: StyleRangeField[] = PropertiesStyleBagItems!,
+    normalized: ShadowEditorValue = {
+      x: clampStyleRangeField(xBounds, shadow.x),
+      y: clampStyleRangeField(yBounds, shadow.y),
+      blur: clampStyleRangeField(blurBounds ?? defaultBlurBounds, shadow.blur),
+      color: canonicalStyleColor(shadow.color) ?? asStyleString(previous?.color) ?? "#000000",
+    };
+  hasSpread &&
+    (normalized.spread = clampStyleRangeField(
+      styleRangeFieldValue!,
+      shadow.spread ?? 0,
+    ));
+  previous?.inset === true && (normalized.inset = true);
+  return normalized;
+}
+
+interface ShadowEffectRowProps {
+  propKey: string;
+  list: StyleBag[];
+  index: number;
+  rec?: StyleBag;
+  ed: EffectEditorState;
+  label?: string;
+}
+
+function ShadowEffectRow({
+  propKey: propKey,
+  list: list,
+  index: index,
+  rec: rec,
+  ed: editor,
+  label: label,
+}: ShadowEffectRowProps) {
+  useUiLocale();
+  let {
+      open: isOpen,
+      setOpen: setOpen,
+      removed: removeEffect,
+      byKeyboard: openedByKeyboard,
+      setByKeyboard: setOpenedByKeyboard,
+      wrapRef: wrapRef,
+      anchor: getAnchor,
+    } = useEffectPopover(propKey, editor, index),
+    isBoxShadow: boolean = propKey === "boxShadow",
+    effectLabel: string = label ?? shadowEffectLabel(propKey, rec),
+    shadowState =
+      rec !== undefined ? shadowEditorValue(rec, isBoxShadow) : undefined,
+    blurBounds = styleRangeField(
+      shadowFieldBounds(
+        propertyValidatorForNode(propKey, editor.kind),
+      ),
+      "blur",
+      "Blur",
+      "len",
+      1,
+      "px",
+    ),
+    editorBounds: Record<string, ShadowEditorBounds> =
+      blurBounds.max === PropertiesShadowEffectsFromEntriesValue.blur?.max
+        ? PropertiesShadowEffectsFromEntriesValue
+        : {
+            ...PropertiesShadowEffectsFromEntriesValue,
+            blur: {
+              min: blurBounds.min,
+              max: blurBounds.max,
+              step: blurBounds.step,
+            },
+          },
+    commitList = (updatedEffect?: StyleBag): StyleBag[] | undefined => {
+      let nextList =
+        updatedEffect === undefined
+          ? list.filter(
+              (item, itemIndex) =>
+                itemIndex !== index,
+            )
+          : list.map(
+              (item, itemIndex) =>
+                itemIndex === index ? updatedEffect : item,
+            );
+      return nextList.length === 0 ? undefined : nextList;
+    },
+    live = editor.live;
+  return (
+    <PropertyTextRow
+      label={effectLabel}
+      disabled={editor.disabled}
+      title={editor.whyDisabled}
+      trailing={
+        <RemovePropertyButton
+          label={effectLabel}
+          disabled={editor.disabled || rec === undefined}
+          onClick={() => {
+            removeEffect();
+            editor.commit(propKey, commitList(undefined));
+          }}
+        />
+      }
+    >
+      <span ref={wrapRef} className={"relative flex min-w-0 flex-1"}>
+        <PropertyEditorPopover
+          open={isOpen && rec !== undefined}
+          onOpenChange={setOpen}
+          trigger={
+            <ColorEffectButton
+              label={effectLabel}
+              color={shadowState?.color ?? null}
+              text={
+                shadowState !== undefined
+                  ? `${shadowState.x}, ${shadowState.y} \xB7 ${shadowState.blur}px`
+                  : "None"
+              }
+              disabled={editor.disabled}
+              onClick={(event: React.MouseEvent<HTMLElement>): void => {
+                rec === undefined &&
+                  editor.commit(
+                    propKey,
+                    propertyDefaultEditorValue(
+                      propKey,
+                      editor.kind,
+                    ),
+                  );
+                setOpenedByKeyboard(event.detail === 0);
+              }}
+            />
+          }
+          anchor={getAnchor}
+          focusOnOpen={openedByKeyboard}
+        >
+          <ShadowEditor
+            title={effectLabel}
+            value={shadowState ?? shadowEditorValue({}, isBoxShadow)}
+            spread={isBoxShadow}
+            bounds={editorBounds}
+            disabled={editor.disabled}
+            swatches={editor.swatches}
+            unifiedPopover={editor.unifiedColorPopover}
+            onChange={(nextShadow: ShadowEditorValue): void =>
+              editor.commit(
+                propKey,
+                commitList(
+                  normalizeShadowEditorValue(nextShadow, rec, isBoxShadow, blurBounds),
+                ),
+              )
+            }
+            {...(live && editor.liveEnd
+              ? {
+                  onLive: (liveShadow: ShadowEditorValue): void =>
+                    live(
+                      propKey,
+                      commitList(
+                        normalizeShadowEditorValue(
+                          liveShadow,
+                          rec,
+                          isBoxShadow,
+                          blurBounds,
                         ),
                       ),
-                    onLiveEnd: ed2.liveEnd,
-                  }
-                : {})}
-              onClose={(): Dynamic => value2(false)}
-            />
-          </runtime.PropertyEditorPopover>
-        </span>
-      </runtime.PropertyTextRow>
-    );
-  }
-  function BlurEffectRow({
-    label: label,
-    propKey: propKey,
-    rec: rec,
-    ed: ed2,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = runtime.PropertiesStyleBagItems_2.find(
-        (input?: Dynamic): Dynamic => input.field === "blur",
-      ),
-      callback: Dynamic = (input?: Dynamic): Dynamic =>
-        setOptionalEffectField(rec, value.field, input),
-      live: Dynamic = ed2.live;
-    return (
-      <runtime.PropertyNumberRow
-        label={label}
-        value={(0, runtime.asFiniteStyleNumber)(rec[value.field])}
-        placeholder={"0"}
-        min={value.min}
-        max={value.max}
-        step={value.step}
-        unit={value.unit}
-        disabled={ed2.disabled}
-        onValue={(input?: Dynamic): Dynamic =>
-          input !== undefined &&
-          ed2.commit(
-            propKey,
-            callback((0, runtime.clampStyleRangeField)(value, input)),
-          )
-        }
-        {...(live && ed2.liveEnd
-          ? {
-              onScrub: (input?: Dynamic): Dynamic =>
-                live(
-                  propKey,
-                  callback((0, runtime.clampStyleRangeField)(value, input)),
-                ),
-              onScrubEnd: ed2.liveEnd,
-            }
-          : {})}
-        trailing={
-          <runtime.RemovePropertyButton
-            label={label}
-            disabled={ed2.disabled}
-            onClick={(): Dynamic => ed2.commit(propKey, callback(undefined))}
+                    ),
+                  onLiveEnd: editor.liveEnd,
+                }
+              : {})}
+            onClose={() => setOpen(false)}
           />
-        }
-      />
-    );
-  }
-  bindRuntimeValue(runtime, "canonicalStyleColor", () => canonicalStyleColor);
-  bindRuntimeValue(
-    runtime,
-    "setOptionalEffectField",
-    () => setOptionalEffectField,
+        </PropertyEditorPopover>
+      </span>
+    </PropertyTextRow>
   );
-  bindRuntimeValue(runtime, "useEffectPopover", () => useEffectPopover);
-  bindRuntimeValue(
-    runtime,
-    "PropertiesShadowEffectsFromEntriesValue",
-    () => PropertiesShadowEffectsFromEntriesValue,
-    (value) => {
-      PropertiesShadowEffectsFromEntriesValue = value;
-    },
+}
+
+interface BlurEffectRowProps {
+  label: string;
+  propKey: string;
+  rec: StyleBag;
+  ed: EffectEditorState;
+}
+
+function BlurEffectRow({
+  label: label,
+  propKey: propKey,
+  rec: rec,
+  ed: editor,
+}: BlurEffectRowProps) {
+  useUiLocale();
+  let blurField = effectRangeFields!.find(
+      (field) => field.field === "blur",
+    )!,
+    commitBlur = (blurValue?: number): StyleBag | undefined =>
+      setOptionalEffectField(rec, blurField.field, blurValue),
+    live = editor.live;
+  return (
+    <PropertyNumberRow
+      label={label}
+      value={asFiniteStyleNumber(rec[blurField.field])}
+      placeholder={"0"}
+      min={blurField.min}
+      max={blurField.max}
+      step={blurField.step}
+      unit={blurField.unit}
+      disabled={editor.disabled}
+      onValue={(enteredValue?: number): void => {
+        enteredValue !== undefined &&
+        editor.commit(
+          propKey,
+          commitBlur(clampStyleRangeField(blurField, enteredValue)),
+        );
+      }}
+      {...(live && editor.liveEnd
+        ? {
+            onScrub: (scrubValue?: number): void =>
+              live(
+                propKey,
+                commitBlur(clampStyleRangeField(blurField, scrubValue)),
+              ),
+            onScrubEnd: editor.liveEnd,
+          }
+        : {})}
+      trailing={
+        <RemovePropertyButton
+          label={label}
+          disabled={editor.disabled}
+          onClick={() => editor.commit(propKey, commitBlur(undefined))}
+        />
+      }
+    />
   );
-  bindRuntimeValue(runtime, "shadowEditorValue", () => shadowEditorValue);
-  bindRuntimeValue(
-    runtime,
-    "normalizeShadowEditorValue",
-    () => normalizeShadowEditorValue,
-  );
-  bindRuntimeValue(runtime, "ShadowEffectRow", () => ShadowEffectRow);
-  bindRuntimeValue(runtime, "BlurEffectRow", () => BlurEffectRow);
-  bindRuntimeValue(
-    runtime,
-    "reactPropertiesShadowEffects",
-    () => reactPropertiesShadowEffects,
-    (value) => {
-      reactPropertiesShadowEffects = value;
-    },
-  );
+}
+export {
+  BlurEffectRow,
+  canonicalStyleColor,
+  normalizeShadowEditorValue,
+  PropertiesShadowEffectsFromEntriesValue,
+  setOptionalEffectField,
+  shadowEditorValue,
+  ShadowEffectRow,
+  useEffectPopover,
+};
+export function installEditorPropertiesShadowEffects(): () => void {
   return () => {
     PropertiesShadowEffectsFromEntriesValue = Object.fromEntries(
-      [...runtime.PropertiesStyleBagItems, runtime.styleRangeFieldValue].map(
-        (input?: Dynamic): Dynamic => [
-          input.field,
+      [...PropertiesStyleBagItems!, styleRangeFieldValue!].map(
+        (field) => [
+          field.field,
           {
-            min: input.min,
-            max: input.max,
-            step: input.step,
+            min: field.min,
+            max: field.max,
+            step: field.step,
           },
         ],
       ),
     );
-    reactPropertiesShadowEffects = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
-      1,
-    );
+    
   };
 }

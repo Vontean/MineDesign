@@ -1,234 +1,185 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { validateStyleColor } from "./color-and-font";
+import { isStyleObject, validateOptionalStyleNumber, validateStyleNumber } from "./validation";
+import { StyleSchemaValuesClosestSideClosestCornerFarthestSideValues, StyleSchemaValuesHandler, numberRangeSpec } from "./values";
 
-export function installEditorStyleSchemaGradient(
-  runtime: RuntimeBindings,
-): () => void {
-  var StyleSchemaValuesHandlerValue_4: Dynamic;
-  var StyleSchemaValuesHandlerValue_5: Dynamic;
-  var StyleSchemaValuesHandlerValue_6: Dynamic;
-  var StyleSchemaValuesHandlerValue_7: Dynamic;
-  var StyleSchemaGradientLimit: Dynamic;
-  var StyleSchemaGradientLimit_2: Dynamic;
-  function validateStyleGradient(
-    input?: Dynamic,
-    options: Dynamic = false,
-  ): Dynamic {
-    if (!(0, runtime.isStyleObject)(input)) return;
-    let value: Dynamic = (0, runtime.validateOptionalStyleNumber)(
-      StyleSchemaValuesHandlerValue_4,
-      input.angle,
-      180,
-    );
-    if (value === undefined) return;
-    let stops: Dynamic = input.stops;
-    if (
-      !Array.isArray(stops) ||
-      stops.length < StyleSchemaGradientLimit ||
-      stops.length > StyleSchemaGradientLimit_2
-    )
-      return;
-    let length: Dynamic = stops.length,
-      items: Dynamic = [];
-    for (let index: Dynamic = 0; index < length; index += 1) {
-      let value7: Dynamic = stops[index];
-      if (!(0, runtime.isStyleObject)(value7)) return;
-      let value8: Dynamic = (0, runtime.validateStyleColor)(value7.color),
-        value9: Dynamic = (0, runtime.validateOptionalStyleNumber)(
-          StyleSchemaValuesHandlerValue_5,
-          value7.pos,
-          (index / (length - 1)) * 100,
-        );
-      if (value8 === undefined || value9 === undefined) return;
-      items.push({
-        color: value8,
-        pos: value9,
+var gradientAngleRange: Dynamic;
+var gradientStopPositionRange: Dynamic;
+var radialCenterRange: Dynamic;
+var gradientRepeatRange: Dynamic;
+var StyleSchemaGradientLimit: Dynamic;
+var maxGradientStops: Dynamic;
+function validateStyleGradient(
+  gradient?: Dynamic,
+  allowRepeat: Dynamic = false,
+): Dynamic {
+  if (!isStyleObject(gradient)) return;
+  let value: Dynamic = validateOptionalStyleNumber(
+    gradientAngleRange,
+    gradient.angle,
+    180,
+  );
+  if (value === undefined) return;
+  let stops: Dynamic = gradient.stops;
+  if (
+    !Array.isArray(stops) ||
+    stops.length < StyleSchemaGradientLimit ||
+    stops.length > maxGradientStops
+  )
+    return;
+  let length: Dynamic = stops.length,
+    items: Dynamic = [];
+  for (let index: Dynamic = 0; index < length; index += 1) {
+    let stop: Dynamic = stops[index];
+    if (!isStyleObject(stop)) return;
+    let stopColor: Dynamic = validateStyleColor(stop.color),
+      stopPosition: Dynamic = validateOptionalStyleNumber(
+        gradientStopPositionRange,
+        stop.pos,
+        (index / (length - 1)) * 100,
+      );
+    if (stopColor === undefined || stopPosition === undefined) return;
+    items.push({
+      color: stopColor,
+      pos: stopPosition,
+    });
+  }
+  items.sort(
+    (leftStop?: Dynamic, rightStop?: Dynamic): Dynamic =>
+      leftStop.pos - rightStop.pos,
+  );
+  let hasRepeat: Dynamic = allowRepeat && gradient.repeat !== undefined,
+    repeatValue: Dynamic = hasRepeat
+      ? validateStyleNumber(
+          gradientRepeatRange,
+          gradient.repeat,
+        )
+      : undefined;
+  if (hasRepeat && repeatValue === undefined) return;
+  let lastStop: Dynamic = items[length - 1];
+  repeatValue !== undefined &&
+    gradient.radial !== true &&
+    lastStop.pos < 100 &&
+    (length < maxGradientStops
+      ? items.push({
+          color: lastStop.color,
+          pos: 100,
+        })
+      : (items[length - 1] = {
+          color: lastStop.color,
+          pos: 100,
+        }));
+  let radialCenter: Dynamic;
+  if (isStyleObject(gradient.at)) {
+    let centerX: Dynamic = validateStyleNumber(
+        radialCenterRange,
+        gradient.at.x,
+      ),
+      centerY: Dynamic = validateStyleNumber(
+        radialCenterRange,
+        gradient.at.y,
+      );
+    centerX !== undefined &&
+      centerY !== undefined &&
+      (centerX !== 50 || centerY !== 50) &&
+      (radialCenter = {
+        x: centerX,
+        y: centerY,
       });
-    }
-    items.sort(
-      (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-        input2.pos - options2.pos,
-    );
-    let value2: Dynamic = options && input.repeat !== undefined,
-      value3: Dynamic = value2
-        ? (0, runtime.validateStyleNumber)(
-            StyleSchemaValuesHandlerValue_7,
-            input.repeat,
-          )
+  }
+  let extent: Dynamic =
+    StyleSchemaValuesClosestSideClosestCornerFarthestSideValues.includes(
+      gradient.extent,
+    )
+      ? gradient.extent
+      : undefined;
+  return {
+    angle: value,
+    ...(gradient.radial === true
+      ? {
+          radial: true,
+        }
+      : {}),
+    ...(gradient.shape === "ellipse"
+      ? {
+          shape: "ellipse",
+        }
+      : {}),
+    ...(extent !== undefined
+      ? {
+          extent: extent,
+        }
+      : {}),
+    ...(radialCenter !== undefined
+      ? {
+          at: radialCenter,
+        }
+      : {}),
+    ...(repeatValue !== undefined
+      ? {
+          repeat: repeatValue,
+        }
+      : {}),
+    stops: items,
+  };
+}
+function radialGradientPrefix(gradient?: Dynamic): Dynamic {
+  let value: Dynamic =
+      StyleSchemaValuesClosestSideClosestCornerFarthestSideValues.find(
+        (extentValue?: Dynamic): Dynamic => extentValue === gradient.extent,
+      ),
+    at: Dynamic = gradient.at,
+    position: Dynamic =
+      isStyleObject(at) &&
+      typeof at.x == "number" &&
+      typeof at.y == "number" &&
+      Number.isFinite(at.x) &&
+      Number.isFinite(at.y)
+        ? `at ${at.x}% ${at.y}%`
         : undefined;
-    if (value2 && value3 === undefined) return;
-    let value4: Dynamic = items[length - 1];
-    value3 !== undefined &&
-      input.radial !== true &&
-      value4.pos < 100 &&
-      (length < StyleSchemaGradientLimit_2
-        ? items.push({
-            color: value4.color,
-            pos: 100,
-          })
-        : (items[length - 1] = {
-            color: value4.color,
-            pos: 100,
-          }));
-    let value5: Dynamic;
-    if ((0, runtime.isStyleObject)(input.at)) {
-      let value7: Dynamic = (0, runtime.validateStyleNumber)(
-          StyleSchemaValuesHandlerValue_6,
-          input.at.x,
-        ),
-        value8: Dynamic = (0, runtime.validateStyleNumber)(
-          StyleSchemaValuesHandlerValue_6,
-          input.at.y,
-        );
-      value7 !== undefined &&
-        value8 !== undefined &&
-        (value7 !== 50 || value8 !== 50) &&
-        (value5 = {
-          x: value7,
-          y: value8,
-        });
-    }
-    let value6: Dynamic =
-      runtime.StyleSchemaValuesClosestSideClosestCornerFarthestSideValues.includes(
-        input.extent,
-      )
-        ? input.extent
-        : undefined;
-    return {
-      angle: value,
-      ...(input.radial === true
-        ? {
-            radial: true,
-          }
-        : {}),
-      ...(input.shape === "ellipse"
-        ? {
-            shape: "ellipse",
-          }
-        : {}),
-      ...(value6 !== undefined
-        ? {
-            extent: value6,
-          }
-        : {}),
-      ...(value5 !== undefined
-        ? {
-            at: value5,
-          }
-        : {}),
-      ...(value3 !== undefined
-        ? {
-            repeat: value3,
-          }
-        : {}),
-      stops: items,
-    };
-  }
-  function radialGradientPrefix(input?: Dynamic): Dynamic {
-    let value: Dynamic =
-        runtime.StyleSchemaValuesClosestSideClosestCornerFarthestSideValues.find(
-          (input2?: Dynamic): Dynamic => input2 === input.extent,
-        ),
-      at: Dynamic = input.at,
-      value2: Dynamic =
-        (0, runtime.isStyleObject)(at) &&
-        typeof at.x == "number" &&
-        typeof at.y == "number" &&
-        Number.isFinite(at.x) &&
-        Number.isFinite(at.y)
-          ? `at ${at.x}% ${at.y}%`
-          : undefined;
-    return [input.shape === "ellipse" ? "ellipse" : "circle", value, value2]
-      .filter((input2?: Dynamic): Dynamic => input2 !== undefined)
-      .join(" ");
-  }
-  function radialGradientFunction(input?: Dynamic): Dynamic {
-    let value: Dynamic = radialGradientPrefix(input);
-    return value === "ellipse"
-      ? "radial-gradient("
-      : "radial-gradient(" + value + ", ";
-  }
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandlerValue_4",
-    () => StyleSchemaValuesHandlerValue_4,
-    (value) => {
-      StyleSchemaValuesHandlerValue_4 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandlerValue_5",
-    () => StyleSchemaValuesHandlerValue_5,
-    (value) => {
-      StyleSchemaValuesHandlerValue_5 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandlerValue_6",
-    () => StyleSchemaValuesHandlerValue_6,
-    (value) => {
-      StyleSchemaValuesHandlerValue_6 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandlerValue_7",
-    () => StyleSchemaValuesHandlerValue_7,
-    (value) => {
-      StyleSchemaValuesHandlerValue_7 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaGradientLimit",
-    () => StyleSchemaGradientLimit,
-    (value) => {
-      StyleSchemaGradientLimit = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaGradientLimit_2",
-    () => StyleSchemaGradientLimit_2,
-    (value) => {
-      StyleSchemaGradientLimit_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "validateStyleGradient",
-    () => validateStyleGradient,
-  );
-  bindRuntimeValue(runtime, "radialGradientPrefix", () => radialGradientPrefix);
-  bindRuntimeValue(
-    runtime,
-    "radialGradientFunction",
-    () => radialGradientFunction,
-  );
+  return [gradient.shape === "ellipse" ? "ellipse" : "circle", value, position]
+    .filter((filteredValue?: Dynamic): Dynamic => filteredValue !== undefined)
+    .join(" ");
+}
+function radialGradientFunction(gradient?: Dynamic): Dynamic {
+  let value: Dynamic = radialGradientPrefix(gradient);
+  return value === "ellipse"
+    ? "radial-gradient("
+    : "radial-gradient(" + value + ", ";
+}
+export {
+  radialGradientFunction,
+  radialGradientPrefix,
+  StyleSchemaGradientLimit,
+  maxGradientStops,
+  gradientAngleRange,
+  gradientStopPositionRange,
+  radialCenterRange,
+  gradientRepeatRange,
+  validateStyleGradient,
+};
+export function installEditorStyleSchemaGradient(): () => void {
   return () => {
-    StyleSchemaValuesHandlerValue_4 = (0, runtime.StyleSchemaValuesHandler_2)(
+    gradientAngleRange = numberRangeSpec(
       0,
       360,
     );
-    StyleSchemaValuesHandlerValue_5 = (0, runtime.StyleSchemaValuesHandler_2)(
+    gradientStopPositionRange = numberRangeSpec(
       0,
       100,
     );
-    StyleSchemaValuesHandlerValue_6 = (0, runtime.StyleSchemaValuesHandler_2)(
+    radialCenterRange = numberRangeSpec(
       -100,
       200,
     );
-    StyleSchemaValuesHandlerValue_7 = (0, runtime.StyleSchemaValuesHandler)(
+    gradientRepeatRange = StyleSchemaValuesHandler(
       2,
       2048,
     );
     StyleSchemaGradientLimit = 2;
-    StyleSchemaGradientLimit_2 = 8;
+    maxGradientStops = 8;
   };
 }

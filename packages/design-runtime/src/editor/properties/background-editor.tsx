@@ -1,862 +1,1005 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
-export function installEditorPropertiesBackgroundEditor(
-  runtime: RuntimeBindings,
-): () => void {
-  var PropertiesBackgroundEditorItems: Dynamic;
-  function PropertySelectTrigger({
-    className: className,
-    ...props
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    return (
-      <runtime.PropertyPickerButton
-        className={(0, runtime.cn)("w-full", className)}
-        {...props}
-      />
+import type * as React from "react";
+import { cn } from "@minedesign/cds/theme/class-names";
+import { resolveColorTokenValue } from "../accessibility/announcements";
+import { ColorValue } from "../color/contrast-copy";
+import { parseHsvaColor } from "../color/picker-primitives";
+import { ColorHexInput, ColorPickerConstant } from "../color/picker";
+import { contrastingGradientSeed, CssGradientsItems, parseCssGradient, parseCssGradientStop, serializeCssGradient, serializeCssGradientStop } from "../css/gradients";
+import { classifyStyleValue, describeColorValue, splitColorAlpha } from "../css/values";
+import { useInspectorContext } from "../inspector/context-part-2";
+import { InspectorPropertySchemaItems } from "../inspector/property-schema";
+import { AssetColorWell, escapeCssUrl, ImageAssetPicker, PropertiesAssetPickerPattern, PropertyAssetPopup } from "./asset-picker";
+import { GradientEditor, normalizedGradientStops } from "./gradient-editor";
+import { useLiveStyleScrub, useStyleCommitScrub } from "./live-scrub";
+import { NumericInput } from "./numeric-input";
+import { PropertyColorWell, PropertyPickerButton } from "./primitives";
+import { PropertyRow } from "./row";
+import { PropertySelect } from "./select";
+import { artboardColorSwatchGroup, matchArtboardColorToken, TokenColorPicker, type ColorToken } from "./token-color-picker";
+import { sanitizeCssBackground } from "../../platform/css-sanitization";
+import * as reactForUseBackgroundEditor from "react";
+import * as jsxForUseBackgroundEditor from "react/jsx-runtime";
+
+const PropertiesBackgroundEditorItems: readonly ColorToken[] = [];
+
+/** 背景 / 文字填充写回的一条样式属性。 */
+export interface BackgroundEdit {
+  prop: string;
+  value: string | null | undefined;
+}
+
+interface GradientStop {
+  color?: string;
+  swatch?: string;
+  pos?: number;
+  raw?: string;
+  opaque?: boolean;
+  locked?: boolean;
+  hint?: boolean;
+  [key: string]: unknown;
+}
+
+interface GradientValue {
+  angle: number;
+  radial?: boolean;
+  shape?: string;
+  stops: string[];
+  [key: string]: unknown;
+}
+
+interface TextFillValue {
+  clipped?: boolean;
+  layer?: string | null;
+  computedLayer?: string | null;
+  size?: string | null;
+  inlineClip?: boolean;
+  transparentInk?: unknown;
+  [key: string]: unknown;
+}
+
+interface BackgroundWriter {
+  commit(edits: BackgroundEdit[]): void;
+  live?(edits: BackgroundEdit[]): void;
+  settle?(): void;
+}
+
+type PropertySelectTriggerProps = React.ComponentProps<typeof PropertyPickerButton>;
+
+function PropertySelectTrigger({
+  className: className,
+  ...props
+}: PropertySelectTriggerProps) {
+  useUiLocale();
+  return (
+    <PropertyPickerButton
+      className={cn("w-full", className)}
+      {...props}
+    />
+  );
+}
+function CssColorWell({ css: css }: { css?: string }) {
+  useUiLocale();
+  return (
+    <PropertyColorWell
+      background={css ? sanitizeCssBackground(css) : undefined}
+    />
+  );
+}
+interface AuthoredColorPickerProps {
+  value?: string;
+  authoredValue?: string;
+  seed?: string;
+  onChange(color?: string): void;
+  disabled?: boolean;
+  plain?: boolean;
+  [key: string]: unknown;
+}
+
+function AuthoredColorPicker({
+  value: value,
+  authoredValue: authoredValue,
+  seed: seed,
+  onChange: onChange,
+  disabled: disabled,
+  plain = false,
+  ...props
+}: AuthoredColorPickerProps) {
+  useUiLocale();
+  let {
+      dsColorTokens: dsColorTokens,
+      artboardColors: artboardColors,
+      iframeDefinedVars: iframeDefinedVars,
+    } = useInspectorContext() as {
+      dsColorTokens: ColorToken[];
+      artboardColors: readonly string[];
+      iframeDefinedVars: ReadonlySet<string>;
+    },
+    [swatchGroup] = (0, reactForUseBackgroundEditor.useState)(
+      () =>
+        plain ? undefined : artboardColorSwatchGroup(artboardColors),
     );
-  }
-  function CssColorWell({ css: css }: Dynamic): Dynamic {
-    useUiLocale();
-    return (
-      <runtime.PropertyColorWell
-        background={css ? (0, runtime.sanitizeCssBackground)(css) : undefined}
-      />
-    );
-  }
-  function AuthoredColorPicker({
-    value: value,
-    authoredValue: authoredValue,
-    seed: seed,
-    onChange: onChange,
-    disabled: disabled2,
-    plain = false,
-    ...props
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let {
-        dsColorTokens: value2,
-        artboardColors: value3,
-        iframeDefinedVars: value4,
-      }: Dynamic = (0, runtime.useInspectorContext)(),
-      [value5]: Dynamic = (0, runtime.reactPropertiesAssetPicker_3.useState)(
-        (): Dynamic =>
-          plain ? undefined : (0, runtime.artboardColorSwatchGroup)(value3),
-      );
-    return disabled2 ? null : (
-      <runtime.TokenColorPicker
-        {...props}
-        value={value || seed || "#ffffff"}
-        authoredValue={authoredValue}
-        unset={!value}
-        onChange={onChange}
-        tokens={plain ? PropertiesBackgroundEditorItems : value2}
-        context={value5}
-        iframeDefinedVars={plain ? undefined : value4}
-        title={runtime.ColorValue}
-      />
-    );
-  }
-  function CssNumericPopupInput({
-    name: name,
-    prefix: prefix,
-    unit = "px",
-    ownUnit = "px",
-    value: value,
-    shown: shown,
-    min: min2,
+  return disabled ? null : (
+    <TokenColorPicker
+      {...props}
+      value={value || seed || "#ffffff"}
+      authoredValue={authoredValue}
+      unset={!value}
+      onChange={onChange}
+      tokens={(plain ? PropertiesBackgroundEditorItems : dsColorTokens) as readonly ColorToken[]}
+      context={swatchGroup}
+      iframeDefinedVars={plain ? undefined : iframeDefinedVars}
+      title={ColorValue}
+    />
+  );
+}
+interface CssNumericPopupInputProps {
+  name: string;
+  prefix?: React.ReactNode;
+  unit?: string;
+  ownUnit?: string;
+  value: number;
+  shown?: number | null;
+  min?: number;
+  max?: number;
+  steppers?: boolean;
+  disabled?: boolean;
+  onChange(value: number): void;
+}
+
+function CssNumericPopupInput({
+  name: name,
+  prefix: prefix,
+  unit = "px",
+  ownUnit = "px",
+  value: value,
+  shown: shown,
+  min: min,
+  max: max,
+  steppers = true,
+  disabled: disabled,
+  onChange: onChange,
+}: CssNumericPopupInputProps) {
+  useUiLocale();
+  let [draftValue, setDraftValue] = (0,
+    reactForUseBackgroundEditor.useState)(null) as [
+      number | null,
+      React.Dispatch<React.SetStateAction<number | null>>,
+    ],
+    scrub = useStyleCommitScrub(
+      (nextValue: number): void => {
+        setDraftValue(nextValue);
+        onChange(nextValue);
+      },
+    ),
+    currentValue: number = Number.isFinite(value) ? value : 0;
+  return (
+    <NumericInput
+      value={draftValue ?? shown ?? currentValue}
+      prefix={prefix}
+      unit={unit}
+      refuseLetters={true}
+      ownUnit={ownUnit}
+      min={min}
+      max={max}
+      steppers={steppers}
+      disabled={disabled}
+      aria-label={name}
+      onValue={(nextValue?: number): void => {
+        nextValue === undefined || nextValue === currentValue || onChange(nextValue);
+      }}
+      onScrub={scrub.onScrub}
+      onScrubEnd={() => {
+        scrub.onScrubEnd();
+        setDraftValue(null);
+      }}
+    />
+  );
+}
+interface CssNumericPopupRowProps {
+  label: string;
+  value: number;
+  unit?: string;
+  ownUnit?: string;
+  min?: number;
+  max?: number;
+  steppers?: boolean;
+  disabled?: boolean;
+  onChange(value: number): void;
+}
+
+function CssNumericPopupRow({
+  label: label,
+  value: value,
+  unit: unit,
+  ownUnit: ownUnit,
+  min: min,
+  max: max,
+  steppers: steppers,
+  disabled: disabled,
+  onChange: onChange,
+}: CssNumericPopupRowProps) {
+  useUiLocale();
+  let { start: startScrub, live: liveValue } = useLiveStyleScrub({
+    value: Number.isFinite(value) ? value : 0,
+    min: min,
     max: max,
-    steppers = true,
-    disabled: disabled2,
-    onChange: onChange,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let [value2, value3]: Dynamic = (0,
-      runtime.reactPropertiesAssetPicker_3.useState)(null),
-      value4: Dynamic = (0, runtime.useStyleCommitScrub)(
-        (input?: Dynamic): Dynamic => {
-          value3(input);
-          onChange(input);
-        },
-      ),
-      value5: Dynamic = Number.isFinite(value) ? value : 0;
-    return (
-      <runtime.NumericInput
-        value={value2 ?? shown ?? value5}
-        prefix={prefix}
+    disabled: disabled,
+    onScrub: (rawValue: number): void => onChange(Math.round(rawValue)),
+  });
+  return (
+    <PropertyRow
+      label={label}
+      labelProps={
+        disabled
+          ? undefined
+          : {
+              onPointerDown: startScrub,
+              className: "cursor-ew-resize touch-none",
+            }
+      }
+    >
+      <CssNumericPopupInput
+        name={label}
         unit={unit}
-        refuseLetters={true}
         ownUnit={ownUnit}
-        min={min2}
+        value={value}
+        shown={liveValue != null ? Math.round(liveValue) : null}
+        min={min}
         max={max}
         steppers={steppers}
-        disabled={disabled2}
-        aria-label={name}
-        onValue={(input?: Dynamic): Dynamic => {
-          input === undefined || input === value5 || onChange(input);
-        }}
-        onScrub={value4.onScrub}
-        onScrubEnd={(): Dynamic => {
-          value4.onScrubEnd();
-          value3(null);
-        }}
+        disabled={disabled}
+        onChange={onChange}
       />
-    );
-  }
-  function CssNumericPopupRow({
-    label: label,
-    value: value,
-    unit: unit,
-    ownUnit: ownUnit,
-    min: min2,
-    max: max,
-    steppers: steppers,
-    disabled: disabled2,
-    onChange: onChange,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let { start: value2, live: value3 }: Dynamic = (0,
-    runtime.useLiveStyleScrub)({
-      value: Number.isFinite(value) ? value : 0,
-      min: min2,
-      max: max,
-      disabled: disabled2,
-      onScrub: (input?: Dynamic): Dynamic => onChange(Math.round(input)),
-    });
-    return (
-      <runtime.PropertyRow
-        label={label}
-        labelProps={
-          disabled2
+    </PropertyRow>
+  );
+}
+export interface BackgroundEditorOptions {
+  value?: string | null;
+  companionValue?: string | null;
+  companionAuthored?: string;
+  valueAuthored?: string;
+  varPartial?: boolean | string;
+  companionVarPartial?: boolean | string;
+  fallback?: string | null;
+  disabled?: boolean;
+  mixed?: boolean;
+  inherited?: boolean;
+  noImageReason?: string;
+  textFill?: TextFillValue;
+  varSource?: string;
+  writer: BackgroundWriter;
+  open: boolean;
+  tokens: readonly unknown[];
+  definedVars?: ReadonlySet<string>;
+}
+
+export interface BackgroundEditorState {
+  mode: string;
+  tab: string;
+  kind: {
+    value: string;
+    options: Array<{ value: string; label?: string; disabledReason?: string }>;
+    onChange(nextMode: string): void;
+    disabled?: boolean;
+  };
+  face: React.ReactNode;
+  solid: string;
+  solidCss: string | undefined;
+  solidAuthored: string | undefined;
+  fallbackColor: string | undefined;
+  setSolid(color?: string, shouldClearPendingMode?: boolean): void;
+  solidEdits(color?: string): BackgroundEdit[];
+  imageUrl: string | null;
+  previewCss: string | undefined;
+  summary: string;
+  summaryMain: string;
+  summaryAlpha: number | undefined;
+  endSession(): void;
+}
+
+function useBackgroundEditor({
+  value: value,
+  companionValue: companionValue,
+  companionAuthored: companionAuthored,
+  valueAuthored: valueAuthored,
+  varPartial: varPartial,
+  companionVarPartial: companionVarPartial,
+  fallback: fallback,
+  disabled: disabled,
+  mixed: mixed,
+  inherited: inherited,
+  noImageReason: noImageReason,
+  textFill: textFill,
+  varSource: varSource,
+  writer: writer,
+  open: open,
+  tokens: tokens,
+  definedVars: definedVars,
+}: BackgroundEditorOptions): BackgroundEditorState {
+  let commit = writer.commit,
+    [selectedStopIndex, setSelectedStopIndex] = (0,
+    reactForUseBackgroundEditor.useState)(0),
+    [pendingMode, setPendingMode] = (0,
+    reactForUseBackgroundEditor.useState)(null) as [
+      string | null,
+      React.Dispatch<React.SetStateAction<string | null>>,
+    ],
+    isTextFill: boolean = textFill !== undefined,
+    layerCss: string = isTextFill
+      ? textFill!.clipped
+        ? (textFill!.layer ?? textFill!.computedLayer ?? "")
+        : ""
+      : (value ?? ""),
+    solidColorValue: string = isTextFill ? (value ?? "") : (companionValue ?? ""),
+    gradient = parseCssGradient(layerCss) as GradientValue | null,
+    imageUrl: string | null =
+      /url\("((?:[^"\\]|\\.)*)"\)/
+        .exec(layerCss)?.[1]
+        ?.replace(/\\(.)/g, "$1") ??
+      /url\((['"]?)([^'")]+)\1\)/.exec(layerCss)?.[2] ??
+      null,
+    strippedLayerCss: string = layerCss;
+  for (
+    let index = 0;
+    index < 8 && /\([^()]*\)/.test(strippedLayerCss);
+    index++
+  )
+    strippedLayerCss = strippedLayerCss.replace(/[\w-]*\([^()]*\)/g, "");
+  let layerSize: string | undefined =
+      /\/\s*([^;,]+?)(?:\s+(?:no-repeat|repeat|repeat-[xy]|space|round)\b)?\s*(?:,|$)/i
+        .exec(strippedLayerCss)?.[1]
+        ?.trim(),
+    imageSize: string =
+      (isTextFill ? textFill!.size?.trim().toLowerCase() : undefined) ??
+      layerSize?.toLowerCase() ??
+      (isTextFill ? "cover" : "auto"),
+    presetImageSize: string | null = /^(cover|contain|auto)$/i.test(imageSize)
+      ? imageSize
+      : null,
+    detectedMode: string = imageUrl
+      ? "image"
+      : gradient
+        ? "gradient"
+        : layerCss || solidColorValue
+          ? "color"
+          : "none",
+    [previousDetectedMode, setPreviousDetectedMode] = (0,
+    reactForUseBackgroundEditor.useState)(detectedMode);
+  previousDetectedMode !== detectedMode &&
+    (setPreviousDetectedMode(detectedMode), pendingMode !== null && pendingMode !== "image" && setPendingMode(null));
+  let mode: string = pendingMode ?? detectedMode,
+    solid: string = isTextFill
+      ? solidColorValue
+      : solidColorValue || (gradient ? "" : layerCss) || "",
+    lastGradientRef = (0, reactForUseBackgroundEditor.useRef)(null) as React.MutableRefObject<GradientValue | null>;
+  open && gradient && (lastGradientRef.current = gradient);
+  let radialMemoryRef = (0, reactForUseBackgroundEditor.useRef)({} as { angle?: number; shape?: string }),
+    angleScrub = useStyleCommitScrub(
+      (angle: number): void => {
+        gradient &&
+          commitGradient({
+            ...gradient,
+            angle: angle,
+          });
+      },
+    ),
+    fallbackColor: string | undefined =
+      fallback &&
+      fallback !== "rgba(0, 0, 0, 0)" &&
+      fallback !== "transparent" &&
+      classifyStyleValue(fallback).kind === "literal"
+        ? fallback
+        : undefined,
+    kind: string = classifyStyleValue(solid).kind,
+    solidCss: string | undefined =
+      kind === "literal"
+        ? solid
+        : resolveColorTokenValue(solid, tokens),
+    previewCss: string | undefined = mixed
+      ? undefined
+      : gradient
+        ? serializeCssGradient(gradient)
+        : imageUrl
+          ? undefined
+          : (solidCss ??
+            (mode === "none" || (mode === "color" && kind !== "literal")
+              ? fallbackColor
+              : undefined)),
+    summaryLabel: string = mixed
+      ? "Mixed"
+      : mode === "none"
+        ? fallbackColor
+          ? describeColorValue(fallbackColor)
+          : "None"
+        : mode === "gradient"
+          ? gradient?.radial
+            ? "Radial"
+            : "Linear"
+          : mode === "image"
+            ? "Image"
+            : describeColorValue(solid),
+    solidAuthoredSource: string | undefined = isTextFill
+      ? (varSource ?? valueAuthored)
+      : solidColorValue
+        ? companionAuthored
+        : valueAuthored,
+    tokenSourceValue: string | undefined = mixed
+      ? undefined
+      : mode === "color"
+        ? (((isTextFill || !solidColorValue ? varPartial : companionVarPartial) === true
             ? undefined
-            : {
-                onPointerDown: value2,
-                className: "cursor-ew-resize touch-none",
-              }
-        }
-      >
-        <CssNumericPopupInput
-          name={label}
-          unit={unit}
-          ownUnit={ownUnit}
-          value={value}
-          shown={value3 != null ? Math.round(value3) : null}
-          min={min2}
-          max={max}
-          steppers={steppers}
-          disabled={disabled2}
-          onChange={onChange}
-        />
-      </runtime.PropertyRow>
-    );
-  }
-  function useBackgroundEditor({
-    value: value,
-    companionValue: companionValue,
-    companionAuthored: companionAuthored,
-    valueAuthored: valueAuthored,
-    varPartial: varPartial,
-    companionVarPartial: companionVarPartial,
-    fallback: fallback,
-    disabled: disabled2,
-    mixed: mixed,
-    inherited: inherited,
-    noImageReason: noImageReason,
-    textFill: textFill,
-    varSource: varSource,
-    writer: writer,
-    open: open,
-    tokens: tokens2,
-    definedVars: definedVars,
-  }: Dynamic): Dynamic {
-    let commit: Dynamic = writer.commit,
-      [value2, value3]: Dynamic = (0,
-      runtime.reactPropertiesAssetPicker_3.useState)(0),
-      [value4, value5]: Dynamic = (0,
-      runtime.reactPropertiesAssetPicker_3.useState)(null),
-      value6: Dynamic = textFill !== undefined,
-      value7: Dynamic = value6
-        ? textFill.clipped
-          ? (textFill.layer ?? textFill.computedLayer ?? "")
-          : ""
-        : (value ?? ""),
-      value8: Dynamic = value6 ? (value ?? "") : (companionValue ?? ""),
-      value9: Dynamic = (0, runtime.parseCssGradient)(value7),
-      value10: Dynamic =
-        /url\("((?:[^"\\]|\\.)*)"\)/
-          .exec(value7)?.[1]
-          ?.replace(/\\(.)/g, "$1") ??
-        /url\((['"]?)([^'")]+)\1\)/.exec(value7)?.[2] ??
-        null,
-      value11: Dynamic = value7;
-    for (
-      let index: Dynamic = 0;
-      index < 8 && /\([^()]*\)/.test(value11);
-      index++
-    )
-      value11 = value11.replace(/[\w-]*\([^()]*\)/g, "");
-    let value12: Dynamic =
-        /\/\s*([^;,]+?)(?:\s+(?:no-repeat|repeat|repeat-[xy]|space|round)\b)?\s*(?:,|$)/i
-          .exec(value11)?.[1]
-          ?.trim(),
-      value13: Dynamic =
-        (value6 ? textFill.size?.trim().toLowerCase() : undefined) ??
-        value12?.toLowerCase() ??
-        (value6 ? "cover" : "auto"),
-      value14: Dynamic = /^(cover|contain|auto)$/i.test(value13)
-        ? value13
-        : null,
-      value15: Dynamic = value10
-        ? "image"
-        : value9
-          ? "gradient"
-          : value7 || value8
-            ? "color"
-            : "none",
-      [value16, value17]: Dynamic = (0,
-      runtime.reactPropertiesAssetPicker_3.useState)(value15);
-    value16 !== value15 &&
-      (value17(value15), value4 !== null && value4 !== "image" && value5(null));
-    let value18: Dynamic = value4 ?? value15,
-      value19: Dynamic = value6
-        ? value8
-        : value8 || (value9 ? "" : value7) || "",
-      value20: Dynamic = (0, runtime.reactPropertiesAssetPicker_3.useRef)(null);
-    open && value9 && (value20.current = value9);
-    let value21: Dynamic = (0, runtime.reactPropertiesAssetPicker_3.useRef)({}),
-      value22: Dynamic = (0, runtime.useStyleCommitScrub)(
-        (input?: Dynamic): Dynamic => {
-          value9 &&
-            callback4({
-              ...value9,
-              angle: input,
-            });
-        },
-      ),
-      value23: Dynamic =
-        fallback &&
-        fallback !== "rgba(0, 0, 0, 0)" &&
-        fallback !== "transparent" &&
-        (0, runtime.classifyStyleValue)(fallback).kind === "literal"
-          ? fallback
+            : solidAuthoredSource) ?? solid)
+        : mode === "none"
+          ? ((varPartial === true ? undefined : varSource) ?? fallbackColor)
           : undefined,
-      kind: Dynamic = (0, runtime.classifyStyleValue)(value19).kind,
-      value24: Dynamic =
-        kind === "literal"
-          ? value19
-          : (0, runtime.resolveColorTokenValue)(value19, tokens2),
-      value25: Dynamic = mixed
-        ? undefined
-        : value9
-          ? (0, runtime.serializeCssGradient)(value9)
-          : value10
-            ? undefined
-            : (value24 ??
-              (value18 === "none" || (value18 === "color" && kind !== "literal")
-                ? value23
-                : undefined)),
-      value26: Dynamic = mixed
-        ? "Mixed"
-        : value18 === "none"
-          ? value23
-            ? (0, runtime.describeColorValue)(value23)
-            : "None"
-          : value18 === "gradient"
-            ? value9?.radial
-              ? "Radial"
-              : "Linear"
-            : value18 === "image"
-              ? "Image"
-              : (0, runtime.describeColorValue)(value19),
-      value27: Dynamic = value6
-        ? (varSource ?? valueAuthored)
-        : value8
-          ? companionAuthored
-          : valueAuthored,
-      value28: Dynamic = mixed
-        ? undefined
-        : value18 === "color"
-          ? (((value6 || !value8 ? varPartial : companionVarPartial) === true
-              ? undefined
-              : value27) ?? value19)
-          : value18 === "none"
-            ? ((varPartial === true ? undefined : varSource) ?? value23)
-            : undefined,
-      value29: Dynamic = (0, runtime.reactPropertiesAssetPicker_3.useMemo)(
-        (): Dynamic =>
-          (0, runtime.matchArtboardColorToken)(value28, tokens2, definedVars),
-        [value28, tokens2, definedVars],
-      ),
-      { main: value30, alphaPct: value31 }: Dynamic = (0,
-      runtime.splitColorAlpha)(value29 ?? value26),
-      value32: Dynamic =
-        value6 && textFill.transparentInk !== undefined
-          ? [
-              {
-                prop: "color",
-                value: textFill.transparentInk === "inline" ? null : "inherit",
-              },
-            ]
-          : [],
-      value33: Dynamic =
-        !value6 || !textFill.clipped
-          ? []
-          : [
-              {
-                prop: "background",
+    matchedToken = (0, reactForUseBackgroundEditor.useMemo)(
+      (): string | undefined =>
+        matchArtboardColorToken(tokenSourceValue, tokens as readonly ColorToken[], definedVars),
+      [tokenSourceValue, tokens, definedVars],
+    ),
+    { main: summaryMain, alphaPct: summaryAlpha } = splitColorAlpha(matchedToken ?? summaryLabel) as {
+      main: string;
+      alphaPct: number | undefined;
+    },
+    inkResetEdits: BackgroundEdit[] =
+      isTextFill && textFill!.transparentInk !== undefined
+        ? [
+            {
+              prop: "color",
+              value: textFill!.transparentInk === "inline" ? null : "inherit",
+            },
+          ]
+        : [],
+    clearTextFillEdits: BackgroundEdit[] =
+      !isTextFill || !textFill!.clipped
+        ? []
+        : [
+            {
+              prop: "background",
+              value:
+                textFill!.inlineClip && textFill!.layer !== null
+                  ? null
+                  : "none",
+            },
+            ...InspectorPropertySchemaItems.map(
+              (propName: string): BackgroundEdit => ({
+                prop: propName,
                 value:
-                  textFill.inlineClip && textFill.layer !== null
-                    ? null
-                    : "none",
-              },
-              ...runtime.InspectorPropertySchemaItems.map(
-                (input?: Dynamic): Dynamic => ({
-                  prop: input,
-                  value:
-                    input === "-webkit-text-fill-color" && !textFill.inlineClip
-                      ? "currentcolor"
-                      : null,
-                }),
-              ),
-              ...value32,
-            ],
-      callback: Dynamic = (input?: Dynamic): Dynamic =>
-        value6
-          ? [
-              ...value33.filter(
-                (input2?: Dynamic): Dynamic => input2.prop !== "color",
-              ),
-              {
-                prop: "color",
-                value: input || null,
-              },
-            ]
-          : [
-              {
-                prop: "background-color",
-                value: input || null,
-              },
-              {
-                prop: "background",
-                value: null,
-              },
-            ],
-      callback2: Dynamic = (input?: Dynamic): Dynamic =>
-        commit(callback(input)),
-      callback3: Dynamic = (input?: Dynamic): Dynamic =>
-        value6
-          ? [
-              {
-                prop: "background-image",
-                value: (0, runtime.serializeCssGradient)(input),
-              },
-              {
-                prop: "background-size",
-                value: null,
-              },
-              {
-                prop: "background-position",
-                value: null,
-              },
-              {
-                prop: "background-repeat",
-                value: null,
-              },
-              ...runtime.CssGradientsItems,
-            ]
-          : [
-              {
-                prop: "background",
-                value: (0, runtime.serializeCssGradient)(input),
-              },
-              {
-                prop: "background-color",
-                value: null,
-              },
-            ],
-      callback4: Dynamic = (input?: Dynamic): Dynamic =>
-        commit(callback3(input)),
-      callback5: Dynamic = (input?: Dynamic): Dynamic =>
-        /^https?:/i.test(input)
-          ? `url("${(0, runtime.escapeCssUrl)(input)}")`
-          : `url("${input.replace(/["\\]/g, "\\$&")}")`,
-      callback6: Dynamic = (input?: Dynamic, options?: Dynamic): Dynamic =>
-        commit(
-          value6
-            ? input
-              ? [
-                  {
-                    prop: "background-image",
-                    value: callback5(input),
-                  },
-                  {
-                    prop: "background-size",
-                    value: options,
-                  },
-                  {
-                    prop: "background-position",
-                    value: "center",
-                  },
-                  {
-                    prop: "background-repeat",
-                    value: "no-repeat",
-                  },
-                  ...runtime.CssGradientsItems,
-                ]
-              : value33
-            : [
-                {
-                  prop: "background",
-                  value: input
-                    ? `${callback5(input)} center / ${options} no-repeat`
+                  propName === "-webkit-text-fill-color" && !textFill!.inlineClip
+                    ? "currentcolor"
                     : null,
+              }),
+            ),
+            ...inkResetEdits,
+          ],
+    buildSolidEdits = (color?: string): BackgroundEdit[] =>
+      isTextFill
+        ? [
+            ...clearTextFillEdits.filter(
+              (edit) => edit.prop !== "color",
+            ),
+            {
+              prop: "color",
+              value: color || null,
+            },
+          ]
+        : [
+            {
+              prop: "background-color",
+              value: color || null,
+            },
+            {
+              prop: "background",
+              value: null,
+            },
+          ],
+    commitSolid = (color?: string): void =>
+      commit(buildSolidEdits(color)),
+    buildGradientEdits = (nextGradient: GradientValue): BackgroundEdit[] =>
+      isTextFill
+        ? [
+            {
+              prop: "background-image",
+              value: serializeCssGradient(nextGradient),
+            },
+            {
+              prop: "background-size",
+              value: null,
+            },
+            {
+              prop: "background-position",
+              value: null,
+            },
+            {
+              prop: "background-repeat",
+              value: null,
+            },
+            ...CssGradientsItems,
+          ]
+        : [
+            {
+              prop: "background",
+              value: serializeCssGradient(nextGradient),
+            },
+            {
+              prop: "background-color",
+              value: null,
+            },
+          ],
+    commitGradient = (nextGradient: GradientValue): void =>
+      commit(buildGradientEdits(nextGradient)),
+    toCssUrl = (url: string): string =>
+      /^https?:/i.test(url)
+        ? `url("${escapeCssUrl(url)}")`
+        : `url("${url.replace(/["\\]/g, "\\$&")}")`,
+    commitImage = (url?: string | null, size?: string): void =>
+      commit(
+        isTextFill
+          ? url
+            ? [
+                {
+                  prop: "background-image",
+                  value: toCssUrl(url),
                 },
                 {
-                  prop: "background-color",
-                  value: null,
+                  prop: "background-size",
+                  value: size,
                 },
-              ],
-        ),
-      callback7: Dynamic = (input?: Dynamic): Dynamic => {
-        if (input === value18) return;
-        value5(input);
-        let callback9: Dynamic = (input2?: Dynamic): Dynamic =>
-          !!input2 &&
-          (0, runtime.classifyStyleValue)(input2).kind === "literal" &&
-          !/url\(/i.test(input2);
-        if (input === "color" && value6) {
-          textFill.clipped && commit(value33);
+                {
+                  prop: "background-position",
+                  value: "center",
+                },
+                {
+                  prop: "background-repeat",
+                  value: "no-repeat",
+                },
+                ...CssGradientsItems,
+              ]
+            : clearTextFillEdits
+          : [
+              {
+                prop: "background",
+                value: url
+                  ? `${toCssUrl(url)} center / ${size} no-repeat`
+                  : null,
+              },
+              {
+                prop: "background-color",
+                value: null,
+              },
+            ],
+      ),
+    switchMode = (nextMode: string): void => {
+      if (nextMode === mode) return;
+      setPendingMode(nextMode);
+      let isUsableLiteralColor = (color?: string): boolean =>
+        !!color &&
+        classifyStyleValue(color).kind === "literal" &&
+        !/url\(/i.test(color);
+      if (nextMode === "color" && isTextFill) {
+        textFill!.clipped && commit(clearTextFillEdits);
+        return;
+      }
+      if (nextMode === "color") {
+        if (solidColorValue || (layerCss && !gradient && !imageUrl)) {
+          (gradient || imageUrl) &&
+            commit([
+              {
+                prop: "background",
+                value: null,
+              },
+            ]);
           return;
         }
-        if (input === "color") {
-          if (value8 || (value7 && !value9 && !value10)) {
-            (value9 || value10) &&
-              commit([
-                {
-                  prop: "background",
-                  value: null,
-                },
-              ]);
-            return;
-          }
-          let value37: Dynamic = value9?.stops[0]
-              ?.replace(/(\s+-?[\d.]+[a-z%]*)+$/i, "")
-              .trim(),
-            value38: Dynamic =
-              value37 &&
-              (!/\s/.test(value37) || /^[a-z-]+\([^)]*\)$/i.test(value37))
-                ? value37
-                : undefined;
-          callback2(callback9(value38) ? value38 : "#cccccc");
-        } else if (input === "image") value3(0);
-        else {
-          let current: Dynamic = value20.current,
-            callback10: Dynamic = (input2?: Dynamic): Dynamic =>
-              callback9(input2) && (0, runtime.parseHsvaColor)(input2).a > 0,
-            value37: Dynamic = callback10(value24)
-              ? value24
-              : value6 && callback10(value23)
-                ? (0, runtime.describeColorValue)(value23).toLowerCase()
-                : "#c1672a",
-            value38: Dynamic = value6
-              ? (0, runtime.contrastingGradientSeed)(value37)
-              : "#28211a",
-            value39: Dynamic = current ?? {
-              angle: 180,
-              stops: [value37, value38],
-            };
-          value3(0);
-          if (
-            (value6 || !value8) &&
-            value9 &&
-            (0, runtime.serializeCssGradient)(value9) ===
-              (0, runtime.serializeCssGradient)(value39)
-          )
-            return;
-          callback4(value39);
-        }
-      },
-      value34: Dynamic = value9 ? Math.min(value2, value9.stops.length - 1) : 0,
-      value35: Dynamic = value18 === "none" ? "color" : value18,
-      callback8: Dynamic = (): Dynamic => {
-        value5(null);
-        value20.current = null;
-        value21.current = {};
-      },
-      value36: Dynamic =
-        value35 === "image" ? (
-          <runtime.jsxPropertiesAssetPicker_3.Fragment>
-            <runtime.ImageAssetPicker
-              value={value10}
-              disabled={disabled2}
-              previewSize={value14 ?? "cover"}
-              onChange={(input?: Dynamic): Dynamic =>
-                callback6(input, value10 ? value13 : "cover")
-              }
-            />
-            <runtime.PropertyRow
-              label={uiMessage("inspector.backgroundEditor.size")}
-              title={value10 ? (undefined) : (uiMessage("inspector.backgroundEditor.pickAnImageFirst"))}
-            >
-              <runtime.PropertySelect
-                aria-label={uiMessage("inspector.backgroundEditor.imageSize")}
-                data-testid={"dc-fill-image-size"}
-                items={[
-                  {
-                    value: "cover",
-                    get label() { return uiMessage("inspector.backgroundEditor.cover2"); },
-                  },
-                  {
-                    value: "contain",
-                    get label() { return uiMessage("inspector.backgroundEditor.contain"); },
-                  },
-                  {
-                    value: "auto",
-                    get label() { return uiMessage("inspector.backgroundEditor.original"); },
-                  },
-                ]}
-                value={value10 ? value14 : null}
-                placeholder={value10 ? (value13) : (uiMessage("inspector.backgroundEditor.cover"))}
-                disabled={disabled2 || !value10}
-                onChange={(input?: Dynamic): Dynamic => {
-                  !value10 || input === value14 || callback6(value10, input);
-                }}
-              />
-            </runtime.PropertyRow>
-          </runtime.jsxPropertiesAssetPicker_3.Fragment>
-        ) : value35 === "gradient" && value9 ? (
-          ((): Dynamic => {
-            let callback9: Dynamic = (input?: Dynamic): Dynamic =>
-                input && /^var\(/i.test(input)
-                  ? (0, runtime.resolveColorTokenValue)(input, tokens2)
-                  : input,
-              value37: Dynamic = value9.stops
-                .map(runtime.parseCssGradientStop)
-                .map((input?: Dynamic): Dynamic => {
-                  let value38: Dynamic = callback9(input.swatch ?? input.color),
-                    value39: Dynamic =
-                      value38 !== undefined && value38 !== input.color
-                        ? {
-                            ...input,
-                            swatch: value38,
-                          }
-                        : input;
-                  return input.opaque
-                    ? {
-                        ...value39,
-                        locked: true,
-                        ...(runtime.PropertiesAssetPickerPattern.test(
-                          input.raw ?? "",
-                        )
-                          ? {
-                              hint: true,
-                            }
-                          : {}),
-                      }
-                    : value39;
-                }),
-              callback10: Dynamic = (input?: Dynamic): Dynamic => ({
-                ...value9,
-                stops: input.map(runtime.serializeCssGradientStop),
-              }),
-              callback11: Dynamic = (input?: Dynamic): Dynamic =>
-                callback4(callback10(input)),
-              live: Dynamic = writer.live,
-              callback12: Dynamic = (
-                input?: Dynamic,
-                options?: Dynamic,
-              ): Dynamic =>
-                value37.map(
-                  (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-                    options2 !== input
-                      ? input2
-                      : input2.opaque
-                        ? {
-                            color: options,
-                            pos:
-                              input2.pos ??
-                              (0, runtime.normalizedGradientStops)(value37)[
-                                input
-                              ],
-                          }
-                        : {
-                            ...input2,
-                            color: options,
-                            swatch: undefined,
-                          },
-                );
-            return (
-              <runtime.GradientEditor
-                testid={"dc-fill-gradient"}
-                radial={value9.radial === true}
-                onRadial={(input?: Dynamic): Dynamic => {
-                  let current: Dynamic = value21.current;
-                  if (input) {
-                    current.angle = value9.angle;
-                    callback4({
-                      ...value9,
-                      radial: true,
-                      ...(current.shape !== undefined
-                        ? {
-                            shape: current.shape,
-                          }
-                        : {}),
-                    });
-                  } else {
-                    value9.shape !== undefined &&
-                      (current.shape = value9.shape);
-                    let { shape: value38, ...value39 }: Dynamic = value9;
-                    callback4({
-                      ...value39,
-                      radial: false,
-                      angle: current.angle ?? value9.angle,
-                    });
-                  }
-                }}
-                angle={value9.angle}
-                onAngle={(input?: Dynamic): Dynamic =>
-                  callback4({
-                    ...value9,
-                    angle: input ?? 180,
-                  })
-                }
-                onAngleScrub={
-                  live
-                    ? (input?: Dynamic): Dynamic =>
-                        live(
-                          callback3({
-                            ...value9,
-                            angle: input,
-                          }),
-                        )
-                    : value22.onScrub
-                }
-                onAngleScrubEnd={
-                  live ? (): Dynamic => writer.settle?.() : value22.onScrubEnd
-                }
-                stops={value37}
-                selected={value34}
-                onSelect={value3}
-                onStops={(input?: Dynamic): Dynamic => callback11(input)}
-                {...(live
-                  ? {
-                      onStopsLive: (input?: Dynamic): Dynamic =>
-                        live(callback3(callback10(input))),
-                      onLiveEnd: (): Dynamic => writer.settle?.(),
-                    }
-                  : {})}
-                maxStops={8}
-                disabled={disabled2}
-                renderStopPicker={(input?: Dynamic): Dynamic => (
-                  <AuthoredColorPicker
-                    value={
-                      value37[input]?.swatch ?? value37[input]?.color ?? ""
-                    }
-                    disabled={disabled2}
-                    plain={true}
-                    onChange={(input2?: Dynamic): Dynamic =>
-                      live
-                        ? live(callback3(callback10(callback12(input, input2))))
-                        : callback11(callback12(input, input2))
-                    }
-                    {...(live
-                      ? {
-                          onPickEnd: (input2?: Dynamic): Dynamic => {
-                            writer.settle?.();
-                            callback11(callback12(input, input2));
-                          },
-                        }
-                      : {})}
-                  />
-                )}
-              />
-            );
-          })()
-        ) : null;
-    return {
-      mode: value18,
-      tab: value35,
-      kind: {
-        value: value35,
-        options: [
-          {
-            value: "color",
-            get label() { return uiMessage("inspector.backgroundEditor.color"); },
-          },
-          {
-            value: "gradient",
-            get label() { return uiMessage("inspector.backgroundEditor.gradient"); },
-          },
-          {
-            value: "image",
-            get label() { return uiMessage("inspector.backgroundEditor.image"); },
-            ...(noImageReason !== undefined
-              ? {
-                  disabledReason: noImageReason,
-                }
-              : {}),
-          },
-        ],
-        onChange: (input?: Dynamic): Dynamic => callback7(input),
-        disabled: disabled2,
-      },
-      face: value36,
-      solid: value19,
-      solidCss: value24,
-      solidAuthored:
-        value27 ?? (value18 === "none" || kind === "var" ? value28 : undefined),
-      fallbackColor: value23,
-      setSolid: (input?: Dynamic, options: Dynamic = false): Dynamic => {
-        options && value5(null);
-        callback2(input);
-      },
-      solidEdits: callback,
-      imageUrl: value10,
-      previewCss: value25,
-      summary: value29 ?? value26,
-      summaryMain: value30,
-      summaryAlpha: value31,
-      endSession: callback8,
-    };
-  }
-  function PropertyBackgroundRow({
-    label: label,
-    onCommitMany: onCommitMany,
-    testId: testId,
-    contrast: contrast,
-    ...props
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let [value, value2]: Dynamic = (0,
-      runtime.reactPropertiesAssetPicker_3.useState)(false),
-      {
-        dsColorTokens: value3,
-        iframeDefinedVars: value4,
-        editsAreUndoSteps: value5,
-      }: Dynamic = (0, runtime.useInspectorContext)(),
-      value6: Dynamic = useBackgroundEditor({
-        ...props,
-        writer: {
-          commit: onCommitMany,
-        },
-        open: value,
-        tokens: value3,
-        definedVars: value4,
-      }),
-      { disabled: value7, mixed: value8 }: Dynamic = props,
-      value9: Dynamic = value3.length > 0,
-      [value10, value11]: Dynamic = (0,
-      runtime.reactPropertiesAssetPicker_3.useState)("system"),
-      value12: Dynamic = value9 && value10 === "system";
-    return (
-      <runtime.PropertyAssetPopup
-        open={value}
-        onOpenChange={(input?: Dynamic): Dynamic => {
-          value2(input);
-          input
-            ? value11(
-                value9 && (value6.mode === "color" || value6.mode === "none")
-                  ? "system"
-                  : "custom",
-              )
-            : value6.endSession();
-        }}
-        title={label}
-        header={
-          value9 ? (
-            <runtime.ColorHexInput
-              value={value10}
-              onChange={value11}
-              className={""}
-            />
-          ) : undefined
-        }
-        planHeight={runtime.ColorPickerConstant}
-        editsAreUndoSteps={value5}
-        data-testid={"dc-fill-popover"}
-        trigger={
-          <PropertySelectTrigger
-            aria-label={uiMessage("inspector.backgroundEditor.undefined", { value1: String(label), value2: String(value8 ? (uiMessage("inspector.backgroundEditor.mixed")) : (value6.summary)) })}
-            disabled={value7}
-            data-testid={testId}
-            chip={
-              value6.imageUrl && !value8 ? (
-                <runtime.AssetColorWell src={value6.imageUrl} />
-              ) : (
-                <CssColorWell css={value6.previewCss} />
-              )
-            }
-            muted={value8}
-            caption={value6.summaryAlpha}
-          >
-            {value6.summaryMain}
-          </PropertySelectTrigger>
-        }
-      >
-        <div
-          className={(0, runtime.cn)(
-            value9 ? "px-4" : "px-lg",
-            "[--pp-edge:0px]",
-          )}
-        >
-          <AuthoredColorPicker
-            value={
-              value12 && value6.mode !== "color" ? "" : (value6.solidCss ?? "")
-            }
-            authoredValue={
-              value6.mode === "gradient" || value6.mode === "image"
-                ? undefined
-                : value6.solidAuthored
-            }
-            seed={value6.fallbackColor}
-            onChange={(input?: Dynamic): Dynamic =>
-              value6.setSolid(input, value12)
-            }
-            disabled={value7}
-            tab={value9 ? value10 : undefined}
-            headless={true}
-            kind={value6.kind}
-            face={value6.face}
-            contrast={
-              value6.mode === "color" || value6.mode === "none"
-                ? contrast
-                : undefined
+        let firstStopColor: string | undefined = gradient?.stops[0]
+            ?.replace(/(\s+-?[\d.]+[a-z%]*)+$/i, "")
+            .trim(),
+          seedColor: string | undefined =
+            firstStopColor &&
+            (!/\s/.test(firstStopColor) || /^[a-z-]+\([^)]*\)$/i.test(firstStopColor))
+              ? firstStopColor
+              : undefined;
+        commitSolid(isUsableLiteralColor(seedColor) ? seedColor : "#cccccc");
+      } else if (nextMode === "image") setSelectedStopIndex(0);
+      else {
+        let current = lastGradientRef.current,
+          isVisibleColor = (color?: string): boolean =>
+            isUsableLiteralColor(color) && parseHsvaColor(color).a > 0,
+          gradientStartColor: string = isVisibleColor(solidCss)
+            ? solidCss
+            : isTextFill && isVisibleColor(fallbackColor)
+              ? describeColorValue(fallbackColor).toLowerCase()
+              : "#c1672a",
+          gradientEndColor: string = isTextFill
+            ? contrastingGradientSeed(gradientStartColor)
+            : "#28211a",
+          initialGradient: GradientValue = current ?? {
+            angle: 180,
+            stops: [gradientStartColor, gradientEndColor],
+          };
+        setSelectedStopIndex(0);
+        if (
+          (isTextFill || !solidColorValue) &&
+          gradient &&
+          serializeCssGradient(gradient) ===
+            serializeCssGradient(initialGradient)
+        )
+          return;
+        commitGradient(initialGradient);
+      }
+    },
+    selectedStop: number = gradient ? Math.min(selectedStopIndex, gradient.stops.length - 1) : 0,
+    activeTab: string = mode === "none" ? "color" : mode,
+    endSession = (): void => {
+      setPendingMode(null);
+      lastGradientRef.current = null;
+      radialMemoryRef.current = {};
+    },
+    face: React.ReactNode =
+      activeTab === "image" ? (
+        <jsxForUseBackgroundEditor.Fragment>
+          <ImageAssetPicker
+            value={imageUrl}
+            disabled={disabled}
+            previewSize={presetImageSize ?? "cover"}
+            onChange={(nextImageUrl: string | null): void =>
+              commitImage(nextImageUrl, imageUrl ? imageSize : "cover")
             }
           />
-        </div>
-      </runtime.PropertyAssetPopup>
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "PropertySelectTrigger",
-    () => PropertySelectTrigger,
-  );
-  bindRuntimeValue(runtime, "CssColorWell", () => CssColorWell);
-  bindRuntimeValue(
-    runtime,
-    "PropertiesBackgroundEditorItems",
-    () => PropertiesBackgroundEditorItems,
-    (value) => {
-      PropertiesBackgroundEditorItems = value;
+          <PropertyRow
+            label={uiMessage("inspector.backgroundEditor.size")}
+            title={imageUrl ? (undefined) : (uiMessage("inspector.backgroundEditor.pickAnImageFirst"))}
+          >
+            <PropertySelect
+              aria-label={uiMessage("inspector.backgroundEditor.imageSize")}
+              data-testid={"dc-fill-image-size"}
+              items={[
+                {
+                  value: "cover",
+                  get label() { return uiMessage("inspector.backgroundEditor.cover2"); },
+                },
+                {
+                  value: "contain",
+                  get label() { return uiMessage("inspector.backgroundEditor.contain"); },
+                },
+                {
+                  value: "auto",
+                  get label() { return uiMessage("inspector.backgroundEditor.original"); },
+                },
+              ]}
+              value={imageUrl ? presetImageSize : null}
+              placeholder={imageUrl ? (imageSize) : (uiMessage("inspector.backgroundEditor.cover"))}
+              disabled={disabled || !imageUrl}
+              onChange={(nextSize: string): void => {
+                !imageUrl || nextSize === presetImageSize || commitImage(imageUrl, nextSize);
+              }}
+            />
+          </PropertyRow>
+        </jsxForUseBackgroundEditor.Fragment>
+      ) : activeTab === "gradient" && gradient ? (
+        ((): React.ReactNode => {
+          let resolveStopColor = (color?: string): string | undefined =>
+              color && /^var\(/i.test(color)
+                ? resolveColorTokenValue(color, tokens)
+                : color,
+            stops: GradientStop[] = gradient.stops
+              .map(parseCssGradientStop)
+              .map((stop: GradientStop): GradientStop => {
+                let resolvedSwatch = resolveStopColor(stop.swatch ?? stop.color),
+                  displayStop: GradientStop =
+                    resolvedSwatch !== undefined && resolvedSwatch !== stop.color
+                      ? {
+                          ...stop,
+                          swatch: resolvedSwatch,
+                        }
+                      : stop;
+                return stop.opaque
+                  ? {
+                      ...displayStop,
+                      locked: true,
+                      ...(PropertiesAssetPickerPattern.test(
+                        stop.raw ?? "",
+                      )
+                        ? {
+                            hint: true,
+                          }
+                        : {}),
+                    }
+                  : displayStop;
+              }),
+            buildGradientFromStops = (stopList: GradientStop[]): GradientValue => ({
+              ...gradient,
+              stops: stopList.map(serializeCssGradientStop),
+            }),
+            commitStops = (stopList: GradientStop[]): void =>
+              commitGradient(buildGradientFromStops(stopList)),
+            live = writer.live,
+            replaceStopColor = (
+              stopIndex: number,
+              color?: string,
+            ): GradientStop[] =>
+              stops.map(
+                (stop, index): GradientStop =>
+                  index !== stopIndex
+                    ? stop
+                    : stop.opaque
+                      ? {
+                          color: color,
+                          pos:
+                            stop.pos ??
+                            normalizedGradientStops(stops)[
+                              stopIndex
+                            ],
+                        }
+                      : {
+                          ...stop,
+                          color: color,
+                          swatch: undefined,
+                        },
+              );
+          return (
+            <GradientEditor
+              testid={"dc-fill-gradient"}
+              radial={gradient.radial === true}
+              onRadial={(isRadial: boolean): void => {
+                let current = radialMemoryRef.current;
+                if (isRadial) {
+                  current.angle = gradient.angle;
+                  commitGradient({
+                    ...gradient,
+                    radial: true,
+                    ...(current.shape !== undefined
+                      ? {
+                          shape: current.shape,
+                        }
+                      : {}),
+                  });
+                } else {
+                  gradient.shape !== undefined &&
+                    (current.shape = gradient.shape);
+                  let { shape: unusedShape, ...gradientWithoutShape } = gradient;
+                  commitGradient({
+                    ...gradientWithoutShape,
+                    radial: false,
+                    angle: current.angle ?? gradient.angle,
+                  });
+                }
+              }}
+              angle={gradient.angle}
+              onAngle={(nextAngle: number): void =>
+                commitGradient({
+                  ...gradient,
+                  angle: nextAngle ?? 180,
+                })
+              }
+              onAngleScrub={
+                live
+                  ? (nextAngle: number): void =>
+                      live(
+                        buildGradientEdits({
+                          ...gradient,
+                          angle: nextAngle,
+                        }),
+                      )
+                  : angleScrub.onScrub
+              }
+              onAngleScrubEnd={
+                live ? (): void => writer.settle?.() : angleScrub.onScrubEnd
+              }
+              stops={stops}
+              selected={selectedStop}
+              onSelect={setSelectedStopIndex}
+              onStops={(stopList: GradientStop[]): void => commitStops(stopList)}
+              {...(live
+                ? {
+                    onStopsLive: (stopList: GradientStop[]): void =>
+                      live(buildGradientEdits(buildGradientFromStops(stopList))),
+                    onLiveEnd: (): void => writer.settle?.(),
+                  }
+                : {})}
+              maxStops={8}
+              disabled={disabled}
+              renderStopPicker={(stopIndex: number): React.ReactNode => (
+                <AuthoredColorPicker
+                  value={
+                    stops[stopIndex]?.swatch ?? stops[stopIndex]?.color ?? ""
+                  }
+                  disabled={disabled}
+                  plain={true}
+                  onChange={(color?: string): void =>
+                    live
+                      ? live(buildGradientEdits(buildGradientFromStops(replaceStopColor(stopIndex, color))))
+                      : commitStops(replaceStopColor(stopIndex, color))
+                  }
+                  {...(live
+                    ? {
+                        onPickEnd: (color?: string): void => {
+                          writer.settle?.();
+                          commitStops(replaceStopColor(stopIndex, color));
+                        },
+                      }
+                    : {})}
+                />
+              )}
+            />
+          );
+        })()
+      ) : null;
+  return {
+    mode: mode,
+    tab: activeTab,
+    kind: {
+      value: activeTab,
+      options: [
+        {
+          value: "color",
+          get label() { return uiMessage("inspector.backgroundEditor.color"); },
+        },
+        {
+          value: "gradient",
+          get label() { return uiMessage("inspector.backgroundEditor.gradient"); },
+        },
+        {
+          value: "image",
+          get label() { return uiMessage("inspector.backgroundEditor.image"); },
+          ...(noImageReason !== undefined
+            ? {
+                disabledReason: noImageReason,
+              }
+            : {}),
+        },
+      ],
+      onChange: (nextMode: string): void => switchMode(nextMode),
+      disabled: disabled,
     },
-  );
-  bindRuntimeValue(runtime, "AuthoredColorPicker", () => AuthoredColorPicker);
-  bindRuntimeValue(runtime, "CssNumericPopupInput", () => CssNumericPopupInput);
-  bindRuntimeValue(runtime, "CssNumericPopupRow", () => CssNumericPopupRow);
-  bindRuntimeValue(runtime, "useBackgroundEditor", () => useBackgroundEditor);
-  bindRuntimeValue(
-    runtime,
-    "PropertyBackgroundRow",
-    () => PropertyBackgroundRow,
-  );
-  return () => {
-    PropertiesBackgroundEditorItems = [];
+    face: face,
+    solid: solid,
+    solidCss: solidCss,
+    solidAuthored:
+      solidAuthoredSource ?? (mode === "none" || kind === "var" ? tokenSourceValue : undefined),
+    fallbackColor: fallbackColor,
+    setSolid: (color?: string, shouldClearPendingMode: boolean = false): void => {
+      shouldClearPendingMode && setPendingMode(null);
+      commitSolid(color);
+    },
+    solidEdits: buildSolidEdits,
+    imageUrl: imageUrl,
+    previewCss: previewCss,
+    summary: matchedToken ?? summaryLabel,
+    summaryMain: summaryMain,
+    summaryAlpha: summaryAlpha,
+    endSession: endSession,
   };
 }
+export interface PropertyBackgroundRowProps
+  extends Omit<BackgroundEditorOptions, "writer" | "open" | "tokens" | "definedVars"> {
+  label?: string;
+  onCommitMany(edits: BackgroundEdit[]): void;
+  testId?: string;
+  contrast?: unknown;
+}
+
+function PropertyBackgroundRow({
+  label: label,
+  onCommitMany: onCommitMany,
+  testId: testId,
+  contrast: contrast,
+  ...props
+}: PropertyBackgroundRowProps) {
+  useUiLocale();
+  let [isOpen, setIsOpen] = (0,
+    reactForUseBackgroundEditor.useState)(false),
+    {
+      dsColorTokens: dsColorTokens,
+      iframeDefinedVars: iframeDefinedVars,
+      editsAreUndoSteps: editsAreUndoSteps,
+    } = useInspectorContext() as {
+      dsColorTokens: ColorToken[];
+      iframeDefinedVars: ReadonlySet<string>;
+      editsAreUndoSteps?: boolean;
+    },
+    editor = useBackgroundEditor({
+      ...props,
+      writer: {
+        commit: onCommitMany,
+      },
+      open: isOpen,
+      tokens: dsColorTokens,
+      definedVars: iframeDefinedVars,
+    }),
+    { disabled: disabled, mixed: mixed } = props,
+    hasDsTokens: boolean = dsColorTokens.length > 0,
+    [activeTab, setActiveTab] = (0,
+    reactForUseBackgroundEditor.useState)("system"),
+    isSystemTab: boolean = hasDsTokens && activeTab === "system";
+  return (
+    <PropertyAssetPopup
+      open={isOpen}
+      onOpenChange={(nextOpen: boolean): void => {
+        setIsOpen(nextOpen);
+        nextOpen
+          ? setActiveTab(
+              hasDsTokens && (editor.mode === "color" || editor.mode === "none")
+                ? "system"
+                : "custom",
+            )
+          : editor.endSession();
+      }}
+      title={label}
+      header={
+        hasDsTokens ? (
+          <ColorHexInput
+            value={activeTab}
+            onChange={setActiveTab}
+            className={""}
+          />
+        ) : undefined
+      }
+      planHeight={ColorPickerConstant}
+      editsAreUndoSteps={editsAreUndoSteps}
+      data-testid={"dc-fill-popover"}
+      trigger={
+        <PropertySelectTrigger
+          aria-label={uiMessage("inspector.backgroundEditor.backgroundValue", { label: String(label), value: String(mixed ? (uiMessage("inspector.backgroundEditor.mixed")) : (editor.summary)) })}
+          disabled={disabled}
+          data-testid={testId}
+          chip={
+            editor.imageUrl && !mixed ? (
+              <AssetColorWell src={editor.imageUrl} />
+            ) : (
+              <CssColorWell css={editor.previewCss} />
+            )
+          }
+          muted={mixed}
+          caption={editor.summaryAlpha}
+        >
+          {editor.summaryMain}
+        </PropertySelectTrigger>
+      }
+    >
+      <div
+        className={cn(
+          hasDsTokens ? "px-4" : "px-lg",
+          "[--pp-edge:0px]",
+        )}
+      >
+        <AuthoredColorPicker
+          value={
+            isSystemTab && editor.mode !== "color" ? "" : (editor.solidCss ?? "")
+          }
+          authoredValue={
+            editor.mode === "gradient" || editor.mode === "image"
+              ? undefined
+              : editor.solidAuthored
+          }
+          seed={editor.fallbackColor}
+          onChange={(color?: string): void =>
+            editor.setSolid(color, isSystemTab)
+          }
+          disabled={disabled}
+          tab={hasDsTokens ? activeTab : undefined}
+          headless={true}
+          kind={editor.kind}
+          face={editor.face}
+          contrast={
+            editor.mode === "color" || editor.mode === "none"
+              ? contrast
+              : undefined
+          }
+        />
+      </div>
+    </PropertyAssetPopup>
+  );
+}
+export {
+  AuthoredColorPicker,
+  CssColorWell,
+  CssNumericPopupInput,
+  CssNumericPopupRow,
+  PropertiesBackgroundEditorItems,
+  PropertyBackgroundRow,
+  PropertySelectTrigger,
+  useBackgroundEditor,
+};

@@ -1,6 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import { bindRuntimeValue, type RuntimeBindings } from "../runtime-types";
 import type {
   FilesHotOptions,
   FilesHotController,
@@ -13,941 +12,844 @@ import type {
 } from "../contracts/files-core";
 import type * as Files from "../contracts";
 import type * as Host from "../contracts/platform-host";
-export function installFilesHotUpdates(runtime: RuntimeBindings): () => void {
-  var BOOT_FILE_READ_RETRY_DELAYS_MS: number[];
-  var MAX_HOT_FETCH_RETRIES: number;
-  var getHotWindowName: () => string;
-  var HOT_UPDATE_MAX_DEFER_MS: number;
-  var HOT_RESTARTS_PER_WINDOW: number;
-  var HOT_EVENT_HISTORY_LIMIT: number;
-  var hotChangedPathSha: (change: FilesHotChange) => string | null;
-  var shortHotErrorMessage: (error: unknown) => string;
-  var hotListingDescriptor: (version: Host.HotVersion) => Files.FileVersion;
-  var describeHotChangedPaths: (
-    changes: Host.HotFileChange[] | null,
-    isCode: (path: string) => boolean,
-  ) => { path: string; kind: string; klass: string }[] | null;
-  var hotAdoptMethodKind: (update: Host.HotUpdate) => string;
-  var HOT_INDEX_RECHECK_DELAY_MS: number;
-  function getHotCapability(): FilesHotCapability | null {
-    let value = (0, runtime.getClaudeCapability)("hot");
-    if (
-      (typeof value === "object" || typeof value === "function") &&
-      value !== null
-    ) {
-      return value as FilesHotCapability;
+import { filesPortExtensions, isRuntimeInternalFilePath, listWritableFiles, retryFileRead } from "./paths";
+import { getClaudeCapability } from "../host/claude-capabilities";
+import { currentHotReloadBridge } from "../host/hot-reload";
+
+const BOOT_FILE_READ_RETRY_DELAYS_MS: number[] = [
+  150, 300, 600, 1000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000,
+];
+const MAX_HOT_FETCH_RETRIES: number = 4;
+function getHotWindowName(): string {
+  try {
+    if (typeof window === "undefined") {
+      return "";
     } else {
-      return null;
+      return String(window.name ?? "");
     }
+  } catch {
+    return "";
   }
-  function hasHotRestartKey(windowName: string = getHotWindowName()) {
-    try {
-      let value: unknown = JSON.parse(windowName)?.hot?.k;
-      return typeof value === "string" && value !== "";
-    } catch {
-      return false;
-    }
-  }
-  function canRestartArtifact(
-    hot: FilesHotCapability | null = getHotCapability(),
-    windowName?: string,
+}
+const HOT_UPDATE_MAX_DEFER_MS: number = 60000;
+const HOT_RESTARTS_PER_WINDOW: number = 1;
+const HOT_EVENT_HISTORY_LIMIT: number = 50;
+const hotChangedPathSha: (change: FilesHotChange) => string | null = (source: FilesHotChange) =>
+  source.kind === "removed"
+    ? null
+    : typeof source.to === "string"
+      ? source.to
+      : null;
+const shortHotErrorMessage: (error: unknown) => string = (updateInputn: unknown) =>
+  (updateInputn instanceof Error
+    ? updateInputn.message
+    : String((updateInputn as FileRetryError | null)?.message ?? updateInputn)
+  ).slice(0, 120);
+const hotListingDescriptor: (version: Host.HotVersion) => Files.FileVersion = (updateInputo: Host.HotVersion) => ({
+  version: updateInputo.ver,
+  ...(updateInputo.seq !== undefined
+    ? {
+        seq: updateInputo.seq,
+      }
+    : {}),
+});
+const describeHotChangedPaths: (
+  changes: Host.HotFileChange[] | null,
+  isCode: (path: string) => boolean,
+) => { path: string; kind: string; klass: string }[] | null = (
+  updateInputp: Host.HotFileChange[] | null,
+  updateOptionsJ: (path: string) => boolean,
+) =>
+  updateInputp === null
+    ? null
+    : updateInputp.map((source: Host.HotFileChange) => ({
+        path: source.path,
+        kind: String(source.kind),
+        klass: updateOptionsJ(source.path) ? "code" : "content",
+      }));
+function hotAdoptMethodKind(updateInputq: Host.HotUpdate): string {
+  return typeof updateInputq.adopt === "function" ? "calls" : "string";
+}
+const HOT_INDEX_RECHECK_DELAY_MS: number = 4500;
+function getHotCapability(): FilesHotCapability | null {
+  let value = getClaudeCapability("hot");
+  if (
+    (typeof value === "object" || typeof value === "function") &&
+    value !== null
   ) {
-    return typeof hot?.restart === "function" && hasHotRestartKey(windowName);
+    return value as FilesHotCapability;
+  } else {
+    return null;
   }
-  function waitForHotUpdateIdle(
-    input: PromiseLike<unknown> | unknown,
-    options: HotIdleOptions = {},
+}
+function hasHotRestartKey(windowName: string = getHotWindowName()) {
+  try {
+    let value: unknown = JSON.parse(windowName)?.hot?.k;
+    return typeof value === "string" && value !== "";
+  } catch {
+    return false;
+  }
+}
+function canRestartArtifact(
+  hot: FilesHotCapability | null = getHotCapability(),
+  windowName?: string,
+) {
+  return typeof hot?.restart === "function" && hasHotRestartKey(windowName);
+}
+function waitForHotUpdateIdle(
+  updateInput: PromiseLike<unknown> | unknown,
+  updateOptions: HotIdleOptions = {},
+) {
+  let value = updateOptions.timers ?? {
+      setTimeout: (updateInputA: () => void, updateOptionsA: number) =>
+        setTimeout(updateInputA, updateOptionsA),
+      clearTimeout: (updateInputB: ReturnType<typeof setTimeout>) =>
+        clearTimeout(updateInputB),
+    },
+    callback = () => value.now?.() ?? Date.now(),
+    updateValue = callback();
+  return new Promise<void>((updateInputC): void => {
+    let flag: boolean = false,
+      updateHandler = (updateInputD: boolean): void => {
+        if (flag) {
+          return;
+        }
+        flag = true;
+        if (!updateInputD) {
+          value.clearTimeout?.(updateState);
+        }
+        try {
+          updateOptions.onEvent?.({
+            type: "reveal",
+            heldMs: callback() - updateValue,
+            timedOut: updateInputD,
+            carried: updateOptions.carried === true,
+          });
+        } catch {}
+        updateInputC();
+      },
+      updateState = value.setTimeout(
+        () => updateHandler(true),
+        updateOptions.holdMs ?? HOT_INDEX_RECHECK_DELAY_MS,
+      );
+    Promise.resolve(updateInput).then(
+      () => updateHandler(false),
+      () => updateHandler(false),
+    );
+  });
+}
+function createFilesHotUpdateController(
+  updateOptionsB: FilesHotOptions,
+): FilesHotController {
+  let hot: FilesHotCapability | null =
+      updateOptionsB.hot !== undefined ? updateOptionsB.hot : getHotCapability(),
+    counters: FilesHotStats = {
+      updates: 0,
+      applied: 0,
+      deferred: 0,
+      restarts: 0,
+      fetchRetries: 0,
+    },
+    events: FilesHotEvent[] = [];
+  if (
+    updateOptionsB.embedded === true ||
+    hot === null ||
+    typeof hot.accept !== "function"
   ) {
-    let value = options.timers ?? {
-        setTimeout: (input2: () => void, options2: number) =>
-          setTimeout(input2, options2),
-        clearTimeout: (input2: ReturnType<typeof setTimeout>) =>
-          clearTimeout(input2),
-      },
-      callback = () => value.now?.() ?? Date.now(),
-      value2 = callback();
-    return new Promise<void>((input2): void => {
-      let flag: boolean = false,
-        callback2 = (input3: boolean): void => {
-          if (flag) {
-            return;
-          }
-          flag = true;
-          if (!input3) {
-            value.clearTimeout?.(value3);
-          }
-          try {
-            options.onEvent?.({
-              type: "reveal",
-              heldMs: callback() - value2,
-              timedOut: input3,
-              carried: options.carried === true,
-            });
-          } catch {}
-          input2();
-        },
-        value3 = value.setTimeout(
-          () => callback2(true),
-          options.holdMs ?? HOT_INDEX_RECHECK_DELAY_MS,
-        );
-      Promise.resolve(input).then(
-        () => callback2(false),
-        () => callback2(false),
-      );
-    });
-  }
-  function createFilesHotUpdateController(
-    options: FilesHotOptions,
-  ): FilesHotController {
-    let hot: FilesHotCapability | null =
-        options.hot !== undefined ? options.hot : getHotCapability(),
-      counters: FilesHotStats = {
-        updates: 0,
-        applied: 0,
-        deferred: 0,
-        restarts: 0,
-        fetchRetries: 0,
-      },
-      events: FilesHotEvent[] = [];
-    if (
-      options.embedded === true ||
-      hot === null ||
-      typeof hot.accept !== "function"
-    ) {
-      return {
-        dispose: (): void => {
-          return;
-        },
-        active: false,
-        stats: () => ({
-          ...counters,
-        }),
-        events: events,
-      };
-    }
-    let { port: port } = options,
-      portExtensions = (0, runtime.filesPortExtensions)(port),
-      isCodePath = options.isCode ?? runtime.isRuntimeInternalFilePath,
-      retryDelays = options.retryMs ?? BOOT_FILE_READ_RETRY_DELAYS_MS,
-      timers = options.timers ?? {
-        setTimeout: (input: () => void, options2: number) =>
-          setTimeout(input, options2),
-        clearTimeout: (input: ReturnType<typeof setTimeout>) =>
-          clearTimeout(input),
-        now: (): number => Date.now(),
-      },
-      now = () => timers.now?.() ?? Date.now(),
-      disposed: boolean = false,
-      restartTimer: ReturnType<typeof setTimeout> | undefined,
-      restartNote: string | undefined,
-      recentRestartTimes: number[] = [],
-      fallbackListing: Map<string, string> | undefined;
-    if (portExtensions.knownListing === undefined) {
-      port.list().then(
-        (input): void => {
-          fallbackListing ??= new Map(
-            input.map((input2) => [input2.path, input2.sha256]),
-          );
-        },
-        (): void => {
-          return;
-        },
-      );
-    }
-    function emitEvent(input: FilesHotEvent): void {
-      events.push(input);
-      if (events.length > HOT_EVENT_HISTORY_LIMIT) {
-        events.shift();
-      }
-      try {
-        if (options.onEvent) {
-          options.onEvent(input);
-        } else {
-          globalThis.console?.debug?.("[hot]", JSON.stringify(input));
-        }
-      } catch {}
-    }
-    let beforeRestart = (input: string): void => {
-      try {
-        options.onBeforeRestart?.(input);
-      } catch {}
-    };
-    function scheduleRestart(input: string, options2: number = 0): void {
-      restartNote ??= input;
-      if (restartTimer !== undefined || disposed) {
-        return;
-      }
-      let callback = (): void => {
-        restartTimer = undefined;
-        if (disposed || restartNote === undefined) {
-          return;
-        }
-        if (options.isBusy?.() === true) {
-          restartTimer = timers.setTimeout(callback, options.busyPollMs ?? 250);
-          return;
-        }
-        let value = now();
-        while (
-          recentRestartTimes.length > 0 &&
-          value - recentRestartTimes[0] > HOT_UPDATE_MAX_DEFER_MS
-        ) {
-          recentRestartTimes.shift();
-        }
-        if (recentRestartTimes.length >= HOT_RESTARTS_PER_WINDOW) {
-          restartTimer = timers.setTimeout(
-            callback,
-            HOT_UPDATE_MAX_DEFER_MS - (value - recentRestartTimes[0]) + 1,
-          );
-          return;
-        }
-        recentRestartTimes.push(value);
-        let value2 = restartNote;
-        restartNote = undefined;
-        counters.restarts += 1;
-        beforeRestart(value2);
-        try {
-          hot!.restart?.({
-            note: value2,
-          });
-        } catch {}
-      };
-      restartTimer = timers.setTimeout(callback, options2);
-    }
-    async function diffListing(): Promise<Files.ChangedFileRow[]> {
-      let entries = new Map(
-          portExtensions.knownListing?.() ?? fallbackListing ?? [],
-        ),
-        entries2 = new Map(
-          (await (0, runtime.listWritableFiles)(port)).map((input) => [
-            input.path,
-            input.sha256,
-          ]),
-        );
-      fallbackListing = entries2;
-      let items: Files.ChangedFileRow[] = [];
-      for (let [value, value2] of entries2) {
-        if (entries.get(value) !== value2) {
-          items.push({
-            path: value,
-            sha256: value2,
-          });
-        }
-      }
-      for (let value of entries.keys()) {
-        if (!entries2.has(value)) {
-          items.push({
-            path: value,
-            sha256: null,
-          });
-        }
-      }
-      return items.sort((input, options2): number =>
-        input.path < options2.path ? -1 : 1,
-      );
-    }
-    function acceptUpdate(
-      input: Host.HotUpdate,
-    ): void | "deferred" | Promise<"applied"> {
-      if (disposed) {
-        return void input.restart?.();
-      }
-      counters.updates += 1;
-      let value = hotListingDescriptor(input.from),
-        value2 = hotListingDescriptor(input.to),
-        value3: boolean = options.isBusy?.() === true,
-        value4: string | string | undefined =
-          input.required !== "none"
-            ? "required"
-            : input.changed !== null &&
-                input.changed.some((input2) => isCodePath(input2.path))
-              ? "code"
-              : undefined,
-        state: FilesHotEvent = {
-          type: "update",
-          from: value.version,
-          to: value2.version,
-          ...(value.seq !== undefined
-            ? {
-                fromSeq: value.seq,
-              }
-            : {}),
-          ...(value2.seq !== undefined
-            ? {
-                toSeq: value2.seq,
-              }
-            : {}),
-          required: String(input.required),
-          shape: hotAdoptMethodKind(input),
-          changed: describeHotChangedPaths(input.changed, isCodePath),
-          busy: value3,
-        };
-      if (value4 !== undefined) {
-        let value6: string =
-            value4 === "code"
-              ? uiMessage("design-system.hotUpdates.aChangedPathIsThe") +
-                (input.changed ?? [])
-                  .filter((input2) => isCodePath(input2.path))
-                  .map((input2) => input2.path)
-                  .join(", ")
-              : uiMessage("design-system.hotUpdates.requiredIs") + String(input.required),
-          value7 =
-            value4 === "code" && input.changed !== null
-              ? input.changed.filter(
-                  (input2): boolean => !isCodePath(input2.path),
-                )
-              : [];
-        if (
-          value3 &&
-          options.contentWhileBusy !== false &&
-          value7.length > 0 &&
-          typeof input.adopt === "function"
-        ) {
-          try {
-            input.adopt();
-          } catch (value9: unknown) {
-            emitEvent({
-              ...state,
-              decision: "restart",
-              get why() { return ("u.adopt() threw: ") + (shortHotErrorMessage(value9)); },
-            });
-            beforeRestart(uiMessage("design-system.hotUpdates.adoptFailed"));
-            return void input.restart?.();
-          }
-          emitEvent({
-            ...state,
-            decision: "adopt",
-            get why() { return (((value6) + ("; the person is busy, so the ")) + (String(value7.length))) + (" content row(s) are applied in place now and the restart waits"); },
-          });
-          emitEvent({
-            type: "deferred",
-            from: value.version,
-            to: value2.version,
-            reason: "code",
-          });
-          counters.deferred += 1;
-          let value8 = now();
-          try {
-            portExtensions.noteAdopted?.(value2, value);
-          } catch {}
-          scheduleRestart("deferred-update", options.busyPollMs ?? 250);
-          return applyUpdateRows(value7, value, value2, value8, false).catch(
-            (input2: unknown): "applied" => {
-              emitEvent({
-                type: "restart",
-                from: value.version,
-                to: value2.version,
-                reason: "apply-failed",
-                asked: true,
-                error: shortHotErrorMessage(input2),
-              });
-              scheduleRestart("apply-failed");
-              return "applied";
-            },
-          );
-        }
-        if (value3 && typeof input.defer === "function") {
-          input.defer();
-          counters.deferred += 1;
-          emitEvent({
-            ...state,
-            decision: "defer",
-            get why() { return (value6) + ("; the person is mid-gesture or typing, so the restart waits"); },
-          });
-          emitEvent({
-            type: "deferred",
-            from: value.version,
-            to: value2.version,
-            reason: value4,
-          });
-          scheduleRestart("deferred-update", options.busyPollMs ?? 250);
-          return "deferred";
-        }
-        counters.restarts += 1;
-        emitEvent({
-          ...state,
-          decision: "restart",
-          why: value6,
-        });
-        emitEvent({
-          type: "restart",
-          from: value.version,
-          to: value2.version,
-          reason: value4,
-          asked: true,
-        });
-        beforeRestart(
-          value4 === "code"
-            ? uiMessage("design-system.hotUpdates.codeChanged")
-            : "required: " + String(input.required),
-        );
-        return void input.restart?.();
-      }
-      try {
-        input.adopt?.();
-      } catch (value6: unknown) {
-        emitEvent({
-          ...state,
-          decision: "restart",
-          get why() { return ("u.adopt() threw: ") + (shortHotErrorMessage(value6)); },
-        });
-        beforeRestart(uiMessage("design-system.hotUpdates.adoptFailed"));
-        return void input.restart?.();
-      }
-      emitEvent({
-        ...state,
-        decision: "adopt",
-        why:
-          input.changed === null
-            ? uiMessage("design-system.hotUpdates.theShellSentNoDiff")
-            : uiMessage("design-system.hotUpdates.contentOnly"),
-      });
-      let value5 = now();
-      try {
-        portExtensions.noteAdopted?.(value2, value);
-      } catch {}
-      return applyUpdateRows(input.changed, value, value2, value5, false).catch(
-        (input2: unknown): "applied" => {
-          emitEvent({
-            type: "restart",
-            from: value.version,
-            to: value2.version,
-            reason: "apply-failed",
-            asked: true,
-            error: shortHotErrorMessage(input2),
-          });
-          scheduleRestart("apply-failed");
-          return "applied";
-        },
-      );
-    }
-    async function applyUpdateRows(
-      input: Host.HotFileChange[] | null,
-      options2: Files.FileVersion,
-      context: Files.FileVersion,
-      value: number,
-      extra: boolean,
-    ): Promise<"applied"> {
-      let index = 0,
-        flag: boolean = false,
-        callback = (input2: string, options3?: unknown): "applied" => {
-          emitEvent({
-            type: "restart",
-            from: options2.version,
-            to: context.version,
-            reason: input2,
-            asked: true,
-            ...(options3 !== undefined
-              ? {
-                  error: shortHotErrorMessage(options3),
-                }
-              : {}),
-          });
-          scheduleRestart(input2);
-          return "applied";
-        },
-        callback2 = (input2: unknown) => {
-          let value9: unknown = (input2 as FileRetryError | null)?.status;
-          if (typeof value9 === "number") {
-            return value9;
-          } else {
-            return undefined;
-          }
-        },
-        callback3 = <Result>(
-          input2: string,
-          options3: () => Promise<Result>,
-        ): Promise<Result> => {
-          let index2 = 0;
-          return (0, runtime.retryFileRead)(
-            () => {
-              index2 += 1;
-              return options3();
-            },
-            timers,
-            (input3, options4): void => {
-              index += 1;
-              counters.fetchRetries += 1;
-              let value9 = callback2(options4),
-                value10: unknown = (
-                  options4 as
-                    | (FileRetryError & { redirectedTo?: unknown })
-                    | null
-                )?.redirectedTo;
-              emitEvent({
-                type: "fetch",
-                to: context.version,
-                path: input2,
-                attempt: input3,
-                ok: false,
-                ...(value9 !== undefined
-                  ? {
-                      status: value9,
-                    }
-                  : {}),
-                msAfterAdopt: now() - value,
-                ...(typeof value10 === "string"
-                  ? {
-                      redirectedTo: value10,
-                    }
-                  : {}),
-              });
-              if (input3 >= MAX_HOT_FETCH_RETRIES && !flag) {
-                flag = true;
-                emitEvent({
-                  type: "pending",
-                  from: options2.version,
-                  to: context.version,
-                  paths: [input2],
-                  msAfterAdopt: now() - value,
-                });
-              }
-            },
-            retryDelays,
-          ).then((input3) => {
-            emitEvent({
-              type: "fetch",
-              to: context.version,
-              path: input2,
-              attempt: index2,
-              ok: true,
-              msAfterAdopt: now() - value,
-            });
-            return input3;
-          });
-        },
-        value2: Files.ChangedFileRow[];
-      try {
-        value2 =
-          input === null
-            ? await callback3("_files.json", diffListing)
-            : input.map((input2) => ({
-                path: input2.path,
-                sha256: hotChangedPathSha(input2),
-              }));
-      } catch (value9: unknown) {
-        return callback("fetch-exhausted", value9);
-      }
-      if (input === null && value2.some((input2) => isCodePath(input2.path))) {
-        if (
-          options.contentWhileBusy !== false &&
-          options.isBusy?.() === true &&
-          value2.some((input2): boolean => !isCodePath(input2.path))
-        ) {
-          emitEvent({
-            type: "restart",
-            from: options2.version,
-            to: context.version,
-            reason: "code-after-adopt",
-            asked: true,
-          });
-          scheduleRestart("code-after-adopt");
-          value2 = value2.filter((input2): boolean => !isCodePath(input2.path));
-        } else {
-          return callback("code-after-adopt");
-        }
-      }
-      if (fallbackListing !== undefined && input !== null) {
-        for (let value9 of value2) {
-          if (value9.sha256 === null) {
-            fallbackListing.delete(value9.path);
-          } else {
-            fallbackListing.set(value9.path, value9.sha256);
-          }
-        }
-      }
-      value2 = value2.filter(
-        (input2): boolean =>
-          portExtensions.olderThanMyWrite?.(context.version, input2.path) !==
-          true,
-      );
-      let value3 = extra
-        ? value2.slice()
-        : value2.filter((input2) => {
-            let value9 = portExtensions.heldSha?.(input2.path);
-            if (value9 === undefined || value9 !== input2.sha256) {
-              return true;
-            }
-            let value10 = portExtensions.liveSha?.(input2.path);
-            return value10 !== undefined && value10 !== input2.sha256;
-          });
-      try {
-        portExtensions.noteIncoming?.(value2);
-      } catch {}
-      let callback4 = (input2: string): boolean | undefined => {
-          try {
-            return portExtensions.answersByReference?.(input2) === true;
-          } catch {
-            return false;
-          }
-        },
-        value4 = value3.filter((input2): boolean => input2.sha256 !== null),
-        value5 = value4.filter((input2): boolean => !callback4(input2.path)),
-        entries: Map<string, Files.FileBytesRead> = new Map(),
-        value6: number | undefined,
-        value7: unknown;
-      if (value5.length === 0 && value4.length > 0 && input !== null) {
-        try {
-          await callback3("_files.json", () =>
-            (0, runtime.listWritableFiles)(port),
-          );
-          value6 = now() - value;
-        } catch (value9: unknown) {
-          return callback("fetch-exhausted", value9);
-        }
-      }
-      let value8 = await Promise.all(
-        value5.map((input2) =>
-          callback3<Files.FileBytesRead>(input2.path, () =>
-            port.readBytes(input2.path),
-          ).then(
-            (input3): boolean => {
-              value6 ??= now() - value;
-              let state2 = {
-                ...input3,
-                sha256: input2.sha256 ?? input3.sha256,
-              };
-              entries.set(input2.path, state2);
-              try {
-                portExtensions.primeRead?.(input2.path, state2);
-              } catch {}
-              return true;
-            },
-            (input3: unknown): boolean => {
-              value7 = input3;
-              return false;
-            },
-          ),
-        ),
-      );
-      if (value6 !== undefined) {
-        counters.lastGrantLagMs = value6;
-        counters.maxGrantLagMs = Math.max(counters.maxGrantLagMs ?? 0, value6);
-      }
-      if (value8.includes(false)) {
-        return callback("fetch-exhausted", value7);
-      }
-      let state: Files.FileRemoteChange = {
-        from: options2,
-        to: context,
-        changed: value3,
-      };
-      try {
-        if (value3.length > 0) {
-          await options.applyRemote(state, entries);
-        }
-      } catch (value9: unknown) {
-        return callback("apply-failed", value9);
-      }
-      try {
-        portExtensions.noteRemote?.(state);
-      } catch {}
-      counters.applied += 1;
-      emitEvent({
-        type: "applied",
-        from: options2.version,
-        to: context.version,
-        rows: value2.length,
-        applied: value3.length,
-        fetched: entries.size,
-        ...(value4.length > value5.length
-          ? {
-              skipped: value4.length - value5.length,
-            }
-          : {}),
-        retries: index,
-        ...(value6 !== undefined
-          ? {
-              grantLagMs: value6,
-            }
-          : {}),
-        ms: now() - value,
-        paths: value3.map((input2) => input2.path),
-        ...(extra
-          ? {
-              early: true,
-            }
-          : {}),
-      });
-      return "applied";
-    }
-    let earlyUpdates =
-      options.early ?? (0, runtime.currentHotReloadBridge)(hot);
-    if (options.snapshot !== undefined && typeof hot.snapshot === "function") {
-      hot.snapshot((input: unknown) =>
-        disposed ? undefined : options.snapshot!(input),
-      );
-    }
-    if (
-      earlyUpdates?.attach === undefined &&
-      (options.restore !== undefined || options.reveal !== undefined) &&
-      typeof hot.ready === "function"
-    ) {
-      hot.ready((input: unknown) => {
-        if (disposed) {
-          return;
-        }
-        try {
-          options.restore?.(input);
-        } catch {}
-        if (options.reveal === undefined) {
-          return undefined;
-        } else {
-          return waitForHotUpdateIdle(options.reveal, {
-            holdMs: options.revealHoldMs,
-            timers: timers,
-            carried: input !== undefined && input !== null,
-            onEvent: emitEvent,
-          });
-        }
-      });
-    }
-    hot.accept(acceptUpdate);
-    if (earlyUpdates !== undefined) {
-      earlyUpdates.attach?.({
-        ...(options.snapshot !== undefined
-          ? {
-              snapshot: (input: unknown) =>
-                disposed ? undefined : options.snapshot!(input),
-            }
-          : {}),
-        ...(options.restore !== undefined
-          ? {
-              restore: (input: unknown): void => {
-                if (!disposed) {
-                  options.restore!(input);
-                }
-              },
-            }
-          : {}),
-        ...(options.reveal !== undefined
-          ? {
-              reveal: options.reveal,
-            }
-          : {}),
-        onEvent: emitEvent,
-        onBeforeRestart: beforeRestart,
-      });
-      earlyUpdates.release();
-      let value = earlyUpdates.takeOwed?.();
-      if (value !== undefined) {
-        emitEvent({
-          type: "restart",
-          from: value.from.version,
-          to: value.to.version,
-          reason: "deferred-update",
-          asked: true,
-        });
-        scheduleRestart("deferred-update", options.busyPollMs ?? 250);
-      }
-      let value2 = earlyUpdates.queued.splice(0);
-      if (value2.length > 0) {
-        let value3 = value2.some((input): boolean => input.changed === null),
-          entries: Map<string, Host.HotFileChange> = new Map();
-        if (!value3) {
-          for (let value6 of value2) {
-            for (let value7 of value6.changed!) {
-              entries.set(value7.path, value7);
-            }
-          }
-        }
-        let value4 = value2[0],
-          value5 = value2[value2.length - 1];
-        counters.updates += value2.length;
-        try {
-          portExtensions.noteAdopted?.(value5.to, value4.from);
-        } catch {}
-        applyUpdateRows(
-          value3 ? null : [...entries.values()],
-          value4.from,
-          value5.to,
-          value4.at,
-          true,
-        ).catch((input: unknown): void => {
-          emitEvent({
-            type: "restart",
-            from: value4.from.version,
-            to: value5.to.version,
-            reason: "apply-failed",
-            asked: true,
-            error: shortHotErrorMessage(input),
-          });
-          scheduleRestart("apply-failed");
-        });
-      }
-    }
     return {
-      get active(): boolean {
-        return !disposed;
+      dispose: (): void => {
+        return;
       },
+      active: false,
       stats: () => ({
         ...counters,
       }),
       events: events,
-      dispose(): void {
-        disposed = true;
-        if (restartTimer !== undefined) {
-          timers.clearTimeout(restartTimer);
-          restartTimer = undefined;
-        }
-      },
     };
   }
-  bindRuntimeValue(
-    runtime,
-    "BOOT_FILE_READ_RETRY_DELAYS_MS",
-    () => BOOT_FILE_READ_RETRY_DELAYS_MS,
-    (value) => {
-      BOOT_FILE_READ_RETRY_DELAYS_MS = value;
+  let { port: port } = updateOptionsB,
+    portExtensions = filesPortExtensions(port),
+    isCodePath = updateOptionsB.isCode ?? isRuntimeInternalFilePath,
+    retryDelays = updateOptionsB.retryMs ?? BOOT_FILE_READ_RETRY_DELAYS_MS,
+    timers = updateOptionsB.timers ?? {
+      setTimeout: (updateInputE: () => void, updateOptionsC: number) =>
+        setTimeout(updateInputE, updateOptionsC),
+      clearTimeout: (updateInputF: ReturnType<typeof setTimeout>) =>
+        clearTimeout(updateInputF),
+      now: (): number => Date.now(),
     },
-  );
-  bindRuntimeValue(
-    runtime,
-    "MAX_HOT_FETCH_RETRIES",
-    () => MAX_HOT_FETCH_RETRIES,
-    (value) => {
-      MAX_HOT_FETCH_RETRIES = value;
-    },
-  );
-  bindRuntimeValue(runtime, "getHotCapability", () => getHotCapability);
-  bindRuntimeValue(runtime, "hasHotRestartKey", () => hasHotRestartKey);
-  bindRuntimeValue(
-    runtime,
-    "getHotWindowName",
-    () => getHotWindowName,
-    (value) => {
-      getHotWindowName = value;
-    },
-  );
-  bindRuntimeValue(runtime, "canRestartArtifact", () => canRestartArtifact);
-  bindRuntimeValue(
-    runtime,
-    "HOT_UPDATE_MAX_DEFER_MS",
-    () => HOT_UPDATE_MAX_DEFER_MS,
-    (value) => {
-      HOT_UPDATE_MAX_DEFER_MS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "HOT_RESTARTS_PER_WINDOW",
-    () => HOT_RESTARTS_PER_WINDOW,
-    (value) => {
-      HOT_RESTARTS_PER_WINDOW = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "HOT_EVENT_HISTORY_LIMIT",
-    () => HOT_EVENT_HISTORY_LIMIT,
-    (value) => {
-      HOT_EVENT_HISTORY_LIMIT = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "hotChangedPathSha",
-    () => hotChangedPathSha,
-    (value) => {
-      hotChangedPathSha = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "shortHotErrorMessage",
-    () => shortHotErrorMessage,
-    (value) => {
-      shortHotErrorMessage = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "hotListingDescriptor",
-    () => hotListingDescriptor,
-    (value) => {
-      hotListingDescriptor = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "describeHotChangedPaths",
-    () => describeHotChangedPaths,
-    (value) => {
-      describeHotChangedPaths = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "hotAdoptMethodKind",
-    () => hotAdoptMethodKind,
-    (value) => {
-      hotAdoptMethodKind = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "HOT_INDEX_RECHECK_DELAY_MS",
-    () => HOT_INDEX_RECHECK_DELAY_MS,
-    (value) => {
-      HOT_INDEX_RECHECK_DELAY_MS = value;
-    },
-  );
-  bindRuntimeValue(runtime, "waitForHotUpdateIdle", () => waitForHotUpdateIdle);
-  bindRuntimeValue(
-    runtime,
-    "createFilesHotUpdateController",
-    () => createFilesHotUpdateController,
-  );
-  return () => {
-    BOOT_FILE_READ_RETRY_DELAYS_MS = [
-      150, 300, 600, 1000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000,
-    ];
-    MAX_HOT_FETCH_RETRIES = 4;
-    getHotWindowName = (): string => {
-      try {
-        if (typeof window === "undefined") {
-          return "";
-        } else {
-          return String(window.name ?? "");
-        }
-      } catch {
-        return "";
+    now = () => timers.now?.() ?? Date.now(),
+    disposed: boolean = false,
+    restartTimer: ReturnType<typeof setTimeout> | undefined,
+    restartNote: string | undefined,
+    recentRestartTimes: number[] = [],
+    fallbackListing: Map<string, string> | undefined;
+  if (portExtensions.knownListing === undefined) {
+    port.list().then(
+      (updateInputG): void => {
+        fallbackListing ??= new Map(
+          updateInputG.map((updateInputH) => [updateInputH.path, updateInputH.sha256]),
+        );
+      },
+      (): void => {
+        return;
+      },
+    );
+  }
+  function emitEvent(updateInputI: FilesHotEvent): void {
+    events.push(updateInputI);
+    if (events.length > HOT_EVENT_HISTORY_LIMIT) {
+      events.shift();
+    }
+    try {
+      if (updateOptionsB.onEvent) {
+        updateOptionsB.onEvent(updateInputI);
+      } else {
+        globalThis.console?.debug?.("[hot]", JSON.stringify(updateInputI));
       }
+    } catch {}
+  }
+  let beforeRestart = (updateInputJ: string): void => {
+    try {
+      updateOptionsB.onBeforeRestart?.(updateInputJ);
+    } catch {}
+  };
+  function scheduleRestart(updateInputK: string, updateOptionsD: number = 0): void {
+    restartNote ??= updateInputK;
+    if (restartTimer !== undefined || disposed) {
+      return;
+    }
+    let callback = (): void => {
+      restartTimer = undefined;
+      if (disposed || restartNote === undefined) {
+        return;
+      }
+      if (updateOptionsB.isBusy?.() === true) {
+        restartTimer = timers.setTimeout(callback, updateOptionsB.busyPollMs ?? 250);
+        return;
+      }
+      let value = now();
+      while (
+        recentRestartTimes.length > 0 &&
+        value - recentRestartTimes[0] > HOT_UPDATE_MAX_DEFER_MS
+      ) {
+        recentRestartTimes.shift();
+      }
+      if (recentRestartTimes.length >= HOT_RESTARTS_PER_WINDOW) {
+        restartTimer = timers.setTimeout(
+          callback,
+          HOT_UPDATE_MAX_DEFER_MS - (value - recentRestartTimes[0]) + 1,
+        );
+        return;
+      }
+      recentRestartTimes.push(value);
+      let updateValueA = restartNote;
+      restartNote = undefined;
+      counters.restarts += 1;
+      beforeRestart(updateValueA);
+      try {
+        hot!.restart?.({
+          note: updateValueA,
+        });
+      } catch {}
     };
-    HOT_UPDATE_MAX_DEFER_MS = 60000;
-    HOT_RESTARTS_PER_WINDOW = 1;
-    HOT_EVENT_HISTORY_LIMIT = 50;
-    hotChangedPathSha = (source: FilesHotChange) =>
-      source.kind === "removed"
-        ? null
-        : typeof source.to === "string"
-          ? source.to
-          : null;
-    shortHotErrorMessage = (input: unknown) =>
-      (input instanceof Error
-        ? input.message
-        : String((input as FileRetryError | null)?.message ?? input)
-      ).slice(0, 120);
-    hotListingDescriptor = (input: Host.HotVersion) => ({
-      version: input.ver,
-      ...(input.seq !== undefined
+    restartTimer = timers.setTimeout(callback, updateOptionsD);
+  }
+  async function diffListing(): Promise<Files.ChangedFileRow[]> {
+    let entries = new Map(
+        portExtensions.knownListing?.() ?? fallbackListing ?? [],
+      ),
+      updateValueB = new Map(
+        (await listWritableFiles(port)).map((updateInputL) => [
+          updateInputL.path,
+          updateInputL.sha256,
+        ]),
+      );
+    fallbackListing = updateValueB;
+    let items: Files.ChangedFileRow[] = [];
+    for (let [value, updateValueC] of updateValueB) {
+      if (entries.get(value) !== updateValueC) {
+        items.push({
+          path: value,
+          sha256: updateValueC,
+        });
+      }
+    }
+    for (let value of entries.keys()) {
+      if (!updateValueB.has(value)) {
+        items.push({
+          path: value,
+          sha256: null,
+        });
+      }
+    }
+    return items.sort((updateInputM, updateOptionsE): number =>
+      updateInputM.path < updateOptionsE.path ? -1 : 1,
+    );
+  }
+  function acceptUpdate(
+    updateInputN: Host.HotUpdate,
+  ): void | "deferred" | Promise<"applied"> {
+    if (disposed) {
+      return void updateInputN.restart?.();
+    }
+    counters.updates += 1;
+    let value = hotListingDescriptor(updateInputN.from),
+      updateValueD = hotListingDescriptor(updateInputN.to),
+      updateStateA: boolean = updateOptionsB.isBusy?.() === true,
+      updateResult: string | string | undefined =
+        updateInputN.required !== "none"
+          ? "required"
+          : updateInputN.changed !== null &&
+              updateInputN.changed.some((updateInputO) => isCodePath(updateInputO.path))
+            ? "code"
+            : undefined,
+      state: FilesHotEvent = {
+        type: "update",
+        from: value.version,
+        to: updateValueD.version,
+        ...(value.seq !== undefined
+          ? {
+              fromSeq: value.seq,
+            }
+          : {}),
+        ...(updateValueD.seq !== undefined
+          ? {
+              toSeq: updateValueD.seq,
+            }
+          : {}),
+        required: String(updateInputN.required),
+        shape: hotAdoptMethodKind(updateInputN),
+        changed: describeHotChangedPaths(updateInputN.changed, isCodePath),
+        busy: updateStateA,
+      };
+    if (updateResult !== undefined) {
+      let updateData: string =
+          updateResult === "code"
+            ? uiMessage("design-system.hotUpdates.aChangedPathIsThe") +
+              (updateInputN.changed ?? [])
+                .filter((updateInputP) => isCodePath(updateInputP.path))
+                .map((updateInputQ) => updateInputQ.path)
+                .join(", ")
+            : uiMessage("design-system.hotUpdates.requiredIs") + String(updateInputN.required),
+        updateItem =
+          updateResult === "code" && updateInputN.changed !== null
+            ? updateInputN.changed.filter(
+                (updateInputR): boolean => !isCodePath(updateInputR.path),
+              )
+            : [];
+      if (
+        updateStateA &&
+        updateOptionsB.contentWhileBusy !== false &&
+        updateItem.length > 0 &&
+        typeof updateInputN.adopt === "function"
+      ) {
+        try {
+          updateInputN.adopt();
+        } catch (updateValueE: unknown) {
+          emitEvent({
+            ...state,
+            decision: "restart",
+            get why() { return ("u.adopt() threw: ") + (shortHotErrorMessage(updateValueE)); },
+          });
+          beforeRestart(uiMessage("design-system.hotUpdates.adoptFailed"));
+          return void updateInputN.restart?.();
+        }
+        emitEvent({
+          ...state,
+          decision: "adopt",
+          get why() { return (((updateData) + ("; the person is busy, so the ")) + (String(updateItem.length))) + (" content row(s) are applied in place now and the restart waits"); },
+        });
+        emitEvent({
+          type: "deferred",
+          from: value.version,
+          to: updateValueD.version,
+          reason: "code",
+        });
+        counters.deferred += 1;
+        let updateValueF = now();
+        try {
+          portExtensions.noteAdopted?.(updateValueD, value);
+        } catch {}
+        scheduleRestart("deferred-update", updateOptionsB.busyPollMs ?? 250);
+        return applyUpdateRows(updateItem, value, updateValueD, updateValueF, false).catch(
+          (updateInputS: unknown): "applied" => {
+            emitEvent({
+              type: "restart",
+              from: value.version,
+              to: updateValueD.version,
+              reason: "apply-failed",
+              asked: true,
+              error: shortHotErrorMessage(updateInputS),
+            });
+            scheduleRestart("apply-failed");
+            return "applied";
+          },
+        );
+      }
+      if (updateStateA && typeof updateInputN.defer === "function") {
+        updateInputN.defer();
+        counters.deferred += 1;
+        emitEvent({
+          ...state,
+          decision: "defer",
+          get why() { return (updateData) + ("; the person is mid-gesture or typing, so the restart waits"); },
+        });
+        emitEvent({
+          type: "deferred",
+          from: value.version,
+          to: updateValueD.version,
+          reason: updateResult,
+        });
+        scheduleRestart("deferred-update", updateOptionsB.busyPollMs ?? 250);
+        return "deferred";
+      }
+      counters.restarts += 1;
+      emitEvent({
+        ...state,
+        decision: "restart",
+        why: updateData,
+      });
+      emitEvent({
+        type: "restart",
+        from: value.version,
+        to: updateValueD.version,
+        reason: updateResult,
+        asked: true,
+      });
+      beforeRestart(
+        updateResult === "code"
+          ? uiMessage("design-system.hotUpdates.codeChanged")
+          : "required: " + String(updateInputN.required),
+      );
+      return void updateInputN.restart?.();
+    }
+    try {
+      updateInputN.adopt?.();
+    } catch (updateDataA: unknown) {
+      emitEvent({
+        ...state,
+        decision: "restart",
+        get why() { return ("u.adopt() threw: ") + (shortHotErrorMessage(updateDataA)); },
+      });
+      beforeRestart(uiMessage("design-system.hotUpdates.adoptFailed"));
+      return void updateInputN.restart?.();
+    }
+    emitEvent({
+      ...state,
+      decision: "adopt",
+      why:
+        updateInputN.changed === null
+          ? uiMessage("design-system.hotUpdates.theShellSentNoDiff")
+          : uiMessage("design-system.hotUpdates.contentOnly"),
+    });
+    let updateEntry = now();
+    try {
+      portExtensions.noteAdopted?.(updateValueD, value);
+    } catch {}
+    return applyUpdateRows(updateInputN.changed, value, updateValueD, updateEntry, false).catch(
+      (updateInputT: unknown): "applied" => {
+        emitEvent({
+          type: "restart",
+          from: value.version,
+          to: updateValueD.version,
+          reason: "apply-failed",
+          asked: true,
+          error: shortHotErrorMessage(updateInputT),
+        });
+        scheduleRestart("apply-failed");
+        return "applied";
+      },
+    );
+  }
+  async function applyUpdateRows(
+    updateInputU: Host.HotFileChange[] | null,
+    updateOptionsF: Files.FileVersion,
+    updateValueG: Files.FileVersion,
+    updateValueH: number,
+    updateValueI: boolean,
+  ): Promise<"applied"> {
+    let index = 0,
+      flag: boolean = false,
+      callback = (updateInputV: string, updateOptionsG?: unknown): "applied" => {
+        emitEvent({
+          type: "restart",
+          from: updateOptionsF.version,
+          to: updateValueG.version,
+          reason: updateInputV,
+          asked: true,
+          ...(updateOptionsG !== undefined
+            ? {
+                error: shortHotErrorMessage(updateOptionsG),
+              }
+            : {}),
+        });
+        scheduleRestart(updateInputV);
+        return "applied";
+      },
+      updateHandlerA = (updateInputW: unknown) => {
+        let updateValueJ: unknown = (updateInputW as FileRetryError | null)?.status;
+        if (typeof updateValueJ === "number") {
+          return updateValueJ;
+        } else {
+          return undefined;
+        }
+      },
+      updateHandlerB = <Result>(
+        updateInputX: string,
+        updateOptionsH: () => Promise<Result>,
+      ): Promise<Result> => {
+        let updateValueK = 0;
+        return retryFileRead(
+          () => {
+            updateValueK += 1;
+            return updateOptionsH();
+          },
+          timers,
+          (updateInputY, updateOptionsI): void => {
+            index += 1;
+            counters.fetchRetries += 1;
+            let updateValueL = updateHandlerA(updateOptionsI),
+              updateValueM: unknown = (
+                updateOptionsI as
+                  | (FileRetryError & { redirectedTo?: unknown })
+                  | null
+              )?.redirectedTo;
+            emitEvent({
+              type: "fetch",
+              to: updateValueG.version,
+              path: updateInputX,
+              attempt: updateInputY,
+              ok: false,
+              ...(updateValueL !== undefined
+                ? {
+                    status: updateValueL,
+                  }
+                : {}),
+              msAfterAdopt: now() - updateValueH,
+              ...(typeof updateValueM === "string"
+                ? {
+                    redirectedTo: updateValueM,
+                  }
+                : {}),
+            });
+            if (updateInputY >= MAX_HOT_FETCH_RETRIES && !flag) {
+              flag = true;
+              emitEvent({
+                type: "pending",
+                from: updateOptionsF.version,
+                to: updateValueG.version,
+                paths: [updateInputX],
+                msAfterAdopt: now() - updateValueH,
+              });
+            }
+          },
+          retryDelays,
+        ).then((updateInputZ) => {
+          emitEvent({
+            type: "fetch",
+            to: updateValueG.version,
+            path: updateInputX,
+            attempt: updateValueK,
+            ok: true,
+            msAfterAdopt: now() - updateValueH,
+          });
+          return updateInputZ;
+        });
+      },
+      updateValueN: Files.ChangedFileRow[];
+    try {
+      updateValueN =
+        updateInputU === null
+          ? await updateHandlerB("_files.json", diffListing)
+          : updateInputU.map((fileEntry) => ({
+              path: fileEntry.path,
+              sha256: hotChangedPathSha(fileEntry),
+            }));
+    } catch (updateValueO: unknown) {
+      return callback("fetch-exhausted", updateValueO);
+    }
+    if (updateInputU === null && updateValueN.some((fileEntry) => isCodePath(fileEntry.path))) {
+      if (
+        updateOptionsB.contentWhileBusy !== false &&
+        updateOptionsB.isBusy?.() === true &&
+        updateValueN.some((fileEntry): boolean => !isCodePath(fileEntry.path))
+      ) {
+        emitEvent({
+          type: "restart",
+          from: updateOptionsF.version,
+          to: updateValueG.version,
+          reason: "code-after-adopt",
+          asked: true,
+        });
+        scheduleRestart("code-after-adopt");
+        updateValueN = updateValueN.filter((fileEntry): boolean => !isCodePath(fileEntry.path));
+      } else {
+        return callback("code-after-adopt");
+      }
+    }
+    if (fallbackListing !== undefined && updateInputU !== null) {
+      for (let updateValueP of updateValueN) {
+        if (updateValueP.sha256 === null) {
+          fallbackListing.delete(updateValueP.path);
+        } else {
+          fallbackListing.set(updateValueP.path, updateValueP.sha256);
+        }
+      }
+    }
+    updateValueN = updateValueN.filter(
+      (updateInput_): boolean =>
+        portExtensions.olderThanMyWrite?.(updateValueG.version, updateInput_.path) !==
+        true,
+    );
+    let updateStateB = updateValueI
+      ? updateValueN.slice()
+      : updateValueN.filter((fileEntry) => {
+          let updateValueQ = portExtensions.heldSha?.(fileEntry.path);
+          if (updateValueQ === undefined || updateValueQ !== fileEntry.sha256) {
+            return true;
+          }
+          let updateValueR = portExtensions.liveSha?.(fileEntry.path);
+          return updateValueR !== undefined && updateValueR !== fileEntry.sha256;
+        });
+    try {
+      portExtensions.noteIncoming?.(updateValueN);
+    } catch {}
+    let updateHandlerC = (updateInputa: string): boolean | undefined => {
+        try {
+          return portExtensions.answersByReference?.(updateInputa) === true;
+        } catch {
+          return false;
+        }
+      },
+      updateResultA = updateStateB.filter((updateInputb): boolean => updateInputb.sha256 !== null),
+      updateEntryA = updateResultA.filter((updateInputc): boolean => !updateHandlerC(updateInputc.path)),
+      entries: Map<string, Files.FileBytesRead> = new Map(),
+      updateDataB: number | undefined,
+      updateItemA: unknown;
+    if (updateEntryA.length === 0 && updateResultA.length > 0 && updateInputU !== null) {
+      try {
+        await updateHandlerB("_files.json", () =>
+          listWritableFiles(port),
+        );
+        updateDataB = now() - updateValueH;
+      } catch (updateValueS: unknown) {
+        return callback("fetch-exhausted", updateValueS);
+      }
+    }
+    let updateValueT = await Promise.all(
+      updateEntryA.map((updateInputd) =>
+        updateHandlerB<Files.FileBytesRead>(updateInputd.path, () =>
+          port.readBytes(updateInputd.path),
+        ).then(
+          (updateInpute): boolean => {
+            updateDataB ??= now() - updateValueH;
+            let updateValueU = {
+              ...updateInpute,
+              sha256: updateInputd.sha256 ?? updateInpute.sha256,
+            };
+            entries.set(updateInputd.path, updateValueU);
+            try {
+              portExtensions.primeRead?.(updateInputd.path, updateValueU);
+            } catch {}
+            return true;
+          },
+          (updateInputf: unknown): boolean => {
+            updateItemA = updateInputf;
+            return false;
+          },
+        ),
+      ),
+    );
+    if (updateDataB !== undefined) {
+      counters.lastGrantLagMs = updateDataB;
+      counters.maxGrantLagMs = Math.max(counters.maxGrantLagMs ?? 0, updateDataB);
+    }
+    if (updateValueT.includes(false)) {
+      return callback("fetch-exhausted", updateItemA);
+    }
+    let state: Files.FileRemoteChange = {
+      from: updateOptionsF,
+      to: updateValueG,
+      changed: updateStateB,
+    };
+    try {
+      if (updateStateB.length > 0) {
+        await updateOptionsB.applyRemote(state, entries);
+      }
+    } catch (updateValueV: unknown) {
+      return callback("apply-failed", updateValueV);
+    }
+    try {
+      portExtensions.noteRemote?.(state);
+    } catch {}
+    counters.applied += 1;
+    emitEvent({
+      type: "applied",
+      from: updateOptionsF.version,
+      to: updateValueG.version,
+      rows: updateValueN.length,
+      applied: updateStateB.length,
+      fetched: entries.size,
+      ...(updateResultA.length > updateEntryA.length
         ? {
-            seq: input.seq,
+            skipped: updateResultA.length - updateEntryA.length,
+          }
+        : {}),
+      retries: index,
+      ...(updateDataB !== undefined
+        ? {
+            grantLagMs: updateDataB,
+          }
+        : {}),
+      ms: now() - updateValueH,
+      paths: updateStateB.map((updateInputg) => updateInputg.path),
+      ...(updateValueI
+        ? {
+            early: true,
           }
         : {}),
     });
-    describeHotChangedPaths = (
-      input: Host.HotFileChange[] | null,
-      options: (path: string) => boolean,
-    ) =>
-      input === null
-        ? null
-        : input.map((source: Host.HotFileChange) => ({
-            path: source.path,
-            kind: String(source.kind),
-            klass: options(source.path) ? "code" : "content",
-          }));
-    hotAdoptMethodKind = (input: Host.HotUpdate): string =>
-      typeof input.adopt === "function" ? "calls" : "string";
-    HOT_INDEX_RECHECK_DELAY_MS = 4500;
+    return "applied";
+  }
+  let earlyUpdates =
+    updateOptionsB.early ?? currentHotReloadBridge(hot);
+  if (updateOptionsB.snapshot !== undefined && typeof hot.snapshot === "function") {
+    hot.snapshot((updateInputh: unknown) =>
+      disposed ? undefined : updateOptionsB.snapshot!(updateInputh),
+    );
+  }
+  if (
+    earlyUpdates?.attach === undefined &&
+    (updateOptionsB.restore !== undefined || updateOptionsB.reveal !== undefined) &&
+    typeof hot.ready === "function"
+  ) {
+    hot.ready((updateInputi: unknown) => {
+      if (disposed) {
+        return;
+      }
+      try {
+        updateOptionsB.restore?.(updateInputi);
+      } catch {}
+      if (updateOptionsB.reveal === undefined) {
+        return undefined;
+      } else {
+        return waitForHotUpdateIdle(updateOptionsB.reveal, {
+          holdMs: updateOptionsB.revealHoldMs,
+          timers: timers,
+          carried: updateInputi !== undefined && updateInputi !== null,
+          onEvent: emitEvent,
+        });
+      }
+    });
+  }
+  hot.accept(acceptUpdate);
+  if (earlyUpdates !== undefined) {
+    earlyUpdates.attach?.({
+      ...(updateOptionsB.snapshot !== undefined
+        ? {
+            snapshot: (updateInputj: unknown) =>
+              disposed ? undefined : updateOptionsB.snapshot!(updateInputj),
+          }
+        : {}),
+      ...(updateOptionsB.restore !== undefined
+        ? {
+            restore: (updateInputk: unknown): void => {
+              if (!disposed) {
+                updateOptionsB.restore!(updateInputk);
+              }
+            },
+          }
+        : {}),
+      ...(updateOptionsB.reveal !== undefined
+        ? {
+            reveal: updateOptionsB.reveal,
+          }
+        : {}),
+      onEvent: emitEvent,
+      onBeforeRestart: beforeRestart,
+    });
+    earlyUpdates.release();
+    let value = earlyUpdates.takeOwed?.();
+    if (value !== undefined) {
+      emitEvent({
+        type: "restart",
+        from: value.from.version,
+        to: value.to.version,
+        reason: "deferred-update",
+        asked: true,
+      });
+      scheduleRestart("deferred-update", updateOptionsB.busyPollMs ?? 250);
+    }
+    let updateValueW = earlyUpdates.queued.splice(0);
+    if (updateValueW.length > 0) {
+      let updateStateC = updateValueW.some((updateInputl): boolean => updateInputl.changed === null),
+        entries: Map<string, Host.HotFileChange> = new Map();
+      if (!updateStateC) {
+        for (let updateDataC of updateValueW) {
+          for (let updateItemB of updateDataC.changed!) {
+            entries.set(updateItemB.path, updateItemB);
+          }
+        }
+      }
+      let updateResultB = updateValueW[0],
+        updateEntryB = updateValueW[updateValueW.length - 1];
+      counters.updates += updateValueW.length;
+      try {
+        portExtensions.noteAdopted?.(updateEntryB.to, updateResultB.from);
+      } catch {}
+      applyUpdateRows(
+        updateStateC ? null : [...entries.values()],
+        updateResultB.from,
+        updateEntryB.to,
+        updateResultB.at,
+        true,
+      ).catch((updateInputm: unknown): void => {
+        emitEvent({
+          type: "restart",
+          from: updateResultB.from.version,
+          to: updateEntryB.to.version,
+          reason: "apply-failed",
+          asked: true,
+          error: shortHotErrorMessage(updateInputm),
+        });
+        scheduleRestart("apply-failed");
+      });
+    }
+  }
+  return {
+    get active(): boolean {
+      return !disposed;
+    },
+    stats: () => ({
+      ...counters,
+    }),
+    events: events,
+    dispose(): void {
+      disposed = true;
+      if (restartTimer !== undefined) {
+        timers.clearTimeout(restartTimer);
+        restartTimer = undefined;
+      }
+    },
   };
 }
+export {
+  BOOT_FILE_READ_RETRY_DELAYS_MS,
+  canRestartArtifact,
+  createFilesHotUpdateController,
+  describeHotChangedPaths,
+  getHotCapability,
+  getHotWindowName,
+  hasHotRestartKey,
+  HOT_EVENT_HISTORY_LIMIT,
+  HOT_INDEX_RECHECK_DELAY_MS,
+  HOT_RESTARTS_PER_WINDOW,
+  HOT_UPDATE_MAX_DEFER_MS,
+  hotAdoptMethodKind,
+  hotChangedPathSha,
+  hotListingDescriptor,
+  MAX_HOT_FETCH_RETRIES,
+  shortHotErrorMessage,
+  waitForHotUpdateIdle,
+};

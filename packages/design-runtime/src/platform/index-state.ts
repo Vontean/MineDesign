@@ -10,235 +10,214 @@ import type {
   ValidatedIndexStateOptions,
 } from "../contracts/storage";
 /** Restored application module; prepare first, initialize in original order. */
-import { bindRuntimeValue, type RuntimeBindings } from "../runtime-types";
-export function installPlatformIndexState(
-  runtime: RuntimeBindings,
-): () => void {
-  var DESIGN_INDEX_MERGE_POLICY: MergePolicy;
-  var IndexFileError: IndexFileErrorConstructor;
-  function canonicalizeIndexValue(value: unknown, topLevel?: boolean): unknown {
-    if (Array.isArray(value))
-      return value.map((input) => canonicalizeIndexValue(input, false));
-    if (!(0, runtime.isPlainMergeObject)(value)) return value;
-    let keys = Object.keys(value)
-      .filter((input) => value[input] !== undefined)
-      .sort();
-    if (topLevel) {
-      let value2 = keys.indexOf("v");
-      value2 > 0 && (keys.splice(value2, 1), keys.unshift("v"));
-    }
-    let state: DataRecord = {};
-    for (let value2 of keys)
-      (0, runtime.setSafeObjectKey)(
-        state,
-        value2,
-        canonicalizeIndexValue(value[value2], false),
-      );
-    return state;
+import { cloneIndexValue, equalIndexValue, isPlainMergeObject, mergeIndexValues, normalizeMergeMap, preserveIndexProvenance, setSafeObjectKey } from "./index-merge";
+
+var DESIGN_INDEX_MERGE_POLICY: MergePolicy;
+var IndexFileError: IndexFileErrorConstructor;
+function canonicalizeIndexValue(indexValue: unknown, topLevel?: boolean): unknown {
+  if (Array.isArray(indexValue))
+    return indexValue.map((item) => canonicalizeIndexValue(item, false));
+  if (!isPlainMergeObject(indexValue)) return indexValue;
+  let keys = Object.keys(indexValue)
+    .filter((key) => indexValue[key] !== undefined)
+    .sort();
+  if (topLevel) {
+    let versionKeyIndex = keys.indexOf("v");
+    versionKeyIndex > 0 && (keys.splice(versionKeyIndex, 1), keys.unshift("v"));
   }
-  function stringifyCanonicalIndex(value: unknown): string {
-    return (
-      JSON.stringify(canonicalizeIndexValue(value, true), null, 2) +
-      `
-`
+  let canonicalRecord: DataRecord = {};
+  for (let key of keys)
+    setSafeObjectKey(
+      canonicalRecord,
+      key,
+      canonicalizeIndexValue(indexValue[key], false),
     );
-  }
-  function createIndexFileState<Index extends VersionedIndex>(
-    options: IndexStateOptions<Index>,
-  ): IndexFileState<Index> {
-    let value = options.empty(),
-      base: Index = (0, runtime.cloneIndexValue)(value) as Index,
-      baseSha: string | null = null,
-      raw: IndexWriteListener | undefined,
-      conflicts: string[] = [],
-      initialized = false;
-    function parseIndex(input: string): Index {
-      let value2: unknown;
-      try {
-        value2 = JSON.parse(input);
-      } catch {
-        throw new IndexFileError("unreadable", options.path + " is not JSON");
-      }
-      if (
-        !(0, runtime.isPlainMergeObject)(value2) ||
-        typeof value2.v != "number"
-      )
-        throw new IndexFileError(
-          "unreadable",
-          options.path + " has no numeric v",
-        );
-      let value3 = options.empty();
-      if (value2.v > (options.maxVersion ?? value3.v))
-        throw new IndexFileError(
-          "newer_version",
-          options.path +
-            " was written by a newer editor (v " +
-            String(value2.v) +
-            ")",
-        );
-      for (let [value4, value5] of Object.entries(value3)) {
-        if (value4 === "v") continue;
-        let value6 = Array.isArray(value5)
-          ? "array"
-          : (0, runtime.isPlainMergeObject)(value5)
-            ? "object"
-            : undefined;
-        if (value6 === undefined) continue;
-        let value7 = value2[value4],
-          value8 =
-            options.schema.kind === "map"
-              ? options.schema.keys?.[value4]
-              : undefined;
-        if (
-          value8?.kind === "records" &&
-          value6 === "array" &&
-          (0, runtime.isPlainMergeObject)(value7)
-        ) {
-          let value9 = (0, runtime.normalizeMergeMap)(value7, value8.by);
-          value2[value4] = Object.keys(value9).map((input2) => value9[input2]);
-          continue;
-        }
-        ((value6 === "array" && !Array.isArray(value7)) ||
-          (value6 === "object" && !(0, runtime.isPlainMergeObject)(value7))) &&
-          (value2[value4] = value5);
-      }
-      if (options.validate && !options.validate(value2 as VersionedIndex)) {
-        throw new IndexFileError(
-          "unreadable",
-          options.path + " does not match its document schema",
-        );
-      }
-      return value2 as Index;
+  return canonicalRecord;
+}
+function stringifyCanonicalIndex(index: unknown): string {
+  return (
+    JSON.stringify(canonicalizeIndexValue(index, true), null, 2) +
+    `
+`
+  );
+}
+function createIndexFileState<Index extends VersionedIndex>(
+  indexOptions: IndexStateOptions<Index>,
+): IndexFileState<Index> {
+  let currentIndex = indexOptions.empty(),
+    base: Index = cloneIndexValue(currentIndex) as Index,
+    baseSha: string | null = null,
+    onWrite: IndexWriteListener | undefined,
+    conflicts: string[] = [],
+    dirty = false;
+  function parseIndex(text: string): Index {
+    let parsedIndex: unknown;
+    try {
+      parsedIndex = JSON.parse(text);
+    } catch {
+      throw new IndexFileError("unreadable", indexOptions.path + " is not JSON");
     }
-    let callback = () => {
-        initialized = true;
-        raw?.(options.path, () => state.serialize(), baseSha);
-      },
-      state: IndexFileState<Index> = {
-        path: options.path,
-        parse: parseIndex,
-        async load() {
-          let value2;
-          try {
-            value2 = await options.port.readText(options.path);
-          } catch (value3: unknown) {
-            throw new IndexFileError(
-              "not_found",
-              options.path +
-                ": " +
-                (value3 instanceof Error
-                  ? value3.message
-                  : String(
-                      (
-                        value3 as
-                          | {
-                              message?: unknown;
-                            }
-                          | null
-                          | undefined
-                      )?.message ?? value3,
-                    )),
-            );
-          }
-          value = parseIndex(value2.text);
-          base = (0, runtime.cloneIndexValue)(value) as Index;
-          baseSha = value2.sha256;
-          initialized = false;
-          return value;
-        },
-        loadText(input, options2) {
-          value = parseIndex(input);
-          base = (0, runtime.cloneIndexValue)(value) as Index;
-          baseSha = options2;
-          initialized = false;
-          return value;
-        },
-        init(input) {
-          value = input ?? options.empty();
-          base = options.empty();
-          baseSha = null;
-          callback();
-          return value;
-        },
-        get: () => value,
-        base: () => base,
-        baseSha: () => baseSha,
-        dirty: () => initialized,
-        lastConflicts: () => [...conflicts],
-        update(input) {
-          input(value);
-          callback();
-        },
-        mergeFrom(input) {
-          conflicts = [];
-          value = (0, runtime.preserveIndexProvenance)(
-            (0, runtime.mergeIndexValues)(base, value, input, options.schema, {
-              conflicts: conflicts,
-              externalMembers: options.externalMembers,
-            }),
-            input,
-            base,
-          ) as Index;
-          base = (0, runtime.cloneIndexValue)(input) as Index;
-          return value;
-        },
-        serialize: () =>
-          stringifyCanonicalIndex(
-            (0, runtime.preserveIndexProvenance)(value, base),
-          ),
-        bind(input) {
-          raw = input;
-        },
-        markSaved(input, options2) {
-          try {
-            base = JSON.parse(input);
-          } catch {
-            base = (0, runtime.cloneIndexValue)(value) as Index;
-          }
-          baseSha = options2;
-          initialized = !(0, runtime.equalIndexValue)(base, value);
-        },
-        async reloadAndMerge() {
-          let value2 = await options.port.readText(options.path);
-          return value2.sha256 === baseSha
-            ? []
-            : (state.mergeFrom(parseIndex(value2.text)),
-              (baseSha = value2.sha256),
-              (initialized = !(0, runtime.equalIndexValue)(base, value)),
-              initialized &&
-                raw?.(options.path, () => state.serialize(), baseSha),
-              [...conflicts]);
-        },
-      };
-    return state;
+    if (
+      !isPlainMergeObject(parsedIndex) ||
+      typeof parsedIndex.v != "number"
+    )
+      throw new IndexFileError(
+        "unreadable",
+        indexOptions.path + " has no numeric v",
+      );
+    let defaultIndex = indexOptions.empty();
+    if (parsedIndex.v > (indexOptions.maxVersion ?? defaultIndex.v))
+      throw new IndexFileError(
+        "newer_version",
+        indexOptions.path +
+          " was written by a newer editor (v " +
+          String(parsedIndex.v) +
+          ")",
+      );
+    for (let [key, defaultValue] of Object.entries(defaultIndex)) {
+      if (key === "v") continue;
+      let expectedShape = Array.isArray(defaultValue)
+        ? "array"
+        : isPlainMergeObject(defaultValue)
+          ? "object"
+          : undefined;
+      if (expectedShape === undefined) continue;
+      let fieldValue = parsedIndex[key],
+        fieldPolicy =
+          indexOptions.schema.kind === "map"
+            ? indexOptions.schema.keys?.[key]
+            : undefined;
+      if (
+        fieldPolicy?.kind === "records" &&
+        expectedShape === "array" &&
+        isPlainMergeObject(fieldValue)
+      ) {
+        let records = normalizeMergeMap(fieldValue, fieldPolicy.by);
+        parsedIndex[key] = Object.keys(records).map((id) => records[id]);
+        continue;
+      }
+      ((expectedShape === "array" && !Array.isArray(fieldValue)) ||
+        (expectedShape === "object" && !isPlainMergeObject(fieldValue))) &&
+        (parsedIndex[key] = defaultValue);
+    }
+    if (indexOptions.validate && !indexOptions.validate(parsedIndex as VersionedIndex)) {
+      throw new IndexFileError(
+        "unreadable",
+        indexOptions.path + " does not match its document schema",
+      );
+    }
+    return parsedIndex as Index;
   }
-  bindRuntimeValue(
-    runtime,
-    "DESIGN_INDEX_MERGE_POLICY",
-    () => DESIGN_INDEX_MERGE_POLICY,
-    (value) => {
-      DESIGN_INDEX_MERGE_POLICY = value;
+  let markDirty = () => {
+      dirty = true;
+      onWrite?.(indexOptions.path, () => indexState.serialize(), baseSha);
     },
-  );
-  bindRuntimeValue(
-    runtime,
-    "canonicalizeIndexValue",
-    () => canonicalizeIndexValue,
-  );
-  bindRuntimeValue(
-    runtime,
-    "stringifyCanonicalIndex",
-    () => stringifyCanonicalIndex,
-  );
-  bindRuntimeValue(
-    runtime,
-    "IndexFileError",
-    () => IndexFileError,
-    (value) => {
-      IndexFileError = value;
-    },
-  );
-  bindRuntimeValue(runtime, "createIndexFileState", () => createIndexFileState);
+    indexState: IndexFileState<Index> = {
+      path: indexOptions.path,
+      parse: parseIndex,
+      async load() {
+        let file;
+        try {
+          file = await indexOptions.port.readText(indexOptions.path);
+        } catch (error: unknown) {
+          throw new IndexFileError(
+            "not_found",
+            indexOptions.path +
+              ": " +
+              (error instanceof Error
+                ? error.message
+                : String(
+                    (
+                      error as
+                        | {
+                            message?: unknown;
+                          }
+                        | null
+                        | undefined
+                    )?.message ?? error,
+                  )),
+          );
+        }
+        currentIndex = parseIndex(file.text);
+        base = cloneIndexValue(currentIndex) as Index;
+        baseSha = file.sha256;
+        dirty = false;
+        return currentIndex;
+      },
+      loadText(text, sha) {
+        currentIndex = parseIndex(text);
+        base = cloneIndexValue(currentIndex) as Index;
+        baseSha = sha;
+        dirty = false;
+        return currentIndex;
+      },
+      init(initialIndex) {
+        currentIndex = initialIndex ?? indexOptions.empty();
+        base = indexOptions.empty();
+        baseSha = null;
+        markDirty();
+        return currentIndex;
+      },
+      get: () => currentIndex,
+      base: () => base,
+      baseSha: () => baseSha,
+      dirty: () => dirty,
+      lastConflicts: () => [...conflicts],
+      update(edit) {
+        edit(currentIndex);
+        markDirty();
+      },
+      mergeFrom(remoteIndex) {
+        conflicts = [];
+        currentIndex = preserveIndexProvenance(
+          mergeIndexValues(base, currentIndex, remoteIndex, indexOptions.schema, {
+            conflicts: conflicts,
+            externalMembers: indexOptions.externalMembers,
+          }),
+          remoteIndex,
+          base,
+        ) as Index;
+        base = cloneIndexValue(remoteIndex) as Index;
+        return currentIndex;
+      },
+      serialize: () =>
+        stringifyCanonicalIndex(
+          preserveIndexProvenance(currentIndex, base),
+        ),
+      bind(onWriteRequest) {
+        onWrite = onWriteRequest;
+      },
+      markSaved(savedText, sha) {
+        try {
+          base = JSON.parse(savedText);
+        } catch {
+          base = cloneIndexValue(currentIndex) as Index;
+        }
+        baseSha = sha;
+        dirty = !equalIndexValue(base, currentIndex);
+      },
+      async reloadAndMerge() {
+        let file = await indexOptions.port.readText(indexOptions.path);
+        return file.sha256 === baseSha
+          ? []
+          : (indexState.mergeFrom(parseIndex(file.text)),
+            (baseSha = file.sha256),
+            (dirty = !equalIndexValue(base, currentIndex)),
+            dirty &&
+              onWrite?.(indexOptions.path, () => indexState.serialize(), baseSha),
+            [...conflicts]);
+      },
+    };
+  return indexState;
+}
+export {
+  canonicalizeIndexValue,
+  createIndexFileState,
+  DESIGN_INDEX_MERGE_POLICY,
+  IndexFileError,
+  stringifyCanonicalIndex,
+};
+export function installPlatformIndexState(): () => void {
   return () => {
     DESIGN_INDEX_MERGE_POLICY = {
       kind: "map",
@@ -288,9 +267,9 @@ export function installPlatformIndexState(
     };
     IndexFileError = class extends Error {
       declare name: string;
-      constructor(input: IndexFileErrorCode, options: string) {
-        super(options);
-        this.code = input;
+      constructor(code: IndexFileErrorCode, message: string) {
+        super(message);
+        this.code = code;
         this.name = "IndexFileError";
       }
       code: IndexFileErrorCode;

@@ -4,7 +4,7 @@
  *   - canvas.json：v3、boards 的 x/y/w/h 与可选字段、guides、pages、notes、launch、order、designSystems 与 ds/<folder>/
  *   - boards 与 order 的路径都有文件；ds/ 以外的每个 .dc.html 都在 boards 里；画板文件名（不含 .dc.html）不重复
  *   - 每个画板：`<script src="./support.js"></script>` 头行、`<x-dc>`、唯一的 `data-dc-script` 块（classic JS 的
- *     `class Component extends DCLogic`）、单引号的 `data-props` 是合法 JSON、editor 取值、`$preview` 与 boards 的 w/h 一致
+ *     `class Component extends DCLogic`）、单引号的 `data-props` 是合法 JSON、editor 取值、`$preview` 与 boards 的 w/h 一致、`$motion` 动效声明与 data-motion 引用（contracts/motion）
  *   - `<x-dc>` 标记：非空元素都闭合、属性都加引号、不自闭合（svg 里除外）、不用大写标签名、`{{ }}` 只是点号路径或字面量、
  *     `<dc-import name>` 与 `<a href="….dc.html">` 指向存在的画板
  *   - 脚本不拼界面（innerHTML、appendChild、自己的 window.X）、不装全局按键处理、不连网
@@ -18,6 +18,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ASSETS_DIR } from '@minedesign/document-store';
 import { BLOB_ID_PATTERN } from '@minedesign/contracts/file-protocol';
+import { deviceChromeSchema } from '@minedesign/contracts/device-chrome';
+import { checkMotion, motionRefTokens } from '@minedesign/contracts/motion';
 import {
   BOARD_SUFFIX,
   CANVAS_FILE,
@@ -185,6 +187,8 @@ interface BoardContext {
   /** ds/ 以外的画板文件名（不含 .dc.html）→ 路径，`<dc-import name>` 按它找。 */
   stems: ReadonlyMap<string, string>;
   issues: CanvasIssue[];
+  /** markup 里 data-motion / data-motion-trigger 引用的动效与动效组 id。 */
+  motion?: { targets: Set<string>; triggers: Set<string>; dynamic: boolean };
 }
 
 /** 标签的属性部分：引号里的 `>` 不算结束。 */
@@ -278,6 +282,13 @@ function checkMarkup(ctx: BoardContext, markup: string): void {
           if (!HOLE.test(hole[1]!)) addOnce(`hole:${hole[1]}`, `{{${hole[1]}}} is an expression; a hole is a dotted lookup only: compute it in renderVals() and use its name`);
         }
       }
+    }
+    for (const item of list) {
+      const key = item.name.toLowerCase();
+      if (item.value === null || (key !== 'data-motion' && key !== 'data-motion-trigger')) continue;
+      ctx.motion ??= { targets: new Set(), triggers: new Set(), dynamic: false };
+      if (key === 'data-motion' && item.value.includes('{{')) ctx.motion.dynamic = true;
+      for (const id of motionRefTokens(item.value)) (key === 'data-motion' ? ctx.motion.targets : ctx.motion.triggers).add(id);
     }
     const style = list.find(item => item.name.toLowerCase() === 'style')?.value ?? '';
     if (/url\(/i.test(style)) addOnce('inline-url', 'url(…) in an inline style="…"; put it in a <helmet><style> rule');
@@ -395,12 +406,13 @@ function checkBoardFile(ctx: BoardContext, html: string): void {
         }
         if (isRecord(parsed)) {
           for (const [key, spec] of Object.entries(parsed)) {
-            if (key === '$preview' || !isRecord(spec) || !('editor' in spec)) continue;
+            if (key === '$preview' || key === '$motion' || !isRecord(spec) || !('editor' in spec)) continue;
             if (spec.editor !== null && !(typeof spec.editor === 'string' && PROP_EDITORS.has(spec.editor))) {
               add(`data-props "${key}": editor must be one of text, color, int, float, range, boolean, enum or null`);
             }
           }
         }
+        for (const message of checkMotion(isRecord(parsed) ? parsed.$motion : undefined, ctx.motion ?? { targets: new Set(), triggers: new Set() })) add(message);
       }
     }
     checkScript(ctx, block[2] ?? '', true);
@@ -436,6 +448,28 @@ function checkRelativeFile(ctx: BoardContext, ref: string, where: string): void 
   const target = resolveRelative(ctx.file, ref);
   if (target === null || target === '' || !ctx.tree.files.has(target)) {
     ctx.issues.push({ file: ctx.file, message: `${where} "${ref}" is not a file in this design; write it there or upload it with design_import_asset` });
+  }
+}
+
+/**
+ * 设计说明（SKILL.md 的 notes 说明）：便签带 `spec: {"boards": [...]}`，boards 是关联画板的路径，可以为空。
+ * 关联的画板必须是 boards 里的键；标题与用户画的形状不能带 spec。
+ */
+function checkDesignNoteSpec(where: string, note: Record<string, unknown>, boards: ReadonlyMap<string, unknown>, add: (message: string) => void): void {
+  if (note.kind !== undefined) {
+    add(`${where}.spec is only for stickies (no kind); remove it or remove kind`);
+    return;
+  }
+  const spec = note.spec;
+  if (!isRecord(spec) || !Array.isArray(spec.boards) || !spec.boards.every((file) => typeof file === 'string')) {
+    add(`${where}.spec must be {"boards": ["<board path>", …]} (the list may be empty)`);
+    return;
+  }
+  const seen = new Set<string>();
+  for (const file of spec.boards as string[]) {
+    if (!boards.has(file)) add(`${where}.spec.boards: "${file}" is not a key of boards`);
+    if (seen.has(file)) add(`${where}.spec.boards lists "${file}" more than once`);
+    seen.add(file);
   }
 }
 
@@ -497,6 +531,17 @@ function checkIndex(canvas: Record<string, unknown> & { boards: Record<string, u
     const created = canvas.createdOnFiles;
     if (!isRecord(created) || created.v !== 1 || typeof created.at !== 'string') add('createdOnFiles must be {"v":1,"at":"<ISO time>"}');
   }
+  const checkDevice = (device: unknown, field: string) => {
+    if (device === undefined) return;
+    const parsed = deviceChromeSchema.safeParse(device);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const at = [field, ...issue.path].join(".");
+        add(`${at}: ${issue.message}`);
+      }
+    }
+  };
+  checkDevice(canvas.deviceChrome, "deviceChrome");
   checkDesignSystems(canvas.designSystems, tree, add);
 
   const pageIds = new Set<string>();
@@ -532,6 +577,7 @@ function checkIndex(canvas: Record<string, unknown> & { boards: Record<string, u
     const sizeOk = (n: unknown): n is number => isFiniteNumber(n) && n >= BOARD_SIZE.min && n <= BOARD_SIZE.max;
     if (!sizeOk(value.w) || !sizeOk(value.h)) add(`${where}: w and h must be numbers from ${BOARD_SIZE.min} to ${BOARD_SIZE.max}`);
     boards.set(key, sizeOk(value.w) && sizeOk(value.h) ? { w: value.w, h: value.h } : null);
+    checkDevice(value.deviceChrome, `${where}.deviceChrome`);
     if (value.title !== undefined && typeof value.title !== 'string') add(`${where}: title must be a string`);
     if (value.page !== undefined && (typeof value.page !== 'string' || !pageIds.has(value.page))) add(`${where}: page must be the id of an entry in pages`);
     if (value.expand !== undefined && value.expand !== 'fill') add(`${where}: expand can only be "fill"`);
@@ -580,6 +626,7 @@ function checkIndex(canvas: Record<string, unknown> & { boards: Record<string, u
           add(`notes["${id}"].kind must be "title1" (a title over several artboards), left out (a sticky), or one of the user's rect, oval, pen, line, arrow, image`);
         }
         if (note.page !== undefined && (typeof note.page !== 'string' || !pageIds.has(note.page))) add(`notes["${id}"].page must be the id of an entry in pages`);
+        if (note.spec !== undefined) checkDesignNoteSpec(`notes["${id}"]`, note, boards, add);
       }
     }
   }

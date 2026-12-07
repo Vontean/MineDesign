@@ -6,7 +6,6 @@ import type { CollapsibleRootProps as ProducerOverlays_CollapsibleRootProps } fr
 import type { ForwardComponent as ProducerOverlays_ForwardComponent } from "./contracts/overlays";
 import type { CollapsibleTriggerProps as ProducerOverlays_CollapsibleTriggerProps } from "./contracts/overlays";
 import type { CollapsiblePanelProps as ProducerOverlays_CollapsiblePanelProps } from "./contracts/overlays";
-import type { SpinnerProps as ProducerOverlays_SpinnerProps } from "./contracts/overlays";
 import type { TooltipImplementation as ProducerOverlays_TooltipImplementation } from "./contracts/overlays";
 import type { DeferredTooltipNode as ProducerOverlays_DeferredTooltipNode } from "./contracts/overlays";
 import type { TooltipPointerEvent as ProducerOverlays_TooltipPointerEvent } from "./contracts/overlays";
@@ -115,57 +114,19 @@ export interface InferredRuntimeBindings {
   ) => () => Value | undefined;
   dynamicRequire: ProducerModuleHelpers_RequireFunction;
   accentColorNames: string[];
-  repeatedClickSelectionProps: Readonly<{
-    onMouseDown: import("./runtime-types").RuntimeBindings["preventRepeatedClickSelection"];
-  }>;
-  useHiddenUntilFoundRef: () => ProducerReact.RefCallback<HTMLElement>;
-  attachBeforeMatchStyleRecovery: (element: HTMLElement) => () => void;
-  disclosurePanelClasses: string;
-  isHeightTransition: (input: Animation) => boolean;
-  observeDisclosureAnimation: (element: HTMLElement) => () => void;
-  useDisclosureAnimationRef: () => ProducerReact.RefCallback<HTMLElement>;
-  useDisclosurePanelRef: (
-    ref: ProducerReact.Ref<HTMLElement> | undefined,
-  ) => ProducerReact.RefCallback<HTMLElement>;
-  CollapsibleRoot: ProducerOverlays_ForwardComponent<
-    HTMLDivElement,
-    ProducerOverlays_CollapsibleRootProps
-  >;
-  collapsibleTriggerClasses: string;
-  collapsibleIconClasses: string;
-  CollapsibleTrigger: ProducerOverlays_ForwardComponent<
-    HTMLButtonElement,
-    ProducerOverlays_CollapsibleTriggerProps
-  >;
-  collapsiblePanelClasses: string;
-  CollapsiblePanel: ProducerOverlays_ForwardComponent<
-    HTMLDivElement,
-    ProducerOverlays_CollapsiblePanelProps
-  >;
   Collapsible: {
-    Root: import("./runtime-types").RuntimeBindings["CollapsibleRoot"];
-    Trigger: import("./runtime-types").RuntimeBindings["CollapsibleTrigger"];
-    Panel: import("./runtime-types").RuntimeBindings["CollapsiblePanel"];
-  };
-  spinnerSizeAliases: Partial<
-    Record<
-      NonNullable<ProducerOverlays_SpinnerProps["size"]>,
-      "sm" | "md" | "lg"
-    >
-  >;
-  spinnerSizeMetrics: {
-    sm: {
-      box: number;
-      stroke: number;
-    };
-    md: {
-      box: number;
-      stroke: number;
-    };
-    lg: {
-      box: number;
-      stroke: number;
-    };
+    Root: ProducerOverlays_ForwardComponent<
+      HTMLDivElement,
+      ProducerOverlays_CollapsibleRootProps
+    >;
+    Trigger: ProducerOverlays_ForwardComponent<
+      HTMLButtonElement,
+      ProducerOverlays_CollapsibleTriggerProps
+    >;
+    Panel: ProducerOverlays_ForwardComponent<
+      HTMLDivElement,
+      ProducerOverlays_CollapsiblePanelProps
+    >;
   };
   loadedTooltipImplementation: ProducerOverlays_TooltipImplementation | null;
   tooltipImplementationPromise: Promise<ProducerOverlays_TooltipImplementation> | null;

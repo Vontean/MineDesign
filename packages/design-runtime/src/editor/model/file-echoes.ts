@@ -1,196 +1,141 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { getEditorEventRuntime } from "../events/runtime";
 
-export function installEditorModelFileEchoes(
-  runtime: RuntimeBindings,
-): () => void {
-  var ModelFileEchoesCache: Dynamic;
-  var ModelFileEchoesConstant: Dynamic;
-  var ModelFileEchoesRegistry: Dynamic;
-  var ModelFileEchoesCache_2: Dynamic;
-  var ModelFileEchoesResolvedValue: Dynamic;
-  var ModelFileEchoesCache_3: Dynamic;
-  function normalizeSmartPunctuation(input?: Dynamic): Dynamic {
-    return input
-      .replace(/[\u2018\u2019\u201A\u201B\u2039\u203A]/g, "'")
-      .replace(/[\u201C\u201D\u201E\u201F\u00AB\u00BB]/g, '"')
-      .replace(/[\u2013\u2014]/g, "-")
-      .replace(/\u2026/g, "...")
-      .replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, " ")
-      .replace(
-        /[\u200B-\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069\u00AD\uFEFF]/g,
-        "",
-      )
-      .replace(/#/g, "");
-  }
-  function normalizeProjectFilePath(input?: Dynamic): Dynamic {
-    let items: Dynamic = [];
-    for (let value2 of input.split("/") as Dynamic)
-      if (!(value2 === "" || value2 === ".")) {
-        if (value2 === "..") {
-          items.pop();
-          continue;
-        }
-        items.push(value2);
+var ModelFileEchoesCache: Dynamic;
+var ModelFileEchoesConstant: Dynamic;
+var ModelFileEchoesRegistry: Dynamic;
+var expectedChangesByProject: Dynamic;
+var ModelFileEchoesResolvedValue: Dynamic;
+var landedChangesByProject: Dynamic;
+function normalizeSmartPunctuation(text: string): Dynamic {
+  return text
+    .replace(/[\u2018\u2019\u201A\u201B\u2039\u203A]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F\u00AB\u00BB]/g, '"')
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/\u2026/g, "...")
+    .replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, " ")
+    .replace(
+      /[\u200B-\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069\u00AD\uFEFF]/g,
+      "",
+    )
+    .replace(/#/g, "");
+}
+function normalizeProjectFilePath(filePath: string): Dynamic {
+  let segments: Dynamic = [];
+  for (let segment of filePath.split("/") as Dynamic)
+    if (!(segment === "" || segment === ".")) {
+      if (segment === "..") {
+        segments.pop();
+        continue;
       }
-    let value: Dynamic = items.pop();
-    return value === undefined
-      ? ""
-      : [...items, normalizeSmartPunctuation(value)].join("/");
-  }
-  function expectLocalFileEcho(input?: Dynamic, options: Dynamic = 1): Dynamic {
-    let value: Dynamic = Date.now(),
-      entry: Dynamic = ModelFileEchoesCache.get(input),
-      value2: Dynamic = entry && entry.expires > value ? entry.n : 0;
-    ModelFileEchoesCache.set(input, {
-      n: value2 + options,
-      expires: value + ModelFileEchoesConstant,
-    });
-  }
-  function consumeLocalFileEcho(input?: Dynamic): Dynamic {
-    let entry: Dynamic = ModelFileEchoesCache.get(input);
-    entry && (entry.n--, entry.n <= 0 && ModelFileEchoesCache.delete(input));
-  }
-  function normalizeEchoPath(input?: Dynamic): Dynamic {
-    return input
-      .replace(/^(?:\.\/)+/, "")
-      .replace(/\/(?:\.\/)+/g, "/")
-      .replace(/\/{2,}/g, "/")
-      .replace(/\/+$/, "");
-  }
-  function markExpectedFileChange(
-    input?: Dynamic,
-    ...items: Dynamic[]
-  ): Dynamic {
-    let entry: Dynamic = ModelFileEchoesCache_2.get(input);
-    entry || ((entry = new Map()), ModelFileEchoesCache_2.set(input, entry));
-    let value: Dynamic = Date.now(),
-      callback: Dynamic = (input2?: Dynamic): Dynamic =>
-        entry.set(input2, {
-          t: value,
-          landed: entry.get(input2)?.landed ?? false,
-        });
-    items.length === 0 && callback("");
-    for (let value2 of items as Dynamic) value2 && callback(value2);
-  }
-  function markLandedFileChange(
-    input?: Dynamic,
-    ...options: Dynamic[]
-  ): Dynamic {
-    if (!options.some(Boolean)) return;
-    let entry: Dynamic = ModelFileEchoesCache_3.get(input);
-    entry || ((entry = new Map()), ModelFileEchoesCache_3.set(input, entry));
-    let value: Dynamic = Date.now(),
-      entry2: Dynamic = ModelFileEchoesCache_2.get(input);
-    for (let value2 of options as Dynamic) {
-      if (!value2) continue;
-      let value3: Dynamic = entry2?.get(value2);
-      value3 && (value3.landed = true);
-      entry.set(normalizeEchoPath(value2), value);
+      segments.push(segment);
     }
+  let fileName: Dynamic = segments.pop();
+  return fileName === undefined
+    ? ""
+    : [...segments, normalizeSmartPunctuation(fileName)].join("/");
+}
+function expectLocalFileEcho(filePath?: string, count: Dynamic = 1): Dynamic {
+  let now: Dynamic = Date.now(),
+    entry: Dynamic = ModelFileEchoesCache.get(filePath),
+    pendingCount: Dynamic = entry && entry.expires > now ? entry.n : 0;
+  ModelFileEchoesCache.set(filePath, {
+    n: pendingCount + count,
+    expires: now + ModelFileEchoesConstant,
+  });
+}
+function consumeLocalFileEcho(filePath: string): Dynamic {
+  let entry: Dynamic = ModelFileEchoesCache.get(filePath);
+  entry && (entry.n--, entry.n <= 0 && ModelFileEchoesCache.delete(filePath));
+}
+function normalizeEchoPath(path: string): Dynamic {
+  return path
+    .replace(/^(?:\.\/)+/, "")
+    .replace(/\/(?:\.\/)+/g, "/")
+    .replace(/\/{2,}/g, "/")
+    .replace(/\/+$/, "");
+}
+function markExpectedFileChange(
+  projectPath?: Dynamic,
+  ...changedPaths: Dynamic[]
+): Dynamic {
+  let entry: Dynamic = expectedChangesByProject.get(projectPath);
+  entry || ((entry = new Map()), expectedChangesByProject.set(projectPath, entry));
+  let now: Dynamic = Date.now(),
+    recordExpectedChange: Dynamic = (changedPath?: Dynamic): Dynamic =>
+      entry.set(changedPath, {
+        t: now,
+        landed: entry.get(changedPath)?.landed ?? false,
+      });
+  changedPaths.length === 0 && recordExpectedChange("");
+  for (let changedPath of changedPaths as Dynamic) changedPath && recordExpectedChange(changedPath);
+}
+function markLandedFileChange(
+  projectPath?: Dynamic,
+  ...landedPaths: Dynamic[]
+): Dynamic {
+  if (!landedPaths.some(Boolean)) return;
+  let entry: Dynamic = landedChangesByProject.get(projectPath);
+  entry || ((entry = new Map()), landedChangesByProject.set(projectPath, entry));
+  let now: Dynamic = Date.now(),
+    expectedEntries: Dynamic = expectedChangesByProject.get(projectPath);
+  for (let landedPath of landedPaths as Dynamic) {
+    if (!landedPath) continue;
+    let expectedChange: Dynamic = expectedEntries?.get(landedPath);
+    expectedChange && (expectedChange.landed = true);
+    entry.set(normalizeEchoPath(landedPath), now);
   }
-  function markLocalFileChange(
-    input?: Dynamic,
-    ...options: Dynamic[]
-  ): Dynamic {
-    markExpectedFileChange(input, ...options);
-    markLandedFileChange(input, ...options);
-    if (!options.some(Boolean)) {
-      let value: Dynamic = ModelFileEchoesCache_2.get(input)?.get("");
-      value && (value.landed = true);
-    }
+}
+function markLocalFileChange(
+  projectPath?: Dynamic,
+  ...changedPaths: Dynamic[]
+): Dynamic {
+  markExpectedFileChange(projectPath, ...changedPaths);
+  markLandedFileChange(projectPath, ...changedPaths);
+  if (!changedPaths.some(Boolean)) {
+    let emptyPathChange: Dynamic = expectedChangesByProject.get(projectPath)?.get("");
+    emptyPathChange && (emptyPathChange.landed = true);
   }
-  bindRuntimeValue(
-    runtime,
-    "normalizeSmartPunctuation",
-    () => normalizeSmartPunctuation,
-  );
-  bindRuntimeValue(
-    runtime,
-    "normalizeProjectFilePath",
-    () => normalizeProjectFilePath,
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelFileEchoesCache",
-    () => ModelFileEchoesCache,
-    (value) => {
-      ModelFileEchoesCache = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelFileEchoesConstant",
-    () => ModelFileEchoesConstant,
-    (value) => {
-      ModelFileEchoesConstant = value;
-    },
-  );
-  bindRuntimeValue(runtime, "expectLocalFileEcho", () => expectLocalFileEcho);
-  bindRuntimeValue(runtime, "consumeLocalFileEcho", () => consumeLocalFileEcho);
-  bindRuntimeValue(
-    runtime,
-    "ModelFileEchoesRegistry",
-    () => ModelFileEchoesRegistry,
-    (value) => {
-      ModelFileEchoesRegistry = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelFileEchoesCache_2",
-    () => ModelFileEchoesCache_2,
-    (value) => {
-      ModelFileEchoesCache_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelFileEchoesResolvedValue",
-    () => ModelFileEchoesResolvedValue,
-    (value) => {
-      ModelFileEchoesResolvedValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ModelFileEchoesCache_3",
-    () => ModelFileEchoesCache_3,
-    (value) => {
-      ModelFileEchoesCache_3 = value;
-    },
-  );
-  bindRuntimeValue(runtime, "normalizeEchoPath", () => normalizeEchoPath);
-  bindRuntimeValue(
-    runtime,
-    "markExpectedFileChange",
-    () => markExpectedFileChange,
-  );
-  bindRuntimeValue(runtime, "markLandedFileChange", () => markLandedFileChange);
-  bindRuntimeValue(runtime, "markLocalFileChange", () => markLocalFileChange);
+}
+export {
+  consumeLocalFileEcho,
+  expectLocalFileEcho,
+  markExpectedFileChange,
+  markLandedFileChange,
+  markLocalFileChange,
+  ModelFileEchoesCache,
+  expectedChangesByProject,
+  landedChangesByProject,
+  ModelFileEchoesConstant,
+  ModelFileEchoesRegistry,
+  ModelFileEchoesResolvedValue,
+  normalizeEchoPath,
+  normalizeProjectFilePath,
+  normalizeSmartPunctuation,
+};
+export function installEditorModelFileEchoes(): () => void {
   return () => {
     ModelFileEchoesCache = new Map();
     ModelFileEchoesConstant = 5e3;
     ModelFileEchoesRegistry = {};
-    ModelFileEchoesCache_2 = new Map();
+    expectedChangesByProject = new Map();
     ModelFileEchoesResolvedValue = 10 * 6e4;
-    ModelFileEchoesCache_3 = new Map();
+    landedChangesByProject = new Map();
     {
-      let value: Dynamic = (0, runtime.getEditorEventRuntime)().onOmEvent(
+      let unsubscribe: Dynamic = getEditorEventRuntime().onOmEvent(
         "files-changed",
-        (input?: Dynamic): Dynamic => {
-          let value2: Dynamic = input,
-            value3: Dynamic = value2?.projectPath;
-          value3 &&
-            (value2?.source === "fanout" || value2?.source === "user-import") &&
-            markLocalFileChange(value3);
+        (event?: Dynamic): Dynamic => {
+          let payload: Dynamic = event,
+            projectPath: Dynamic = payload?.projectPath;
+          projectPath &&
+            (payload?.source === "fanout" || payload?.source === "user-import") &&
+            markLocalFileChange(projectPath);
         },
       );
-      ModelFileEchoesRegistry.hot?.dispose(value);
+      ModelFileEchoesRegistry.hot?.dispose(unsubscribe);
     }
   };
 }

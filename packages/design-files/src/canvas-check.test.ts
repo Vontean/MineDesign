@@ -97,6 +97,26 @@ describe('checkCanvas（docs/design/canvas §7.2）', () => {
     expect(await checkCanvas(await tempDir(GOOD))).toEqual({ title: 'Spring Menu Poster', boardCount: 1, issues: [] });
   });
 
+  it('校验作品默认设备和画板覆盖，同时允许缺省字段', async () => {
+    const boards = (deviceChrome: unknown) => ({ 'Main.dc.html': { x: 0, y: 0, w: 880, h: 560, deviceChrome } });
+    const valid = canvas({
+      deviceChrome: { preset: 'iphone-18-pro', safeGuides: true },
+      boards: boards({ preset: 'win-laptop', status: 'hidden' }),
+    });
+    expect(await messages({ ...GOOD, 'canvas.json': valid })).toEqual([]);
+    const invalid = canvas({
+      deviceChrome: { preset: 'unknown', finish: 'gold' },
+      boards: boards({ preset: 'duo-inner', safeGuides: 'yes', enabled: true }),
+    });
+    const issues = await messages({ ...GOOD, 'canvas.json': invalid });
+    expect(issues).toEqual(expect.arrayContaining([
+      expect.stringContaining('deviceChrome.preset'),
+      expect.stringContaining('deviceChrome.finish'),
+      expect.stringContaining('boards["Main.dc.html"].deviceChrome.safeGuides'),
+      expect.stringContaining('Unrecognized key: "enabled"'),
+    ]));
+  });
+
   it('子目录里的画板与 ds/ 里的 .dc.html；实体转义的 data-props', async () => {
     const result = await checkCanvas(
       await tempDir({
@@ -182,6 +202,35 @@ describe('checkCanvas（docs/design/canvas §7.2）', () => {
     expectIssue(/launch\.file must be a key of boards/);
   });
 
+  it('设计说明：便签的 spec.boards 只能关联已有画板，可以为空；标题与形状不能带 spec', async () => {
+    const valid = await messages({
+      ...GOOD,
+      'canvas.json': canvas({
+        notes: {
+          s1: { x: 0, y: 700, w: 320, text: '提交后跳到订单页；接口 POST /orders', spec: { boards: ['Main.dc.html'] } },
+          s2: { x: 400, y: 700, w: 320, text: '待定：未登录时的空状态', spec: { boards: [] } },
+        },
+      }),
+    });
+    expect(valid).toEqual([]);
+
+    const issues = await messages({
+      ...GOOD,
+      'canvas.json': canvas({
+        notes: {
+          s1: { x: 0, y: 0, text: 'x', spec: { boards: ['Gone.dc.html', 'Main.dc.html', 'Main.dc.html'] } },
+          s2: { x: 0, y: 0, text: 'x', spec: ['Main.dc.html'] },
+          s3: { x: 0, y: 0, text: 'x', kind: 'title1', spec: { boards: [] } },
+        },
+      }),
+    });
+    const expectIssue = (pattern: RegExp) => expect(issues).toContainEqual(expect.stringMatching(pattern));
+    expectIssue(/notes\["s1"\]\.spec\.boards: "Gone\.dc\.html" is not a key of boards/);
+    expectIssue(/notes\["s1"\]\.spec\.boards lists "Main\.dc\.html" more than once/);
+    expectIssue(/notes\["s2"\]\.spec must be \{"boards"/);
+    expectIssue(/notes\["s3"\]\.spec is only for stickies/);
+  });
+
   it('画板文件：support.js 头行、<x-dc>、data-dc-script 块、data-props 与 $preview', async () => {
     const issues = await messages({
       ...GOOD,
@@ -208,6 +257,32 @@ describe('checkCanvas（docs/design/canvas §7.2）', () => {
     expectIssue(/^B\.dc\.html: data-props must be single-quoted/);
     expectIssue(/^C\.dc\.html: data-props is not valid JSON/);
     expectIssue(/^D\.dc\.html: missing the <script type="text\/x-dc" data-dc-script/);
+  });
+
+  it('$motion 动效声明与 data-motion / data-motion-trigger 引用', async () => {
+    const motion = (groups: unknown) => `'${JSON.stringify({ $preview: { width: 880, height: 560 }, $motion: groups })}'`;
+    const send = { id: 'send', name: '发送', trigger: 'click', motions: [{ id: 'spin', name: '转圈', kind: 'loop', duration: 800, to: { rotate: 360 } }] };
+    const issues = await messages({
+      ...GOOD,
+      'canvas.json': canvas({
+        boards: { 'Main.dc.html': { x: 0, y: 0, w: 880, h: 560 }, 'A.dc.html': { x: 0, y: 0, w: 880, h: 560 } },
+        order: ['Main.dc.html', 'A.dc.html'],
+      }),
+      'Main.dc.html': board({
+        body: '<div style="width: 880px"><button data-motion-trigger="send"><span data-motion="spin {{ extra }}"></span></button></div>',
+        props: motion([send]),
+      }),
+      'A.dc.html': board({
+        body: '<div data-motion="ghost"></div>',
+        props: motion([{ ...send, motions: [{ ...send.motions[0], kind: 'transition' }] }]),
+      }),
+    });
+    expect(issues.filter(issue => issue.startsWith('Main.dc.html'))).toEqual([]);
+    expect(issues).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^A\.dc\.html: motion "spin": "from" needs at least one effect/),
+      'A.dc.html: data-motion="ghost" has no motion in data-props "$motion"',
+      'A.dc.html: group "send" plays on an element; add data-motion-trigger="send" to the element that starts it',
+    ]));
   });
 
   it('没登记的画板、重名、素材、嵌入与网上的脚本样式', async () => {

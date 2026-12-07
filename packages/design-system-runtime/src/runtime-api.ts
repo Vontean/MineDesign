@@ -86,7 +86,8 @@ export interface DesignSystemApi {
   /** Original binding m2; see reconstruction-manifest.json. */
   assetKindForPath(
     path: string,
-  ): "svg" | "image" | "video" | "font" | "audio" | "other";
+    content?: string,
+  ): "svg" | "image" | "video" | "font" | "audio" | "lottie" | "other";
   /** Original binding J2; see reconstruction-manifest.json. */
   isColorLiteral(value: unknown): boolean;
   /** Original binding J07; see reconstruction-manifest.json. */

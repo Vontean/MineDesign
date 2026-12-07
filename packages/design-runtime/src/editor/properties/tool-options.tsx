@@ -1,105 +1,88 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
+import type * as React from "react";
+import { Icon } from "@minedesign/cds/components/icon";
+import { PropertiesTooltipColorGradientConfig, type PropertiesTooltipIcon } from "./tooltip";
+import * as reactForToolSegmentOption from "react";
 
-export function installEditorPropertiesToolOptions(
-  runtime: RuntimeBindings,
-): () => void {
-  var reactPropertiesToolOptions: Dynamic;
-  var reactPropertiesToolOptions_2: Dynamic;
-  function toolSegmentOption(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let state: Dynamic = {
-      value: input,
-      tooltip: options,
-      ...(context !== undefined
-        ? {
-            disabled: context,
-          }
-        : {}),
-    };
-    if (input === "image")
-      return {
-        ...state,
-        icon: "Image",
-      };
-    let value: Dynamic = runtime.PropertiesTooltipColorGradientConfig[input];
-    return value === undefined
-      ? {
-          ...state,
-          label: options,
-        }
-      : {
-          ...state,
-          label: (0, runtime.reactPropertiesTooltip_3.createElement)(
-            runtime.reactPropertiesTooltip_3.Fragment,
-            null,
-            (0, runtime.reactPropertiesTooltip_3.createElement)(
-              PropertyOptionIcon,
-              {
-                icon: value,
-              },
-            ),
-            (0, runtime.reactPropertiesTooltip_3.createElement)(
-              "span",
-              {
-                className: "sr-only",
-              },
-              options,
-            ),
-          ),
-        };
-  }
-  function PropertyOptionIcon({
-    icon: icon,
-    className: className,
-  }: Dynamic): Dynamic {
-    let value: Dynamic = className ?? "shrink-0";
-    return typeof icon == "string"
-      ? (0, runtime.reactPropertiesTooltip_3.createElement)(runtime.Icon, {
-          name: icon,
-          size: "auto",
-          className: value,
-        })
-      : (0, runtime.reactPropertiesTooltip_3.createElement)(runtime.Icon, {
-          customIcon: icon,
-          size: "auto",
-          className: value,
-        });
-  }
-  bindRuntimeValue(runtime, "toolSegmentOption", () => toolSegmentOption);
-  bindRuntimeValue(runtime, "PropertyOptionIcon", () => PropertyOptionIcon);
-  bindRuntimeValue(
-    runtime,
-    "reactPropertiesToolOptions",
-    () => reactPropertiesToolOptions,
-    (value) => {
-      reactPropertiesToolOptions = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "reactPropertiesToolOptions_2",
-    () => reactPropertiesToolOptions_2,
-    (value) => {
-      reactPropertiesToolOptions_2 = value;
-    },
-  );
-  return () => {
-    reactPropertiesToolOptions = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
-      1,
-    );
-    (0, runtime.initializeCdsIndex)();
-    reactPropertiesToolOptions_2 = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
-      1,
-    );
-  };
+/** 分段控件里的一个选项。 */
+export interface SegmentedToolOption {
+  value: string;
+  tooltip?: React.ReactNode;
+  disabled?: boolean;
+  icon?: string;
+  label?: React.ReactNode;
 }
+
+function toolSegmentOption(
+  optionValue: string,
+  tooltipText?: React.ReactNode,
+  isDisabled?: boolean,
+): SegmentedToolOption {
+  let baseOption: SegmentedToolOption = {
+    value: optionValue,
+    tooltip: tooltipText,
+    ...(isDisabled !== undefined
+      ? {
+          disabled: isDisabled,
+        }
+      : {}),
+  };
+  if (optionValue === "image")
+    return {
+      ...baseOption,
+      icon: "Image",
+    };
+  let optionIcon = PropertiesTooltipColorGradientConfig[optionValue];
+  return optionIcon === undefined
+    ? {
+        ...baseOption,
+        label: tooltipText,
+      }
+    : {
+        ...baseOption,
+        label: (0, reactForToolSegmentOption.createElement)(
+          reactForToolSegmentOption.Fragment,
+          null,
+          (0, reactForToolSegmentOption.createElement)(
+            PropertyOptionIcon,
+            {
+              icon: optionIcon,
+            },
+          ),
+          (0, reactForToolSegmentOption.createElement)(
+            "span",
+            {
+              className: "sr-only",
+            },
+            tooltipText,
+          ),
+        ),
+      };
+}
+
+interface PropertyOptionIconProps {
+  /** 图标名或自绘图标描述；非字符串时原样交给 Icon 的 customIcon。 */
+  icon: string | PropertiesTooltipIcon;
+  className?: string;
+}
+
+function PropertyOptionIcon({
+  icon: icon,
+  className: className,
+}: PropertyOptionIconProps) {
+  let iconClassName = className ?? "shrink-0";
+  return typeof icon == "string"
+    ? (0, reactForToolSegmentOption.createElement)(Icon, {
+        name: icon,
+        size: "auto",
+        className: iconClassName,
+      })
+    : (0, reactForToolSegmentOption.createElement)(Icon, {
+        customIcon: icon,
+        size: "auto",
+        className: iconClassName,
+      });
+}
+export {
+  PropertyOptionIcon,
+  toolSegmentOption,
+};

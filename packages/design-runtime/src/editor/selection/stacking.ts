@@ -1,146 +1,80 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
+import type { SelectionModel } from "./selection-model";
 
-export function installEditorSelectionStacking(
-  runtime: RuntimeBindings,
-): () => void {
-  var SelectionStackingFilter: Dynamic;
-  var SelectionStackingIndexOf: Dynamic;
-  var SelectionStackingEvery: Dynamic;
-  function canReorderSelection(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    return options.some((input2?: Dynamic): Dynamic => {
-      let value: Dynamic = SelectionStackingIndexOf(input, input2);
-      return (
-        value >= 0 &&
-        value + context >= 0 &&
-        value + context < SelectionStackingFilter(input, input2).length
-      );
-    });
+/** tid 在大纲里的同级元素（含自身），按堆叠顺序从后到前。 */
+function stackSiblings(model: SelectionModel, tid: number): number[] {
+  return model.childTids(model.parentTid(tid)).filter((childTid) => model.isOutlineRow(childTid));
+}
+
+function stackIndex(model: SelectionModel, tid: number): number {
+  return stackSiblings(model, tid).indexOf(tid);
+}
+
+/** offset 为 1 或 -1：选中元素里是否至少有一个还能沿堆叠顺序前移或后移。 */
+export function canReorderSelection(model: SelectionModel, tids: readonly number[], offset: number): boolean {
+  return tids.some((tid) => {
+    const index = stackIndex(model, tid);
+    return index >= 0 && index + offset >= 0 && index + offset < stackSiblings(model, tid).length;
+  });
+}
+
+/**
+ * tid 所在的同级元素里，选中元素是否已经全部挤在 direction 一侧的边缘
+ * （direction 小于 0 为最底层，否则为最顶层）。
+ */
+export function selectionAtStackBoundary(
+  model: SelectionModel,
+  tids: readonly number[],
+  tid: number,
+  direction: number,
+): boolean {
+  const siblings = stackSiblings(model, tid);
+  const selectedCount = siblings.filter((sibling) => tids.includes(sibling)).length;
+  return (direction < 0 ? siblings.slice(0, selectedCount) : siblings.slice(siblings.length - selectedCount)).every(
+    (sibling) => tids.includes(sibling),
+  );
+}
+
+/** 每个选中元素所在的同级里，选中元素都已到达 direction 一侧的边缘。 */
+export function SelectionStackingEvery(model: SelectionModel, tids: readonly number[], direction: number): boolean {
+  return tids.every((tid) => selectionAtStackBoundary(model, tids, tid, direction));
+}
+
+/**
+ * 调整所选元素的堆叠顺序：direction 为 1 前移、-1 后移；toEdge 为 true 时直达最前或最后。
+ * 返回实际发生移动的元素列表（用于刷新选区）；没有任何元素移动时返回 null。
+ */
+export function reorderModelSelection(
+  model: SelectionModel,
+  tids: readonly number[],
+  direction: number,
+  toEdge = false,
+): Element[] | null {
+  const elements = tids.map((tid) => model.element(tid)).filter((element): element is Element => element != null);
+  const sortedTids = [...tids].sort((first, second) => stackIndex(model, first) - stackIndex(model, second));
+  const orderedTids = direction > 0 !== toEdge ? sortedTids.reverse() : sortedTids;
+  // 已经贴边的同级不再移动
+  const parentsAtBoundary = new Set<number | null>();
+  if (toEdge)
+    for (const tid of orderedTids)
+      selectionAtStackBoundary(model, tids, tid, direction) && parentsAtBoundary.add(model.parentTid(tid));
+  let moved = false;
+  for (const tid of orderedTids) {
+    if (toEdge && parentsAtBoundary.has(model.parentTid(tid))) continue;
+    const siblings = stackSiblings(model, tid);
+    const currentIndex = siblings.indexOf(tid);
+    if (currentIndex < 0) continue;
+    const targetIndex = toEdge ? (direction < 0 ? 0 : siblings.length - 1) : currentIndex + direction;
+    targetIndex < 0 ||
+      targetIndex >= siblings.length ||
+      targetIndex === currentIndex ||
+      (moved = model.moveRelative(tid, siblings[targetIndex]!, direction < 0 ? "before" : "after") || moved);
   }
-  function selectionAtStackBoundary(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    let value2: Dynamic = SelectionStackingFilter(input, context),
-      length: Dynamic = value2.filter(
-        (input2?: Dynamic): Dynamic => options.includes(input2),
-      ).length;
-    return (
-      value < 0 ? value2.slice(0, length) : value2.slice(value2.length - length)
-    ).every((input2?: Dynamic): Dynamic => options.includes(input2));
-  }
-  function reorderModelSelection(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value: Dynamic = false,
-  ): Dynamic {
-    let value2: Dynamic = options
-        .map((input2?: Dynamic): Dynamic => input.element(input2))
-        .filter((input2?: Dynamic): Dynamic => input2 != null),
-      value3: Dynamic = [...options].sort(
-        (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-          SelectionStackingIndexOf(input, input2) -
-          SelectionStackingIndexOf(input, options2),
-      ),
-      value4: Dynamic = context > 0 !== value ? value3.reverse() : value3,
-      values: Dynamic = new Set();
-    if (value)
-      for (let value5 of value4 as Dynamic)
-        selectionAtStackBoundary(input, options, value5, context) &&
-          values.add(input.parentTid(value5));
-    let flag: Dynamic = false;
-    for (let value5 of value4 as Dynamic) {
-      if (value && values.has(input.parentTid(value5))) continue;
-      let value6: Dynamic = SelectionStackingFilter(input, value5),
-        value7: Dynamic = value6.indexOf(value5);
-      if (value7 < 0) continue;
-      let value8: Dynamic = value
-        ? context < 0
-          ? 0
-          : value6.length - 1
-        : value7 + context;
-      value8 < 0 ||
-        value8 >= value6.length ||
-        value8 === value7 ||
-        (flag =
-          input.moveRelative(
-            value5,
-            value6[value8],
-            context < 0 ? "before" : "after",
-          ) || flag);
-    }
-    return flag ? value2 : null;
-  }
-  function modelIdsFromElements(input?: Dynamic): Dynamic {
-    return input
-      .map(
-        (element?: Dynamic): Dynamic =>
-          parseInt(element.getAttribute("data-dc-tpl") ?? "-1", 10),
-      )
-      .filter((input2?: Dynamic): Dynamic => input2 >= 0);
-  }
-  bindRuntimeValue(
-    runtime,
-    "SelectionStackingFilter",
-    () => SelectionStackingFilter,
-    (value) => {
-      SelectionStackingFilter = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SelectionStackingIndexOf",
-    () => SelectionStackingIndexOf,
-    (value) => {
-      SelectionStackingIndexOf = value;
-    },
-  );
-  bindRuntimeValue(runtime, "canReorderSelection", () => canReorderSelection);
-  bindRuntimeValue(
-    runtime,
-    "selectionAtStackBoundary",
-    () => selectionAtStackBoundary,
-  );
-  bindRuntimeValue(
-    runtime,
-    "SelectionStackingEvery",
-    () => SelectionStackingEvery,
-    (value) => {
-      SelectionStackingEvery = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "reorderModelSelection",
-    () => reorderModelSelection,
-  );
-  bindRuntimeValue(runtime, "modelIdsFromElements", () => modelIdsFromElements);
-  return () => {
-    SelectionStackingFilter = (input?: Dynamic, options?: Dynamic): Dynamic =>
-      input
-        .childTids(input.parentTid(options))
-        .filter((input2?: Dynamic): Dynamic => input.isOutlineRow(input2));
-    SelectionStackingIndexOf = (input?: Dynamic, options?: Dynamic): Dynamic =>
-      SelectionStackingFilter(input, options).indexOf(options);
-    SelectionStackingEvery = (
-      input?: Dynamic,
-      options?: Dynamic,
-      context?: Dynamic,
-    ): Dynamic =>
-      options.every(
-        (input2?: Dynamic): Dynamic =>
-          selectionAtStackBoundary(input, options, input2, context),
-      );
-  };
+  return moved ? elements : null;
+}
+
+/** 从元素的模板序号属性读出 tid，丢弃没有序号的元素。 */
+export function modelIdsFromElements(elements: readonly Element[]): number[] {
+  return elements
+    .map((element) => parseInt(element.getAttribute("data-dc-tpl") ?? "-1", 10))
+    .filter((templateId) => templateId >= 0);
 }

@@ -1,265 +1,252 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../runtime-types";
+import { focusCanvasDocument } from "./focus";
+import { load_react } from "../dependencies";
+import { addNativeEventListener, McFindAttribute } from "../editor/keyboard/find";
+import { createCanvasFindAdapter, revealFindMatchAfterSettle, revealFindMatchAfterTextEdit } from "../find/canvas-adapter";
+import { useFindInPage } from "../find/controller";
+import { toModuleNamespace } from "../module-helpers";
 
-export function installCanvasKeyRouting(runtime: RuntimeBindings): () => void {
-  var react_Eu: Dynamic;
-  function isConnectedArtboardWindow(targetWindow?: Dynamic): Dynamic {
-    try {
-      return targetWindow.frameElement?.isConnected === true;
-    } catch {
-      return false;
-    }
+var react_Eu: Dynamic;
+function isConnectedArtboardWindow(targetWindow?: Dynamic): Dynamic {
+  try {
+    return targetWindow.frameElement?.isConnected === true;
+  } catch {
+    return false;
   }
-  function createFrameKeyListenerRegistry(): Dynamic {
-    let entries: Dynamic = new Map(),
-      callback: Dynamic = (input?: Dynamic): Dynamic => {
-        let entry: Dynamic = entries.get(input);
-        entries.delete(input);
-        try {
-          entry?.off();
-        } catch {}
-      },
-      callback2: Dynamic = (): Dynamic => {
-        for (let [value, value2] of [...entries] as Dynamic)
-          isConnectedArtboardWindow(value2.target) || callback(value);
-      };
-    return {
-      seen(input: Dynamic, options: Dynamic, context: Dynamic): Dynamic {
-        callback2();
-        if (options === null || entries.get(input)?.target === options) return;
-        callback(input);
-        let value: Dynamic = context(options),
-          callback3: Dynamic = (input2?: Dynamic): Dynamic => {
-            !input2.persisted &&
-              entries.get(input)?.target === options &&
-              callback(input);
-          },
-          callback4: Dynamic = (): Dynamic => {};
-        try {
-          callback4 = (0, runtime.addNativeEventListener)(
-            options,
-            "pagehide",
-            callback3,
-            false,
-          );
-        } catch {}
-        entries.set(input, {
-          target: options,
-          off: (): Dynamic => {
-            try {
-              callback4();
-            } finally {
-              value();
-            }
-          },
-        });
-      },
-      drop: callback,
-      gone(input: Dynamic): Dynamic {
-        let entry: Dynamic = entries.get(input);
-        entry !== undefined &&
-          !isConnectedArtboardWindow(entry.target) &&
-          callback(input);
-      },
-      dropAll(): Dynamic {
-        for (let value of [...entries.keys()] as Dynamic) callback(value);
-      },
+}
+function createFrameKeyListenerRegistry(): Dynamic {
+  let entries: Dynamic = new Map(),
+    removeEntry: Dynamic = (frameKey?: Dynamic): Dynamic => {
+      let entry: Dynamic = entries.get(frameKey);
+      entries.delete(frameKey);
+      try {
+        entry?.off();
+      } catch {}
+    },
+    pruneDisconnected: Dynamic = (): Dynamic => {
+      for (let [staleKey, staleEntry] of [...entries] as Dynamic)
+        isConnectedArtboardWindow(staleEntry.target) || removeEntry(staleKey);
     };
-  }
-  function frameStepChordOwner(
-    frame?: Dynamic,
-    navigation2?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = navigation2.editing ?? navigation2.began;
-    if (value === null || navigation2.frame(value) !== frame) return null;
-    let value2: Dynamic = navigation2.began === value,
-      value3: Dynamic = navigation2.editing === null ? frame : null;
-    return (): Dynamic =>
-      value2 && navigation2.inside() === value
-        ? (navigation2.stopOf(value) ?? value3)
-        : value3;
-  }
-  function useArtboardKeyRouting({
-    host: host,
-    enabled: enabled,
-    onEnter: onEnter,
-    settle: settle,
-    textEditOpen: textEditOpen,
-    ownsStepChord: ownsStepChord,
-    pageOwnsKeys: pageOwnsKeys,
-    subscribe: subscribe,
-    textEditIn: textEditIn,
-    editBeganFromStop: editBeganFromStop,
-    walkInside: walkInside,
-    stopOf: stopOf,
-  }: Dynamic): Dynamic {
-    let [value]: Dynamic = (0, react_Eu.useState)(
-        (): Dynamic => (0, runtime.createCanvasFindAdapter)(host),
-      ),
-      value2: Dynamic = (0, runtime.useFindInPage)({
-        adapter: value,
-        enabled: enabled,
-        ownsStepChord: ownsStepChord,
-        restoreFocus: runtime.focusCanvasDocument,
-        returnTo: (input?: Dynamic): Dynamic =>
-          frameStepChordOwner(input, {
-            editing: textEditIn(),
-            began: editBeganFromStop(),
-            frame: host.frame,
-            inside: walkInside,
-            stopOf: stopOf,
-          }),
-      }),
-      value3: Dynamic = (0, react_Eu.useRef)(onEnter);
-    value3.current = onEnter;
-    (0, react_Eu.useEffect)((): Dynamic => {
-      if (!value2.isOpen) return;
-      let callback: Dynamic = (event?: Dynamic): Dynamic => {
-        let callback2: Dynamic = (input?: Dynamic): Dynamic =>
-          input instanceof Element &&
-          input.closest("[" + runtime.McFindAttribute + "]") !== null;
-        callback2(event.target) &&
-          !callback2(event.relatedTarget) &&
-          value3.current();
-      };
-      value3.current();
-      (document as Dynamic).addEventListener("focusin", callback);
-      return (): Dynamic =>
-        (document as Dynamic).removeEventListener("focusin", callback);
-    }, [value2.isOpen]);
-    (0, react_Eu.useEffect)(
-      (): Dynamic => subscribe(value.changed),
-      [subscribe, value],
-    );
-    let [value4]: Dynamic = (0, react_Eu.useState)(
-        createFrameKeyListenerRegistry,
-      ),
-      value5: Dynamic = (0, react_Eu.useRef)(pageOwnsKeys);
-    value5.current = pageOwnsKeys;
-    let value6: Dynamic = (0, react_Eu.useRef)(settle);
-    value6.current = settle;
-    let value7: Dynamic = (0, react_Eu.useRef)(value2.isOpen);
-    value7.current = value2.isOpen;
-    let value8: Dynamic = (0, react_Eu.useCallback)(
-        (input?: Dynamic): Dynamic => {
-          let current: Dynamic = value7.current;
-          value6.current((): Dynamic => {
-            (!current || value7.current) && input();
-          });
+  return {
+    seen(frameKey: Dynamic, frameWindow: Dynamic, attachKeyListeners: Dynamic): Dynamic {
+      pruneDisconnected();
+      if (frameWindow === null || entries.get(frameKey)?.target === frameWindow) return;
+      removeEntry(frameKey);
+      let detachKeyListeners: Dynamic = attachKeyListeners(frameWindow),
+        handlePageHide: Dynamic = (pageHideEvent?: Dynamic): Dynamic => {
+          !pageHideEvent.persisted &&
+            entries.get(frameKey)?.target === frameWindow &&
+            removeEntry(frameKey);
         },
-        [],
-      ),
-      value9: Dynamic = (0, react_Eu.useRef)(value2.open);
-    value9.current = value2.open;
-    let { attach: value10 }: Dynamic = value2,
-      value11: Dynamic = (0, react_Eu.useCallback)(
-        (input?: Dynamic): Dynamic => {
+        removePageHideListener: Dynamic = (): Dynamic => {};
+      try {
+        removePageHideListener = addNativeEventListener(
+          frameWindow,
+          "pagehide",
+          handlePageHide,
+          false,
+        );
+      } catch {}
+      entries.set(frameKey, {
+        target: frameWindow,
+        off: (): Dynamic => {
           try {
-            return host.frame(input)?.contentWindow ?? null;
-          } catch {
-            return null;
+            removePageHideListener();
+          } finally {
+            detachKeyListeners();
           }
         },
-        [host],
-      ),
-      value12: Dynamic = (0, react_Eu.useCallback)(
-        (input?: Dynamic): Dynamic => {
-          let callback: Dynamic = (
-            input2?: Dynamic,
-            options?: Dynamic,
-          ): Dynamic =>
-            (0, runtime.revealFindMatchAfterTextEdit)(
-              options,
-              value5.current(input),
-              input2,
-              value8,
-              (): Dynamic => value9.current(),
-            );
-          value4.seen(
-            input,
-            value11(input),
-            (input2?: Dynamic): Dynamic =>
-              value10(input2, (): Dynamic => value5.current(input), callback),
-          );
-        },
-        [value10, value4, value11, value8],
-      ),
-      value13: Dynamic = (0, react_Eu.useCallback)(
-        (input?: Dynamic): Dynamic => {
-          value4.drop(input);
-          value12(input);
-          value.frameBooted(input);
-        },
-        [value, value4, value12],
-      ),
-      value14: Dynamic = (0, react_Eu.useCallback)(
-        (input?: Dynamic): Dynamic => value4.gone(input),
-        [value4],
-      );
-    (0, react_Eu.useEffect)(
-      (): Dynamic => (): Dynamic => value4.dropAll(),
-      [value4],
-    );
-    let value15: Dynamic = (0, react_Eu.useRef)(textEditOpen);
-    value15.current = textEditOpen;
-    let { step: value16 }: Dynamic = value2,
-      value17: Dynamic = (0, react_Eu.useCallback)(
-        (input?: Dynamic): Dynamic =>
-          (0, runtime.revealFindMatchAfterSettle)(
-            (document as Dynamic).activeElement instanceof HTMLIFrameElement &&
-              value15.current(),
-            (): Dynamic => value16(input),
-            value8,
-            (): Dynamic => value9.current(),
-          ),
-        [value16, value8],
-      );
-    return {
-      find: (0, react_Eu.useMemo)(
-        (): Dynamic => ({
-          ...value2,
-          bar: {
-            ...value2.bar,
-            onStep: value17,
-          },
-        }),
-        [value2, value17],
-      ),
-      changed: value.changed,
-      frameBooted: value13,
-      frameSeen: value12,
-      frameGone: value14,
-    };
-  }
-  bindRuntimeValue(
-    runtime,
-    "react_Eu",
-    () => react_Eu,
-    (value) => {
-      react_Eu = value;
+      });
     },
+    drop: removeEntry,
+    gone(frameKey: Dynamic): Dynamic {
+      let entry: Dynamic = entries.get(frameKey);
+      entry !== undefined &&
+        !isConnectedArtboardWindow(entry.target) &&
+        removeEntry(frameKey);
+    },
+    dropAll(): Dynamic {
+      for (let frameKey of [...entries.keys()] as Dynamic) removeEntry(frameKey);
+    },
+  };
+}
+function frameStepChordOwner(
+  frame?: Dynamic,
+  stepState?: Dynamic,
+): Dynamic {
+  let activeStop: Dynamic = stepState.editing ?? stepState.began;
+  if (activeStop === null || stepState.frame(activeStop) !== frame) return null;
+  let wasBegunFromStop: Dynamic = stepState.began === activeStop,
+    fallbackOwner: Dynamic = stepState.editing === null ? frame : null;
+  return (): Dynamic =>
+    wasBegunFromStop && stepState.inside() === activeStop
+      ? (stepState.stopOf(activeStop) ?? fallbackOwner)
+      : fallbackOwner;
+}
+function useArtboardKeyRouting({
+  host: host,
+  enabled: enabled,
+  onEnter: onEnter,
+  settle: settle,
+  textEditOpen: textEditOpen,
+  ownsStepChord: ownsStepChord,
+  pageOwnsKeys: pageOwnsKeys,
+  subscribe: subscribe,
+  textEditIn: textEditIn,
+  editBeganFromStop: editBeganFromStop,
+  walkInside: walkInside,
+  stopOf: stopOf,
+}: Dynamic): Dynamic {
+  let [findAdapter]: Dynamic = (0, react_Eu.useState)(
+      (): Dynamic => createCanvasFindAdapter(host),
+    ),
+    findController: Dynamic = useFindInPage({
+      adapter: findAdapter,
+      enabled: enabled,
+      ownsStepChord: ownsStepChord,
+      restoreFocus: focusCanvasDocument,
+      returnTo: (frame?: Dynamic): Dynamic =>
+        frameStepChordOwner(frame, {
+          editing: textEditIn(),
+          began: editBeganFromStop(),
+          frame: host.frame,
+          inside: walkInside,
+          stopOf: stopOf,
+        }),
+    }),
+    onEnterRef: Dynamic = (0, react_Eu.useRef)(onEnter);
+  onEnterRef.current = onEnter;
+  (0, react_Eu.useEffect)((): Dynamic => {
+    if (!findController.isOpen) return;
+    let handleFocusIn: Dynamic = (event?: Dynamic): Dynamic => {
+      let isInsideFindBar: Dynamic = (element: Element): Dynamic =>
+        element instanceof Element &&
+        element.closest("[" + McFindAttribute + "]") !== null;
+      isInsideFindBar(event.target) &&
+        !isInsideFindBar(event.relatedTarget) &&
+        onEnterRef.current();
+    };
+    onEnterRef.current();
+    (document as Dynamic).addEventListener("focusin", handleFocusIn);
+    return (): Dynamic =>
+      (document as Dynamic).removeEventListener("focusin", handleFocusIn);
+  }, [findController.isOpen]);
+  (0, react_Eu.useEffect)(
+    (): Dynamic => subscribe(findAdapter.changed),
+    [subscribe, findAdapter],
   );
-  bindRuntimeValue(
-    runtime,
-    "isConnectedArtboardWindow",
-    () => isConnectedArtboardWindow,
+  let [frameKeyRegistry]: Dynamic = (0, react_Eu.useState)(
+      createFrameKeyListenerRegistry,
+    ),
+    pageOwnsKeysRef: Dynamic = (0, react_Eu.useRef)(pageOwnsKeys);
+  pageOwnsKeysRef.current = pageOwnsKeys;
+  let settleRef: Dynamic = (0, react_Eu.useRef)(settle);
+  settleRef.current = settle;
+  let findOpenRef: Dynamic = (0, react_Eu.useRef)(findController.isOpen);
+  findOpenRef.current = findController.isOpen;
+  let runAfterSettle: Dynamic = (0, react_Eu.useCallback)(
+      (action?: Dynamic): Dynamic => {
+        let current: Dynamic = findOpenRef.current;
+        settleRef.current((): Dynamic => {
+          (!current || findOpenRef.current) && action();
+        });
+      },
+      [],
+    ),
+    openFindRef: Dynamic = (0, react_Eu.useRef)(findController.open);
+  openFindRef.current = findController.open;
+  let { attach: attachFind }: Dynamic = findController,
+    getFrameWindow: Dynamic = (0, react_Eu.useCallback)(
+      (frameKey?: Dynamic): Dynamic => {
+        try {
+          return host.frame(frameKey)?.contentWindow ?? null;
+        } catch {
+          return null;
+        }
+      },
+      [host],
+    ),
+    handleFrameSeen: Dynamic = (0, react_Eu.useCallback)(
+      (frameKey?: Dynamic): Dynamic => {
+        let revealAfterTextEdit: Dynamic = (
+          editedTarget?: Dynamic,
+          matchOptions?: Dynamic,
+        ): Dynamic =>
+          revealFindMatchAfterTextEdit(
+            matchOptions,
+            pageOwnsKeysRef.current(frameKey),
+            editedTarget,
+            runAfterSettle,
+            (): Dynamic => openFindRef.current(),
+          );
+        frameKeyRegistry.seen(
+          frameKey,
+          getFrameWindow(frameKey),
+          (findTarget?: Dynamic): Dynamic =>
+            attachFind(findTarget, (): Dynamic => pageOwnsKeysRef.current(frameKey), revealAfterTextEdit),
+        );
+      },
+      [attachFind, frameKeyRegistry, getFrameWindow, runAfterSettle],
+    ),
+    handleFrameBooted: Dynamic = (0, react_Eu.useCallback)(
+      (frameKey?: Dynamic): Dynamic => {
+        frameKeyRegistry.drop(frameKey);
+        handleFrameSeen(frameKey);
+        findAdapter.frameBooted(frameKey);
+      },
+      [findAdapter, frameKeyRegistry, handleFrameSeen],
+    ),
+    handleFrameGone: Dynamic = (0, react_Eu.useCallback)(
+      (frameKey?: Dynamic): Dynamic => frameKeyRegistry.gone(frameKey),
+      [frameKeyRegistry],
+    );
+  (0, react_Eu.useEffect)(
+    (): Dynamic => (): Dynamic => frameKeyRegistry.dropAll(),
+    [frameKeyRegistry],
   );
-  bindRuntimeValue(
-    runtime,
-    "createFrameKeyListenerRegistry",
-    () => createFrameKeyListenerRegistry,
-  );
-  bindRuntimeValue(runtime, "frameStepChordOwner", () => frameStepChordOwner);
-  bindRuntimeValue(
-    runtime,
-    "useArtboardKeyRouting",
-    () => useArtboardKeyRouting,
-  );
+  let textEditOpenRef: Dynamic = (0, react_Eu.useRef)(textEditOpen);
+  textEditOpenRef.current = textEditOpen;
+  let { step: stepFind }: Dynamic = findController,
+    handleFindStep: Dynamic = (0, react_Eu.useCallback)(
+      (stepRequest?: Dynamic): Dynamic =>
+        revealFindMatchAfterSettle(
+          (document as Dynamic).activeElement instanceof HTMLIFrameElement &&
+            textEditOpenRef.current(),
+          (): Dynamic => stepFind(stepRequest),
+          runAfterSettle,
+          (): Dynamic => openFindRef.current(),
+        ),
+      [stepFind, runAfterSettle],
+    );
+  return {
+    find: (0, react_Eu.useMemo)(
+      (): Dynamic => ({
+        ...findController,
+        bar: {
+          ...findController.bar,
+          onStep: handleFindStep,
+        },
+      }),
+      [findController, handleFindStep],
+    ),
+    changed: findAdapter.changed,
+    frameBooted: handleFrameBooted,
+    frameSeen: handleFrameSeen,
+    frameGone: handleFrameGone,
+  };
+}
+export {
+  createFrameKeyListenerRegistry,
+  frameStepChordOwner,
+  isConnectedArtboardWindow,
+  react_Eu,
+  useArtboardKeyRouting,
+};
+export function installCanvasKeyRouting(): () => void {
   return () => {
-    react_Eu = (0, runtime.toModuleNamespace)((0, runtime.load_react)(), 1);
+    react_Eu = toModuleNamespace(load_react(), 1);
   };
 }

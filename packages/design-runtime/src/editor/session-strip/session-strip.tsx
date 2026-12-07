@@ -2,296 +2,292 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
-export function installEditorSessionStripSessionStrip(
-  runtime: RuntimeBindings,
-): () => void {
-  var SessionStripButton: Dynamic;
-  function updateSessionStripScrollAttrs(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    input.toggleAttribute("data-mc-more-start", options.scrollLeft > 1);
-    input.toggleAttribute(
-      "data-mc-more-end",
-      options.scrollLeft < options.scrollWidth - options.clientWidth - 1,
-    );
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { Surface } from "@minedesign/cds/components/surface";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { Tooltip, TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
+import { ChromeFocusContext, editableElementSelector } from "../chrome/focus";
+import { joinClassNames } from "../chrome/overlay-state";
+import { observeSessionStripPointers, reactSessionStripPointerState, recordSessionStripOcclusion, SessionStripContext, sessionStripPointerDeadline, SessionStripPointerStateCurrentState, SessionStripPointerStateLimit, SessionStripPointerStateNow, SessionStripPointerStateSubscribers, suppressSessionStripClick } from "./pointer-state";
+import { useTouchToolbar } from "../toolbar/layout";
+import { useDisabledToolbarItem, useToolbarPress } from "../toolbar/primitives";
+import { PopoverValue } from "../../platform/frame-host-bridge";
+
+import { set_SessionStripPointerStateCurrentState } from "./pointer-state";
+var SessionStripButton: Dynamic;
+function updateSessionStripScrollAttrs(
+  strip?: Dynamic,
+  row?: Dynamic,
+): Dynamic {
+  strip.toggleAttribute("data-mc-more-start", row.scrollLeft > 1);
+  strip.toggleAttribute(
+    "data-mc-more-end",
+    row.scrollLeft < row.scrollWidth - row.clientWidth - 1,
+  );
+}
+function refreshSessionStripPointers(): Dynamic {
+  SessionStripPointerStateCurrentState !== null &&
+    clearTimeout(SessionStripPointerStateCurrentState);
+  set_SessionStripPointerStateCurrentState(null);
+  let now: Dynamic = SessionStripPointerStateNow(),
+    index: Dynamic = 0;
+  for (let stripElement of SessionStripPointerStateSubscribers as Dynamic) {
+    let deadline: Dynamic =
+      now === null
+        ? 0
+        : sessionStripPointerDeadline(stripElement, now);
+    now !== null && now < deadline
+      ? (stripElement.setAttribute("data-mc-through", String(Math.ceil(deadline))),
+        (index = Math.max(index, deadline)))
+      : stripElement.removeAttribute("data-mc-through");
   }
-  function refreshSessionStripPointers(): Dynamic {
-    runtime.SessionStripPointerStateCurrentState !== null &&
-      clearTimeout(runtime.SessionStripPointerStateCurrentState);
-    runtime.SessionStripPointerStateCurrentState = null;
-    let value: Dynamic = (0, runtime.SessionStripPointerStateNow)(),
-      index: Dynamic = 0;
-    for (let value2 of runtime.SessionStripPointerStateSubscribers as Dynamic) {
-      let value3: Dynamic =
-        value === null
-          ? 0
-          : (0, runtime.sessionStripPointerDeadline)(value2, value);
-      value !== null && value < value3
-        ? (value2.setAttribute("data-mc-through", String(Math.ceil(value3))),
-          (index = Math.max(index, value3)))
-        : value2.removeAttribute("data-mc-through");
+  now !== null &&
+    index > 0 &&
+    (set_SessionStripPointerStateCurrentState(setTimeout(
+      refreshSessionStripPointers,
+      Math.min(
+        SessionStripPointerStateLimit,
+        Math.max(0, index - now),
+      ) + 1,
+    )));
+}
+function SessionStrip({
+  className: className,
+  onPointerDown: onPointerDown,
+  onMouseDown: onMouseDown,
+  onMouseDownCapture: onMouseDownCapture,
+  onClickCapture: onClickCapture,
+  onScroll: onScroll,
+  children: children,
+  surface = "panel",
+  placed = "above",
+  coversSelection: coversSelection,
+  wrap = false,
+  ...props
+}: Dynamic): Dynamic {
+  useUiLocale();
+  (0, reactSessionStripPointerState.useEffect)(
+    (): Dynamic => observeSessionStripPointers(document),
+    [],
+  );
+  let stripRef: Dynamic = (0, reactSessionStripPointerState.useRef)(
+      null,
+    ),
+    rowRef: Dynamic = (0, reactSessionStripPointerState.useRef)(null),
+    isTouchToolbar: Dynamic = useTouchToolbar();
+  (0, reactSessionStripPointerState.useLayoutEffect)((): Dynamic => {
+    let current: Dynamic = stripRef.current;
+    if (current !== null) {
+      SessionStripPointerStateSubscribers.add(current);
+      return (): Dynamic => {
+        SessionStripPointerStateSubscribers.delete(current);
+        SessionStripPointerStateSubscribers.size === 0 &&
+          SessionStripPointerStateCurrentState !== null &&
+          (clearTimeout(SessionStripPointerStateCurrentState),
+          (set_SessionStripPointerStateCurrentState(null)));
+      };
     }
-    value !== null &&
-      index > 0 &&
-      (runtime.SessionStripPointerStateCurrentState = setTimeout(
-        refreshSessionStripPointers,
-        Math.min(
-          runtime.SessionStripPointerStateLimit,
-          Math.max(0, index - value),
-        ) + 1,
-      ));
-  }
-  function SessionStrip({
-    className: className,
-    onPointerDown: onPointerDown,
-    onMouseDown: onMouseDown,
-    onMouseDownCapture: onMouseDownCapture,
-    onClickCapture: onClickCapture,
-    onScroll: onScroll,
-    children: children,
-    surface = "panel",
-    placed = "above",
-    coversSelection: coversSelection,
-    wrap = false,
-    ...props
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    (0, runtime.reactSessionStripPointerState.useEffect)(
-      (): Dynamic => (0, runtime.observeSessionStripPointers)(document),
-      [],
-    );
-    let value: Dynamic = (0, runtime.reactSessionStripPointerState.useRef)(
-        null,
-      ),
-      value2: Dynamic = (0, runtime.reactSessionStripPointerState.useRef)(null),
-      value3: Dynamic = (0, runtime.useTouchToolbar)();
-    (0, runtime.reactSessionStripPointerState.useLayoutEffect)((): Dynamic => {
-      let current: Dynamic = value.current;
-      if (current !== null) {
-        runtime.SessionStripPointerStateSubscribers.add(current);
-        return (): Dynamic => {
-          runtime.SessionStripPointerStateSubscribers.delete(current);
-          runtime.SessionStripPointerStateSubscribers.size === 0 &&
-            runtime.SessionStripPointerStateCurrentState !== null &&
-            (clearTimeout(runtime.SessionStripPointerStateCurrentState),
-            (runtime.SessionStripPointerStateCurrentState = null));
-        };
-      }
-    }, []);
-    (0, runtime.reactSessionStripPointerState.useLayoutEffect)((): Dynamic => {
-      value.current !== null &&
-        (0, runtime.recordSessionStripOcclusion)(
-          value.current,
-          coversSelection === true,
-        );
-      refreshSessionStripPointers();
-      value.current !== null &&
-        value2.current !== null &&
-        updateSessionStripScrollAttrs(value.current, value2.current);
-    });
-    (0, runtime.reactSessionStripPointerState.useLayoutEffect)((): Dynamic => {
-      let current: Dynamic = value.current,
-        current2: Dynamic = value2.current;
-      if (
-        current === null ||
-        current2 === null ||
-        typeof ResizeObserver === "undefined"
-      )
-        return;
-      let observer: Dynamic = new ResizeObserver(
-        (): Dynamic => updateSessionStripScrollAttrs(current, current2),
+  }, []);
+  (0, reactSessionStripPointerState.useLayoutEffect)((): Dynamic => {
+    stripRef.current !== null &&
+      recordSessionStripOcclusion(
+        stripRef.current,
+        coversSelection === true,
       );
-      observer.observe(current2);
-      return (): Dynamic => observer.disconnect();
-    }, []);
-    (0, runtime.reactSessionStripPointerState.useLayoutEffect)((): Dynamic => {
-      let current: Dynamic = value.current,
-        current2: Dynamic = value2.current;
-      if (
-        surface !== "popover" ||
-        current === null ||
-        current2 === null ||
-        typeof ResizeObserver === "undefined"
-      )
-        return;
-      let callback: Dynamic = (): Dynamic => {
-          let element: Dynamic = current2.querySelector('[data-cds="Button"]'),
-            value4: Dynamic = getComputedStyle(current2),
-            value5: Dynamic =
-              (element?.offsetHeight ?? 0) +
-              (parseFloat(value4.paddingTop) || 0) +
-              (parseFloat(value4.paddingBottom) || 0);
-          current.toggleAttribute(
-            "data-mc-wrapped",
-            element !== null && current2.clientHeight > value5 + 1,
-          );
-        },
-        observer: Dynamic = new ResizeObserver(callback);
-      observer.observe(current2);
-      callback();
-      return (): Dynamic => observer.disconnect();
-    }, [surface]);
-    return (
-      <runtime.CdsRoot
-        density={surface === "popover" && value3 ? "comfortable" : "compact"}
-        render={
-          <runtime.Surface
-            elevation={runtime.PopoverValue}
-            role={"toolbar"}
-            data-mc-strip={""}
-            data-mc-surface={surface}
-            onPointerDown={(input?: Dynamic): Dynamic => {
-              input.stopPropagation();
-              onPointerDown?.(input);
-            }}
-            onMouseDownCapture={(event?: Dynamic): Dynamic => {
-              event.currentTarget.contains(event.target) &&
-                (0, runtime.suppressSessionStripClick)(event) &&
-                (event.preventDefault(), event.stopPropagation());
-              onMouseDownCapture?.(event);
-            }}
-            onClickCapture={(event?: Dynamic): Dynamic => {
-              event.currentTarget.contains(event.target) &&
-                (0, runtime.suppressSessionStripClick)(event) &&
-                (event.preventDefault(), event.stopPropagation());
-              onClickCapture?.(event);
-            }}
-            onMouseDown={(event?: Dynamic): Dynamic => {
-              event.target.closest(runtime.editableElementSelector) ||
-                event.preventDefault();
-              onMouseDown?.(event);
-            }}
-            className={(0, runtime.joinClassNames)(
-              "z-selection flex items-center",
-              surface === "popover"
-                ? "[--mc-group-gap:2px] [--mc-strip-gap:4px] [--mc-strip-pad:5px] pointer-coarse:rounded-xl pointer-coarse:[--mc-group-gap:8px] pointer-coarse:[--mc-strip-gap:8px] pointer-coarse:[--mc-strip-pad:6px] [&_[data-mc-divider]]:mx-0"
-                : "[--mc-strip-gap:2px] [--mc-strip-pad:4px] [--mc-group-gap:4px]",
-              "max-w-[calc(100vw-16px)] overflow-clip",
-              className,
-            )}
-            {...props}
-            ref={value}
-          />
-        }
-      >
-        <div className={"relative min-w-0 flex-auto rounded-[inherit]"}>
-          <div
-            ref={value2}
-            data-mc-row={""}
-            onScroll={(input?: Dynamic): Dynamic => {
-              value.current !== null &&
-                updateSessionStripScrollAttrs(
-                  value.current,
-                  input.currentTarget,
-                );
-              onScroll?.(input);
-            }}
-            className={(0, runtime.joinClassNames)(
-              "flex min-w-0 items-center gap-[var(--mc-strip-gap)] rounded-[inherit] p-[var(--mc-strip-pad)]",
-              wrap
-                ? "flex-wrap"
-                : "overflow-x-auto [clip-path:inset(0_1px)] [scrollbar-width:none] [&>*]:shrink-0",
-            )}
+    refreshSessionStripPointers();
+    stripRef.current !== null &&
+      rowRef.current !== null &&
+      updateSessionStripScrollAttrs(stripRef.current, rowRef.current);
+  });
+  (0, reactSessionStripPointerState.useLayoutEffect)((): Dynamic => {
+    let current: Dynamic = stripRef.current,
+      rowElement: Dynamic = rowRef.current;
+    if (
+      current === null ||
+      rowElement === null ||
+      typeof ResizeObserver === "undefined"
+    )
+      return;
+    let observer: Dynamic = new ResizeObserver(
+      (): Dynamic => updateSessionStripScrollAttrs(current, rowElement),
+    );
+    observer.observe(rowElement);
+    return (): Dynamic => observer.disconnect();
+  }, []);
+  (0, reactSessionStripPointerState.useLayoutEffect)((): Dynamic => {
+    let current: Dynamic = stripRef.current,
+      rowElement: Dynamic = rowRef.current;
+    if (
+      surface !== "popover" ||
+      current === null ||
+      rowElement === null ||
+      typeof ResizeObserver === "undefined"
+    )
+      return;
+    let updateWrapped: Dynamic = (): Dynamic => {
+        let element: Dynamic = rowElement.querySelector('[data-cds="Button"]'),
+          rowStyle: Dynamic = getComputedStyle(rowElement),
+          singleLineHeight: Dynamic =
+            (element?.offsetHeight ?? 0) +
+            (parseFloat(rowStyle.paddingTop) || 0) +
+            (parseFloat(rowStyle.paddingBottom) || 0);
+        current.toggleAttribute(
+          "data-mc-wrapped",
+          element !== null && rowElement.clientHeight > singleLineHeight + 1,
+        );
+      },
+      observer: Dynamic = new ResizeObserver(updateWrapped);
+    observer.observe(rowElement);
+    updateWrapped();
+    return (): Dynamic => observer.disconnect();
+  }, [surface]);
+  return (
+    <CdsRoot
+      density={surface === "popover" && isTouchToolbar ? "comfortable" : "compact"}
+      render={
+        <Surface
+          elevation={PopoverValue}
+          role={"toolbar"}
+          data-mc-strip={""}
+          data-mc-surface={surface}
+          onPointerDown={(event?: Dynamic): Dynamic => {
+            event.stopPropagation();
+            onPointerDown?.(event);
+          }}
+          onMouseDownCapture={(event?: Dynamic): Dynamic => {
+            event.currentTarget.contains(event.target) &&
+              suppressSessionStripClick(event) &&
+              (event.preventDefault(), event.stopPropagation());
+            onMouseDownCapture?.(event);
+          }}
+          onClickCapture={(event?: Dynamic): Dynamic => {
+            event.currentTarget.contains(event.target) &&
+              suppressSessionStripClick(event) &&
+              (event.preventDefault(), event.stopPropagation());
+            onClickCapture?.(event);
+          }}
+          onMouseDown={(event?: Dynamic): Dynamic => {
+            event.target.closest(editableElementSelector) ||
+              event.preventDefault();
+            onMouseDown?.(event);
+          }}
+          className={joinClassNames(
+            "z-selection flex items-center",
+            surface === "popover"
+              ? "[--mc-group-gap:2px] [--mc-strip-gap:4px] [--mc-strip-pad:5px] pointer-coarse:rounded-xl pointer-coarse:[--mc-group-gap:8px] pointer-coarse:[--mc-strip-gap:8px] pointer-coarse:[--mc-strip-pad:6px] [&_[data-mc-divider]]:mx-0"
+              : "[--mc-strip-gap:2px] [--mc-strip-pad:4px] [--mc-group-gap:4px]",
+            "max-w-[calc(100vw-16px)] overflow-clip",
+            className,
+          )}
+          {...props}
+          ref={stripRef}
+        />
+      }
+    >
+      <div className={"relative min-w-0 flex-auto rounded-[inherit]"}>
+        <div
+          ref={rowRef}
+          data-mc-row={""}
+          onScroll={(event?: Dynamic): Dynamic => {
+            stripRef.current !== null &&
+              updateSessionStripScrollAttrs(
+                stripRef.current,
+                event.currentTarget,
+              );
+            onScroll?.(event);
+          }}
+          className={joinClassNames(
+            "flex min-w-0 items-center gap-[var(--mc-strip-gap)] rounded-[inherit] p-[var(--mc-strip-pad)]",
+            wrap
+              ? "flex-wrap"
+              : "overflow-x-auto [clip-path:inset(0_1px)] [scrollbar-width:none] [&>*]:shrink-0",
+          )}
+        >
+          <ChromeFocusContext.Provider
+            value={placed === "below" ? "bottom" : "top"}
           >
-            <runtime.ChromeFocusContext.Provider
-              value={placed === "below" ? "bottom" : "top"}
-            >
-              <runtime.SessionStripContext.Provider value={wrap}>
-                <runtime.TooltipGroup>{children}</runtime.TooltipGroup>
-              </runtime.SessionStripContext.Provider>
-            </runtime.ChromeFocusContext.Provider>
-          </div>
-          <span
-            aria-hidden={"true"}
-            data-tb-fade={"start"}
-            className={
-              "pointer-events-none absolute inset-y-px left-px z-10 w-12"
-            }
-          >
-            <span
-              className={
-                "pointer-events-auto absolute inset-y-0 left-0 w-[30%]"
-              }
-            />
-          </span>
-          <span
-            aria-hidden={"true"}
-            data-tb-fade={"end"}
-            className={
-              "pointer-events-none absolute inset-y-px right-px z-10 w-12"
-            }
-          >
-            <span
-              className={
-                "pointer-events-auto absolute inset-y-0 right-0 w-[30%]"
-              }
-            />
-          </span>
+            <SessionStripContext.Provider value={wrap}>
+              <TooltipGroup>{children}</TooltipGroup>
+            </SessionStripContext.Provider>
+          </ChromeFocusContext.Provider>
         </div>
-      </runtime.CdsRoot>
-    );
-  }
-  function SessionStripGroup({
-    wrap = false,
-    fields = false,
-    className: className,
-    ...props
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = (0, runtime.reactSessionStripPointerState.useContext)(
-      runtime.SessionStripContext,
-    );
-    return (
-      <span
-        data-mc-group={""}
-        className={(0, runtime.joinClassNames)(
-          "flex items-center gap-y-1",
-          fields ? "gap-x-1" : "gap-x-[var(--mc-group-gap,4px)]",
-          wrap && value && "max-w-full shrink-0 flex-wrap",
-          className,
-        )}
-        {...props}
-      />
-    );
-  }
-  function SessionStripDivider(): Dynamic {
-    useUiLocale();
-    return (
-      <span
-        aria-hidden={"true"}
-        data-mc-divider={""}
-        className={"mx-0.5 h-[18px] w-px bg-border-line"}
-      />
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "updateSessionStripScrollAttrs",
-    () => updateSessionStripScrollAttrs,
+        <span
+          aria-hidden={"true"}
+          data-tb-fade={"start"}
+          className={
+            "pointer-events-none absolute inset-y-px left-px z-10 w-12"
+          }
+        >
+          <span
+            className={
+              "pointer-events-auto absolute inset-y-0 left-0 w-[30%]"
+            }
+          />
+        </span>
+        <span
+          aria-hidden={"true"}
+          data-tb-fade={"end"}
+          className={
+            "pointer-events-none absolute inset-y-px right-px z-10 w-12"
+          }
+        >
+          <span
+            className={
+              "pointer-events-auto absolute inset-y-0 right-0 w-[30%]"
+            }
+          />
+        </span>
+      </div>
+    </CdsRoot>
   );
-  bindRuntimeValue(
-    runtime,
-    "refreshSessionStripPointers",
-    () => refreshSessionStripPointers,
+}
+function SessionStripGroup({
+  wrap = false,
+  fields = false,
+  className: className,
+  ...props
+}: Dynamic): Dynamic {
+  useUiLocale();
+  let isWrapContext: Dynamic = (0, reactSessionStripPointerState.useContext)(
+    SessionStripContext,
   );
-  bindRuntimeValue(runtime, "SessionStrip", () => SessionStrip);
-  bindRuntimeValue(
-    runtime,
-    "SessionStripButton",
-    () => SessionStripButton,
-    (value) => {
-      SessionStripButton = value;
-    },
+  return (
+    <span
+      data-mc-group={""}
+      className={joinClassNames(
+        "flex items-center gap-y-1",
+        fields ? "gap-x-1" : "gap-x-[var(--mc-group-gap,4px)]",
+        wrap && isWrapContext && "max-w-full shrink-0 flex-wrap",
+        className,
+      )}
+      {...props}
+    />
   );
-  bindRuntimeValue(runtime, "SessionStripGroup", () => SessionStripGroup);
-  bindRuntimeValue(runtime, "SessionStripDivider", () => SessionStripDivider);
+}
+function SessionStripDivider(): Dynamic {
+  useUiLocale();
+  return (
+    <span
+      aria-hidden={"true"}
+      data-mc-divider={""}
+      className={"mx-0.5 h-[18px] w-px bg-border-line"}
+    />
+  );
+}
+export {
+  refreshSessionStripPointers,
+  SessionStrip,
+  SessionStripButton,
+  SessionStripDivider,
+  SessionStripGroup,
+  updateSessionStripScrollAttrs,
+};
+export function installEditorSessionStripSessionStrip(): () => void {
   return () => {
-    SessionStripButton = (0, runtime.reactSessionStripPointerState.forwardRef)(
+    SessionStripButton = (0, reactSessionStripPointerState.forwardRef)(
       function (
         {
           className: className,
@@ -301,112 +297,112 @@ export function installEditorSessionStripSessionStrip(
           icon: icon,
           children: children,
           title: title,
-          disabled: disabled2,
+          disabled: disabledProp,
           "aria-pressed": ariaPressed,
           "aria-label": ariaLabel,
           "aria-expanded": ariaExpanded,
           "aria-describedby": ariaDescribedby,
           ...props
         }: Dynamic,
-        options?: Dynamic,
+        forwardedRef?: Dynamic,
       ): Dynamic {
-        let value: Dynamic =
+        let isPressed: Dynamic =
             ariaPressed === undefined
               ? undefined
               : ariaPressed === true || ariaPressed === "true",
-          callback: Dynamic = (event?: Dynamic): Dynamic => {
+          handleMouseDown: Dynamic = (event?: Dynamic): Dynamic => {
             event.preventDefault();
             onMouseDown?.(event);
           },
-          value2: Dynamic = disabled2 === true,
-          value3: Dynamic =
-            (0, runtime.reactSessionStripPointerState.useContext)(
-              runtime.ChromeFocusContext,
+          isDisabled: Dynamic = disabledProp === true,
+          tooltipSide: Dynamic =
+            (0, reactSessionStripPointerState.useContext)(
+              ChromeFocusContext,
             ) ?? "top",
-          value4: Dynamic =
+          accessibleName: Dynamic =
             ariaLabel ?? (typeof children == "string" ? children : undefined),
-          value5: Dynamic = (0, runtime.useDisabledToolbarItem)({
-            disabled: value2 && title !== undefined,
-            name: value4 ?? title ?? "",
+          disabledItem: Dynamic = useDisabledToolbarItem({
+            disabled: isDisabled && title !== undefined,
+            name: accessibleName ?? title ?? "",
             reason: title,
             pressed: ariaPressed,
             expanded: ariaExpanded,
             hasPopup: props["aria-haspopup"],
           }),
-          value6: Dynamic = (0, runtime.reactSessionStripPointerState.useRef)(
+          wrapperRef: Dynamic = (0, reactSessionStripPointerState.useRef)(
             null,
           );
-        (0, runtime.useToolbarPress)(value6, value2 && title !== undefined);
-        let value7: Dynamic = (0,
-          runtime.reactSessionStripPointerState.useId)(),
-          value8: Dynamic =
-            !value2 && !!title && value4?.startsWith(title) !== true,
-          value9: Dynamic =
-            [ariaDescribedby, value8 ? value7 : undefined]
+        useToolbarPress(wrapperRef, isDisabled && title !== undefined);
+        let hintId: Dynamic = (0,
+          reactSessionStripPointerState.useId)(),
+          hasDisabledHint: Dynamic =
+            !isDisabled && !!title && accessibleName?.startsWith(title) !== true,
+          describedBy: Dynamic =
+            [ariaDescribedby, hasDisabledHint ? hintId : undefined]
               .filter(Boolean)
               .join(" ") || undefined,
-          state: Dynamic = {
-            ref: options,
+          buttonProps: Dynamic = {
+            ref: forwardedRef,
             variant: "ghost",
             type: type ?? "button",
-            pressed: value,
-            disabled: disabled2,
+            pressed: isPressed,
+            disabled: disabledProp,
             "aria-expanded": ariaExpanded,
-            "aria-describedby": value9,
-            onMouseDown: callback,
-            className: (0, runtime.joinClassNames)("shrink-0", className),
+            "aria-describedby": describedBy,
+            onMouseDown: handleMouseDown,
+            className: joinClassNames("shrink-0", className),
             ...props,
             "data-mc-item": "",
-            ...value5.inner,
+            ...disabledItem.inner,
           },
-          value10: Dynamic =
+          button: Dynamic =
             icon !== undefined && children == null ? (
-              <runtime.Button
-                {...state}
+              <Button
+                {...buttonProps}
                 iconOnly={true}
                 icon={icon}
                 aria-label={ariaLabel ?? ("")}
                 tooltip={false}
               />
             ) : (
-              <runtime.Button {...state} icon={icon} aria-label={ariaLabel}>
+              <Button {...buttonProps} icon={icon} aria-label={ariaLabel}>
                 {children}
-                {chevron === true ? (<runtime.Icon
+                {chevron === true ? (<Icon
                     name={"CaretDown"}
                     size={"sm"}
                     className={"shrink-0 opacity-60"}
                   />) : (null)}
-              </runtime.Button>
+              </Button>
             );
         return title === undefined ? (
-          value10
+          button
         ) : (
-          <runtime.Tooltip
+          <Tooltip
             content={title}
-            side={value3}
+            side={tooltipSide}
             hoverable={false}
             open={
-              (ariaExpanded === true || ariaExpanded === "true") && !value2
+              (ariaExpanded === true || ariaExpanded === "true") && !isDisabled
                 ? false
                 : undefined
             }
           >
             <span
-              ref={value6}
-              tabIndex={value2 ? 0 : -1}
-              {...value5.props}
+              ref={wrapperRef}
+              tabIndex={isDisabled ? 0 : -1}
+              {...disabledItem.props}
               data-tip={title}
               className={
                 "relative inline-flex shrink-0 rounded align-top outline-none focus-visible:outline-hidden focus-visible:shadow-focus"
               }
             >
-              {value10}
-              {value8 ? (<span hidden={true} id={value7}>
+              {button}
+              {hasDisabledHint ? (<span hidden={true} id={hintId}>
                   {title}
                 </span>) : (null)}
-              {value5.mirror}
+              {disabledItem.mirror}
             </span>
-          </runtime.Tooltip>
+          </Tooltip>
         );
       },
     );

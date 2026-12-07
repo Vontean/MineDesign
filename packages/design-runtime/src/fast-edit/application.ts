@@ -1,435 +1,420 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../runtime-types";
+import { artboardRectanglesOverlap, findAvailableArtboardPosition, sanitizeArtboardTitle } from "./artboard-operations";
+import { artboardRectangle, distanceBetweenArtboards } from "./session";
 
-export function installFastEditApplication(
-  runtime: RuntimeBindings,
-): () => void {
-  function resolveCommentPinPosition(
-    pin2?: Dynamic,
-    boards?: Dynamic,
-    file?: Dynamic,
-  ): Dynamic {
-    let rectangles: Dynamic = boards.map(runtime.artboardRectangle),
-      target: Dynamic =
-        rectangles[
-          boards.findIndex((input?: Dynamic): Dynamic => input.file === file)
-        ],
-      placement: Dynamic = (0, runtime.findAvailableArtboardPosition)(
-        {
-          x: Math.round(pin2.x),
-          y: Math.round(pin2.y),
-          w: target.w,
-          h: target.h,
-        },
-        rectangles,
-        target,
-      );
-    return {
-      x: placement.x,
-      y: placement.y,
-      atPin: placement.moved === "",
-    };
-  }
-  function prepareFastEditArtboardChanges(
-    operations?: Dynamic,
-    boards?: Dynamic,
-    targetFile?: Dynamic,
-    boardByFile?: Dynamic,
-    allowDistant: Dynamic = false,
-    pin2?: Dynamic,
-  ): Dynamic {
-    let placements: Dynamic = new Map();
-    for (let value of boards as Dynamic) {
-      if (operations.deletes.includes(value.file)) continue;
-      let entry: Dynamic = operations.places.get(value.file);
-      placements.set(value.file, {
-        x: entry?.x ?? value.x,
-        y: entry?.y ?? value.y,
-        w: entry?.w ?? value.w,
-        h: entry?.h ?? value.h,
-      });
-    }
-    let reference: Dynamic =
-        placements.get(targetFile) ??
-        (boardByFile.has(targetFile)
-          ? (0, runtime.artboardRectangle)(boardByFile.get(targetFile))
-          : pin2),
-      movedFiles: Dynamic = [...operations.places]
-        .filter(
-          ([input, input2]: Dynamic): Dynamic =>
-            input !== targetFile &&
-            (input2.x !== undefined || input2.y !== undefined) &&
-            placements.has(input),
-        )
-        .map(([input]: Dynamic): Dynamic => input),
-      occupied: Dynamic = [...placements]
-        .filter(([input]: Dynamic): Dynamic => !movedFiles.includes(input))
-        .map(([, input]: Dynamic): Dynamic => input),
-      moveOffset: Dynamic = null;
-    for (let value of movedFiles as Dynamic) {
-      let entry: Dynamic = placements.get(value),
-        callback: Dynamic = (input?: Dynamic): Dynamic =>
-          !occupied.some(
-            (input2?: Dynamic): Dynamic =>
-              (0, runtime.artboardRectanglesOverlap)(input, input2),
-          ),
-        state: Dynamic = {
-          x: entry.x,
-          y: entry.y,
-        };
-      if (!callback(entry)) {
-        let value2: Dynamic =
-          moveOffset !== null
-            ? {
-                ...entry,
-                x: entry.x + moveOffset.dx,
-                y: entry.y + moveOffset.dy,
-              }
-            : null;
-        if (value2 !== null && callback(value2))
-          state = {
-            x: value2.x,
-            y: value2.y,
-          };
-        else {
-          let value3: Dynamic = (0, runtime.findAvailableArtboardPosition)(
-            entry,
-            occupied,
-            reference,
-          );
-          state = {
-            x: value3.x,
-            y: value3.y,
-          };
-          moveOffset === null &&
-            value3.moved !== "" &&
-            (moveOffset = {
-              dx: value3.x - entry.x,
-              dy: value3.y - entry.y,
-            });
-        }
-        operations.places.set(value, {
-          ...operations.places.get(value),
-          x: state.x,
-          y: state.y,
-        });
-      }
-      let state2: Dynamic = {
-        ...entry,
-        x: state.x,
-        y: state.y,
-      };
-      placements.set(value, state2);
-      occupied.push(state2);
-    }
-    for (let [value, value2] of [...operations.places] as Dynamic) {
-      let entry: Dynamic = boardByFile.get(value);
-      entry !== undefined &&
-        (value2.x ?? entry.x) === entry.x &&
-        (value2.y ?? entry.y) === entry.y &&
-        (value2.w ?? entry.w) === entry.w &&
-        (value2.h ?? entry.h) === entry.h &&
-        operations.places.delete(value);
-    }
-    let allRectangles: Dynamic = [...placements.values()],
-      addOffset: Dynamic = null;
-    for (let value of operations.adds as Dynamic) {
-      let value2: Dynamic =
-          !allowDistant &&
-          value.x !== undefined &&
-          value.y !== undefined &&
-          allRectangles.length > 0 &&
-          Math.min(
-            ...allRectangles.map(
-              (input?: Dynamic): Dynamic =>
-                (0, runtime.distanceBetweenArtboards)(
-                  {
-                    x: value.x,
-                    y: value.y,
-                    w: value.w,
-                    h: value.h,
-                  },
-                  input,
-                ),
-            ),
-          ) > 480,
-        value3: Dynamic =
-          addOffset !== null && value.x !== undefined && value.y !== undefined
-            ? {
-                x: value.x + addOffset.dx,
-                y: value.y + addOffset.dy,
-                w: value.w,
-                h: value.h,
-              }
-            : null,
-        value4: Dynamic =
-          value3 !== null &&
-          !allRectangles.some(
-            (input?: Dynamic): Dynamic =>
-              (0, runtime.artboardRectanglesOverlap)(value3, input),
-          )
-            ? {
-                x: value3.x,
-                y: value3.y,
-                moved: "below",
-              }
-            : (0, runtime.findAvailableArtboardPosition)(
-                {
-                  ...(value.x !== undefined && value.y !== undefined && !value2
-                    ? {
-                        x: value.x,
-                        y: value.y,
-                      }
-                    : {}),
-                  w: value.w,
-                  h: value.h,
-                },
-                allRectangles,
-                reference,
-              );
-      addOffset === null &&
-        value.x !== undefined &&
-        value.y !== undefined &&
-        (value2 || value4.moved !== "") &&
-        (addOffset = {
-          dx: value4.x - value.x,
-          dy: value4.y - value.y,
-        });
-      value.x = value4.x;
-      value.y = value4.y;
-      allRectangles.push({
-        x: value4.x,
-        y: value4.y,
-        w: value.w,
-        h: value.h,
-      });
-    }
-    let duplicatePositions: Dynamic = [];
-    for (let value of operations.duplicates as Dynamic) {
-      let value2: Dynamic =
-        placements.get(value.file) ?? boardByFile.get(value.file);
-      if (value2 === undefined) {
-        duplicatePositions.push({
-          x: Number.NaN,
-          y: Number.NaN,
-        });
-        continue;
-      }
-      let value3: Dynamic = (0, runtime.findAvailableArtboardPosition)(
-        {
-          ...(value.x !== undefined && value.y !== undefined
-            ? {
-                x: value.x,
-                y: value.y,
-              }
-            : {}),
-          w: value2.w,
-          h: value2.h,
-        },
-        allRectangles,
-        reference,
-      );
-      duplicatePositions.push({
-        x: value3.x,
-        y: value3.y,
-      });
-      allRectangles.push({
-        x: value3.x,
-        y: value3.y,
-        w: value2.w,
-        h: value2.h,
-      });
-    }
-    return duplicatePositions;
-  }
-  async function commitFastEditArtboardChanges(
-    operations?: Dynamic,
-    canvas?: Dynamic,
-    targetFile?: Dynamic,
-    boardByFile?: Dynamic,
-    options?: Dynamic,
-    result?: Dynamic,
-    pin2?: Dynamic,
-  ): Promise<Dynamic> {
-    let renames: Dynamic = [...operations.renames].filter(
-        ([input, input2]: Dynamic): Dynamic =>
-          (0, runtime.sanitizeArtboardTitle)(input2) !== "" &&
-          boardByFile.get(input) !== undefined,
-      ),
-      operationKinds: Dynamic = [
-        operations.places.size > 0 ? "place" : "",
-        ...renames.map(
-          (input?: Dynamic, options2?: Dynamic): Dynamic =>
-            "rename" + String(options2),
-        ),
-        operations.adds.length > 0 ? "add" : "",
-        operations.duplicates.length > 0 ? "duplicate" : "",
-      ].filter((input?: Dynamic): Dynamic => input !== ""),
-      combinedOperationKind: Dynamic =
-        operations.templates.size > 0 && operationKinds.length > 0
-          ? operationKinds[operationKinds.length - 1]
-          : "",
-      token: Dynamic =
-        combinedOperationKind === "" ? undefined : canvas.token(),
-      callback: Dynamic = (input?: Dynamic): Dynamic =>
-        input === combinedOperationKind ? token : undefined,
-      flag: Dynamic = false,
-      callback2: Dynamic = (input?: Dynamic, options2?: Dynamic): Dynamic => {
-        options2 && input === combinedOperationKind && (flag = true);
+function resolveCommentPinPosition(
+  pin?: Dynamic,
+  boards?: Dynamic,
+  file?: Dynamic,
+): Dynamic {
+  let rectangles: Dynamic = boards.map(artboardRectangle),
+    target: Dynamic =
+      rectangles[
+        boards.findIndex((input?: Dynamic): Dynamic => input.file === file)
+      ],
+    placement: Dynamic = findAvailableArtboardPosition(
+      {
+        x: Math.round(pin.x),
+        y: Math.round(pin.y),
+        w: target.w,
+        h: target.h,
       },
-      value: Dynamic =
-        operations.places.size > 0
-          ? canvas.place(
-              [...operations.places].map(
-                ([input, input2]: Dynamic): Dynamic => ({
-                  file: input,
-                  ...input2,
-                }),
-              ),
-              callback("place"),
-            )
-          : [];
-    callback2("place", value.length > 0);
-    let items: Dynamic = [];
-    renames.forEach(([input, input2]: Dynamic, options2?: Dynamic): Dynamic => {
-      let value7: Dynamic = canvas.rename(
-        input,
-        input2,
-        callback("rename" + String(options2)),
-      );
-      value7 && items.push(input);
-      callback2("rename" + String(options2), value7);
+      rectangles,
+      target,
+    );
+  return {
+    x: placement.x,
+    y: placement.y,
+    atPin: placement.moved === "",
+  };
+}
+function prepareFastEditArtboardChanges(
+  operations?: Dynamic,
+  boards?: Dynamic,
+  targetFile?: Dynamic,
+  boardByFile?: Dynamic,
+  allowDistant: Dynamic = false,
+  pin?: Dynamic,
+): Dynamic {
+  let placements: Dynamic = new Map();
+  for (let board of boards as Dynamic) {
+    if (operations.deletes.includes(board.file)) continue;
+    let requestedPlacement: Dynamic = operations.places.get(board.file);
+    placements.set(board.file, {
+      x: requestedPlacement?.x ?? board.x,
+      y: requestedPlacement?.y ?? board.y,
+      w: requestedPlacement?.w ?? board.w,
+      h: requestedPlacement?.h ?? board.h,
     });
-    let value2: Dynamic =
-      operations.adds.length > 0
-        ? await canvas.add(
-            operations.adds.map(
-              ({ id: id, ...props }: Dynamic): Dynamic => props,
-            ),
-            callback("add"),
-          )
-        : [];
-    callback2("add", value2.length > 0);
-    let value3: Dynamic =
-      operations.duplicates.length > 0
-        ? await canvas.duplicate(
-            operations.duplicates.map(
-              ({ file: file, title: title }: Dynamic): Dynamic => ({
-                file: file,
-                ...(title !== undefined
+  }
+  let reference: Dynamic =
+      placements.get(targetFile) ??
+      (boardByFile.has(targetFile)
+        ? artboardRectangle(boardByFile.get(targetFile))
+        : pin),
+    movedFiles: Dynamic = [...operations.places]
+      .filter(
+        ([input, placement]: Dynamic): Dynamic =>
+          input !== targetFile &&
+          (placement.x !== undefined || placement.y !== undefined) &&
+          placements.has(input),
+      )
+      .map(([input]: Dynamic): Dynamic => input),
+    occupied: Dynamic = [...placements]
+      .filter(([input]: Dynamic): Dynamic => !movedFiles.includes(input))
+      .map(([, input]: Dynamic): Dynamic => input),
+    moveOffset: Dynamic = null;
+  for (let file of movedFiles as Dynamic) {
+    let requestedRect: Dynamic = placements.get(file),
+      isUnoccupied: Dynamic = (input?: Dynamic): Dynamic =>
+        !occupied.some(
+          (occupiedRect?: Dynamic): Dynamic =>
+            artboardRectanglesOverlap(input, occupiedRect),
+        ),
+      position: Dynamic = {
+        x: requestedRect.x,
+        y: requestedRect.y,
+      };
+    if (!isUnoccupied(requestedRect)) {
+      let offsetRect: Dynamic =
+        moveOffset !== null
+          ? {
+              ...requestedRect,
+              x: requestedRect.x + moveOffset.dx,
+              y: requestedRect.y + moveOffset.dy,
+            }
+          : null;
+      if (offsetRect !== null && isUnoccupied(offsetRect))
+        position = {
+          x: offsetRect.x,
+          y: offsetRect.y,
+        };
+      else {
+        let availablePosition: Dynamic = findAvailableArtboardPosition(
+          requestedRect,
+          occupied,
+          reference,
+        );
+        position = {
+          x: availablePosition.x,
+          y: availablePosition.y,
+        };
+        moveOffset === null &&
+          availablePosition.moved !== "" &&
+          (moveOffset = {
+            dx: availablePosition.x - requestedRect.x,
+            dy: availablePosition.y - requestedRect.y,
+          });
+      }
+      operations.places.set(file, {
+        ...operations.places.get(file),
+        x: position.x,
+        y: position.y,
+      });
+    }
+    let placedRect: Dynamic = {
+      ...requestedRect,
+      x: position.x,
+      y: position.y,
+    };
+    placements.set(file, placedRect);
+    occupied.push(placedRect);
+  }
+  for (let [file, placement] of [...operations.places] as Dynamic) {
+    let originalBoard: Dynamic = boardByFile.get(file);
+    originalBoard !== undefined &&
+      (placement.x ?? originalBoard.x) === originalBoard.x &&
+      (placement.y ?? originalBoard.y) === originalBoard.y &&
+      (placement.w ?? originalBoard.w) === originalBoard.w &&
+      (placement.h ?? originalBoard.h) === originalBoard.h &&
+      operations.places.delete(file);
+  }
+  let allRectangles: Dynamic = [...placements.values()],
+    addOffset: Dynamic = null;
+  for (let addition of operations.adds as Dynamic) {
+    let tooDistant: Dynamic =
+        !allowDistant &&
+        addition.x !== undefined &&
+        addition.y !== undefined &&
+        allRectangles.length > 0 &&
+        Math.min(
+          ...allRectangles.map(
+            (input?: Dynamic): Dynamic =>
+              distanceBetweenArtboards(
+                {
+                  x: addition.x,
+                  y: addition.y,
+                  w: addition.w,
+                  h: addition.h,
+                },
+                input,
+              ),
+          ),
+        ) > 480,
+      offsetRect: Dynamic =
+        addOffset !== null && addition.x !== undefined && addition.y !== undefined
+          ? {
+              x: addition.x + addOffset.dx,
+              y: addition.y + addOffset.dy,
+              w: addition.w,
+              h: addition.h,
+            }
+          : null,
+      availablePosition: Dynamic =
+        offsetRect !== null &&
+        !allRectangles.some(
+          (input?: Dynamic): Dynamic =>
+            artboardRectanglesOverlap(offsetRect, input),
+        )
+          ? {
+              x: offsetRect.x,
+              y: offsetRect.y,
+              moved: "below",
+            }
+          : findAvailableArtboardPosition(
+              {
+                ...(addition.x !== undefined && addition.y !== undefined && !tooDistant
                   ? {
-                      title: title,
+                      x: addition.x,
+                      y: addition.y,
                     }
                   : {}),
+                w: addition.w,
+                h: addition.h,
+              },
+              allRectangles,
+              reference,
+            );
+    addOffset === null &&
+      addition.x !== undefined &&
+      addition.y !== undefined &&
+      (tooDistant || availablePosition.moved !== "") &&
+      (addOffset = {
+        dx: availablePosition.x - addition.x,
+        dy: availablePosition.y - addition.y,
+      });
+    addition.x = availablePosition.x;
+    addition.y = availablePosition.y;
+    allRectangles.push({
+      x: availablePosition.x,
+      y: availablePosition.y,
+      w: addition.w,
+      h: addition.h,
+    });
+  }
+  let duplicatePositions: Dynamic = [];
+  for (let duplication of operations.duplicates as Dynamic) {
+    let sourceBoard: Dynamic =
+      placements.get(duplication.file) ?? boardByFile.get(duplication.file);
+    if (sourceBoard === undefined) {
+      duplicatePositions.push({
+        x: Number.NaN,
+        y: Number.NaN,
+      });
+      continue;
+    }
+    let availablePosition: Dynamic = findAvailableArtboardPosition(
+      {
+        ...(duplication.x !== undefined && duplication.y !== undefined
+          ? {
+              x: duplication.x,
+              y: duplication.y,
+            }
+          : {}),
+        w: sourceBoard.w,
+        h: sourceBoard.h,
+      },
+      allRectangles,
+      reference,
+    );
+    duplicatePositions.push({
+      x: availablePosition.x,
+      y: availablePosition.y,
+    });
+    allRectangles.push({
+      x: availablePosition.x,
+      y: availablePosition.y,
+      w: sourceBoard.w,
+      h: sourceBoard.h,
+    });
+  }
+  return duplicatePositions;
+}
+async function commitFastEditArtboardChanges(
+  operations?: Dynamic,
+  canvas?: Dynamic,
+  editSessionsByFile?: Dynamic,
+  boardByFile?: Dynamic,
+  duplicateOptions?: Dynamic,
+  requestControl?: Dynamic,
+  commitPins?: Dynamic,
+): Promise<Dynamic> {
+  let renames: Dynamic = [...operations.renames].filter(
+      ([input, title]: Dynamic): Dynamic =>
+        sanitizeArtboardTitle(title) !== "" &&
+        boardByFile.get(input) !== undefined,
+    ),
+    operationKinds: Dynamic = [
+      operations.places.size > 0 ? "place" : "",
+      ...renames.map(
+        (input?: Dynamic, renameIndex?: Dynamic): Dynamic =>
+          "rename" + String(renameIndex),
+      ),
+      operations.adds.length > 0 ? "add" : "",
+      operations.duplicates.length > 0 ? "duplicate" : "",
+    ].filter((input?: Dynamic): Dynamic => input !== ""),
+    combinedOperationKind: Dynamic =
+      operations.templates.size > 0 && operationKinds.length > 0
+        ? operationKinds[operationKinds.length - 1]
+        : "",
+    token: Dynamic =
+      combinedOperationKind === "" ? undefined : canvas.token(),
+    tokenForOperation: Dynamic = (input?: Dynamic): Dynamic =>
+      input === combinedOperationKind ? token : undefined,
+    combinedOperationApplied: Dynamic = false,
+    recordCombinedOperation: Dynamic = (input?: Dynamic, applied?: Dynamic): Dynamic => {
+      applied && input === combinedOperationKind && (combinedOperationApplied = true);
+    },
+    movedFiles: Dynamic =
+      operations.places.size > 0
+        ? canvas.place(
+            [...operations.places].map(
+              ([input, placement]: Dynamic): Dynamic => ({
+                file: input,
+                ...placement,
               }),
             ),
-            callback("duplicate"),
-            options,
+            tokenForOperation("place"),
           )
         : [];
-    callback2("duplicate", value3.length > 0);
-    let items2: Dynamic = [],
-      items3: Dynamic = [];
-    if (operations.templates.size > 0 && !result.aborted) {
-      let value7: Dynamic = canvas.group(
-        operations.templates.keys(),
-        flag ? token : undefined,
-      );
-      try {
-        for (let [value8, value9] of operations.templates as Dynamic) {
-          let value10: Dynamic = await (targetFile
-            .get(value8)
-            ?.askCommit(value9, pin2?.get(value8))
-            .catch((): Dynamic => "failed") ?? "stale");
-          value7?.settled(value8);
-          value10 === "applied"
-            ? items2.push(value8)
-            : value10 === "stale" && items3.push(value8);
-        }
-      } finally {
-        value7?.end();
+  recordCombinedOperation("place", movedFiles.length > 0);
+  let renamedFiles: Dynamic = [];
+  renames.forEach(([input, title]: Dynamic, renameIndex?: Dynamic): Dynamic => {
+    let renamed: Dynamic = canvas.rename(
+      input,
+      title,
+      tokenForOperation("rename" + String(renameIndex)),
+    );
+    renamed && renamedFiles.push(input);
+    recordCombinedOperation("rename" + String(renameIndex), renamed);
+  });
+  let addedFiles: Dynamic =
+    operations.adds.length > 0
+      ? await canvas.add(
+          operations.adds.map(
+            ({ id: id, ...props }: Dynamic): Dynamic => props,
+          ),
+          tokenForOperation("add"),
+        )
+      : [];
+  recordCombinedOperation("add", addedFiles.length > 0);
+  let copiedFiles: Dynamic =
+    operations.duplicates.length > 0
+      ? await canvas.duplicate(
+          operations.duplicates.map(
+            ({ file: file, title: title }: Dynamic): Dynamic => ({
+              file: file,
+              ...(title !== undefined
+                ? {
+                    title: title,
+                  }
+                : {}),
+            }),
+          ),
+          tokenForOperation("duplicate"),
+          duplicateOptions,
+        )
+      : [];
+  recordCombinedOperation("duplicate", copiedFiles.length > 0);
+  let appliedTemplates: Dynamic = [],
+    staleTemplates: Dynamic = [];
+  if (operations.templates.size > 0 && !requestControl.aborted) {
+    let historyGroup: Dynamic = canvas.group(
+      operations.templates.keys(),
+      combinedOperationApplied ? token : undefined,
+    );
+    try {
+      for (let [file, template] of operations.templates as Dynamic) {
+        let commitResult: Dynamic = await (editSessionsByFile
+          .get(file)
+          ?.askCommit(template, commitPins?.get(file))
+          .catch((): Dynamic => "failed") ?? "stale");
+        historyGroup?.settled(file);
+        commitResult === "applied"
+          ? appliedTemplates.push(file)
+          : commitResult === "stale" && staleTemplates.push(file);
       }
+    } finally {
+      historyGroup?.end();
     }
-    let items4: Dynamic = [];
-    if (operations.deletes.length > 0 && !result.aborted) {
-      let value7: Dynamic = operations.deletes.filter(
-          (input?: Dynamic): Dynamic => boardByFile.has(input),
-        ),
-        value8: Dynamic = canvas
-          .boards()
-          .map((input?: Dynamic): Dynamic => input.file),
-        value9: Dynamic = value7.length === 0 ? 0 : await canvas.remove(value7);
-      if (value9 > 0) {
-        let values: Dynamic = new Set(
-          canvas.boards().map((input?: Dynamic): Dynamic => input.file),
-        );
-        items4 = value7.filter(
-          (input?: Dynamic): Dynamic => !values.has(input),
-        );
-      }
-      let value10: Dynamic = value8.filter(
-        (input?: Dynamic): Dynamic => !value7.includes(input),
-      );
-      if (
-        value9 > 0 &&
-        value7.includes(operations.asked) &&
-        value10.length > 0
-      ) {
-        let value11: Dynamic = value8.indexOf(operations.asked);
-        canvas.focus(
-          value10.find(
-            (input?: Dynamic): Dynamic => value8.indexOf(input) > value11,
-          ) ?? value10[value10.length - 1],
-        );
-      }
-    }
-    let value4: Dynamic =
-        value.length +
-        items.length +
-        value2.length +
-        value3.length +
-        items4.length,
-      value5: Dynamic =
-        (value.length > 0 ? 1 : 0) +
-        items.length +
-        (value2.length > 0 ? 1 : 0) +
-        (value3.length > 0 ? 1 : 0) +
-        (items2.length > 0 && !flag ? 1 : 0) +
-        (items4.length > 0 ? 1 : 0),
-      value6: Dynamic =
-        value5 - (items2.length > 0 && !flag ? 1 : 0) + items2.length;
-    return {
-      nothingLanded: items2.length === 0 && value4 === 0,
-      canvasOps: value4,
-      records: value5,
-      pushes: value6,
-      moved: value,
-      renamed: items,
-      added: value2,
-      copied: value3,
-      removed: items4,
-      landed: items2,
-      stale: items3,
-    };
   }
-  bindRuntimeValue(
-    runtime,
-    "resolveCommentPinPosition",
-    () => resolveCommentPinPosition,
-  );
-  bindRuntimeValue(
-    runtime,
-    "prepareFastEditArtboardChanges",
-    () => prepareFastEditArtboardChanges,
-  );
-  bindRuntimeValue(
-    runtime,
-    "commitFastEditArtboardChanges",
-    () => commitFastEditArtboardChanges,
-  );
-  return () => {};
+  let removedFiles: Dynamic = [];
+  if (operations.deletes.length > 0 && !requestControl.aborted) {
+    let filesToRemove: Dynamic = operations.deletes.filter(
+        (input?: Dynamic): Dynamic => boardByFile.has(input),
+      ),
+      previousFiles: Dynamic = canvas
+        .boards()
+        .map((input?: Dynamic): Dynamic => input.file),
+      removedCount: Dynamic = filesToRemove.length === 0 ? 0 : await canvas.remove(filesToRemove);
+    if (removedCount > 0) {
+      let remainingFilesSet: Dynamic = new Set(
+        canvas.boards().map((input?: Dynamic): Dynamic => input.file),
+      );
+      removedFiles = filesToRemove.filter(
+        (input?: Dynamic): Dynamic => !remainingFilesSet.has(input),
+      );
+    }
+    let unremovedFiles: Dynamic = previousFiles.filter(
+      (input?: Dynamic): Dynamic => !filesToRemove.includes(input),
+    );
+    if (
+      removedCount > 0 &&
+      filesToRemove.includes(operations.asked) &&
+      unremovedFiles.length > 0
+    ) {
+      let previousFocusIndex: Dynamic = previousFiles.indexOf(operations.asked);
+      canvas.focus(
+        unremovedFiles.find(
+          (input?: Dynamic): Dynamic => previousFiles.indexOf(input) > previousFocusIndex,
+        ) ?? unremovedFiles[unremovedFiles.length - 1],
+      );
+    }
+  }
+  let canvasOperationCount: Dynamic =
+      movedFiles.length +
+      renamedFiles.length +
+      addedFiles.length +
+      copiedFiles.length +
+      removedFiles.length,
+    historyRecordCount: Dynamic =
+      (movedFiles.length > 0 ? 1 : 0) +
+      renamedFiles.length +
+      (addedFiles.length > 0 ? 1 : 0) +
+      (copiedFiles.length > 0 ? 1 : 0) +
+      (appliedTemplates.length > 0 && !combinedOperationApplied ? 1 : 0) +
+      (removedFiles.length > 0 ? 1 : 0),
+    historyPushCount: Dynamic =
+      historyRecordCount - (appliedTemplates.length > 0 && !combinedOperationApplied ? 1 : 0) + appliedTemplates.length;
+  return {
+    nothingLanded: appliedTemplates.length === 0 && canvasOperationCount === 0,
+    canvasOps: canvasOperationCount,
+    records: historyRecordCount,
+    pushes: historyPushCount,
+    moved: movedFiles,
+    renamed: renamedFiles,
+    added: addedFiles,
+    copied: copiedFiles,
+    removed: removedFiles,
+    landed: appliedTemplates,
+    stale: staleTemplates,
+  };
 }
+export {
+  commitFastEditArtboardChanges,
+  prepareFastEditArtboardChanges,
+  resolveCommentPinPosition,
+};

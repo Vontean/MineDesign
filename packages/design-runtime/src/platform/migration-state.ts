@@ -1,386 +1,231 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../runtime-types";
+import { canHotRestart } from "./files-hot-reload";
+import { clearMigrationInputBlocker } from "./migration-input";
+import { announceReopenedArtifact, scheduleTypingAwareAnnouncement } from "./reopen-announcement";
+import { getMovedToMarker } from "./storage-migration";
 
-export function installPlatformMigrationState(
-  runtime: RuntimeBindings,
-): () => void {
-  var PlatformMigrationStateAlias: Dynamic;
-  var migrationStateLoaded: Dynamic;
-  var PlatformMigrationStateSubscribers: Dynamic;
-  var MovedToFilesValue: Dynamic;
-  var PlatformMigrationStateHandler: Dynamic;
-  var ThisCanvasNowSavesInAMessage: Dynamic;
-  var ThisCanvasNowSavesInAMessage_2: Dynamic;
-  var ThisCanvasIsOpenAgainYouMessage: Dynamic;
-  var ThisCanvasIsOpenAgainMessage: Dynamic;
-  var YourLastChangeIsNotSavedMessage: Dynamic;
-  var ThatChangeIsSavedThisCanvasMessage: Dynamic;
-  var PlatformMigrationStateConstant: Dynamic;
-  var PlatformMigrationStateConstant_2: Dynamic;
-  var PlatformMigrationStateAlias_2: Dynamic;
-  var PlatformMigrationStateNow: Dynamic;
-  var PlatformMigrationStateNow_2: Dynamic;
-  var PlatformMigrationStateHandler_2: Dynamic;
-  var PlatformMigrationStateSubscribers_2: Dynamic;
-  var migrationRestartHandlerInstalled: Dynamic;
-  function updateMovedToFilesState(input?: Dynamic): Dynamic {
-    let value: Dynamic = (0, runtime.getMovedToMarker)(input) !== null,
-      value2: Dynamic =
-        migrationStateLoaded && value && !PlatformMigrationStateAlias;
-    PlatformMigrationStateAlias = value;
-    if (!!value2)
-      for (let value3 of [...PlatformMigrationStateSubscribers] as Dynamic)
+var PlatformMigrationStateAlias: Dynamic;
+var migrationStateLoaded: Dynamic;
+var PlatformMigrationStateSubscribers: Dynamic;
+var MovedToFilesValue: Dynamic;
+var PlatformMigrationStateHandler: Dynamic;
+var ThisCanvasNowSavesInAMessage: Dynamic;
+var MIGRATION_REOPENING_MESSAGE: Dynamic;
+var ThisCanvasIsOpenAgainYouMessage: Dynamic;
+var ThisCanvasIsOpenAgainMessage: Dynamic;
+var YourLastChangeIsNotSavedMessage: Dynamic;
+var ThatChangeIsSavedThisCanvasMessage: Dynamic;
+var SAVE_DRAIN_POLL_MS: Dynamic;
+var REOPEN_FALLBACK_DELAY_MS: Dynamic;
+var lastMigrationEventAt: Dynamic;
+var markMigrationEvent: Dynamic;
+var wasMigrationEventRecent: Dynamic;
+var getSessionStorageOrUndefined: Dynamic;
+var restartFallbackListeners: Dynamic;
+var migrationRestartHandlerInstalled: Dynamic;
+function updateMovedToFilesState(metadata?: Dynamic): Dynamic {
+  let movedToFiles: Dynamic = getMovedToMarker(metadata) !== null,
+    shouldNotifyMove: Dynamic =
+      migrationStateLoaded && movedToFiles && !PlatformMigrationStateAlias;
+  PlatformMigrationStateAlias = movedToFiles;
+  if (!!shouldNotifyMove)
+    for (let listener of [...PlatformMigrationStateSubscribers] as Dynamic)
+      try {
+        listener();
+      } catch {}
+}
+function markMigrationLoaded(): Dynamic {
+  migrationStateLoaded = true;
+}
+function subscribeMovedToFiles(listener?: Dynamic): Dynamic {
+  PlatformMigrationStateSubscribers.add(listener);
+  return (): Dynamic => {
+    PlatformMigrationStateSubscribers.delete(listener);
+  };
+}
+function subscribeMigrationRestart(listener?: Dynamic): Dynamic {
+  restartFallbackListeners.add(listener);
+  return (): Dynamic => restartFallbackListeners.delete(listener);
+}
+/**
+ * 迁移后重新打开画布。提示与播报由编辑器层提供：toast（普通提示）、actionToast（重载兜底提示）、say（读屏播报）；
+ * show 同时覆盖两种提示。
+ */
+function installMigrationRestartHandler(restartOptions: Dynamic = {}): Dynamic {
+  if (migrationRestartHandlerInstalled) return;
+  migrationRestartHandlerInstalled = true;
+  let hotCapability: Dynamic =
+      restartOptions.hot !== undefined
+        ? restartOptions.hot
+        // MineDesign: the host is globalThis.designHost (packages/design/src/editor/design-host.ts), not globalThis.claude.
+        : (globalThis as Dynamic).designHost?.hot,
+    showToast: Dynamic = restartOptions.show ?? restartOptions.toast,
+    speakFallback: Dynamic =
+      restartOptions.say,
+    showReloadFallback: Dynamic = (): Dynamic => {
+      (
+        restartOptions.show ??
+        ((message?: Dynamic): Dynamic => {
+          restartOptions.actionToast(message, null);
+        })
+      )(ThisCanvasNowSavesInAMessage);
+      try {
+        speakFallback(ThisCanvasNowSavesInAMessage);
+      } catch {}
+      clearMigrationInputBlocker();
+      try {
+        restartOptions.onStranded?.();
+      } catch {}
+      for (let listener of [...restartFallbackListeners] as Dynamic)
         try {
-          value3();
+          listener();
         } catch {}
-  }
-  function markMigrationLoaded(): Dynamic {
-    migrationStateLoaded = true;
-  }
-  function subscribeMovedToFiles(input?: Dynamic): Dynamic {
-    PlatformMigrationStateSubscribers.add(input);
-    return (): Dynamic => {
-      PlatformMigrationStateSubscribers.delete(input);
     };
-  }
-  function subscribeMigrationRestart(input?: Dynamic): Dynamic {
-    PlatformMigrationStateSubscribers_2.add(input);
-    return (): Dynamic => PlatformMigrationStateSubscribers_2.delete(input);
-  }
-  function installMigrationRestartHandler(input: Dynamic = {}): Dynamic {
-    if (migrationRestartHandlerInstalled) return;
-    migrationRestartHandlerInstalled = true;
-    let value: Dynamic =
-        input.hot !== undefined
-          ? input.hot
-          // MineDesign: the host is globalThis.designHost (packages/design/src/editor/design-host.ts), not globalThis.claude.
-          : (globalThis as Dynamic).designHost?.hot,
-      value2: Dynamic = input.show ?? runtime.showEditorToast,
-      value3: Dynamic =
-        input.say ??
-        ((input2?: Dynamic): Dynamic => (0, runtime.announce)(input2)),
-      callback: Dynamic = (): Dynamic => {
-        (
-          input.show ??
-          ((input2?: Dynamic): Dynamic => {
-            (0, runtime.showEditorActionToast)(input2, null);
-          })
-        )(ThisCanvasNowSavesInAMessage);
-        try {
-          value3(ThisCanvasNowSavesInAMessage);
-        } catch {}
-        (0, runtime.clearMigrationInputBlocker)();
-        try {
-          input.onStranded?.();
-        } catch {}
-        for (let value8 of [...PlatformMigrationStateSubscribers_2] as Dynamic)
-          try {
-            value8();
-          } catch {}
-      };
-    if (
-      !(
-        typeof value?.restart == "function" &&
-        (input.hot !== undefined
-          ? input.canReopen?.() !== false
-          : (input.canReopen ?? PlatformMigrationStateHandler)())
-      )
+  if (
+    !(
+      typeof hotCapability?.restart == "function" &&
+      (restartOptions.hot !== undefined
+        ? restartOptions.canReopen?.() !== false
+        : (restartOptions.canReopen ?? PlatformMigrationStateHandler)())
     )
-      return callback();
-    let value4: Dynamic = input.timers ?? {
-        setTimeout: (input2?: Dynamic, options?: Dynamic): Dynamic =>
-          setTimeout(input2, options),
-        clearTimeout: (input2?: Dynamic): Dynamic => clearTimeout(input2),
-        now: (): Dynamic => Date.now(),
-      },
-      callback2: Dynamic = (): Dynamic => {
-        try {
-          value.restart({
-            note: "canvas keeps its content as files",
-          });
-        } catch {
-          return callback();
-        }
-        value4.setTimeout(callback, PlatformMigrationStateConstant_2);
-      };
-    if (input.quiet === true) return callback2();
-    let value5: Dynamic =
-        input.say ??
-        ((input2?: Dynamic): Dynamic => (0, runtime.announce)(input2)),
-      value6: Dynamic = value4,
-      value7: Dynamic = input.store ?? PlatformMigrationStateHandler_2(),
-      flag: Dynamic = false,
-      flag2: Dynamic = false,
-      callback3: Dynamic = (): Dynamic => {
-        if (!flag2) {
-          flag2 = true;
-          try {
-            input.flush?.();
-          } catch {}
-        }
-        let flag3: Dynamic = true;
-        try {
-          flag3 = input.drained === undefined || input.drained();
-        } catch {}
-        if (!flag3) {
-          flag ||
-            ((flag = true),
-            value2(YourLastChangeIsNotSavedMessage),
-            value5(YourLastChangeIsNotSavedMessage));
-          value6.setTimeout(callback3, PlatformMigrationStateConstant);
-          return;
-        }
-        if (!flag) return callback2();
-        flag = false;
-        value2(ThatChangeIsSavedThisCanvasMessage);
-        (0, runtime.scheduleTypingAwareAnnouncement)({
-          say: value5,
-          message: ThatChangeIsSavedThisCanvasMessage,
-          ...(input.isTyping !== undefined
-            ? {
-                isTyping: input.isTyping,
-              }
-            : {}),
-          reopen: callback3,
-          timers: value6,
-          note: {
-            store: value7,
-            why: MovedToFilesValue,
-            ...(input.focus !== undefined
-              ? {
-                  focus: input.focus,
-                }
-              : {}),
-          },
+  )
+    return showReloadFallback();
+  let timers: Dynamic = restartOptions.timers ?? {
+      setTimeout: (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
+        setTimeout(run, delayMs),
+      clearTimeout: (timer?: Dynamic): Dynamic => clearTimeout(timer),
+      now: (): Dynamic => Date.now(),
+    },
+    restart: Dynamic = (): Dynamic => {
+      try {
+        hotCapability.restart({
+          note: "canvas keeps its content as files",
         });
-      };
-    value2(ThisCanvasNowSavesInAMessage_2);
-    (0, runtime.scheduleTypingAwareAnnouncement)({
-      say: value5,
-      message: ThisCanvasNowSavesInAMessage_2,
-      ...(input.isTyping !== undefined
-        ? {
-            isTyping: input.isTyping,
-          }
-        : {}),
-      reopen: callback3,
-      timers: value6,
-      note: {
-        store: value7,
-        why: MovedToFilesValue,
-        ...(input.focus !== undefined
+      } catch {
+        return showReloadFallback();
+      }
+      timers.setTimeout(showReloadFallback, REOPEN_FALLBACK_DELAY_MS);
+    };
+  if (restartOptions.quiet === true) return restart();
+  let say: Dynamic =
+      restartOptions.say,
+    reopenTimers: Dynamic = timers,
+    storage: Dynamic = restartOptions.store ?? getSessionStorageOrUndefined(),
+    waitingForSave: Dynamic = false,
+    requestedFlush: Dynamic = false,
+    reopenAfterSaving: Dynamic = (): Dynamic => {
+      if (!requestedFlush) {
+        requestedFlush = true;
+        try {
+          restartOptions.flush?.();
+        } catch {}
+      }
+      let isDrained: Dynamic = true;
+      try {
+        isDrained = restartOptions.drained === undefined || restartOptions.drained();
+      } catch {}
+      if (!isDrained) {
+        waitingForSave ||
+          ((waitingForSave = true),
+          showToast(YourLastChangeIsNotSavedMessage),
+          say(YourLastChangeIsNotSavedMessage));
+        reopenTimers.setTimeout(reopenAfterSaving, SAVE_DRAIN_POLL_MS);
+        return;
+      }
+      if (!waitingForSave) return restart();
+      waitingForSave = false;
+      showToast(ThatChangeIsSavedThisCanvasMessage);
+      scheduleTypingAwareAnnouncement({
+        say: say,
+        message: ThatChangeIsSavedThisCanvasMessage,
+        ...(restartOptions.isTyping !== undefined
           ? {
-              focus: input.focus,
+              isTyping: restartOptions.isTyping,
             }
           : {}),
-      },
-    });
-  }
-  function announceMigrationReopen(input?: Dynamic): Dynamic {
-    return (0, runtime.announceReopenedArtifact)({
-      store: input.store ?? PlatformMigrationStateHandler_2(),
-      now: input.now ?? Date.now(),
-      say:
-        input.say ??
-        ((input2?: Dynamic): Dynamic => (0, runtime.announce)(input2)),
-      message: (): Dynamic =>
-        input.canWrite
-          ? ThisCanvasIsOpenAgainYouMessage
-          : ThisCanvasIsOpenAgainMessage,
-      focus: (input2?: Dynamic): Dynamic => input.focus(input2),
-    });
-  }
-  bindRuntimeValue(
-    runtime,
-    "PlatformMigrationStateAlias",
-    () => PlatformMigrationStateAlias,
-    (value) => {
-      PlatformMigrationStateAlias = value;
+        reopen: reopenAfterSaving,
+        timers: reopenTimers,
+        note: {
+          store: storage,
+          why: MovedToFilesValue,
+          ...(restartOptions.focus !== undefined
+            ? {
+                focus: restartOptions.focus,
+              }
+            : {}),
+        },
+      });
+    };
+  showToast(MIGRATION_REOPENING_MESSAGE);
+  scheduleTypingAwareAnnouncement({
+    say: say,
+    message: MIGRATION_REOPENING_MESSAGE,
+    ...(restartOptions.isTyping !== undefined
+      ? {
+          isTyping: restartOptions.isTyping,
+        }
+      : {}),
+    reopen: reopenAfterSaving,
+    timers: reopenTimers,
+    note: {
+      store: storage,
+      why: MovedToFilesValue,
+      ...(restartOptions.focus !== undefined
+        ? {
+            focus: restartOptions.focus,
+          }
+        : {}),
     },
-  );
-  bindRuntimeValue(
-    runtime,
-    "migrationStateLoaded",
-    () => migrationStateLoaded,
-    (value) => {
-      migrationStateLoaded = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PlatformMigrationStateSubscribers",
-    () => PlatformMigrationStateSubscribers,
-    (value) => {
-      PlatformMigrationStateSubscribers = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "updateMovedToFilesState",
-    () => updateMovedToFilesState,
-  );
-  bindRuntimeValue(runtime, "markMigrationLoaded", () => markMigrationLoaded);
-  bindRuntimeValue(
-    runtime,
-    "subscribeMovedToFiles",
-    () => subscribeMovedToFiles,
-  );
-  bindRuntimeValue(
-    runtime,
-    "MovedToFilesValue",
-    () => MovedToFilesValue,
-    (value) => {
-      MovedToFilesValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PlatformMigrationStateHandler",
-    () => PlatformMigrationStateHandler,
-    (value) => {
-      PlatformMigrationStateHandler = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ThisCanvasNowSavesInAMessage",
-    () => ThisCanvasNowSavesInAMessage,
-    (value) => {
-      ThisCanvasNowSavesInAMessage = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ThisCanvasNowSavesInAMessage_2",
-    () => ThisCanvasNowSavesInAMessage_2,
-    (value) => {
-      ThisCanvasNowSavesInAMessage_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ThisCanvasIsOpenAgainYouMessage",
-    () => ThisCanvasIsOpenAgainYouMessage,
-    (value) => {
-      ThisCanvasIsOpenAgainYouMessage = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ThisCanvasIsOpenAgainMessage",
-    () => ThisCanvasIsOpenAgainMessage,
-    (value) => {
-      ThisCanvasIsOpenAgainMessage = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "YourLastChangeIsNotSavedMessage",
-    () => YourLastChangeIsNotSavedMessage,
-    (value) => {
-      YourLastChangeIsNotSavedMessage = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ThatChangeIsSavedThisCanvasMessage",
-    () => ThatChangeIsSavedThisCanvasMessage,
-    (value) => {
-      ThatChangeIsSavedThisCanvasMessage = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PlatformMigrationStateConstant",
-    () => PlatformMigrationStateConstant,
-    (value) => {
-      PlatformMigrationStateConstant = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PlatformMigrationStateConstant_2",
-    () => PlatformMigrationStateConstant_2,
-    (value) => {
-      PlatformMigrationStateConstant_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PlatformMigrationStateAlias_2",
-    () => PlatformMigrationStateAlias_2,
-    (value) => {
-      PlatformMigrationStateAlias_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PlatformMigrationStateNow",
-    () => PlatformMigrationStateNow,
-    (value) => {
-      PlatformMigrationStateNow = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PlatformMigrationStateNow_2",
-    () => PlatformMigrationStateNow_2,
-    (value) => {
-      PlatformMigrationStateNow_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PlatformMigrationStateHandler_2",
-    () => PlatformMigrationStateHandler_2,
-    (value) => {
-      PlatformMigrationStateHandler_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PlatformMigrationStateSubscribers_2",
-    () => PlatformMigrationStateSubscribers_2,
-    (value) => {
-      PlatformMigrationStateSubscribers_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "subscribeMigrationRestart",
-    () => subscribeMigrationRestart,
-  );
-  bindRuntimeValue(
-    runtime,
-    "migrationRestartHandlerInstalled",
-    () => migrationRestartHandlerInstalled,
-    (value) => {
-      migrationRestartHandlerInstalled = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "installMigrationRestartHandler",
-    () => installMigrationRestartHandler,
-  );
-  bindRuntimeValue(
-    runtime,
-    "announceMigrationReopen",
-    () => announceMigrationReopen,
-  );
+  });
+}
+function announceMigrationReopen(reopenOptions?: Dynamic): Dynamic {
+  return announceReopenedArtifact({
+    store: reopenOptions.store ?? getSessionStorageOrUndefined(),
+    now: reopenOptions.now ?? Date.now(),
+    say: reopenOptions.say,
+    message: (): Dynamic =>
+      reopenOptions.canWrite
+        ? ThisCanvasIsOpenAgainYouMessage
+        : ThisCanvasIsOpenAgainMessage,
+    focus: (focusTarget?: Dynamic): Dynamic => reopenOptions.focus(focusTarget),
+  });
+}
+export {
+  announceMigrationReopen,
+  installMigrationRestartHandler,
+  markMigrationLoaded,
+  migrationRestartHandlerInstalled,
+  migrationStateLoaded,
+  MovedToFilesValue,
+  PlatformMigrationStateAlias,
+  SAVE_DRAIN_POLL_MS as PlatformMigrationStateConstant,
+  PlatformMigrationStateHandler,
+  getSessionStorageOrUndefined,
+  markMigrationEvent as PlatformMigrationStateNow,
+  wasMigrationEventRecent,
+  PlatformMigrationStateSubscribers,
+  subscribeMigrationRestart,
+  subscribeMovedToFiles,
+  ThatChangeIsSavedThisCanvasMessage,
+  ThisCanvasIsOpenAgainMessage,
+  ThisCanvasIsOpenAgainYouMessage,
+  ThisCanvasNowSavesInAMessage,
+  updateMovedToFilesState,
+  YourLastChangeIsNotSavedMessage,
+};
+export function installPlatformMigrationState(): () => void {
   return () => {
     PlatformMigrationStateAlias = false;
     migrationStateLoaded = false;
     PlatformMigrationStateSubscribers = new Set();
     MovedToFilesValue = "moved_to_files";
-    PlatformMigrationStateHandler = (): Dynamic => (0, runtime.canHotRestart)();
+    PlatformMigrationStateHandler = (): Dynamic => canHotRestart();
     ThisCanvasNowSavesInAMessage =
       "This canvas now saves in a newer way. Reload the page to keep editing it.";
-    ThisCanvasNowSavesInAMessage_2 =
+    MIGRATION_REOPENING_MESSAGE =
       "This canvas now saves in a newer way. It reopens here in a moment.";
     ThisCanvasIsOpenAgainYouMessage =
       "This canvas is open again. You can keep editing.";
@@ -389,15 +234,15 @@ export function installPlatformMigrationState(
       "Your last change is not saved yet, so this canvas stays open. It reopens by itself once that change is saved.";
     ThatChangeIsSavedThisCanvasMessage =
       "That change is saved. This canvas reopens in a moment.";
-    PlatformMigrationStateConstant = 2e3;
-    PlatformMigrationStateConstant_2 = 2e4;
-    PlatformMigrationStateAlias_2 = -1 / 0;
-    PlatformMigrationStateNow = (input: Dynamic = Date.now()): Dynamic => {
-      PlatformMigrationStateAlias_2 = input;
+    SAVE_DRAIN_POLL_MS = 2e3;
+    REOPEN_FALLBACK_DELAY_MS = 2e4;
+    lastMigrationEventAt = -1 / 0;
+    markMigrationEvent = (now: Dynamic = Date.now()): Dynamic => {
+      lastMigrationEventAt = now;
     };
-    PlatformMigrationStateNow_2 = (input: Dynamic = Date.now()): Dynamic =>
-      input - PlatformMigrationStateAlias_2 < 1500;
-    PlatformMigrationStateHandler_2 = (): Dynamic => {
+    wasMigrationEventRecent = (now: Dynamic = Date.now()): Dynamic =>
+      now - lastMigrationEventAt < 1500;
+    getSessionStorageOrUndefined = (): Dynamic => {
       try {
         return typeof sessionStorage === "undefined"
           ? undefined
@@ -406,7 +251,7 @@ export function installPlatformMigrationState(
         return;
       }
     };
-    PlatformMigrationStateSubscribers_2 = new Set();
+    restartFallbackListeners = new Set();
     migrationRestartHandlerInstalled = false;
   };
 }

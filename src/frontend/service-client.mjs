@@ -9,7 +9,7 @@ export function createServiceClient({app,apiBase,fetchImpl=(...args)=>fetch(...a
       if(result.isError)throw Object.assign(new Error(result.content?.map(c=>c.text).join(' ')||`${tool} failed`), {code:result.structuredContent?.error?.code||'operation_failed',operation});
       return field?result.structuredContent[field]:result.structuredContent;
     }
-    const reading=operation==='annotations'&&args.annotations===undefined;
+    const reading=operation==='annotations'&&args.annotations===undefined&&args.restore===undefined;
     const action=reading?`${http}?id=${args.id}`:http;
     const response=await fetchImpl(new URL(apiBase).pathname+action,reading?{method:'GET'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});
     const result=await response.json();
@@ -19,12 +19,16 @@ export function createServiceClient({app,apiBase,fetchImpl=(...args)=>fetch(...a
   return {
     open:args=>call('open',args),
     annotations:(id,annotations)=>call('annotations',{id,...(annotations?{annotations}:{})}),
+    restoreAnnotation:(id,restore)=>call('annotations',{id,restore}),
     prepareFeedback:id=>call('prepareFeedback',{id}),
+    resolveFeedback:({path,kind,ids})=>call('resolveFeedback',{path,kind,ids}),
+    references:id=>call('references',{id}),
     http:args=>call('http',args),
     events:args=>call('events',args),
     shell:build=>call('shell',{build}),
     about:(check=false)=>call('about',{check}),
     settings:patch=>call('settings',patch),
     update:()=>call('update',{}),
+    pick:args=>call('pick',args),
   };
 }

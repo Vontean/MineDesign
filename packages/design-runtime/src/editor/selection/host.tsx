@@ -1,221 +1,105 @@
+import { Component, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
-export function installEditorSelectionHost(
-  runtime: RuntimeBindings,
-): () => void {
-  var reactSelectionHost: Dynamic;
-  var selectedElementLocations: Dynamic;
-  var SelectionHostAlias: Dynamic;
-  var SelectionHostThenValue: Dynamic;
-  var awaitEditorReady: Dynamic;
-  var runSelectionAction: Dynamic;
-  var SelectionHostAlias_2: Dynamic;
-  var SelectionHostAlias_3: Dynamic;
-  var SelectionHostSubscribers: Dynamic;
-  var SelectionHostAdd: Dynamic;
-  var HostedEditorErrorBoundary: Dynamic;
-  function setSelectionActionHandler(input?: Dynamic): Dynamic {
-    SelectionHostAlias = input;
+import type { ElementSelectionEntry } from "./canvas-selection";
+
+/** 挂在画布里的编辑器组件（快速编辑浮层）收到的属性：画布在渲染时给出的当前状态。 */
+export interface HostedEditorComponentProps {
+  host: unknown;
+}
+
+/** HostedEditor 的属性：host 在每次渲染时调用，取画布当前状态。 */
+export interface HostedEditorProps {
+  host: () => unknown;
+}
+
+type SelectionActionHandler = (action: unknown, payload: unknown) => unknown;
+
+// 以下状态由快速编辑模块通过 set* 注册，画布与批注通过 HostedEditor、runSelectionAction 与 awaitEditorReady 使用。
+let selectionActionHandler: SelectionActionHandler | null = null;
+let editorReady: Promise<boolean> | null = null;
+let selectionHostFactory: unknown = null;
+let hostedEditorComponent: ComponentType<HostedEditorComponentProps> | null = null;
+const hostedEditorSubscribers = new Set<() => void>();
+
+/** 注册（或用 null 清除）处理 Send to Claude 等选区动作的函数。 */
+export function setSelectionActionHandler(handler: SelectionActionHandler | null): void {
+  selectionActionHandler = handler;
+}
+
+/** 注册编辑器是否可用：Promise 兑现为 true 才算可用，被拒绝按不可用处理。 */
+export function setEditorReadyPromise(readyPromise: Promise<unknown>): void {
+  editorReady = readyPromise.then(
+    (isReady) => isReady === true,
+    () => false,
+  );
+}
+
+/** 记录快速编辑创建选区侧通道的工厂；目前没有读取方。 */
+export function setSelectionHostFactory(factory: unknown): void {
+  selectionHostFactory = factory;
+}
+
+/** 注册要挂在画布里的编辑器组件，已挂载的 HostedEditor 随即重新渲染。 */
+export function setHostedEditorComponent(component: ComponentType<HostedEditorComponentProps> | null): void {
+  if (hostedEditorComponent !== component) {
+    hostedEditorComponent = component;
+    for (const notifySubscriber of [...hostedEditorSubscribers]) notifySubscriber();
   }
-  function setEditorReadyPromise(input?: Dynamic): Dynamic {
-    SelectionHostThenValue = input.then(
-      (input2?: Dynamic): Dynamic => input2 === true,
-      (): Dynamic => false,
-    );
-  }
-  function setSelectionHostFactory(input?: Dynamic): Dynamic {
-    SelectionHostAlias_2 = input;
-  }
-  function setHostedEditorComponent(input?: Dynamic): Dynamic {
-    if (SelectionHostAlias_3 !== input) {
-      SelectionHostAlias_3 = input;
-      for (let value of [...SelectionHostSubscribers] as Dynamic) value();
-    }
-  }
-  function HostedEditor({ host: host }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = (0, reactSelectionHost.useSyncExternalStore)(
-      SelectionHostAdd,
-      (): Dynamic => SelectionHostAlias_3,
-      (): Dynamic => null,
-    );
-    return value === null ? null : (
-      <HostedEditorErrorBoundary>
-        {(() => {
-          const _Component = value;
-          return <_Component host={host()} />;
-        })()}
-      </HostedEditorErrorBoundary>
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "reactSelectionHost",
-    () => reactSelectionHost,
-    (value) => {
-      reactSelectionHost = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "selectedElementLocations",
-    () => selectedElementLocations,
-    (value) => {
-      selectedElementLocations = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SelectionHostAlias",
-    () => SelectionHostAlias,
-    (value) => {
-      SelectionHostAlias = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "setSelectionActionHandler",
-    () => setSelectionActionHandler,
-  );
-  bindRuntimeValue(
-    runtime,
-    "SelectionHostThenValue",
-    () => SelectionHostThenValue,
-    (value) => {
-      SelectionHostThenValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "setEditorReadyPromise",
-    () => setEditorReadyPromise,
-  );
-  bindRuntimeValue(
-    runtime,
-    "awaitEditorReady",
-    () => awaitEditorReady,
-    (value) => {
-      awaitEditorReady = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "runSelectionAction",
-    () => runSelectionAction,
-    (value) => {
-      runSelectionAction = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SelectionHostAlias_2",
-    () => SelectionHostAlias_2,
-    (value) => {
-      SelectionHostAlias_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "setSelectionHostFactory",
-    () => setSelectionHostFactory,
-  );
-  bindRuntimeValue(
-    runtime,
-    "SelectionHostAlias_3",
-    () => SelectionHostAlias_3,
-    (value) => {
-      SelectionHostAlias_3 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SelectionHostSubscribers",
-    () => SelectionHostSubscribers,
-    (value) => {
-      SelectionHostSubscribers = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "setHostedEditorComponent",
-    () => setHostedEditorComponent,
-  );
-  bindRuntimeValue(
-    runtime,
-    "SelectionHostAdd",
-    () => SelectionHostAdd,
-    (value) => {
-      SelectionHostAdd = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "HostedEditorErrorBoundary",
-    () => HostedEditorErrorBoundary,
-    (value) => {
-      HostedEditorErrorBoundary = value;
-    },
-  );
-  bindRuntimeValue(runtime, "HostedEditor", () => HostedEditor);
+}
+
+/** 编辑器是否可用；还没有注册时为 false。 */
+export const awaitEditorReady = (): Promise<boolean> => editorReady ?? Promise.resolve(false);
+
+/** 执行选区动作；没有注册处理函数时兑现为 null。 */
+export const runSelectionAction = (action: unknown, payload: unknown): unknown =>
+  selectionActionHandler === null ? Promise.resolve(null) : selectionActionHandler(action, payload);
+
+/**
+ * 画板里当前选中的元素，按 files 的顺序给出 { file, tids }。
+ * 只包含选区属于该画板当前组件（名字与 currentNameOf 一致）且有元素的画板。
+ */
+export function selectedElementLocations(
+  files: readonly string[],
+  locationMap: ReadonlyMap<string, ElementSelectionEntry>,
+  currentNameOf: (file: string) => string | null,
+): Array<{ file: string; tids: number[] }> {
+  return files.flatMap((file) => {
+    const entry = locationMap.get(file);
+    return entry !== undefined && entry.name !== null && entry.name === currentNameOf(file) && entry.tids.length > 0
+      ? [{ file, tids: [...entry.tids] }]
+      : [];
+  });
+}
+
+const subscribeHostedEditor = (subscriber: () => void): (() => void) => {
+  hostedEditorSubscribers.add(subscriber);
   return () => {
-    reactSelectionHost = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
-      1,
-    );
-    selectedElementLocations = (
-      input?: Dynamic,
-      options?: Dynamic,
-      context?: Dynamic,
-    ): Dynamic =>
-      input.flatMap((input2?: Dynamic): Dynamic => {
-        let entry: Dynamic = options.get(input2);
-        return entry !== undefined &&
-          entry.name !== null &&
-          entry.name === context(input2) &&
-          entry.tids.length > 0
-          ? [
-              {
-                file: input2,
-                tids: [...entry.tids],
-              },
-            ]
-          : [];
-      });
-    SelectionHostAlias = null;
-    SelectionHostThenValue = null;
-    awaitEditorReady = (): Dynamic =>
-      SelectionHostThenValue ?? Promise.resolve(false);
-    runSelectionAction = (input?: Dynamic, options?: Dynamic): Dynamic =>
-      SelectionHostAlias === null
-        ? Promise.resolve(null)
-        : SelectionHostAlias(input, options);
-    SelectionHostAlias_2 = null;
-    SelectionHostAlias_3 = null;
-    SelectionHostSubscribers = new Set();
-    SelectionHostAdd = (input?: Dynamic): Dynamic => (
-      SelectionHostSubscribers.add(input),
-      (): Dynamic => {
-        SelectionHostSubscribers.delete(input);
-      }
-    );
-    HostedEditorErrorBoundary = class extends reactSelectionHost.Component {
-      declare props: Dynamic;
-      state: Dynamic = {
-        failed: false,
-      };
-      static getDerivedStateFromError(): Dynamic {
-        return {
-          failed: true,
-        };
-      }
-      render(): Dynamic {
-        return this.state.failed ? null : this.props.children;
-      }
-    };
+    hostedEditorSubscribers.delete(subscriber);
   };
+};
+
+/** 编辑器组件渲染出错时整体隐藏，不影响画布。 */
+class HostedEditorErrorBoundary extends Component<{ children?: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+/** 渲染已注册的编辑器组件；没有注册时不渲染任何内容。 */
+export function HostedEditor({ host }: HostedEditorProps) {
+  useUiLocale();
+  const HostedEditorComponent = useSyncExternalStore(
+    subscribeHostedEditor,
+    () => hostedEditorComponent,
+    () => null,
+  );
+  return HostedEditorComponent === null ? null : (
+    <HostedEditorErrorBoundary>
+      <HostedEditorComponent host={host()} />
+    </HostedEditorErrorBoundary>
+  );
 }

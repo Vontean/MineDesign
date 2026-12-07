@@ -1,69 +1,49 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { initializeNpm_usehooks_ts_p0, load_react, load_react_dom } from "../../dependencies";
+import { toModuleNamespace } from "../../module-helpers";
+import type { SessionSelection } from "../../contracts/canvas";
 
-export function installEditorVectorToolState(
-  runtime: RuntimeBindings,
-): () => void {
-  var reactVectorToolState: Dynamic;
-  var reactVectorToolState_2: Dynamic;
-  var reactDomVectorToolState: Dynamic;
-  function useVectorToolReset(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = (0, reactVectorToolState.useRef)(null);
-    (0, reactVectorToolState.useEffect)((): Dynamic => {
-      input !== "vector"
-        ? (value.current = null)
-        : value.current == null
-          ? (value.current = options)
-          : value.current !== options &&
-            context((input2?: Dynamic): Dynamic => input2 + 1);
-    }, [input, options, context]);
-  }
-  bindRuntimeValue(
-    runtime,
-    "reactVectorToolState",
-    () => reactVectorToolState,
-    (value) => {
-      reactVectorToolState = value;
-    },
-  );
-  bindRuntimeValue(runtime, "useVectorToolReset", () => useVectorToolReset);
-  bindRuntimeValue(
-    runtime,
-    "reactVectorToolState_2",
-    () => reactVectorToolState_2,
-    (value) => {
-      reactVectorToolState_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "reactDomVectorToolState",
-    () => reactDomVectorToolState,
-    (value) => {
-      reactDomVectorToolState = value;
-    },
-  );
+var reactVectorToolState: Dynamic;
+var React: Dynamic;
+var reactDomVectorToolState: Dynamic;
+function useVectorToolReset(
+  toolKind?: Dynamic,
+  selection?: SessionSelection,
+  resetToolState?: Dynamic,
+): Dynamic {
+  let value: Dynamic = (0, reactVectorToolState.useRef)(null);
+  (0, reactVectorToolState.useEffect)((): Dynamic => {
+    toolKind !== "vector"
+      ? (value.current = null)
+      : value.current == null
+        ? (value.current = selection)
+        : value.current !== selection &&
+          resetToolState((resetCount?: Dynamic): Dynamic => resetCount + 1);
+  }, [toolKind, selection, resetToolState]);
+}
+export {
+  reactDomVectorToolState,
+  reactVectorToolState,
+  React as vectorToolStateReact,
+  useVectorToolReset,
+};
+export function installEditorVectorToolState(): () => void {
   return () => {
-    reactVectorToolState = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
+    reactVectorToolState = toModuleNamespace(
+      load_react(),
       1,
     );
-    reactVectorToolState_2 = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
+    React = toModuleNamespace(
+      load_react(),
       1,
     );
-    reactDomVectorToolState = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react_dom)(),
+    reactDomVectorToolState = toModuleNamespace(
+      load_react_dom(),
       1,
     );
-    (0, runtime.initializeNpm_usehooks_ts_p0)();
+    initializeNpm_usehooks_ts_p0();
   };
 }

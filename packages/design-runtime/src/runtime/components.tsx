@@ -30,11 +30,15 @@ export var StreamableLogic: RuntimeValue = class {
     initializeField(this, "__host");
     this.props = props || {};
   }
-  setState(update?: RuntimeValue, callback?: RuntimeValue): RuntimeValue {
-    this.__host && this.__host.__setLogicState(update, callback);
+  setState(update?: RuntimeValue, afterUpdate?: RuntimeValue): RuntimeValue {
+    this.__host && this.__host.__setLogicState(update, afterUpdate);
   }
   forceUpdate(): RuntimeValue {
     this.__host && this.__host.forceUpdate();
+  }
+  /** 播放 `$motion` 里的一组动效（trigger 为 manual 的组由脚本这样触发）。 */
+  playMotion(groupId?: RuntimeValue): RuntimeValue {
+    typeof window !== "undefined" && window.__dcMotion && window.__dcMotion.play(String(groupId));
   }
   componentDidMount(): RuntimeValue {}
   componentDidUpdate(previousProps?: RuntimeValue): RuntimeValue {}
@@ -248,7 +252,7 @@ export function createComponentFactory(
     }
     __setLogicState(
       update?: RuntimeValue,
-      callback?: RuntimeValue,
+      afterUpdate?: RuntimeValue,
     ): RuntimeValue {
       const previousState: RuntimeValue = this.logic.state,
         nextState: RuntimeValue =
@@ -261,7 +265,7 @@ export function createComponentFactory(
         (state?: RuntimeValue): RuntimeValue => ({
           __v: state.__v + 1,
         }),
-        callback,
+        afterUpdate,
       );
     }
     __reconcileLogic(): RuntimeValue {

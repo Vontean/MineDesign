@@ -1,198 +1,158 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { reactChromePanelShell } from "./panel-shell";
+import { ToolbarPrimitivesMediaQuery } from "../toolbar/primitives";
 
-export function installEditorChromePanelWidth(
-  runtime: RuntimeBindings,
-): () => void {
-  var McSideValue: Dynamic;
-  var ChromePanelWidthHandler: Dynamic;
-  var ChromePanelWidthConstant: Dynamic;
-  var ChromePanelWidthConstant_2: Dynamic;
-  function readPanelPreference(input?: Dynamic, options?: Dynamic): Dynamic {
-    try {
-      let value: Dynamic = localStorage.getItem(McSideValue + input);
-      if (value === null) return;
-      let value2: Dynamic = JSON.parse(value);
-      if (options(value2)) return value2;
-    } catch {}
-  }
-  function writePanelPreference(input?: Dynamic, options?: Dynamic): Dynamic {
-    try {
-      localStorage.setItem(McSideValue + input, JSON.stringify(options));
-    } catch {}
-  }
-  function panelMaximumWidth(): Dynamic {
-    return Math.max(
-      ChromePanelWidthConstant,
-      Math.min(560, (window as Dynamic).innerWidth - 120),
-    );
-  }
-  function clampPanelWidth(input?: Dynamic): Dynamic {
-    return Math.max(
-      ChromePanelWidthConstant,
-      Math.min(panelMaximumWidth(), Math.round(input)),
-    );
-  }
-  function startPanelResizeGesture(
-    event?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value: Dynamic = "touch",
-  ): Dynamic {
-    let callback: Dynamic = (): Dynamic => {};
-    if (
-      (value === "touch" && event.pointerType === "mouse") ||
-      !event.isPrimary ||
-      event.button !== 0
-    )
-      return callback;
-    event.preventDefault();
-    let currentTarget: Dynamic = event.currentTarget,
-      pointerId: Dynamic = event.pointerId;
-    currentTarget.setPointerCapture?.(pointerId);
-    let callback2: Dynamic = (input?: Dynamic): Dynamic =>
-        options === "x" ? input.clientX : input.clientY,
-      value2: Dynamic = callback2(event),
-      value3: Dynamic = "pointer:" + pointerId,
-      flag: Dynamic = false,
-      flag2: Dynamic = false;
-    context.onResizeStart(value3);
-    let callback3: Dynamic = (input?: Dynamic): Dynamic => {
-        if (input.pointerId !== pointerId) return;
-        let value4: Dynamic = callback2(input) - value2;
-        Math.abs(value4) > 3 && (flag = true);
-        context.onResize(value4, value3);
-      },
-      callback4: Dynamic = (input?: Dynamic): Dynamic => {
-        flag2 ||
-          ((flag2 = true),
-          (window as Dynamic).removeEventListener("pointermove", callback3),
-          (window as Dynamic).removeEventListener("pointerup", callback5),
-          (window as Dynamic).removeEventListener("pointercancel", callback5),
-          currentTarget.removeEventListener("lostpointercapture", callback5),
-          context.onResizeEnd(flag, value3, input));
-      },
-      callback5: Dynamic = (input?: Dynamic): Dynamic => {
-        input.pointerId === pointerId && callback4();
-      };
-    (window as Dynamic).addEventListener("pointermove", callback3);
-    (window as Dynamic).addEventListener("pointerup", callback5);
-    (window as Dynamic).addEventListener("pointercancel", callback5);
-    currentTarget.addEventListener("lostpointercapture", callback5);
-    return callback4;
-  }
-  function usePanelWidth(input: Dynamic = 304, options?: Dynamic): Dynamic {
-    let [value]: Dynamic = (0, runtime.reactChromePanelShell.useState)(
-        (): Dynamic =>
-          typeof matchMedia == "function" &&
-          matchMedia(runtime.ToolbarPrimitivesMediaQuery).matches
-            ? Math.max(input, ChromePanelWidthConstant_2)
-            : input,
-      ),
-      [value2, value3]: Dynamic = (0, runtime.reactChromePanelShell.useState)(
-        (): Dynamic =>
-          readPanelPreference("width", ChromePanelWidthHandler) ?? value,
-      ),
-      [value4, value5]: Dynamic = (0, runtime.reactChromePanelShell.useState)(
-        panelMaximumWidth,
-      );
-    (0, runtime.reactChromePanelShell.useLayoutEffect)((): Dynamic => {
-      let callback: Dynamic = (): Dynamic => {
-        value5(panelMaximumWidth());
-        value3((input2?: Dynamic): Dynamic => clampPanelWidth(input2));
-      };
-      callback();
-      (window as Dynamic).addEventListener("resize", callback);
-      return (): Dynamic =>
-        (window as Dynamic).removeEventListener("resize", callback);
-    }, []);
-    let value6: Dynamic = (0, runtime.reactChromePanelShell.useRef)(value2),
-      value7: Dynamic = (0, runtime.reactChromePanelShell.useRef)(options);
-    (0, runtime.reactChromePanelShell.useLayoutEffect)((): Dynamic => {
-      value6.current = value2;
-      value7.current = options;
-    });
-    let value8: Dynamic = (0, runtime.reactChromePanelShell.useRef)(value2),
-      value9: Dynamic = (0, runtime.reactChromePanelShell.useMemo)(
-        (): Dynamic => ({
-          onResizeStart: (): Dynamic => {
-            value8.current = value6.current;
-          },
-          onResize: (input2?: Dynamic): Dynamic => {
-            let value10: Dynamic = clampPanelWidth(value8.current - input2);
-            value3(value10);
-            value7.current?.(value10, value8.current);
-          },
-          onResizeEnd: (): Dynamic => {
-            value3(
-              (input2?: Dynamic): Dynamic => (
-                writePanelPreference("width", input2),
-                input2
-              ),
-            );
-          },
-        }),
-        [],
-      );
-    return {
-      width: value2,
-      min: ChromePanelWidthConstant,
-      max: value4,
-      defaultWidth: value,
-      gesture: value9,
+const McSideValue: Dynamic = "mc-side/";
+const ChromePanelWidthHandler: Dynamic = (candidate?: Dynamic): Dynamic =>
+  typeof candidate == "number" && Number.isFinite(candidate);
+const ChromePanelWidthConstant: Dynamic = 285;
+const compactMinPanelWidth: Dynamic = 376;
+function readPanelPreference(key?: Dynamic, isValid?: Dynamic): Dynamic {
+  try {
+    let storedText: Dynamic = localStorage.getItem(McSideValue + key);
+    if (storedText === null) return;
+    let storedValue: Dynamic = JSON.parse(storedText);
+    if (isValid(storedValue)) return storedValue;
+  } catch {}
+}
+function writePanelPreference(key?: Dynamic, preference?: Dynamic): Dynamic {
+  try {
+    localStorage.setItem(McSideValue + key, JSON.stringify(preference));
+  } catch {}
+}
+function panelMaximumWidth(): Dynamic {
+  return Math.max(
+    ChromePanelWidthConstant,
+    Math.min(560, (window as Dynamic).innerWidth - 120),
+  );
+}
+function clampPanelWidth(width?: Dynamic): Dynamic {
+  return Math.max(
+    ChromePanelWidthConstant,
+    Math.min(panelMaximumWidth(), Math.round(width)),
+  );
+}
+function startPanelResizeGesture(
+  event?: Dynamic,
+  axis?: Dynamic,
+  callbacks?: Dynamic,
+  pointerMode: Dynamic = "touch",
+): Dynamic {
+  let noop: Dynamic = (): Dynamic => {};
+  if (
+    (pointerMode === "touch" && event.pointerType === "mouse") ||
+    !event.isPrimary ||
+    event.button !== 0
+  )
+    return noop;
+  event.preventDefault();
+  let currentTarget: Dynamic = event.currentTarget,
+    pointerId: Dynamic = event.pointerId;
+  currentTarget.setPointerCapture?.(pointerId);
+  let readPointerPosition: Dynamic = (pointerEvent?: Dynamic): Dynamic =>
+      axis === "x" ? pointerEvent.clientX : pointerEvent.clientY,
+    startPosition: Dynamic = readPointerPosition(event),
+    gestureId: Dynamic = "pointer:" + pointerId,
+    hasMoved: Dynamic = false,
+    isEnded: Dynamic = false;
+  callbacks.onResizeStart(gestureId);
+  let handlePointerMove: Dynamic = (moveEvent?: Dynamic): Dynamic => {
+      if (moveEvent.pointerId !== pointerId) return;
+      let delta: Dynamic = readPointerPosition(moveEvent) - startPosition;
+      Math.abs(delta) > 3 && (hasMoved = true);
+      callbacks.onResize(delta, gestureId);
+    },
+    endGesture: Dynamic = (endEvent?: Dynamic): Dynamic => {
+      isEnded ||
+        ((isEnded = true),
+        (window as Dynamic).removeEventListener("pointermove", handlePointerMove),
+        (window as Dynamic).removeEventListener("pointerup", handlePointerEnd),
+        (window as Dynamic).removeEventListener("pointercancel", handlePointerEnd),
+        currentTarget.removeEventListener("lostpointercapture", handlePointerEnd),
+        callbacks.onResizeEnd(hasMoved, gestureId, endEvent));
+    },
+    handlePointerEnd: Dynamic = (endEvent?: Dynamic): Dynamic => {
+      endEvent.pointerId === pointerId && endGesture();
     };
-  }
-  bindRuntimeValue(
-    runtime,
-    "McSideValue",
-    () => McSideValue,
-    (value) => {
-      McSideValue = value;
-    },
-  );
-  bindRuntimeValue(runtime, "readPanelPreference", () => readPanelPreference);
-  bindRuntimeValue(runtime, "writePanelPreference", () => writePanelPreference);
-  bindRuntimeValue(
-    runtime,
-    "ChromePanelWidthHandler",
-    () => ChromePanelWidthHandler,
-    (value) => {
-      ChromePanelWidthHandler = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ChromePanelWidthConstant",
-    () => ChromePanelWidthConstant,
-    (value) => {
-      ChromePanelWidthConstant = value;
-    },
-  );
-  bindRuntimeValue(runtime, "panelMaximumWidth", () => panelMaximumWidth);
-  bindRuntimeValue(runtime, "clampPanelWidth", () => clampPanelWidth);
-  bindRuntimeValue(
-    runtime,
-    "startPanelResizeGesture",
-    () => startPanelResizeGesture,
-  );
-  bindRuntimeValue(
-    runtime,
-    "ChromePanelWidthConstant_2",
-    () => ChromePanelWidthConstant_2,
-    (value) => {
-      ChromePanelWidthConstant_2 = value;
-    },
-  );
-  bindRuntimeValue(runtime, "usePanelWidth", () => usePanelWidth);
-  return () => {
-    McSideValue = "mc-side/";
-    ChromePanelWidthHandler = (input?: Dynamic): Dynamic =>
-      typeof input == "number" && Number.isFinite(input);
-    ChromePanelWidthConstant = 285;
-    ChromePanelWidthConstant_2 = 376;
+  (window as Dynamic).addEventListener("pointermove", handlePointerMove);
+  (window as Dynamic).addEventListener("pointerup", handlePointerEnd);
+  (window as Dynamic).addEventListener("pointercancel", handlePointerEnd);
+  currentTarget.addEventListener("lostpointercapture", handlePointerEnd);
+  return endGesture;
+}
+function usePanelWidth(initialWidth: Dynamic = 304, onWidthChange?: Dynamic): Dynamic {
+  let [defaultWidth]: Dynamic = (0, reactChromePanelShell.useState)(
+      (): Dynamic =>
+        typeof matchMedia == "function" &&
+        matchMedia(ToolbarPrimitivesMediaQuery).matches
+          ? Math.max(initialWidth, compactMinPanelWidth)
+          : initialWidth,
+    ),
+    [width, setWidth]: Dynamic = (0, reactChromePanelShell.useState)(
+      (): Dynamic =>
+        readPanelPreference("width", ChromePanelWidthHandler) ?? defaultWidth,
+    ),
+    [maxWidth, setMaxWidth]: Dynamic = (0, reactChromePanelShell.useState)(
+      panelMaximumWidth,
+    );
+  (0, reactChromePanelShell.useLayoutEffect)((): Dynamic => {
+    let updateLimits: Dynamic = (): Dynamic => {
+      setMaxWidth(panelMaximumWidth());
+      setWidth((currentWidth?: Dynamic): Dynamic => clampPanelWidth(currentWidth));
+    };
+    updateLimits();
+    (window as Dynamic).addEventListener("resize", updateLimits);
+    return (): Dynamic =>
+      (window as Dynamic).removeEventListener("resize", updateLimits);
+  }, []);
+  let widthRef: Dynamic = (0, reactChromePanelShell.useRef)(width),
+    onWidthChangeRef: Dynamic = (0, reactChromePanelShell.useRef)(onWidthChange);
+  (0, reactChromePanelShell.useLayoutEffect)((): Dynamic => {
+    widthRef.current = width;
+    onWidthChangeRef.current = onWidthChange;
+  });
+  let gestureStartWidthRef: Dynamic = (0, reactChromePanelShell.useRef)(width),
+    gesture: Dynamic = (0, reactChromePanelShell.useMemo)(
+      (): Dynamic => ({
+        onResizeStart: (): Dynamic => {
+          gestureStartWidthRef.current = widthRef.current;
+        },
+        onResize: (deltaPx?: Dynamic): Dynamic => {
+          let nextWidth: Dynamic = clampPanelWidth(gestureStartWidthRef.current - deltaPx);
+          setWidth(nextWidth);
+          onWidthChangeRef.current?.(nextWidth, gestureStartWidthRef.current);
+        },
+        onResizeEnd: (): Dynamic => {
+          setWidth(
+            (currentWidth?: Dynamic): Dynamic => (
+              writePanelPreference("width", currentWidth),
+              currentWidth
+            ),
+          );
+        },
+      }),
+      [],
+    );
+  return {
+    width: width,
+    min: ChromePanelWidthConstant,
+    max: maxWidth,
+    defaultWidth: defaultWidth,
+    gesture: gesture,
   };
 }
+export {
+  ChromePanelWidthConstant,
+  compactMinPanelWidth,
+  ChromePanelWidthHandler,
+  clampPanelWidth,
+  McSideValue,
+  panelMaximumWidth,
+  readPanelPreference,
+  startPanelResizeGesture,
+  usePanelWidth,
+  writePanelPreference,
+};

@@ -128,32 +128,6 @@ export interface QueuedToast {
 }
 export type PinnedToast = import("./overlays").PinnedToast;
 export type ToastNotificationBridge = import("./overlays").ToastNotifications;
-export interface ContextMenuPoint {
-  x: number;
-  y: number;
-}
-export interface ContextMenuProps {
-  at: ContextMenuPoint | null;
-  onClose(): void;
-  children?: React.ReactNode;
-  title?: string;
-  "aria-label"?: string;
-  anchor?: "point" | "tap";
-  className?: string;
-  focusFirstItem?: boolean;
-}
-export interface RetainedContextMenu {
-  at: ContextMenuPoint;
-  children?: React.ReactNode;
-  title?: string;
-  name?: string;
-  anchor: "point" | "tap";
-}
-export interface PopupChangeDetails {
-  reason: string;
-  event?: Event | React.SyntheticEvent;
-  cancel(): void;
-}
 export type PopoverSide = "top" | "bottom";
 export type ToolbarTooltipSide = PopoverSide | "left" | "right";
 export interface PopoverPlacement {

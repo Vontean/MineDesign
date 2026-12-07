@@ -1,217 +1,168 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../runtime-types";
+/** 编辑器与画板预览 iframe 之间的脚本执行通道：编辑器 postMessage 发送脚本，iframe 内的运行时回复结果。 */
+import { getPreviewGenerationGate } from "./generation-gate";
+import { buildSettlementScript, type SettlementOptions } from "./settlement";
+import { currentHttpOrigin, isPreviewMessage } from "../platform/file-content";
+import { errorMessage } from "../platform/rate-limiter";
 
-export function installPreviewEvaluation(runtime: RuntimeBindings): () => void {
-  var previewEvaluationRequests: Dynamic;
-  var previewEvaluationSequence: Dynamic;
-  var previewMessageListenerInstalled: Dynamic;
-  function installPreviewMessageListener(): Dynamic {
-    previewMessageListenerInstalled ||
-      ((previewMessageListenerInstalled = true),
-      (window as Dynamic).addEventListener(
-        "message",
-        (input?: Dynamic): Dynamic => {
-          if (input.origin !== (0, runtime.currentHttpOrigin)()) return;
-          let data: Dynamic = input.data;
-          data == null ||
-            typeof data != "object" ||
-            !data.__om_eval_r ||
-            typeof data.id != "string" ||
-            previewEvaluationRequests.get(data.id)?.(input);
-        },
-      ));
-  }
-  function createPreviewHandle(input?: Dynamic): Dynamic {
-    if (!input) return null;
-    let value: Dynamic = input;
-    function value2(input2?: Dynamic, options: Dynamic = 1e4): Dynamic {
-      let value4: Dynamic = (0, runtime.getPreviewGenerationGate)(value);
-      return value4.blocked != null
-        ? Promise.reject(new Error("preview is blocked: " + value4.blocked))
-        : new Promise((input3?: Dynamic, options2?: Dynamic): Dynamic => {
-            let value5: Dynamic =
-                (++previewEvaluationSequence).toString(36) +
-                "." +
-                Math.random().toString(36).slice(2),
-              value6: Dynamic = setTimeout((): Dynamic => {
-                callback2();
-                options2(
-                  new Error(`executeJavaScript timed out (${options / 1e3}s)`),
-                );
-              }, options),
-              callback: Dynamic = (input4?: Dynamic): Dynamic => {
-                if (!(0, runtime.isPreviewMessage)(input4, value)) return;
-                let data: Dynamic = input4.data;
-                callback2();
-                if (data.ok) {
-                  if (data.v === undefined) input3(undefined);
-                  else
-                    try {
-                      input3(JSON.parse(data.v));
-                    } catch (value7: Dynamic) {
-                      options2(
-                        new Error(
-                          `eval returned unparseable JSON: ${(0, runtime.errorMessage)(value7)}`,
-                        ),
-                      );
-                    }
-                } else options2(new Error(data.e || "eval failed"));
-              },
-              callback2: Dynamic = (): Dynamic => {
-                clearTimeout(value6);
-                previewEvaluationRequests.delete(value5);
-              };
-            installPreviewMessageListener();
-            previewEvaluationRequests.set(value5, callback);
-            value.contentWindow?.postMessage(
-              {
-                __om_eval: 1,
-                id: value5,
-                code: input2,
-              },
-              "*",
-            );
-          });
-    }
-    function value3(input2?: Dynamic, options?: Dynamic): Dynamic {
-      return value2(input2, options);
-    }
-    let entries: Dynamic = new Map();
-    return {
-      reload(): Dynamic {
-        value3("location.reload()").catch((): Dynamic => {
-          let value4: Dynamic = new URL(
-            value.src,
-            (window as Dynamic).location.href,
-          );
-          value4.searchParams.set("_r", String(Date.now()));
-          value.src = value4.toString();
-        });
-      },
-      setZoomFactor(input2: Dynamic): Dynamic {
-        value.style.transform = `scale(${input2})`;
-        value.style.transformOrigin = "top left";
-        value.style.width = `${100 / input2}%`;
-        value.style.height = `${100 / input2}%`;
-      },
-      lockViewportSize(input2: Dynamic, options: Dynamic): Dynamic {
-        let text: Dynamic = "data-genpptx-vplock",
-          value4: Dynamic =
-            Math.abs(value.offsetWidth - input2) >= 1 ||
-            Math.abs(value.offsetHeight - options) >= 1;
-        value.setAttribute(text, "");
-        let value5: Dynamic = (document as Dynamic).createElement("style");
-        value5.setAttribute(text, "");
-        value5.textContent = `iframe[${text}]{width:${input2}px!important;height:${options}px!important;flex:none!important;max-width:none!important;max-height:none!important;transform:none!important}`;
-        (document as Dynamic).head.appendChild(value5);
-        value.getBoundingClientRect();
-        return {
-          unlock: (): Dynamic => {
-            value.removeAttribute(text);
-            value5.remove();
-          },
-          resized: value4,
-        };
-      },
-      async executeJavaScript(
-        input2: Dynamic,
-        options: Dynamic,
-      ): Promise<Dynamic> {
-        return value3(input2, options);
-      },
-      executeJavaScriptUnchecked(input2: Dynamic): Dynamic {
-        value3(input2).catch((): Dynamic => {});
-      },
-      async awaitSettled(input2: Dynamic = 500): Promise<Dynamic> {
-        let value4: Dynamic =
-            typeof input2 == "number"
-              ? {
-                  capMs: input2,
-                }
-              : input2,
-          value5: Dynamic,
-          promise: Dynamic = new Promise((input3?: Dynamic): Dynamic => {
-            value5 = setTimeout(input3, value4.capMs);
-          });
-        try {
-          await Promise.race([
-            value3(
-              (0, runtime.buildSettlementScript)(value4),
-              value4.capMs + 1e3,
-            ).then(
-              (): Dynamic => {},
-              (): Dynamic => promise,
-            ),
-            promise,
-          ]);
-        } finally {
-          clearTimeout(value5);
-        }
-      },
-      addEventListener(input2: Dynamic, options: Dynamic): Dynamic {
-        if (input2 === "dom-ready") value.addEventListener("load", options);
-        else if (input2 === "console-message") {
-          let callback: Dynamic = (input3?: Dynamic): Dynamic => {
-            if (!(0, runtime.isPreviewMessage)(input3, value)) return;
-            let data: Dynamic = input3.data;
-            data?.__omelette_log &&
-              data.type === "log" &&
-              options({
-                message: data.data,
-              });
+/** 预览 iframe 的控制句柄：执行脚本、等待稳定、缩放与监听加载和控制台消息。 */
+export interface PreviewHandle {
+  /** 重新加载预览文档；脚本通道不可用时改写 iframe 地址强制刷新。 */
+  reload(): void;
+  /** 用 CSS 缩放整个 iframe，并同步放大其布局宽高使显示区域不变。 */
+  setZoomFactor(zoomFactor: number): void;
+  /** 把 iframe 固定为 width × height 像素（样式写在文档 head 里）；unlock 恢复，resized 表示固定前尺寸已经不同。 */
+  lockViewportSize(width: number, height: number): { unlock(): void; resized: boolean };
+  /** 在预览里执行脚本，返回其 JSON 结果；超时（默认 10 秒）、预览被阻止或脚本抛错时 reject。 */
+  executeJavaScript(code: string, timeoutMs?: number): Promise<unknown>;
+  /** 执行脚本且忽略结果与错误。 */
+  executeJavaScriptUnchecked(code: string): void;
+  /** 等待预览稳定（字体、图片、动画）；传数字时为耗时上限毫秒数，超时或脚本失败都按稳定处理。 */
+  awaitSettled(settleOptions?: number | SettlementOptions): Promise<void>;
+  /** dom-ready 对应 iframe 的 load；console-message 收预览里的 console.log 输出；其余事件挂在 iframe 上。 */
+  addEventListener(eventName: string, listener: (event: never) => void): void;
+  removeEventListener(eventName: string, listener: (event: never) => void): void;
+}
+
+/** 等待回复的执行请求：请求 id → 收到回复的处理函数。 */
+const previewEvaluationRequests = new Map<string, (event: MessageEvent) => void>();
+let previewEvaluationSequence = 0;
+let previewMessageListenerInstalled = false;
+
+function installPreviewMessageListener(): void {
+  if (previewMessageListenerInstalled) return;
+  previewMessageListenerInstalled = true;
+  window.addEventListener("message", (event: MessageEvent) => {
+    if (event.origin !== currentHttpOrigin()) return;
+    const message = event.data;
+    message == null ||
+      typeof message != "object" ||
+      !message.__om_eval_r ||
+      typeof message.id != "string" ||
+      previewEvaluationRequests.get(message.id)?.(event);
+  });
+}
+
+/**
+ * 为 iframe 创建控制句柄；iframe 为空时返回 null。
+ * 脚本经 postMessage 发送，回复要求来自该 iframe 且 origin 与编辑器一致。
+ */
+// 传入确定存在的 iframe 时一定返回句柄
+export function createPreviewHandle(iframe: HTMLIFrameElement): PreviewHandle;
+export function createPreviewHandle(iframe: HTMLIFrameElement | null | undefined): PreviewHandle | null;
+export function createPreviewHandle(iframe: HTMLIFrameElement | null | undefined): PreviewHandle | null {
+  if (!iframe) return null;
+  const frame = iframe;
+  function requestEvaluation(script: string, timeoutMs: number = 1e4): Promise<unknown> {
+    const generationGate = getPreviewGenerationGate(frame);
+    return generationGate.blocked != null
+      ? Promise.reject(new Error("preview is blocked: " + generationGate.blocked))
+      : new Promise((resolve, reject) => {
+          const requestId = (++previewEvaluationSequence).toString(36) + "." + Math.random().toString(36).slice(2);
+          const cleanup = (): void => {
+            clearTimeout(timeoutId);
+            previewEvaluationRequests.delete(requestId);
           };
-          entries.set(options, callback);
-          (window as Dynamic).addEventListener("message", callback);
-        } else value.addEventListener(input2, options);
-      },
-      removeEventListener(input2: Dynamic, options: Dynamic): Dynamic {
-        if (input2 === "dom-ready") value.removeEventListener("load", options);
-        else if (input2 === "console-message") {
-          let entry: Dynamic = entries.get(options);
-          entry &&
-            ((window as Dynamic).removeEventListener("message", entry),
-            entries.delete(options));
-        } else value.removeEventListener(input2, options);
-      },
-    };
+          const timeoutId = setTimeout(() => {
+            cleanup();
+            reject(new Error(`executeJavaScript timed out (${timeoutMs / 1e3}s)`));
+          }, timeoutMs);
+          const handleReply = (event: MessageEvent): void => {
+            if (!isPreviewMessage(event, frame)) return;
+            const reply = event.data;
+            cleanup();
+            if (reply.ok) {
+              if (reply.v === undefined) resolve(undefined);
+              else
+                try {
+                  resolve(JSON.parse(reply.v));
+                } catch (parseError) {
+                  reject(new Error(`eval returned unparseable JSON: ${errorMessage(parseError)}`));
+                }
+            } else reject(new Error(reply.e || "eval failed"));
+          };
+          installPreviewMessageListener();
+          previewEvaluationRequests.set(requestId, handleReply);
+          frame.contentWindow?.postMessage({ __om_eval: 1, id: requestId, code: script }, "*");
+        });
   }
-  bindRuntimeValue(
-    runtime,
-    "previewEvaluationRequests",
-    () => previewEvaluationRequests,
-    (value) => {
-      previewEvaluationRequests = value;
+  const consoleListeners = new Map<(event: never) => void, (event: MessageEvent) => void>();
+  return {
+    reload() {
+      requestEvaluation("location.reload()").catch(() => {
+        const reloadUrl = new URL(frame.src, window.location.href);
+        reloadUrl.searchParams.set("_r", String(Date.now()));
+        frame.src = reloadUrl.toString();
+      });
     },
-  );
-  bindRuntimeValue(
-    runtime,
-    "previewEvaluationSequence",
-    () => previewEvaluationSequence,
-    (value) => {
-      previewEvaluationSequence = value;
+    setZoomFactor(zoomFactor) {
+      frame.style.transform = `scale(${zoomFactor})`;
+      frame.style.transformOrigin = "top left";
+      frame.style.width = `${100 / zoomFactor}%`;
+      frame.style.height = `${100 / zoomFactor}%`;
     },
-  );
-  bindRuntimeValue(
-    runtime,
-    "previewMessageListenerInstalled",
-    () => previewMessageListenerInstalled,
-    (value) => {
-      previewMessageListenerInstalled = value;
+    lockViewportSize(width, height) {
+      const lockAttribute = "data-genpptx-vplock";
+      const isResized = Math.abs(frame.offsetWidth - width) >= 1 || Math.abs(frame.offsetHeight - height) >= 1;
+      frame.setAttribute(lockAttribute, "");
+      const lockStyle = document.createElement("style");
+      lockStyle.setAttribute(lockAttribute, "");
+      lockStyle.textContent = `iframe[${lockAttribute}]{width:${width}px!important;height:${height}px!important;flex:none!important;max-width:none!important;max-height:none!important;transform:none!important}`;
+      document.head.appendChild(lockStyle);
+      frame.getBoundingClientRect();
+      return {
+        unlock: () => {
+          frame.removeAttribute(lockAttribute);
+          lockStyle.remove();
+        },
+        resized: isResized,
+      };
     },
-  );
-  bindRuntimeValue(
-    runtime,
-    "installPreviewMessageListener",
-    () => installPreviewMessageListener,
-  );
-  bindRuntimeValue(runtime, "createPreviewHandle", () => createPreviewHandle);
-  return () => {
-    previewEvaluationRequests = new Map();
-    previewEvaluationSequence = 0;
-    previewMessageListenerInstalled = false;
+    async executeJavaScript(code, timeoutMs) {
+      return requestEvaluation(code, timeoutMs);
+    },
+    executeJavaScriptUnchecked(code) {
+      requestEvaluation(code).catch(() => {});
+    },
+    async awaitSettled(settleOptions = 500) {
+      const settlement: SettlementOptions =
+        typeof settleOptions == "number" ? { capMs: settleOptions } : settleOptions;
+      let capTimeoutId: ReturnType<typeof setTimeout> | undefined;
+      const capReached = new Promise<void>((resolve) => {
+        capTimeoutId = setTimeout(resolve, settlement.capMs);
+      });
+      try {
+        await Promise.race([
+          requestEvaluation(buildSettlementScript(settlement), settlement.capMs + 1e3).then(
+            () => {},
+            () => capReached,
+          ),
+          capReached,
+        ]);
+      } finally {
+        clearTimeout(capTimeoutId);
+      }
+    },
+    addEventListener(eventName, listener) {
+      if (eventName === "dom-ready") frame.addEventListener("load", listener as EventListener);
+      else if (eventName === "console-message") {
+        const handleConsoleMessage = (event: MessageEvent): void => {
+          if (!isPreviewMessage(event, frame)) return;
+          const logMessage = event.data;
+          logMessage?.__omelette_log &&
+            logMessage.type === "log" &&
+            (listener as (event: { message: unknown }) => void)({ message: logMessage.data });
+        };
+        consoleListeners.set(listener, handleConsoleMessage);
+        window.addEventListener("message", handleConsoleMessage);
+      } else frame.addEventListener(eventName, listener as EventListener);
+    },
+    removeEventListener(eventName, listener) {
+      if (eventName === "dom-ready") frame.removeEventListener("load", listener as EventListener);
+      else if (eventName === "console-message") {
+        const consoleListener = consoleListeners.get(listener);
+        consoleListener &&
+          (window.removeEventListener("message", consoleListener), consoleListeners.delete(listener));
+      } else frame.removeEventListener(eventName, listener as EventListener);
+    },
   };
 }

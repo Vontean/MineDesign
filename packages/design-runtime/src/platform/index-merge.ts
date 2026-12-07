@@ -5,442 +5,370 @@ import type {
   MergeContext,
 } from "../contracts/storage";
 /** Restored application module; prepare first, initialize in original order. */
-import { bindRuntimeValue, type RuntimeBindings } from "../runtime-types";
-export function installPlatformIndexMerge(
-  runtime: RuntimeBindings,
-): () => void {
-  var INDEX_PRESERVED_METADATA_KEYS: readonly string[];
-  var isPlainMergeObject: (input: unknown) => input is DataRecord;
-  var isStringList: (input: unknown) => input is string[];
-  var getOwnMergeValue: (input: DataRecord | undefined, key: string) => unknown;
-  var cloneIndexValue: (input: unknown) => unknown;
-  var LEAF_MERGE_POLICY: MergePolicy;
-  var MAX_MERGED_OBJECT_KEYS: number;
-  function preserveIndexProvenance<Value>(
-    value: Value,
-    ...sources: unknown[]
-  ): Value {
-    if (!isPlainMergeObject(value)) return value;
-    let result = value;
-    for (let value2 of INDEX_PRESERVED_METADATA_KEYS) {
-      if (isPlainMergeObject(result[value2])) continue;
-      let value3 = sources.find(
-        (input): input is DataRecord =>
-          isPlainMergeObject(input) && isPlainMergeObject(input[value2]),
+
+const INDEX_PRESERVED_METADATA_KEYS: readonly string[] = ["convertedFrom", "createdOnFiles"];
+const isPlainMergeObject: (input: unknown) => input is DataRecord = (value: unknown): value is DataRecord =>
+  typeof value == "object" && value !== null && !Array.isArray(value);
+const isStringList: (input: unknown) => input is string[] = (value: unknown): value is string[] =>
+  Array.isArray(value) &&
+  value.every((item) => typeof item == "string");
+const getOwnMergeValue: (input: DataRecord | undefined, key: string) => unknown = (record: DataRecord | undefined, key: string): unknown =>
+  record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
+const cloneIndexValue: (input: unknown) => unknown = (value: unknown): unknown =>
+  value === undefined ? value : JSON.parse(JSON.stringify(value));
+const LEAF_MERGE_POLICY: MergePolicy = {
+  kind: "leaf",
+};
+const MAX_MERGED_OBJECT_KEYS: number = 64;
+function preserveIndexProvenance<Value>(
+  mergedIndex: Value,
+  ...sources: unknown[]
+): Value {
+  if (!isPlainMergeObject(mergedIndex)) return mergedIndex;
+  let result = mergedIndex;
+  for (let key of INDEX_PRESERVED_METADATA_KEYS) {
+    if (isPlainMergeObject(result[key])) continue;
+    let source = sources.find(
+      (candidate): candidate is DataRecord =>
+        isPlainMergeObject(candidate) && isPlainMergeObject(candidate[key]),
+    );
+    source !== undefined &&
+      (result = {
+        ...result,
+        [key]: cloneIndexValue(source[key]),
+      });
+  }
+  return result;
+}
+function setSafeObjectKey(
+  object: DataRecord,
+  key: string,
+  propertyValue: unknown,
+): void {
+  key === "__proto__"
+    ? Object.defineProperty(object, key, {
+        value: propertyValue,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      })
+    : (object[key] = propertyValue);
+}
+function replaceIndexObjectProperties(
+  target: DataRecord,
+  source: DataRecord,
+): void {
+  for (let key of Object.keys(target))
+    !Object.hasOwn(source, key) &&
+      !INDEX_PRESERVED_METADATA_KEYS.includes(key) &&
+      delete target[key];
+  for (let key of Object.keys(source))
+    setSafeObjectKey(target, key, source[key]);
+}
+function equalIndexValue(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left))
+    return (
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((item, index) => equalIndexValue(item, right[index]))
+    );
+  if (isPlainMergeObject(left)) {
+    if (!isPlainMergeObject(right)) return false;
+    let leftKeys = Object.keys(left).filter(
+        (key) => left[key] !== undefined,
+      ),
+      rightKeys = Object.keys(right).filter(
+        (key) => right[key] !== undefined,
       );
-      value3 !== undefined &&
-        (result = {
-          ...result,
-          [value2]: cloneIndexValue(value3[value2]),
-        });
-    }
-    return result;
-  }
-  function setSafeObjectKey(
-    object: DataRecord,
-    key: string,
-    value: unknown,
-  ): void {
-    key === "__proto__"
-      ? Object.defineProperty(object, key, {
-          value: value,
-          enumerable: true,
-          writable: true,
-          configurable: true,
-        })
-      : (object[key] = value);
-  }
-  function replaceIndexObjectProperties(
-    target: DataRecord,
-    source: DataRecord,
-  ): void {
-    for (let value of Object.keys(target))
-      !Object.hasOwn(source, value) &&
-        !INDEX_PRESERVED_METADATA_KEYS.includes(value) &&
-        delete target[value];
-    for (let value of Object.keys(source))
-      setSafeObjectKey(target, value, source[value]);
-  }
-  function equalIndexValue(left: unknown, right: unknown): boolean {
-    if (left === right) return true;
-    if (Array.isArray(left))
-      return (
-        Array.isArray(right) &&
-        left.length === right.length &&
-        left.every((input, options) => equalIndexValue(input, right[options]))
-      );
-    if (isPlainMergeObject(left)) {
-      if (!isPlainMergeObject(right)) return false;
-      let value = Object.keys(left).filter(
-          (input) => left[input] !== undefined,
-        ),
-        value2 = Object.keys(right).filter(
-          (input) => right[input] !== undefined,
-        );
-      return (
-        value.length === value2.length &&
-        value.every(
-          (input) =>
-            Object.hasOwn(right, input) &&
-            equalIndexValue(left[input], right[input]),
-        )
-      );
-    }
-    return false;
-  }
-  function getChildMergePolicy(
-    policy: MergePolicy | undefined,
-    key: string,
-    ...values: unknown[]
-  ): MergePolicy {
-    if (policy?.kind === "map") {
-      let value2 =
-        policy.keys !== undefined && Object.hasOwn(policy.keys, key)
-          ? policy.keys[key]
-          : undefined;
-      if (value2) return value2;
-      if (policy.of) return policy.of;
-    }
-    let value = values.filter((input) => input !== undefined);
-    return value.length > 0 && value.every(isPlainMergeObject)
-      ? {
-          kind: "map",
-        }
-      : value.length > 0 && value.every(isStringList)
-        ? {
-            kind: "list",
-          }
-        : LEAF_MERGE_POLICY;
-  }
-  function mergeLeafValue(
-    base: unknown,
-    local: unknown,
-    remote: unknown,
-    path: string,
-    context: MergeContext,
-  ): unknown {
-    return equalIndexValue(local, base)
-      ? remote
-      : equalIndexValue(remote, base) || equalIndexValue(local, remote)
-        ? local
-        : (context.conflicts?.push(path), remote);
-  }
-  function uniqueMergeKeys(keys: readonly string[]): string[] {
-    let seen = new Set();
-    return keys.filter((input) =>
-      seen.has(input) ? false : (seen.add(input), true),
+    return (
+      leftKeys.length === rightKeys.length &&
+      leftKeys.every(
+        (key) =>
+          Object.hasOwn(right, key) &&
+          equalIndexValue(left[key], right[key]),
+      )
     );
   }
-  function mergeOrderedStringList(
-    base: readonly string[],
-    local: readonly string[],
-    remote: readonly string[],
-    allowedKeys?: ReadonlySet<string> | readonly string[],
-  ): string[] {
-    let baseKeys = uniqueMergeKeys(base),
-      localKeys = uniqueMergeKeys(local),
-      remoteKeys = uniqueMergeKeys(remote),
-      merged: string[];
-    if (equalIndexValue(remoteKeys, baseKeys)) merged = [...localKeys];
-    else if (equalIndexValue(localKeys, baseKeys)) merged = [...remoteKeys];
-    else {
-      let values = new Set(baseKeys),
-        values2 = new Set(remoteKeys),
-        values3 = new Set(localKeys),
-        value = equalIndexValue(
-          remoteKeys.filter((input) => values.has(input)),
-          baseKeys.filter((input) => values2.has(input)),
-        ),
-        value2 = equalIndexValue(
-          localKeys.filter((input) => values.has(input)),
-          baseKeys.filter((input) => values3.has(input)),
-        ),
-        value3 = value && !value2,
-        [value4, value5] = value3
-          ? [localKeys, remoteKeys]
-          : [remoteKeys, localKeys],
-        values4 = new Set(value5),
-        values5 = new Set(value4);
-      merged = value4.filter(
-        (input) => !(values.has(input) && !values4.has(input)),
-      );
-      value5.forEach((input, options) => {
-        if (values.has(input) || values5.has(input)) return;
-        let value6 =
-            (value3 || !value) &&
-            value5.slice(options + 1).every((input2) => !values.has(input2)),
-          value7 = value6 ? merged.length : 0;
-        for (let value8 = options - 1; !value6 && value8 >= 0; value8--) {
-          let value9 = merged.indexOf(value5[value8]!);
-          if (value9 >= 0) {
-            value7 = value9 + 1;
-            break;
-          }
+  return false;
+}
+function getChildMergePolicy(
+  policy: MergePolicy | undefined,
+  key: string,
+  ...values: unknown[]
+): MergePolicy {
+  if (policy?.kind === "map") {
+    let keyPolicy =
+      policy.keys !== undefined && Object.hasOwn(policy.keys, key)
+        ? policy.keys[key]
+        : undefined;
+    if (keyPolicy) return keyPolicy;
+    if (policy.of) return policy.of;
+  }
+  let existingValues = values.filter((value) => value !== undefined);
+  return existingValues.length > 0 && existingValues.every(isPlainMergeObject)
+    ? {
+        kind: "map",
+      }
+    : existingValues.length > 0 && existingValues.every(isStringList)
+      ? {
+          kind: "list",
         }
-        merged.splice(value7, 0, input);
-      });
-    }
-    if (allowedKeys !== undefined) {
-      let value =
-        allowedKeys instanceof Set ? allowedKeys : new Set(allowedKeys);
-      merged = merged.filter((input) => value.has(input));
-      let values = new Set(merged);
-      for (let value2 of value) values.has(value2) || merged.push(value2);
-    }
-    return merged;
-  }
-  function normalizeMergeMap(
-    value: unknown,
-    idProperty: string,
-  ): Record<string, DataRecord> {
-    let records = Array.isArray(value)
-        ? value
-        : isPlainMergeObject(value)
-          ? Object.keys(value)
-              .filter((input) => Object.hasOwn(value, input))
-              .map((input) => value[input])
-          : [],
-      result: Record<string, DataRecord> = Object.create(null);
-    for (let value2 of records)
-      isPlainMergeObject(value2) &&
-        typeof value2[idProperty] == "string" &&
-        value2[idProperty] !== "" &&
-        Object.keys(result).length < MAX_MERGED_OBJECT_KEYS &&
-        (result[value2[idProperty]] = value2);
-    return result;
-  }
-  function mergeMapValues(
-    base: DataRecord | undefined,
-    local: DataRecord,
-    remote: DataRecord,
-    policy: MergePolicy,
-    path: string,
-    context: MergeContext,
-  ): DataRecord {
-    let result: DataRecord = {},
-      keys = uniqueMergeKeys([...Object.keys(remote), ...Object.keys(local)]),
-      deferredLists: {
-        key: string;
-        schema: ListMergePolicy;
-      }[] = [];
-    for (let value of keys) {
-      let [items, items2, items3] = [
-          getOwnMergeValue(base, value),
-          getOwnMergeValue(local, value),
-          getOwnMergeValue(remote, value),
-        ],
-        value2 = items !== undefined,
-        value3 = items2 !== undefined,
-        value4 = items3 !== undefined;
-      if (value2 && (!value3 || !value4)) continue;
-      if (!value3) {
-        setSafeObjectKey(result, value, cloneIndexValue(items3));
-        continue;
+      : LEAF_MERGE_POLICY;
+}
+function mergeLeafValue(
+  base: unknown,
+  local: unknown,
+  remote: unknown,
+  path: string,
+  mergeContext: MergeContext,
+): unknown {
+  return equalIndexValue(local, base)
+    ? remote
+    : equalIndexValue(remote, base) || equalIndexValue(local, remote)
+      ? local
+      : (mergeContext.conflicts?.push(path), remote);
+}
+function uniqueMergeKeys(keys: readonly string[]): string[] {
+  let seen = new Set();
+  return keys.filter((key) =>
+    seen.has(key) ? false : (seen.add(key), true),
+  );
+}
+function mergeOrderedStringList(
+  base: readonly string[],
+  local: readonly string[],
+  remote: readonly string[],
+  allowedKeys?: ReadonlySet<string> | readonly string[],
+): string[] {
+  let baseKeys = uniqueMergeKeys(base),
+    localKeys = uniqueMergeKeys(local),
+    remoteKeys = uniqueMergeKeys(remote),
+    merged: string[];
+  if (equalIndexValue(remoteKeys, baseKeys)) merged = [...localKeys];
+  else if (equalIndexValue(localKeys, baseKeys)) merged = [...remoteKeys];
+  else {
+    let baseMembership = new Set(baseKeys),
+      remoteMembership = new Set(remoteKeys),
+      localMembership = new Set(localKeys),
+      remoteOrderUnchanged = equalIndexValue(
+        remoteKeys.filter((key) => baseMembership.has(key)),
+        baseKeys.filter((key) => remoteMembership.has(key)),
+      ),
+      localOrderUnchanged = equalIndexValue(
+        localKeys.filter((key) => baseMembership.has(key)),
+        baseKeys.filter((key) => localMembership.has(key)),
+      ),
+      preferLocalOrder = remoteOrderUnchanged && !localOrderUnchanged,
+      [primaryOrder, secondaryOrder] = preferLocalOrder
+        ? [localKeys, remoteKeys]
+        : [remoteKeys, localKeys],
+      secondaryMembership = new Set(secondaryOrder),
+      primaryMembership = new Set(primaryOrder);
+    merged = primaryOrder.filter(
+      (key) => !(baseMembership.has(key) && !secondaryMembership.has(key)),
+    );
+    secondaryOrder.forEach((key, index) => {
+      if (baseMembership.has(key) || primaryMembership.has(key)) return;
+      let appendAtEnd =
+          (preferLocalOrder || !remoteOrderUnchanged) &&
+          secondaryOrder.slice(index + 1).every((followingKey) => !baseMembership.has(followingKey)),
+        insertAt = appendAtEnd ? merged.length : 0;
+      for (let previousIndex = index - 1; !appendAtEnd && previousIndex >= 0; previousIndex--) {
+        let mergedIndex = merged.indexOf(secondaryOrder[previousIndex]!);
+        if (mergedIndex >= 0) {
+          insertAt = mergedIndex + 1;
+          break;
+        }
       }
-      if (!value4) {
-        setSafeObjectKey(result, value, cloneIndexValue(items2));
-        continue;
-      }
-      let value5 = getChildMergePolicy(policy, value, items, items2, items3),
-        value6 = path === "" ? value : path + "/" + value;
-      if (
-        value5.kind === "map" &&
-        isPlainMergeObject(items2) &&
-        isPlainMergeObject(items3)
-      )
-        setSafeObjectKey(
-          result,
-          value,
-          mergeMapValues(
-            isPlainMergeObject(items) ? items : undefined,
-            items2,
-            items3,
-            value5,
-            value6,
-            context,
-          ),
-        );
-      else if (value5.kind === "records") {
-        let value7 = mergeMapValues(
-          normalizeMergeMap(items, value5.by),
-          normalizeMergeMap(items2, value5.by),
-          normalizeMergeMap(items3, value5.by),
-          {
-            kind: "map",
-            of: LEAF_MERGE_POLICY,
-          },
-          value6,
-          context,
-        );
-        setSafeObjectKey(
-          result,
-          value,
-          Object.keys(value7)
-            .slice(0, MAX_MERGED_OBJECT_KEYS)
-            .map((input) => value7[input]),
-        );
-      } else
-        value5.kind === "list" && isStringList(items2) && isStringList(items3)
-          ? (setSafeObjectKey(
-              result,
-              value,
-              mergeOrderedStringList(
-                isStringList(items) ? items : [],
-                items2,
-                items3,
-              ),
+      merged.splice(insertAt, 0, key);
+    });
+  }
+  if (allowedKeys !== undefined) {
+    let allowedMembership =
+      allowedKeys instanceof Set ? allowedKeys : new Set(allowedKeys);
+    merged = merged.filter((key) => allowedMembership.has(key));
+    let mergedMembership = new Set(merged);
+    for (let key of allowedMembership) mergedMembership.has(key) || merged.push(key);
+  }
+  return merged;
+}
+function normalizeMergeMap(
+  inputRecords: unknown,
+  idProperty: string,
+): Record<string, DataRecord> {
+  let records = Array.isArray(inputRecords)
+      ? inputRecords
+      : isPlainMergeObject(inputRecords)
+        ? Object.keys(inputRecords)
+            .filter((key) => Object.hasOwn(inputRecords, key))
+            .map((key) => inputRecords[key])
+        : [],
+    result: Record<string, DataRecord> = Object.create(null);
+  for (let record of records)
+    isPlainMergeObject(record) &&
+      typeof record[idProperty] == "string" &&
+      record[idProperty] !== "" &&
+      Object.keys(result).length < MAX_MERGED_OBJECT_KEYS &&
+      (result[record[idProperty]] = record);
+  return result;
+}
+function mergeMapValues(
+  base: DataRecord | undefined,
+  local: DataRecord,
+  remote: DataRecord,
+  policy: MergePolicy,
+  path: string,
+  mergeContext: MergeContext,
+): DataRecord {
+  let result: DataRecord = {},
+    keys = uniqueMergeKeys([...Object.keys(remote), ...Object.keys(local)]),
+    deferredLists: {
+      key: string;
+      schema: ListMergePolicy;
+    }[] = [];
+  for (let key of keys) {
+    let [baseValue, localValue, remoteValue] = [
+        getOwnMergeValue(base, key),
+        getOwnMergeValue(local, key),
+        getOwnMergeValue(remote, key),
+      ],
+      hadBase = baseValue !== undefined,
+      hasLocal = localValue !== undefined,
+      hasRemote = remoteValue !== undefined;
+    if (hadBase && (!hasLocal || !hasRemote)) continue;
+    if (!hasLocal) {
+      setSafeObjectKey(result, key, cloneIndexValue(remoteValue));
+      continue;
+    }
+    if (!hasRemote) {
+      setSafeObjectKey(result, key, cloneIndexValue(localValue));
+      continue;
+    }
+    let childPolicy = getChildMergePolicy(policy, key, baseValue, localValue, remoteValue),
+      childPath = path === "" ? key : path + "/" + key;
+    if (
+      childPolicy.kind === "map" &&
+      isPlainMergeObject(localValue) &&
+      isPlainMergeObject(remoteValue)
+    )
+      setSafeObjectKey(
+        result,
+        key,
+        mergeMapValues(
+          isPlainMergeObject(baseValue) ? baseValue : undefined,
+          localValue,
+          remoteValue,
+          childPolicy,
+          childPath,
+          mergeContext,
+        ),
+      );
+    else if (childPolicy.kind === "records") {
+      let mergedRecords = mergeMapValues(
+        normalizeMergeMap(baseValue, childPolicy.by),
+        normalizeMergeMap(localValue, childPolicy.by),
+        normalizeMergeMap(remoteValue, childPolicy.by),
+        {
+          kind: "map",
+          of: LEAF_MERGE_POLICY,
+        },
+        childPath,
+        mergeContext,
+      );
+      setSafeObjectKey(
+        result,
+        key,
+        Object.keys(mergedRecords)
+          .slice(0, MAX_MERGED_OBJECT_KEYS)
+          .map((id) => mergedRecords[id]),
+      );
+    } else
+      childPolicy.kind === "list" && isStringList(localValue) && isStringList(remoteValue)
+        ? (setSafeObjectKey(
+            result,
+            key,
+            mergeOrderedStringList(
+              isStringList(baseValue) ? baseValue : [],
+              localValue,
+              remoteValue,
             ),
-            deferredLists.push({
-              key: value,
-              schema: value5,
-            }))
-          : setSafeObjectKey(
-              result,
-              value,
-              cloneIndexValue(
-                mergeLeafValue(items, items2, items3, value6, context),
-              ),
-            );
-    }
-    for (let { key: value, schema: value2 } of deferredLists) {
-      let value3 = path === "" ? value : path + "/" + value,
-        value4 =
-          value2.membersOf !== undefined
-            ? getOwnMergeValue(result, value2.membersOf)
-            : undefined,
-        value5 = isPlainMergeObject(value4)
-          ? new Set(Object.keys(value4))
-          : context.externalMembers?.(value3),
-        value6 = getOwnMergeValue(result, value) as string[];
-      value5 !== undefined &&
-        setSafeObjectKey(
-          result,
-          value,
-          mergeOrderedStringList(value6, value6, value6, value5),
-        );
-    }
-    return result;
+          ),
+          deferredLists.push({
+            key: key,
+            schema: childPolicy,
+          }))
+        : setSafeObjectKey(
+            result,
+            key,
+            cloneIndexValue(
+              mergeLeafValue(baseValue, localValue, remoteValue, childPath, mergeContext),
+            ),
+          );
   }
-  function mergeIndexValues(
-    base: unknown,
-    local: unknown,
-    remote: unknown,
-    policy: MergePolicy,
-    context: MergeContext = {},
-  ): unknown {
-    return policy.kind === "map" &&
-      isPlainMergeObject(local) &&
-      isPlainMergeObject(remote)
-      ? mergeMapValues(
-          isPlainMergeObject(base) ? base : undefined,
+  for (let { key: key, schema: listPolicy } of deferredLists) {
+    let listPath = path === "" ? key : path + "/" + key,
+      members =
+        listPolicy.membersOf !== undefined
+          ? getOwnMergeValue(result, listPolicy.membersOf)
+          : undefined,
+      allowedKeys = isPlainMergeObject(members)
+        ? new Set(Object.keys(members))
+        : mergeContext.externalMembers?.(listPath),
+      orderedKeys = getOwnMergeValue(result, key) as string[];
+    allowedKeys !== undefined &&
+      setSafeObjectKey(
+        result,
+        key,
+        mergeOrderedStringList(orderedKeys, orderedKeys, orderedKeys, allowedKeys),
+      );
+  }
+  return result;
+}
+function mergeIndexValues(
+  base: unknown,
+  local: unknown,
+  remote: unknown,
+  policy: MergePolicy,
+  mergeContext: MergeContext = {},
+): unknown {
+  return policy.kind === "map" &&
+    isPlainMergeObject(local) &&
+    isPlainMergeObject(remote)
+    ? mergeMapValues(
+        isPlainMergeObject(base) ? base : undefined,
+        local,
+        remote,
+        policy,
+        "",
+        mergeContext,
+      )
+    : policy.kind === "list" && isStringList(local) && isStringList(remote)
+      ? mergeOrderedStringList(
+          isStringList(base) ? base : [],
           local,
           remote,
-          policy,
-          "",
-          context,
+          mergeContext.externalMembers?.(""),
         )
-      : policy.kind === "list" && isStringList(local) && isStringList(remote)
-        ? mergeOrderedStringList(
-            isStringList(base) ? base : [],
-            local,
-            remote,
-            context.externalMembers?.(""),
-          )
-        : cloneIndexValue(mergeLeafValue(base, local, remote, "", context));
-  }
-  bindRuntimeValue(
-    runtime,
-    "INDEX_PRESERVED_METADATA_KEYS",
-    () => INDEX_PRESERVED_METADATA_KEYS,
-    (value) => {
-      INDEX_PRESERVED_METADATA_KEYS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "preserveIndexProvenance",
-    () => preserveIndexProvenance,
-  );
-  bindRuntimeValue(
-    runtime,
-    "isPlainMergeObject",
-    () => isPlainMergeObject,
-    (value) => {
-      isPlainMergeObject = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "isStringList",
-    () => isStringList,
-    (value) => {
-      isStringList = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "getOwnMergeValue",
-    () => getOwnMergeValue,
-    (value) => {
-      getOwnMergeValue = value;
-    },
-  );
-  bindRuntimeValue(runtime, "setSafeObjectKey", () => setSafeObjectKey);
-  bindRuntimeValue(
-    runtime,
-    "replaceIndexObjectProperties",
-    () => replaceIndexObjectProperties,
-  );
-  bindRuntimeValue(runtime, "equalIndexValue", () => equalIndexValue);
-  bindRuntimeValue(
-    runtime,
-    "cloneIndexValue",
-    () => cloneIndexValue,
-    (value) => {
-      cloneIndexValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "LEAF_MERGE_POLICY",
-    () => LEAF_MERGE_POLICY,
-    (value) => {
-      LEAF_MERGE_POLICY = value;
-    },
-  );
-  bindRuntimeValue(runtime, "getChildMergePolicy", () => getChildMergePolicy);
-  bindRuntimeValue(runtime, "mergeLeafValue", () => mergeLeafValue);
-  bindRuntimeValue(runtime, "uniqueMergeKeys", () => uniqueMergeKeys);
-  bindRuntimeValue(
-    runtime,
-    "mergeOrderedStringList",
-    () => mergeOrderedStringList,
-  );
-  bindRuntimeValue(
-    runtime,
-    "MAX_MERGED_OBJECT_KEYS",
-    () => MAX_MERGED_OBJECT_KEYS,
-    (value) => {
-      MAX_MERGED_OBJECT_KEYS = value;
-    },
-  );
-  bindRuntimeValue(runtime, "normalizeMergeMap", () => normalizeMergeMap);
-  bindRuntimeValue(runtime, "mergeMapValues", () => mergeMapValues);
-  bindRuntimeValue(runtime, "mergeIndexValues", () => mergeIndexValues);
-  return () => {
-    INDEX_PRESERVED_METADATA_KEYS = ["convertedFrom", "createdOnFiles"];
-    isPlainMergeObject = (input: unknown): input is DataRecord =>
-      typeof input == "object" && input !== null && !Array.isArray(input);
-    isStringList = (input: unknown): input is string[] =>
-      Array.isArray(input) &&
-      input.every((input2) => typeof input2 == "string");
-    getOwnMergeValue = (input: DataRecord | undefined, key: string): unknown =>
-      input !== undefined && Object.hasOwn(input, key) ? input[key] : undefined;
-    cloneIndexValue = (input: unknown): unknown =>
-      input === undefined ? input : JSON.parse(JSON.stringify(input));
-    LEAF_MERGE_POLICY = {
-      kind: "leaf",
-    };
-    MAX_MERGED_OBJECT_KEYS = 64;
-  };
+      : cloneIndexValue(mergeLeafValue(base, local, remote, "", mergeContext));
 }
+export {
+  cloneIndexValue,
+  equalIndexValue,
+  getChildMergePolicy,
+  getOwnMergeValue,
+  INDEX_PRESERVED_METADATA_KEYS,
+  isPlainMergeObject,
+  isStringList,
+  LEAF_MERGE_POLICY,
+  MAX_MERGED_OBJECT_KEYS,
+  mergeIndexValues,
+  mergeLeafValue,
+  mergeMapValues,
+  mergeOrderedStringList,
+  normalizeMergeMap,
+  preserveIndexProvenance,
+  replaceIndexObjectProperties,
+  setSafeObjectKey,
+  uniqueMergeKeys,
+};

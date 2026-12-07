@@ -316,7 +316,7 @@ export interface MigrationRuntime {
   isHeldFilePointer(path: string, text: string): boolean;
   filePointer(path?: string): string;
   canUseHeldFilePointer(path: string): boolean;
-  assetKindForPath(path: string): Model.AssetKind;
+  assetKindForPath(path: string, content?: string): Model.AssetKind;
   lazyFileReadMode(lazy: Files.LazyReadState, path: string): string;
   updateLazyReadListing(
     lazy: Files.LazyReadState,

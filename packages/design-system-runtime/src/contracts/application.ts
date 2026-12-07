@@ -1,6 +1,7 @@
 /** Application interaction contracts recovered from the shipped navigation and focus controllers. */
 import type { ReactNode, RefObject } from "react";
 import type { AssetGridInteractions, DesignSystemEditPreparation } from "./editor-runtime";
+import type { MarkdownHeadingItem } from "./documentation";
 import type {
   MarkdownCommitClock,
   ParsedAssetGroup,
@@ -138,6 +139,29 @@ export interface PendingSections {
   tip: string;
   panel(row: SectionRow, close: () => void): ReactNode;
 }
+export interface DocSidebarMode {
+  doc: { path: string; title: string };
+  docs: { path: string; title: string }[];
+  headings: MarkdownHeadingItem[];
+  activeHeadingId: string | null;
+  onBack(): void;
+  onJumpHeading(id: string): void;
+  onSwitchDoc(path: string): void;
+}
+export interface ComponentSidebarItem {
+  name: string;
+  group: string;
+  propCount: number;
+  summary: string;
+}
+export interface ComponentSidebarMode {
+  active: string | null;
+  components: ComponentSidebarItem[];
+  defaultGroupLabel: string;
+  onBack(): void;
+  onSelectOverview(): void;
+  onSelectComponent(name: string): void;
+}
 export interface NavigationProps {
   sections: SectionRow[];
   tail?: SectionRow[];
@@ -149,6 +173,8 @@ export interface NavigationProps {
   footer?: ReactNode;
   navRef?: import("react").Ref<HTMLElement>;
   dropProps?: import("react").HTMLAttributes<HTMLElement>;
+  docMode?: DocSidebarMode;
+  componentsMode?: ComponentSidebarMode;
 }
 export interface FloatingNavigationProps extends NavigationProps {
   status?: ReactNode;
@@ -468,6 +494,11 @@ export interface EditorAssetGroup {
   folder: string;
   tile: import("../contracts").AssetTileSize;
   assets: EditorAsset[];
+  readme?: {
+    path: string;
+    markdown: string;
+    summary: string;
+  };
 }
 export interface EditorComponent {
   name: string;
@@ -771,6 +802,8 @@ export interface RefusedUpload {
   reason: string;
   handOff?: string;
   atDoor?: boolean;
+  /** 不在素材白名单内，提示文案由词条生成。 */
+  unsupported?: boolean;
 }
 export interface AssetUploadSummary {
   fonts: number;
@@ -873,6 +906,8 @@ export interface AssetGroupEditorOptions {
   scroller: RefObject<HTMLElement | null>;
   openAsset(path: string): void;
   downloadAsset(asset: EditorAsset): void;
+  copyPath?(asset: EditorAsset): void;
+  copySvg?(asset: EditorAsset): void;
   askRemove(confirmation: ConfirmationState): void;
   removed(message: string): void;
   reveal(target: AssetRevealTarget): void;
@@ -909,7 +944,10 @@ export interface ApplicationAssetsRuntime {
     > | null,
     options?: import("./model-storage").AssetRetryOptions,
   ): Promise<AssetDeletionResult>;
-  reclaimAssetsResultMessage(result: AssetDeletionResult): string;
+  reclaimAssetsResultMessage(
+    result: AssetDeletionResult,
+    attempted?: number,
+  ): string;
   reclaimAssetsConfirmation(count: number, bytes: number): string;
   reclaimAssetsButtonLabel(
     bytes: number,
@@ -1243,7 +1281,10 @@ export interface ApplicationModelRuntime {
   fileExtension(path: string): string;
   pathDirname(path: string): string;
   pathBasename(path: string): string;
-  assetKindForPath(path: string): import("../contracts").AssetKind;
+  assetKindForPath(
+    path: string,
+    content?: string,
+  ): import("../contracts").AssetKind;
   isCiLastChange(change: import("../contracts").LastChange): boolean;
 }
 export interface ApplicationUiRuntime {
@@ -1262,8 +1303,8 @@ export interface ApplicationUiRuntime {
   preferLivePreviewUrls: boolean;
   supportsLivePreviewUrls(): boolean;
   PALETTE_GROUP_NAME: string;
-  README_STARTER_TEXT: string;
-  WELCOME_OPTIONS: { connect: readonly string[]; upload: readonly string[] };
+  readmeStarterText(): string;
+  welcomeOptions(): { connect: readonly string[]; upload: readonly string[] };
   DESIGN_SYSTEM_INLINE_LIMITS: { readme: number; total: number };
   DESIGN_SYSTEM_PATHS: {
     readme: string;
@@ -1276,13 +1317,13 @@ export interface ApplicationUiRuntime {
   FILES_SECTION_ID: string;
   MIGRATED_READONLY_MESSAGE: string;
   MIGRATION_EMPTY_PAGE_TITLE: string;
-  RECLAIM_RECONNECTING_MESSAGE: string;
-  RECLAIM_SAVE_FIRST_MESSAGE: string;
-  RECLAIM_SAVING_MESSAGE: string;
-  RECLAIM_WINDOWED_COLLECTION_MESSAGE: string;
-  RECLAIM_LIST_FAILED_MESSAGE: string;
-  RECLAIM_NOTHING_UNUSED_MESSAGE: string;
-  BOOT_LIVE_NOTICE_MESSAGES: ReadonlySet<string>;
+  reclaimReconnectingMessage(): string;
+  reclaimSaveFirstMessage(): string;
+  reclaimSavingMessage(): string;
+  reclaimWindowedCollectionMessage(): string;
+  reclaimListFailedMessage(): string;
+  reclaimNothingUnusedMessage(): string;
+  bootLiveNotice(message: string): string | undefined;
   DOWNLOAD_INTERNAL_FAILURE: import("./model-storage").HealthEvent;
   artifactHealth: {
     report(action: string, outcome: string, code?: string): void;

@@ -1,145 +1,102 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../runtime-types";
+import { load_react } from "../dependencies";
+import { toModuleNamespace } from "../module-helpers";
 
-export function installPlatformClaudeActivity(
-  runtime: RuntimeBindings,
-): () => void {
-  var reactPlatformClaudeActivity: Dynamic;
-  var FrameClaudeActivityAskValue: Dynamic;
-  var FrameClaudeActivityValue: Dynamic;
-  var createClaudeActivityStoreValue: Dynamic;
-  var claudeActivityStore: Dynamic;
-  function createClaudeActivityStore(input?: Dynamic): Dynamic {
-    let parentWindow: Dynamic = input.parentWindow,
-      values: Dynamic = new Set(),
-      text: Dynamic = "unknown",
-      flag: Dynamic = false,
-      callback: Dynamic = (input2?: Dynamic): Dynamic => {
-        if (input2 !== text) {
-          text = input2;
-          for (let value of [...values] as Dynamic)
-            try {
-              value();
-            } catch {}
-        }
-      },
-      callback2: Dynamic = (dataset?: Dynamic): Dynamic => {
-        if (parentWindow === null || dataset.source !== parentWindow) return;
-        let data: Dynamic = dataset.data;
-        typeof data != "object" ||
-          data === null ||
-          data[FrameClaudeActivityValue] !== true ||
-          (data.working === true
-            ? callback("working")
-            : data.working === false && callback("idle"));
-      },
-      callback3: Dynamic = (): Dynamic => {
-        if (!(flag || parentWindow === null)) {
-          flag = true;
+var reactPlatformClaudeActivity: Dynamic;
+var FrameClaudeActivityAskValue: Dynamic;
+var FrameClaudeActivityValue: Dynamic;
+var createClaudeActivityStoreValue: Dynamic;
+var claudeActivityStore: Dynamic;
+function createClaudeActivityStore(windows?: Dynamic): Dynamic {
+  let parentWindow: Dynamic = windows.parentWindow,
+    values: Dynamic = new Set(),
+    text: Dynamic = "unknown",
+    flag: Dynamic = false,
+    callback: Dynamic = (activityText?: Dynamic): Dynamic => {
+      if (activityText !== text) {
+        text = activityText;
+        for (let value of [...values] as Dynamic)
           try {
-            input.ownWindow.addEventListener("message", callback2);
-            parentWindow.postMessage(
-              {
-                [FrameClaudeActivityAskValue]: true,
-              },
-              "*",
-            );
+            value();
           } catch {}
-        }
-      };
-    return {
-      get: (): Dynamic => text,
-      subscribe(input2: Dynamic): Dynamic {
-        values.add(input2);
-        callback3();
-        return (): Dynamic => {
-          values.delete(input2);
-        };
-      },
-      dispose(): Dynamic {
-        flag && input.ownWindow.removeEventListener("message", callback2);
-        flag = false;
-        values.clear();
-        text = "unknown";
-      },
+      }
+    },
+    handleMessage: Dynamic = (dataset?: Dynamic): Dynamic => {
+      if (parentWindow === null || dataset.source !== parentWindow) return;
+      let data: Dynamic = dataset.data;
+      typeof data != "object" ||
+        data === null ||
+        data[FrameClaudeActivityValue] !== true ||
+        (data.working === true
+          ? callback("working")
+          : data.working === false && callback("idle"));
+    },
+    notifySubscribers: Dynamic = (): Dynamic => {
+      if (!(flag || parentWindow === null)) {
+        flag = true;
+        try {
+          windows.ownWindow.addEventListener("message", handleMessage);
+          parentWindow.postMessage(
+            {
+              [FrameClaudeActivityAskValue]: true,
+            },
+            "*",
+          );
+        } catch {}
+      }
     };
-  }
-  function getClaudeActivityStore(): Dynamic {
-    createClaudeActivityStoreValue === null &&
-      (createClaudeActivityStoreValue = createClaudeActivityStore({
-        ownWindow: window,
-        parentWindow:
-          (window as Dynamic).parent !== window
-            ? (window as Dynamic).parent
-            : null,
-      }));
-    return createClaudeActivityStoreValue;
-  }
-  function useClaudeActivity(): Dynamic {
-    return (0, reactPlatformClaudeActivity.useSyncExternalStore)(
-      claudeActivityStore.subscribe,
-      claudeActivityStore.get,
-      (): Dynamic => "unknown",
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "reactPlatformClaudeActivity",
-    () => reactPlatformClaudeActivity,
-    (value) => {
-      reactPlatformClaudeActivity = value;
+  return {
+    get: (): Dynamic => text,
+    subscribe(subscriber: Dynamic): Dynamic {
+      values.add(subscriber);
+      notifySubscribers();
+      return (): Dynamic => {
+        values.delete(subscriber);
+      };
     },
-  );
-  bindRuntimeValue(
-    runtime,
-    "FrameClaudeActivityAskValue",
-    () => FrameClaudeActivityAskValue,
-    (value) => {
-      FrameClaudeActivityAskValue = value;
+    dispose(): Dynamic {
+      flag && windows.ownWindow.removeEventListener("message", handleMessage);
+      flag = false;
+      values.clear();
+      text = "unknown";
     },
+  };
+}
+function getClaudeActivityStore(): Dynamic {
+  createClaudeActivityStoreValue === null &&
+    (createClaudeActivityStoreValue = createClaudeActivityStore({
+      ownWindow: window,
+      parentWindow:
+        (window as Dynamic).parent !== window
+          ? (window as Dynamic).parent
+          : null,
+    }));
+  return createClaudeActivityStoreValue;
+}
+function useClaudeActivity(): Dynamic {
+  return (0, reactPlatformClaudeActivity.useSyncExternalStore)(
+    claudeActivityStore.subscribe,
+    claudeActivityStore.get,
+    (): Dynamic => "unknown",
   );
-  bindRuntimeValue(
-    runtime,
-    "FrameClaudeActivityValue",
-    () => FrameClaudeActivityValue,
-    (value) => {
-      FrameClaudeActivityValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "createClaudeActivityStore",
-    () => createClaudeActivityStore,
-  );
-  bindRuntimeValue(
-    runtime,
-    "createClaudeActivityStoreValue",
-    () => createClaudeActivityStoreValue,
-    (value) => {
-      createClaudeActivityStoreValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "getClaudeActivityStore",
-    () => getClaudeActivityStore,
-  );
-  bindRuntimeValue(
-    runtime,
-    "claudeActivityStore",
-    () => claudeActivityStore,
-    (value) => {
-      claudeActivityStore = value;
-    },
-  );
-  bindRuntimeValue(runtime, "useClaudeActivity", () => useClaudeActivity);
+}
+export {
+  claudeActivityStore,
+  createClaudeActivityStore,
+  createClaudeActivityStoreValue,
+  FrameClaudeActivityAskValue,
+  FrameClaudeActivityValue,
+  getClaudeActivityStore,
+  reactPlatformClaudeActivity,
+  useClaudeActivity,
+};
+export function installPlatformClaudeActivity(): () => void {
   return () => {
-    reactPlatformClaudeActivity = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
+    reactPlatformClaudeActivity = toModuleNamespace(
+      load_react(),
       1,
     );
     FrameClaudeActivityAskValue = "__frame_claude_activity_ask";
@@ -147,8 +104,8 @@ export function installPlatformClaudeActivity(
     createClaudeActivityStoreValue = null;
     claudeActivityStore = {
       get: (): Dynamic => getClaudeActivityStore().get(),
-      subscribe: (input?: Dynamic): Dynamic =>
-        getClaudeActivityStore().subscribe(input),
+      subscribe: (subscriber?: Dynamic): Dynamic =>
+        getClaudeActivityStore().subscribe(subscriber),
     };
   };
 }

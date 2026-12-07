@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PublishBatch, PublishResult, UploadResult } from '../../../contracts/src/file-protocol.ts';
 import { createEditorHost, createHttpBackend, encodeWireBatch, LOCAL_USER, readSessionCanEdit, type Backend } from './editor-host.ts';
-import { flushEdits } from './index.ts';
+import { createHotChannel, flushEdits } from './index.ts';
 
 /** 记录请求、按预设返回响应的假 fetch。 */
 function fakeFetch(respond: (url: string, init: RequestInit) => Response | Promise<Response>) {
@@ -74,6 +74,22 @@ describe('createHttpBackend', () => {
     await backend.upload(new Blob(['x'], { type: 'image/png' }), { type: 'image/webp' });
     expect(calls.map(c => c.url)).toEqual(['/s/__deck/assets', '/s/__deck/assets']);
     expect(calls.map(c => (c.init.headers as Record<string, string>)['Content-Type'])).toEqual(['image/png', 'image/webp']);
+  });
+
+  it('listAssets 取 <base>__deck/assets；deleteAsset 向 <base>__deck/assets/<id>/delete 发 POST，id 编码后再拼', async () => {
+    const listing = { assets: [], usage: { files: 0, bytes: 0 } };
+    const list = fakeFetch(() => Response.json(listing));
+    expect(await createHttpBackend('/s/', list.impl).listAssets!()).toEqual(listing);
+    expect(list.calls.map(c => c.url)).toEqual(['/s/__deck/assets']);
+    const del = fakeFetch(() => Response.json({ deleted: true }));
+    expect(await createHttpBackend('/s/', del.impl).deleteAsset!('../x')).toEqual({ deleted: true });
+    expect(del.calls.map(c => [c.url, c.init.method])).toEqual([['/s/__deck/assets/..%2Fx/delete', 'POST']]);
+  });
+
+  it('deleteAsset 失败：服务给的 PublishError 原样抛（仍被引用），没有抛 upstream_error', async () => {
+    const inUse = { code: 'invalid_content', message: 'project/README.md still uses this asset' };
+    await expect(createHttpBackend('/', fakeFetch(() => Response.json(inUse, { status: 409 })).impl).deleteAsset!('a'.repeat(32))).rejects.toEqual(inUse);
+    await expect(createHttpBackend('/', fakeFetch(() => new Response(null, { status: 500 })).impl).deleteAsset!('a'.repeat(32))).rejects.toMatchObject({ code: 'upstream_error' });
   });
 
   it('upload 失败：有 PublishError 原样抛（只读模式），没有抛 upstream_error', async () => {
@@ -206,5 +222,45 @@ describe('flushEdits', () => {
   it('超时回 false', async () => {
     const { win, backend } = fakeEditor(1, 200);
     expect(await flushEdits(win, backend, 20)).toBe(false);
+  });
+});
+
+describe('createHotChannel', () => {
+  // 只记录 reload 的窗口；没有 beforeunload 监听，flushEdits 立即完成
+  function fakeWin() {
+    let reloads = 0;
+    const win = Object.assign(new EventTarget(), { location: { reload: () => void reloads++ } }) as unknown as Window & typeof globalThis;
+    return { win, reloads: () => reloads };
+  }
+  const idle: Backend = { publish: async () => ({}) as PublishResult, upload: async () => ({}) as UploadResult, idle: async () => {} };
+  const change = (ver: string) => ({ type: 'external-change' as const, paths: ['project/a.md'], ver });
+
+  it('运行时没有登记 accept 时不接手，由调用方重新载入', () => {
+    const { win } = fakeWin();
+    expect(createHotChannel(win, idle).deliver(change('v2'))).toBe(false);
+  });
+
+  it('登记后交给运行时就地应用：清单版本前后相连，运行时自己对比文件', () => {
+    const { win, reloads } = fakeWin();
+    const hot = createHotChannel(win, idle);
+    const updates: unknown[] = [];
+    hot.capability.accept(update => void updates.push({ from: update.from, to: update.to, changed: update.changed, required: update.required }));
+    expect(hot.deliver(change('v2'))).toBe(true);
+    expect(hot.deliver(change('v3'))).toBe(true);
+    expect(updates).toEqual([
+      { from: { ver: '' }, to: { ver: 'v2' }, changed: null, required: 'none' },
+      { from: { ver: 'v2' }, to: { ver: 'v3' }, changed: null, required: 'none' },
+    ]);
+    expect(reloads()).toBe(0);
+  });
+
+  it('运行时要求重启时先发布再重新载入，之后的改动不再交给运行时', async () => {
+    const { win, reloads } = fakeWin();
+    const hot = createHotChannel(win, idle);
+    hot.capability.accept(() => 'restart');
+    expect(hot.deliver(change('v2'))).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(reloads()).toBe(1);
+    expect(hot.deliver(change('v3'))).toBe(false);
   });
 });

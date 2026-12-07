@@ -1,211 +1,184 @@
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
-export function installEditorPropertiesPickerSearch(
-  runtime: RuntimeBindings,
-): () => void {
-  var jsxPropertiesPickerSearch: Dynamic;
-  var joinClassNamesValue_3: Dynamic;
-  var PropertiesPickerSearchMdLgConfig: Dynamic;
-  function pickerSearchMatches(
-    input?: Dynamic,
-    ...options: Dynamic[]
-  ): Dynamic {
-    let value: Dynamic = input.trim().toLowerCase();
-    return (
-      value === "" ||
-      options.some(
-        (input2?: Dynamic): Dynamic =>
-          input2 !== undefined && input2.toLowerCase().includes(value),
-      )
-    );
-  }
-  function pickerSearchInitialIndex(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = input.trim().toLowerCase(),
-      callback: Dynamic = (input2?: Dynamic): Dynamic =>
-        options.findIndex(
-          (input3?: Dynamic): Dynamic => input2(input3.toLowerCase()),
-        );
-    return (
-      [
-        callback((input2?: Dynamic): Dynamic => input2 === value),
-        callback((input2?: Dynamic): Dynamic => input2.startsWith(value)),
-      ].find((input2?: Dynamic): Dynamic => input2 >= 0) ?? 0
-    );
-  }
-  function pickerSearchKeyHandler(
-    input?: Dynamic,
-    { across: options = false }: Dynamic = {},
-  ): Dynamic {
-    return (event?: Dynamic): Dynamic => {
-      if (
-        event.defaultPrevented ||
-        event.altKey ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        event.nativeEvent.isComposing
-      )
-        return;
-      let value: Dynamic =
-          event.key === "ArrowUp" || (options && event.key === "ArrowLeft"),
-        value2: Dynamic =
-          event.key === "ArrowDown" || (options && event.key === "ArrowRight");
-      if (!value && !value2 && event.key !== "Home" && event.key !== "End")
-        return;
-      let target: Dynamic = event.target;
-      if (!(target instanceof HTMLElement)) return;
-      let value3: Dynamic = Array.from(
-          event.currentTarget.querySelectorAll(input),
-        ).flatMap((input2?: Dynamic): Dynamic => {
-          if (!input2.matches(":disabled")) return [input2];
-          let parentElement: Dynamic = input2.parentElement;
-          return parentElement !== null &&
-            parentElement !== event.currentTarget &&
-            parentElement.tabIndex >= 0 &&
-            parentElement.firstElementChild === input2 &&
-            parentElement.querySelectorAll(input).length === 1
-            ? [parentElement]
-            : [];
-        }),
-        value4: Dynamic = value3.indexOf(target);
-      if (value4 === -1) return;
-      let value5: Dynamic =
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? value3.length - 1
-            : (value4 + (value2 ? 1 : -1) + value3.length) % value3.length;
-      event.preventDefault();
-      value3[value5].focus();
-    };
-  }
-  function PickerSearchInput({
-    value: value,
-    onChange: onChange,
-    label: label,
-    rowSelector: rowSelector,
-    onEnterIndex: onEnterIndex,
-    className: className,
-    "data-testid": dataTestid,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    return (
-      <div className={className ?? "mt-0.5 mb-2 w-0 min-w-full"}>
-        <runtime.TextInput
-          value={value}
-          onChange={(event?: Dynamic): Dynamic => onChange(event.target.value)}
-          onKeyDown={(event?: Dynamic): Dynamic => {
-            if (event.nativeEvent.isComposing) return;
-            let value2: Dynamic = Array.from(
-                event.currentTarget
-                  .closest("[data-search-scope]")
-                  ?.querySelectorAll(rowSelector) ?? [],
-              ).filter(
-                (input?: Dynamic): Dynamic => !input.matches(":disabled"),
-              ),
-              value3: Dynamic =
-                event.key === "ArrowDown"
-                  ? value2[0]
-                  : event.key === "ArrowUp"
-                    ? value2[value2.length - 1]
-                    : undefined;
-            if (value3 !== undefined) {
-              event.preventDefault();
-              value3.focus();
-            } else if (
-              event.key === "Enter" &&
-              value.trim() !== "" &&
-              value2.length > 0
-            ) {
-              event.preventDefault();
-              value2[onEnterIndex?.() ?? 0]?.click();
-            } else if (event.key === "Escape" && value !== "") {
-              event.preventDefault();
-              event.stopPropagation();
-              onChange("");
-              return;
-            }
-            event.key !== "Escape" &&
-              event.key !== "Tab" &&
-              event.stopPropagation();
-          }}
-          slotStart={
-            <runtime.EditorIcon
-              name={"Search"}
-              size={14}
-              className={"text-muted"}
-            />
-          }
-          placeholder={label}
-          aria-label={label}
-          clearable={true}
-          onClear={(): Dynamic => onChange("")}
-          autoComplete={"off"}
-          spellCheck={false}
-          data-testid={dataTestid}
-          data-kit-search={""}
-          data-kit={"list-search"}
-          className={"w-full"}
-        />
-      </div>
-    );
-  }
-  bindRuntimeValue(runtime, "pickerSearchMatches", () => pickerSearchMatches);
-  bindRuntimeValue(
-    runtime,
-    "pickerSearchInitialIndex",
-    () => pickerSearchInitialIndex,
+import type * as React from "react";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { joinClassNames } from "../chrome/overlay-state";
+import { EditorIcon, PropertiesPrimitivesClassNames } from "./primitives";
+
+const PropertiesPickerSearchMdLgConfig: Record<string, string> = {
+  md: "min-h-6",
+  lg: "min-h-7",
+};
+
+/** 搜索词是否为空，或任一候选（忽略大小写）包含搜索词。 */
+function pickerSearchMatches(
+  query: string,
+  ...candidates: ReadonlyArray<string | undefined>
+): boolean {
+  let normalizedQuery = query.trim().toLowerCase();
+  return (
+    normalizedQuery === "" ||
+    candidates.some(
+      (candidate) =>
+        candidate !== undefined && candidate.toLowerCase().includes(normalizedQuery),
+    )
   );
-  bindRuntimeValue(
-    runtime,
-    "pickerSearchKeyHandler",
-    () => pickerSearchKeyHandler,
+}
+/** 找到第一个完全匹配的标签，其次前缀匹配，都没有时取第一项。 */
+function pickerSearchInitialIndex(
+  query: string,
+  labels: readonly string[],
+): number {
+  let normalizedQuery = query.trim().toLowerCase(),
+    findLabelIndex = (predicate: (label: string) => boolean): number =>
+      labels.findIndex(
+        (label) => predicate(label.toLowerCase()),
+      );
+  return (
+    [
+      findLabelIndex((label) => label === normalizedQuery),
+      findLabelIndex((label) => label.startsWith(normalizedQuery)),
+    ].find((index: number) => index >= 0) ?? 0
   );
-  bindRuntimeValue(runtime, "PickerSearchInput", () => PickerSearchInput);
-  bindRuntimeValue(
-    runtime,
-    "jsxPropertiesPickerSearch",
-    () => jsxPropertiesPickerSearch,
-    (value) => {
-      jsxPropertiesPickerSearch = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "joinClassNamesValue_3",
-    () => joinClassNamesValue_3,
-    (value) => {
-      joinClassNamesValue_3 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PropertiesPickerSearchMdLgConfig",
-    () => PropertiesPickerSearchMdLgConfig,
-    (value) => {
-      PropertiesPickerSearchMdLgConfig = value;
-    },
-  );
-  return () => {
-    jsxPropertiesPickerSearch = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react_jsx_runtime)(),
-      1,
-    );
-    joinClassNamesValue_3 = (0, runtime.joinClassNames)(
-      "group/select flex h-control min-w-0 items-center gap-1.5 border-0 pl-md pr-sm text-left font-sans text-body enabled:cursor-default pointer-coarse:h-10",
-      runtime.PropertiesPrimitivesClassNames,
-    );
-    PropertiesPickerSearchMdLgConfig = {
-      md: "min-h-6",
-      lg: "min-h-7",
-    };
+}
+/** 方向键 / Home / End 在列表项之间移动焦点；返回可绑定的键盘处理器。 */
+function pickerSearchKeyHandler(
+  itemSelector: string,
+  { across: acrossColumns = false }: { across?: boolean } = {},
+): (event: React.KeyboardEvent<HTMLElement>) => void {
+  return (event: React.KeyboardEvent<HTMLElement>): void => {
+    if (
+      event.defaultPrevented ||
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    )
+      return;
+    let isPrevious: boolean =
+        event.key === "ArrowUp" || (acrossColumns && event.key === "ArrowLeft"),
+      isNext: boolean =
+        event.key === "ArrowDown" || (acrossColumns && event.key === "ArrowRight");
+    if (!isPrevious && !isNext && event.key !== "Home" && event.key !== "End")
+      return;
+    let target: EventTarget | null = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    let focusableItems: HTMLElement[] = Array.from(
+        event.currentTarget.querySelectorAll(itemSelector),
+      ).flatMap((item): HTMLElement[] => {
+        if (!item.matches(":disabled")) return [item as HTMLElement];
+        let parentElement = item.parentElement;
+        return parentElement !== null &&
+          parentElement !== event.currentTarget &&
+          parentElement.tabIndex >= 0 &&
+          parentElement.firstElementChild === item &&
+          parentElement.querySelectorAll(itemSelector).length === 1
+          ? [parentElement]
+          : [];
+      }),
+      currentIndex: number = focusableItems.indexOf(target);
+    if (currentIndex === -1) return;
+    let nextIndex: number =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? focusableItems.length - 1
+          : (currentIndex + (isNext ? 1 : -1) + focusableItems.length) % focusableItems.length;
+    event.preventDefault();
+    focusableItems[nextIndex].focus();
   };
 }
+
+interface PickerSearchInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  rowSelector: string;
+  onEnterIndex?: () => number;
+  className?: string;
+  "data-testid"?: string;
+}
+
+function PickerSearchInput({
+  value: searchText,
+  onChange: onChange,
+  label: label,
+  rowSelector: rowSelector,
+  onEnterIndex: onEnterIndex,
+  className: className,
+  "data-testid": dataTestid,
+}: PickerSearchInputProps) {
+  useUiLocale();
+  return (
+    <div className={className ?? "mt-0.5 mb-2 w-0 min-w-full"}>
+      <TextInput
+        value={searchText}
+        onChange={(event: React.ChangeEvent<HTMLInputElement>) => onChange(event.target.value)}
+        onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>) => {
+          if (event.nativeEvent.isComposing) return;
+          let rows: HTMLElement[] = Array.from(
+              event.currentTarget
+                .closest("[data-search-scope]")
+                ?.querySelectorAll(rowSelector) ?? [],
+            ).filter(
+              (row) => !row.matches(":disabled"),
+            ) as HTMLElement[],
+            edgeRow =
+              event.key === "ArrowDown"
+                ? rows[0]
+                : event.key === "ArrowUp"
+                  ? rows[rows.length - 1]
+                  : undefined;
+          if (edgeRow !== undefined) {
+            event.preventDefault();
+            edgeRow.focus();
+          } else if (
+            event.key === "Enter" &&
+            searchText.trim() !== "" &&
+            rows.length > 0
+          ) {
+            event.preventDefault();
+            rows[onEnterIndex?.() ?? 0]?.click();
+          } else if (event.key === "Escape" && searchText !== "") {
+            event.preventDefault();
+            event.stopPropagation();
+            onChange("");
+            return;
+          }
+          event.key !== "Escape" &&
+            event.key !== "Tab" &&
+            event.stopPropagation();
+        }}
+        slotStart={
+          <EditorIcon
+            name={"Search"}
+            size={14}
+            className={"text-muted"}
+          />
+        }
+        placeholder={label}
+        aria-label={label}
+        clearable={true}
+        onClear={() => onChange("")}
+        autoComplete={"off"}
+        spellCheck={false}
+        data-testid={dataTestid}
+        data-kit-search={""}
+        data-kit={"list-search"}
+        className={"w-full"}
+      />
+    </div>
+  );
+}
+const pickerSelectRowClassName = joinClassNames(
+  "group/select flex h-control min-w-0 items-center gap-1.5 border-0 pl-md pr-sm text-left font-sans text-body enabled:cursor-default pointer-coarse:h-10",
+  PropertiesPrimitivesClassNames,
+);
+export {
+  pickerSelectRowClassName,
+  pickerSearchInitialIndex,
+  PickerSearchInput,
+  pickerSearchKeyHandler,
+  pickerSearchMatches,
+  PropertiesPickerSearchMdLgConfig,
+};

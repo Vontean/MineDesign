@@ -1,597 +1,425 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../runtime-types";
+import { useEffect, useRef } from "react";
+import { saveThroughHost, type HostSaveData, type HostSaveResult } from "../platform/host-downloads";
+import { declineFrameExport, setFrameExportHandler, setFrameExports } from "../platform/frame-host-bridge";
+import { exportFormatPattern, exportVariantIdPattern } from "../platform/frame-host-validation";
 
-export function installExportHostRegistry(
-  runtime: RuntimeBindings,
-): () => void {
-  var react_Su: Dynamic;
-  var react_DB: Dynamic;
-  var noninteractiveExportWindowMs: Dynamic;
-  var interactiveExportWindowMs: Dynamic;
-  var ExportCancelled: Dynamic;
-  var registeredExportFormats: Dynamic;
-  var registeredExportOptions: Dynamic;
-  var queuedExportRequests: Dynamic;
-  var activeExportRequests: Dynamic;
-  function exportRequestsCompatible(
-    first?: Dynamic,
-    second?: Dynamic,
-  ): Dynamic {
-    return (
-      first.interactive === second.interactive &&
-      first.bundle === second.bundle &&
-      first.sender === second.sender &&
-      first.variant === second.variant &&
-      first.windowMs <= second.windowMs
-    );
+/** 宿主请求导出时交给生成函数的参数。`signal` 在被新请求取代或页面卸载时中止。 */
+export interface ExportProduceRequest {
+  interactive: boolean;
+  bundle: boolean;
+  windowMs: number;
+  /** 仅非交互请求带：谁发起的 */
+  sender?: "viewer" | "claude";
+  signal: AbortSignal;
+}
+
+/** 生成函数的产物：交给宿主保存的文件。 */
+export interface ExportFile {
+  filename: string;
+  data: HostSaveData;
+}
+
+/** 页面登记给宿主的一种导出格式（可带变体）。 */
+export interface RegisteredExportFormat {
+  format: string;
+  variant?: string;
+  disabled?: boolean;
+  interactive?: boolean;
+  bundle?: boolean;
+  handoff?: boolean;
+  /** 交互导出超过这段毫秒数还没产出时，先向宿主释放请求，产物晚到后再保存 */
+  releaseRequestAfterMs?: number;
+  produce(request: ExportProduceRequest): Promise<ExportFile>;
+}
+
+/** 一次导出请求的结果，交给 `onResult`。 */
+export interface ExportResultEvent {
+  format: string;
+  variant?: string;
+  outcome: "delivered" | "declined" | "failed" | "unsupported" | "withheld";
+  code: string;
+  filename?: string;
+  /** 请求已释放后才保存的产物 */
+  late?: { saved: HostSaveResult; file: ExportFile };
+}
+
+export interface ExportRegistryOptions {
+  onResult?: (result: ExportResultEvent) => void;
+}
+
+/** 告诉宿主某种格式支持什么（不含生成函数）。 */
+export interface ExportCapability {
+  format: string;
+  interactive?: true;
+  bundle?: true;
+  handoff?: true;
+  disabled?: true;
+  variants?: { id: string; disabled?: true }[];
+}
+
+interface ExportRequestShape {
+  interactive: boolean;
+  bundle: boolean;
+  windowMs: number;
+  sender?: "viewer" | "claude";
+  variant?: string;
+}
+interface QueuedExportRequest extends ExportRequestShape {
+  /** 宿主给的请求 id */
+  request: string;
+  releaseTimer?: ReturnType<typeof setTimeout>;
+  released?: boolean;
+}
+interface ActiveExportRequest extends ExportRequestShape {
+  abort: AbortController;
+}
+
+export const noninteractiveExportWindowMs = 6e4;
+export const interactiveExportWindowMs = 5 * 6e4;
+
+/** 导出被用户取消、被新请求取代或页面卸载时抛出。 */
+export class ExportCancelled extends Error {
+  constructor() {
+    super("export cancelled");
+    this.name = "ExportCancelled";
   }
-  function exportCapabilitiesByFormat(formats?: Dynamic): Dynamic {
-    let items: Dynamic = [];
-    for (let value of formats as Dynamic) {
-      let value2: Dynamic = items.findIndex(
-          (input?: Dynamic): Dynamic => input.format === value.format,
-        ),
-        state: Dynamic = {
-          format: value.format,
-          ...(value.interactive === true && {
-            interactive: true,
-          }),
-          ...(value.bundle === true && {
-            bundle: true,
-          }),
-          ...(value.handoff === true && {
-            handoff: true,
-          }),
-        };
-      if (value.variant === undefined) {
-        value2 === -1 &&
-          items.push({
-            ...state,
-            ...(value.disabled === true && {
-              disabled: true,
-            }),
-          });
-        continue;
-      }
-      let value3: Dynamic =
-        value.disabled === true
-          ? {
-              id: value.variant,
-              disabled: true,
-            }
-          : {
-              id: value.variant,
-            };
-      if (value2 === -1)
+}
+
+let registeredExportFormats: RegisteredExportFormat[] | null = null;
+let registeredExportOptions: ExportRegistryOptions = {};
+const queuedExportRequests = new Map<string, QueuedExportRequest>();
+const activeExportRequests = new Map<string, ActiveExportRequest>();
+
+function exportRequestsCompatible(first: ExportRequestShape, second: ExportRequestShape): boolean {
+  return (
+    first.interactive === second.interactive &&
+    first.bundle === second.bundle &&
+    first.sender === second.sender &&
+    first.variant === second.variant &&
+    first.windowMs <= second.windowMs
+  );
+}
+
+/** 把登记的格式整理成宿主要的能力清单：同一格式的变体合并，变体全部禁用时整体禁用。 */
+export function exportCapabilitiesByFormat(formats: readonly RegisteredExportFormat[]): ExportCapability[] {
+  const items: ExportCapability[] = [];
+  for (const value of formats) {
+    const formatIndex = items.findIndex((candidate) => candidate.format === value.format);
+    const state: ExportCapability = {
+      format: value.format,
+      ...(value.interactive === true && { interactive: true as const }),
+      ...(value.bundle === true && { bundle: true as const }),
+      ...(value.handoff === true && { handoff: true as const }),
+    };
+    if (value.variant === undefined) {
+      formatIndex === -1 &&
         items.push({
           ...state,
-          variants: [value3],
+          ...(value.disabled === true && { disabled: true as const }),
         });
-      else {
-        let value4: Dynamic = items[value2];
-        value4.variants !== undefined &&
-          (items[value2] = {
-            ...value4,
-            variants: [...value4.variants, value3],
-          });
-      }
+      continue;
     }
-    return items.map(
-      (input?: Dynamic): Dynamic =>
-        input.variants === undefined
-          ? input
-          : input.variants.every(
-                (input2?: Dynamic): Dynamic => input2.disabled === true,
-              )
-            ? {
-                ...input,
-                disabled: true,
-                variants: input.variants.map(
-                  (input2?: Dynamic): Dynamic => ({
-                    id: input2.id,
-                  }),
-                ),
-              }
-            : input,
-    );
-  }
-  function scheduleInteractiveExportRelease(
-    request?: Dynamic,
-    format?: Dynamic,
-  ): Dynamic {
-    !request.interactive ||
-      format.releaseRequestAfterMs === undefined ||
-      (request.releaseTimer = setTimeout((): Dynamic => {
-        request.releaseTimer = undefined;
-        request.released = true;
-        (0, runtime.declineFrameExport)(request.request, true);
-      }, format.releaseRequestAfterMs));
-  }
-  function clearExportReleaseTimer(request?: Dynamic): Dynamic {
-    request?.releaseTimer !== undefined &&
-      (clearTimeout(request.releaseTimer), (request.releaseTimer = undefined));
-  }
-  function takeQueuedExportRequest(
-    format?: Dynamic,
-    request?: Dynamic,
-  ): Dynamic {
-    let entry: Dynamic = queuedExportRequests.get(format),
-      value: Dynamic =
-        entry === undefined || !exportRequestsCompatible(request, entry)
-          ? request
-          : entry;
-    value === entry && queuedExportRequests.delete(format);
-    clearExportReleaseTimer(value);
-    return value;
-  }
-  function isExportOutcomeFinal(result?: Dynamic): Dynamic {
-    switch (result.outcome) {
-      case "saved":
-      case "declined":
-        return true;
-      case "withheld":
-        return false;
-      case "unsupported":
-        return result.code !== "no_shell_save" && result.code !== "";
+    const variantEntry = value.disabled === true ? { id: value.variant, disabled: true as const } : { id: value.variant };
+    if (formatIndex === -1) items.push({ ...state, variants: [variantEntry] });
+    else {
+      const formatEntry = items[formatIndex];
+      formatEntry.variants !== undefined &&
+        (items[formatIndex] = {
+          ...formatEntry,
+          variants: [...formatEntry.variants, variantEntry],
+        });
     }
   }
-  async function runExportProducer(
-    format?: Dynamic,
-    request?: Dynamic,
-    options?: Dynamic,
-  ): Promise<Dynamic> {
-    let { format: value, variant: value2 }: Dynamic = format,
-      value3: Dynamic =
-        value2 === undefined
-          ? {}
-          : {
-              variant: value2,
-            },
-      value4: Dynamic;
-    try {
-      value4 = await format.produce({
-        interactive: request.interactive,
-        bundle: request.bundle,
-        windowMs: request.windowMs,
-        ...(request.sender !== undefined && {
-          sender: request.sender,
-        }),
-        signal: options,
-      });
-    } catch (value9: Dynamic) {
-      let value10: Dynamic =
-          value9 instanceof Error && value9.name === "ExportCancelled",
-        value11: Dynamic = options.aborted
-          ? request
-          : takeQueuedExportRequest(value, request);
-      clearExportReleaseTimer(value11);
-      value11.released !== true &&
-        (0, runtime.declineFrameExport)(value11.request, value10);
-      return value10
+  return items.map((formatEntry) =>
+    formatEntry.variants === undefined
+      ? formatEntry
+      : formatEntry.variants.every((variant) => variant.disabled === true)
         ? {
-            format: value,
-            ...value3,
-            outcome: "declined",
-            code: "cancelled",
+            ...formatEntry,
+            disabled: true as const,
+            variants: formatEntry.variants.map((variant) => ({ id: variant.id })),
           }
-        : {
-            format: value,
-            ...value3,
-            outcome: "failed",
-            code: "producer_failed",
-          };
-    }
-    let value5: Dynamic = takeQueuedExportRequest(value, request);
-    if (value5.released === true && options.aborted)
-      return {
-        format: value,
-        ...value3,
-        outcome: "unsupported",
-        code: "request_unknown",
-        filename: value4.filename,
-      };
-    let value6: Dynamic = value5.released === true,
-      value7: Dynamic = value6
-        ? await (0, runtime.saveThroughHost)(value4.data, value4.filename)
-        : await (0, runtime.saveThroughHost)(value4.data, value4.filename, {
-            request: value5.request,
-          });
-    !value6 &&
-      !options.aborted &&
-      request.interactive &&
-      format.releaseRequestAfterMs !== undefined &&
-      value7.outcome === "unsupported" &&
-      value7.code === "request_unknown" &&
-      ((value7 = await (0, runtime.saveThroughHost)(
-        value4.data,
-        value4.filename,
-      )),
-      (value6 = true));
-    !value6 &&
-      !isExportOutcomeFinal(value7) &&
-      (0, runtime.declineFrameExport)(value5.request);
-    let value8: Dynamic =
-      value7.outcome === "saved" ? "delivered" : value7.outcome;
+        : formatEntry,
+  );
+}
+
+function scheduleInteractiveExportRelease(request: QueuedExportRequest, format: RegisteredExportFormat): void {
+  !request.interactive ||
+    format.releaseRequestAfterMs === undefined ||
+    (request.releaseTimer = setTimeout(() => {
+      request.releaseTimer = undefined;
+      request.released = true;
+      declineFrameExport(request.request, true);
+    }, format.releaseRequestAfterMs));
+}
+
+function clearExportReleaseTimer(request: QueuedExportRequest | undefined): void {
+  request?.releaseTimer !== undefined && (clearTimeout(request.releaseTimer), (request.releaseTimer = undefined));
+}
+
+/** 取出这种格式排队中的最新请求；排队的请求与当前请求不兼容时沿用当前请求。 */
+function takeQueuedExportRequest(format: string, request: QueuedExportRequest): QueuedExportRequest {
+  const entry = queuedExportRequests.get(format);
+  const value = entry === undefined || !exportRequestsCompatible(request, entry) ? request : entry;
+  value === entry && queuedExportRequests.delete(format);
+  clearExportReleaseTimer(value);
+  return value;
+}
+
+/** 保存结果是否已经定局（不必再向宿主补发拒绝）。 */
+function isExportOutcomeFinal(result: HostSaveResult): boolean {
+  switch (result.outcome) {
+    case "saved":
+    case "declined":
+      return true;
+    case "withheld":
+      return false;
+    case "unsupported":
+      return result.code !== "no_shell_save" && result.code !== "";
+  }
+}
+
+async function runExportProducer(
+  format: RegisteredExportFormat,
+  request: QueuedExportRequest,
+  signal: AbortSignal,
+): Promise<ExportResultEvent> {
+  const { format: value, variant } = format;
+  const producerOptions = variant === undefined ? {} : { variant };
+  let result: ExportFile;
+  try {
+    result = await format.produce({
+      interactive: request.interactive,
+      bundle: request.bundle,
+      windowMs: request.windowMs,
+      ...(request.sender !== undefined && { sender: request.sender }),
+      signal,
+    });
+  } catch (error: unknown) {
+    const cancelled = error instanceof Error && error.name === "ExportCancelled";
+    const requestState = signal.aborted ? request : takeQueuedExportRequest(value, request);
+    clearExportReleaseTimer(requestState);
+    requestState.released !== true && declineFrameExport(requestState.request, cancelled);
+    return cancelled
+      ? { format: value, ...producerOptions, outcome: "declined", code: "cancelled" }
+      : { format: value, ...producerOptions, outcome: "failed", code: "producer_failed" };
+  }
+  const queuedRequest = takeQueuedExportRequest(value, request);
+  if (queuedRequest.released === true && signal.aborted)
     return {
       format: value,
-      ...value3,
-      outcome: value8,
-      code: value7.code,
-      filename: value4.filename,
-      ...(value6 && {
-        late: {
-          saved: value7,
-          file: value4,
-        },
-      }),
+      ...producerOptions,
+      outcome: "unsupported",
+      code: "request_unknown",
+      filename: result.filename,
     };
+  let wasReleased = queuedRequest.released === true;
+  let saveResult = wasReleased
+    ? await saveThroughHost(result.data, result.filename)
+    : await saveThroughHost(result.data, result.filename, { request: queuedRequest.request });
+  if (
+    !wasReleased &&
+    !signal.aborted &&
+    request.interactive &&
+    format.releaseRequestAfterMs !== undefined &&
+    saveResult.outcome === "unsupported" &&
+    saveResult.code === "request_unknown"
+  ) {
+    saveResult = await saveThroughHost(result.data, result.filename);
+    wasReleased = true;
   }
-  function enabledExportFormat(format?: Dynamic, variant?: Dynamic): Dynamic {
-    let value: Dynamic =
-      variant === undefined
-        ? registeredExportFormats?.find(
-            (input?: Dynamic): Dynamic => input.format === format,
-          )
-        : registeredExportFormats?.find(
-            (input?: Dynamic): Dynamic =>
-              input.format === format && input.variant === variant,
-          );
-    return value !== undefined && value.disabled !== true ? value : undefined;
-  }
-  async function receiveExportRequest(
-    format?: Dynamic,
-    request?: Dynamic,
-    interactive?: Dynamic,
-    variant?: Dynamic,
-    bundle?: Dynamic,
-    windowMs?: Dynamic,
-    sender?: Dynamic,
-  ): Promise<Dynamic> {
-    let value: Dynamic = enabledExportFormat(format, variant);
-    if (value === undefined) {
-      variant === undefined &&
-        registeredExportFormats?.some(
-          (input?: Dynamic): Dynamic =>
-            input.format === format && input.variant !== undefined,
-        ) === true &&
-        (0, runtime.declineFrameExport)(request);
-      return;
-    }
-    let state: Dynamic = {
-      request: request,
-      interactive: interactive,
-      bundle: bundle,
-      windowMs: windowMs,
-      ...(sender !== undefined && {
-        sender: sender,
-      }),
-      ...(value.variant !== undefined && {
-        variant: value.variant,
-      }),
-    };
-    clearExportReleaseTimer(queuedExportRequests.get(format));
-    queuedExportRequests.set(format, state);
-    scheduleInteractiveExportRelease(state, value);
-    let entry: Dynamic = activeExportRequests.get(format);
-    if (entry !== undefined) {
-      exportRequestsCompatible(entry, state) || entry.abort.abort();
-      return;
-    }
-    try {
-      for (;;) {
-        let entry3: Dynamic = queuedExportRequests.get(format),
-          value2: Dynamic =
-            entry3 === undefined
-              ? undefined
-              : enabledExportFormat(format, entry3.variant);
-        if (entry3 === undefined || value2 === undefined) break;
-        let controller: Dynamic = new AbortController();
-        activeExportRequests.set(format, {
-          interactive: entry3.interactive,
-          bundle: entry3.bundle,
-          windowMs: entry3.windowMs,
-          ...(entry3.sender !== undefined && {
-            sender: entry3.sender,
-          }),
-          ...(entry3.variant !== undefined && {
-            variant: entry3.variant,
-          }),
-          abort: controller,
-        });
-        let value3: Dynamic = await runExportProducer(
-          value2,
-          entry3,
-          controller.signal,
-        );
-        try {
-          registeredExportOptions.onResult?.(value3);
-        } catch (value4: Dynamic) {
-          typeof reportError == "function"
-            ? reportError(value4)
-            : console.error(value4);
-        }
-      }
-      let entry2: Dynamic = queuedExportRequests.get(format);
-      entry2 !== undefined &&
-        (queuedExportRequests.delete(format),
-        clearExportReleaseTimer(entry2),
-        entry2.released !== true &&
-          (0, runtime.declineFrameExport)(entry2.request));
-    } finally {
-      activeExportRequests.delete(format);
-    }
-  }
-  function onHostExportRequest(
-    format?: Dynamic,
-    request?: Dynamic,
-    interactive?: Dynamic,
-    variant?: Dynamic,
-    bundle: Dynamic = false,
-    windowMs: Dynamic = interactive
-      ? interactiveExportWindowMs
-      : noninteractiveExportWindowMs,
-    sender?: Dynamic,
-  ): Dynamic {
-    receiveExportRequest(
-      format,
-      request,
-      interactive,
-      variant,
-      bundle,
-      windowMs,
-      sender,
-    );
-  }
-  function normalizeExportFormats(formats?: Dynamic): Dynamic {
-    let items: Dynamic = [];
-    for (let value of formats as Dynamic) {
-      if (
-        !runtime.CanvasMeasurementsPattern.test(value.format) ||
-        (value.variant !== undefined &&
-          (value.handoff === true ||
-            !runtime.CanvasMeasurementsPattern_2.test(value.variant)))
-      )
-        continue;
-      let value2: Dynamic = items.find(
-        (input?: Dynamic): Dynamic => input.format === value.format,
-      );
-      (value2 !== undefined &&
-        (value2.variant === undefined ||
-          value.variant === undefined ||
-          (value2.interactive === true) != (value.interactive === true) ||
-          (value2.bundle === true) != (value.bundle === true) ||
-          items.some(
-            (input?: Dynamic): Dynamic =>
-              input.format === value.format && input.variant === value.variant,
-          ))) ||
-        items.push(value);
-    }
-    return items;
-  }
-  function registerExportFormats(
-    formats?: Dynamic,
-    options: Dynamic = {},
-  ): Dynamic {
-    let value: Dynamic = normalizeExportFormats(formats);
-    registeredExportFormats = value;
-    registeredExportOptions = options;
-    (0, runtime.setFrameExportHandler)(onHostExportRequest);
-    (0, runtime.setFrameExports)(exportCapabilitiesByFormat(value));
-    return (): Dynamic => {
-      if (registeredExportFormats === value) {
-        registeredExportFormats = null;
-        registeredExportOptions = {};
-        for (let value2 of queuedExportRequests.values() as Dynamic) {
-          clearExportReleaseTimer(value2);
-          value2.released !== true &&
-            (0, runtime.declineFrameExport)(value2.request);
-        }
-        queuedExportRequests.clear();
-        for (let value2 of activeExportRequests.values() as Dynamic)
-          value2.abort.abort();
-        (0, runtime.setFrameExports)(null);
-        (0, runtime.setFrameExportHandler)(null);
-      }
-    };
-  }
-  function useExportFormats(formats?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = (0, react_DB.useRef)({
-      entries: formats,
-      opts: options,
-    });
-    value.current = {
-      entries: formats,
-      opts: options,
-    };
-    let value2: Dynamic = (0, react_DB.useRef)(null),
-      value3: Dynamic =
-        formats === null
-          ? ""
-          : JSON.stringify([
-              exportCapabilitiesByFormat(formats),
-              formats.map(
-                (input?: Dynamic): Dynamic =>
-                  input.releaseRequestAfterMs ?? null,
-              ),
-            ]);
-    (0, react_DB.useEffect)((): Dynamic => {
-      let { entries: current }: Dynamic = value.current;
-      if (current === null) {
-        value2.current?.();
-        value2.current = null;
-        return;
-      }
-      let value4: Dynamic = current.map(
-        (input?: Dynamic): Dynamic => ({
-          format: input.format,
-          ...(input.variant !== undefined && {
-            variant: input.variant,
-          }),
-          disabled: input.disabled,
-          interactive: input.interactive,
-          bundle: input.bundle,
-          handoff: input.handoff,
-          ...(input.releaseRequestAfterMs !== undefined && {
-            releaseRequestAfterMs: input.releaseRequestAfterMs,
-          }),
-          produce: (input2?: Dynamic): Dynamic =>
-            (
-              value.current.entries?.find(
-                (input3?: Dynamic): Dynamic =>
-                  input3.format === input.format &&
-                  input3.variant === input.variant,
-              ) ?? input
-            ).produce(input2),
-        }),
-      );
-      value2.current = registerExportFormats(value4, {
-        onResult: (input?: Dynamic): Dynamic =>
-          value.current.opts?.onResult?.(input),
-      });
-    }, [value3]);
-    (0, react_DB.useEffect)(
-      (): Dynamic => (): Dynamic => {
-        value2.current?.();
-        value2.current = null;
-      },
-      [],
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "react_Su",
-    () => react_Su,
-    (value) => {
-      react_Su = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "react_DB",
-    () => react_DB,
-    (value) => {
-      react_DB = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "noninteractiveExportWindowMs",
-    () => noninteractiveExportWindowMs,
-    (value) => {
-      noninteractiveExportWindowMs = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "interactiveExportWindowMs",
-    () => interactiveExportWindowMs,
-    (value) => {
-      interactiveExportWindowMs = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ExportCancelled",
-    () => ExportCancelled,
-    (value) => {
-      ExportCancelled = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "registeredExportFormats",
-    () => registeredExportFormats,
-    (value) => {
-      registeredExportFormats = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "registeredExportOptions",
-    () => registeredExportOptions,
-    (value) => {
-      registeredExportOptions = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "queuedExportRequests",
-    () => queuedExportRequests,
-    (value) => {
-      queuedExportRequests = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "activeExportRequests",
-    () => activeExportRequests,
-    (value) => {
-      activeExportRequests = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "exportRequestsCompatible",
-    () => exportRequestsCompatible,
-  );
-  bindRuntimeValue(
-    runtime,
-    "exportCapabilitiesByFormat",
-    () => exportCapabilitiesByFormat,
-  );
-  bindRuntimeValue(
-    runtime,
-    "scheduleInteractiveExportRelease",
-    () => scheduleInteractiveExportRelease,
-  );
-  bindRuntimeValue(
-    runtime,
-    "clearExportReleaseTimer",
-    () => clearExportReleaseTimer,
-  );
-  bindRuntimeValue(
-    runtime,
-    "takeQueuedExportRequest",
-    () => takeQueuedExportRequest,
-  );
-  bindRuntimeValue(runtime, "isExportOutcomeFinal", () => isExportOutcomeFinal);
-  bindRuntimeValue(runtime, "runExportProducer", () => runExportProducer);
-  bindRuntimeValue(runtime, "enabledExportFormat", () => enabledExportFormat);
-  bindRuntimeValue(runtime, "receiveExportRequest", () => receiveExportRequest);
-  bindRuntimeValue(runtime, "onHostExportRequest", () => onHostExportRequest);
-  bindRuntimeValue(
-    runtime,
-    "normalizeExportFormats",
-    () => normalizeExportFormats,
-  );
-  bindRuntimeValue(
-    runtime,
-    "registerExportFormats",
-    () => registerExportFormats,
-  );
-  bindRuntimeValue(runtime, "useExportFormats", () => useExportFormats);
-  return () => {
-    react_Su = (0, runtime.toModuleNamespace)((0, runtime.load_react)(), 1);
-    (0, runtime.initializeButtonButton)();
-    (0, runtime.initializeComponentsIcon_2)();
-    (0, runtime.initializeComponentsSelectionRing_5)();
-    react_DB = (0, runtime.toModuleNamespace)((0, runtime.load_react)(), 1);
-    noninteractiveExportWindowMs = 6e4;
-    interactiveExportWindowMs = 5 * 6e4;
-    ExportCancelled = class extends Error {
-      declare name: Dynamic;
-      constructor() {
-        super("export cancelled");
-        this.name = "ExportCancelled";
-      }
-    };
-    registeredExportFormats = null;
-    registeredExportOptions = {};
-    queuedExportRequests = new Map();
-    activeExportRequests = new Map();
+  !wasReleased && !isExportOutcomeFinal(saveResult) && declineFrameExport(queuedRequest.request);
+  const outcome = saveResult.outcome === "saved" ? "delivered" : saveResult.outcome;
+  return {
+    format: value,
+    ...producerOptions,
+    outcome,
+    code: saveResult.code,
+    filename: result.filename,
+    ...(wasReleased && { late: { saved: saveResult, file: result } }),
   };
+}
+
+function enabledExportFormat(format: string, variant: string | undefined): RegisteredExportFormat | undefined {
+  const value =
+    variant === undefined
+      ? registeredExportFormats?.find((candidate) => candidate.format === format)
+      : registeredExportFormats?.find((candidate) => candidate.format === format && candidate.variant === variant);
+  return value !== undefined && value.disabled !== true ? value : undefined;
+}
+
+async function receiveExportRequest(
+  format: string,
+  request: string,
+  interactive: boolean,
+  variant: string | undefined,
+  bundle: boolean,
+  windowMs: number,
+  sender: "viewer" | "claude" | undefined,
+): Promise<void> {
+  const value = enabledExportFormat(format, variant);
+  if (value === undefined) {
+    variant === undefined &&
+      registeredExportFormats?.some((candidate) => candidate.format === format && candidate.variant !== undefined) === true &&
+      declineFrameExport(request);
+    return;
+  }
+  const state: QueuedExportRequest = {
+    request,
+    interactive,
+    bundle,
+    windowMs,
+    ...(sender !== undefined && { sender }),
+    ...(value.variant !== undefined && { variant: value.variant }),
+  };
+  clearExportReleaseTimer(queuedExportRequests.get(format));
+  queuedExportRequests.set(format, state);
+  scheduleInteractiveExportRelease(state, value);
+  const entry = activeExportRequests.get(format);
+  if (entry !== undefined) {
+    exportRequestsCompatible(entry, state) || entry.abort.abort();
+    return;
+  }
+  try {
+    for (;;) {
+      const nextQueuedEntry = queuedExportRequests.get(format);
+      const enabledVariant = nextQueuedEntry === undefined ? undefined : enabledExportFormat(format, nextQueuedEntry.variant);
+      if (nextQueuedEntry === undefined || enabledVariant === undefined) break;
+      const controller = new AbortController();
+      activeExportRequests.set(format, {
+        interactive: nextQueuedEntry.interactive,
+        bundle: nextQueuedEntry.bundle,
+        windowMs: nextQueuedEntry.windowMs,
+        ...(nextQueuedEntry.sender !== undefined && { sender: nextQueuedEntry.sender }),
+        ...(nextQueuedEntry.variant !== undefined && { variant: nextQueuedEntry.variant }),
+        abort: controller,
+      });
+      const result = await runExportProducer(enabledVariant, nextQueuedEntry, controller.signal);
+      try {
+        registeredExportOptions.onResult?.(result);
+      } catch (error: unknown) {
+        typeof reportError == "function" ? reportError(error) : console.error(error);
+      }
+    }
+    const queuedEntry = queuedExportRequests.get(format);
+    queuedEntry !== undefined &&
+      (queuedExportRequests.delete(format),
+      clearExportReleaseTimer(queuedEntry),
+      queuedEntry.released !== true && declineFrameExport(queuedEntry.request));
+  } finally {
+    activeExportRequests.delete(format);
+  }
+}
+
+function onHostExportRequest(
+  format: string,
+  request: string,
+  interactive: boolean,
+  variant: string | undefined,
+  bundle = false,
+  windowMs: number = interactive ? interactiveExportWindowMs : noninteractiveExportWindowMs,
+  sender?: "viewer" | "claude",
+): void {
+  void receiveExportRequest(format, request, interactive, variant, bundle, windowMs, sender);
+}
+
+/** 丢弃格式不合法的条目，以及与已登记条目冲突的变体。 */
+export function normalizeExportFormats(formats: readonly RegisteredExportFormat[]): RegisteredExportFormat[] {
+  const items: RegisteredExportFormat[] = [];
+  for (const value of formats) {
+    if (
+      !exportFormatPattern.test(value.format) ||
+      (value.variant !== undefined && (value.handoff === true || !exportVariantIdPattern.test(value.variant)))
+    )
+      continue;
+    const formatEntry = items.find((candidate) => candidate.format === value.format);
+    (formatEntry !== undefined &&
+      (formatEntry.variant === undefined ||
+        value.variant === undefined ||
+        (formatEntry.interactive === true) != (value.interactive === true) ||
+        (formatEntry.bundle === true) != (value.bundle === true) ||
+        items.some((candidate) => candidate.format === value.format && candidate.variant === value.variant))) ||
+      items.push(value);
+  }
+  return items;
+}
+
+/**
+ * 向宿主登记可导出的格式并开始接收宿主的导出请求；同一时刻只有一份登记有效。
+ * 返回注销函数：仅当登记未被更新的一份取代时才生效，会拒绝排队中的请求并中止进行中的导出。
+ */
+export function registerExportFormats(
+  formats: readonly RegisteredExportFormat[],
+  formatOptions: ExportRegistryOptions = {},
+): () => void {
+  const value = normalizeExportFormats(formats);
+  registeredExportFormats = value;
+  registeredExportOptions = formatOptions;
+  setFrameExportHandler(onHostExportRequest);
+  setFrameExports(exportCapabilitiesByFormat(value));
+  return () => {
+    if (registeredExportFormats === value) {
+      registeredExportFormats = null;
+      registeredExportOptions = {};
+      for (const request of queuedExportRequests.values()) {
+        clearExportReleaseTimer(request);
+        request.released !== true && declineFrameExport(request.request);
+      }
+      queuedExportRequests.clear();
+      for (const request of activeExportRequests.values()) request.abort.abort();
+      setFrameExports(null);
+      setFrameExportHandler(null);
+    }
+  };
+}
+
+/**
+ * 画布用：随渲染登记可导出的格式。`formats` 为 null 时撤销登记（例如宿主不提供下载）。
+ * 能力清单（格式、变体、交互、打包、禁用状态）变化才重新登记；`produce` 与 `onResult` 总是取最新一次渲染的。
+ */
+export function useExportFormats(
+  formats: readonly RegisteredExportFormat[] | null,
+  hookOptions?: ExportRegistryOptions,
+): void {
+  const value = useRef<{ entries: readonly RegisteredExportFormat[] | null; opts: ExportRegistryOptions | undefined }>({
+    entries: formats,
+    opts: hookOptions,
+  });
+  value.current = { entries: formats, opts: hookOptions };
+  const cleanupRef = useRef<(() => void) | null>(null);
+  const registeredFormats =
+    formats === null
+      ? ""
+      : JSON.stringify([exportCapabilitiesByFormat(formats), formats.map((format) => format.releaseRequestAfterMs ?? null)]);
+  useEffect(() => {
+    const { entries: current } = value.current;
+    if (current === null) {
+      cleanupRef.current?.();
+      cleanupRef.current = null;
+      return;
+    }
+    const formatOptions: RegisteredExportFormat[] = current.map((format) => ({
+      format: format.format,
+      ...(format.variant !== undefined && { variant: format.variant }),
+      disabled: format.disabled,
+      interactive: format.interactive,
+      bundle: format.bundle,
+      handoff: format.handoff,
+      ...(format.releaseRequestAfterMs !== undefined && { releaseRequestAfterMs: format.releaseRequestAfterMs }),
+      produce: (request) =>
+        (value.current.entries?.find((candidate) => candidate.format === format.format && candidate.variant === format.variant) ?? format).produce(
+          request,
+        ),
+    }));
+    cleanupRef.current = registerExportFormats(formatOptions, {
+      onResult: (result) => value.current.opts?.onResult?.(result),
+    });
+  }, [registeredFormats]);
+  useEffect(
+    () => () => {
+      cleanupRef.current?.();
+      cleanupRef.current = null;
+    },
+    [],
+  );
 }

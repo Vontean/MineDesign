@@ -1,185 +1,50 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { StyleSchemaNodeTypesAutoNoneValues, StyleSchemaNodeTypesBlockInlineBlockFlexValues, StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues, StyleSchemaNodeTypesDefaultPointerTextValues, StyleSchemaNodeTypesFlat, StyleSchemaNodeTypesFlatValue, nodesSupportingBorderSidesAndTransform, typographyNodes, effectNodes, richDocumentLayoutNodes, StyleSchemaNodeTypesItems, StyleSchemaNodeTypesLeftCenterRightValues, StyleSchemaNodeTypesNoneLeftRightValues, StyleSchemaNodeTypesNoneSolidDashedValues, StyleSchemaNodeTypesNoneUnderlineLineThroughValues, StyleSchemaNodeTypesNoneUppercaseLowercaseValues, StyleSchemaNodeTypesNormalItalicValues, StyleSchemaNodeTypesNormalMultiplyScreenValues, StyleSchemaNodeTypesNormalTabularNumsValues, StyleSchemaNodeTypesParagraphHeadingCodeBlockValues, StyleSchemaNodeTypesSansSerifMonoValues, StyleSchemaNodeTypesSlidesIconValues, StyleSchemaNodeTypesSlidesImgValues, StyleSchemaNodeTypesSlidesShapeValues, StyleSchemaNodeTypesSlidesStackValues, StyleSchemaNodeTypesSlidesTableValues, StyleSchemaNodeTypesSlidesTextValues, StyleSchemaNodeTypesSolidDoubleDottedValues, StyleSchemaNodeTypesStaticRelativeAbsoluteValues, StyleSchemaNodeTypesTableTableCellTableHeaderValues, StyleSchemaNodeTypesVisibleHiddenClipValues, StyleSchemaNodeTypesVisibleHiddenValues } from "./node-types";
 
-export function installEditorStyleSchemaValues(
-  runtime: RuntimeBindings,
-): () => void {
-  var StyleSchemaValuesSansSerifMonoConfig: Dynamic;
-  var StyleSchemaValuesHandler: Dynamic;
-  var StyleSchemaValuesHandler_2: Dynamic;
-  var StyleSchemaValuesHandler_3: Dynamic;
-  var StyleSchemaValuesHandler_4: Dynamic;
-  var StyleSchemaValuesKindConfig: Dynamic;
-  var StyleSchemaValuesLimit: Dynamic;
-  var StyleSchemaValuesClosestSideClosestCornerFarthestSideValues: Dynamic;
-  var StyleSchemaValuesItems: Dynamic;
-  var StyleSchemaValuesItems_2: Dynamic;
-  var StyleSchemaValuesItems_3: Dynamic;
-  var StyleSchemaValuesBoxShadowTextShadowFilterValues: Dynamic;
-  var StyleSchemaValuesTransformOpacityColorValues: Dynamic;
-  var StyleSchemaValuesColorBackgroundColorBackgroundGradientValues: Dynamic;
-  var StyleSchemaValuesSubscribers: Dynamic;
-  var StyleSchemaValuesSubscribers_2: Dynamic;
-  var StyleSchemaValuesSubscribers_3: Dynamic;
-  var StyleSchemaValuesSubscribers_4: Dynamic;
-  var StyleSchemaValuesRegistry: Dynamic;
-
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesSansSerifMonoConfig",
-    () => StyleSchemaValuesSansSerifMonoConfig,
-    (value) => {
-      StyleSchemaValuesSansSerifMonoConfig = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandler",
-    () => StyleSchemaValuesHandler,
-    (value) => {
-      StyleSchemaValuesHandler = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandler_2",
-    () => StyleSchemaValuesHandler_2,
-    (value) => {
-      StyleSchemaValuesHandler_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandler_3",
-    () => StyleSchemaValuesHandler_3,
-    (value) => {
-      StyleSchemaValuesHandler_3 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesHandler_4",
-    () => StyleSchemaValuesHandler_4,
-    (value) => {
-      StyleSchemaValuesHandler_4 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesKindConfig",
-    () => StyleSchemaValuesKindConfig,
-    (value) => {
-      StyleSchemaValuesKindConfig = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesLimit",
-    () => StyleSchemaValuesLimit,
-    (value) => {
-      StyleSchemaValuesLimit = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesClosestSideClosestCornerFarthestSideValues",
-    () => StyleSchemaValuesClosestSideClosestCornerFarthestSideValues,
-    (value) => {
-      StyleSchemaValuesClosestSideClosestCornerFarthestSideValues = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesItems",
-    () => StyleSchemaValuesItems,
-    (value) => {
-      StyleSchemaValuesItems = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesItems_2",
-    () => StyleSchemaValuesItems_2,
-    (value) => {
-      StyleSchemaValuesItems_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesItems_3",
-    () => StyleSchemaValuesItems_3,
-    (value) => {
-      StyleSchemaValuesItems_3 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesBoxShadowTextShadowFilterValues",
-    () => StyleSchemaValuesBoxShadowTextShadowFilterValues,
-    (value) => {
-      StyleSchemaValuesBoxShadowTextShadowFilterValues = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesTransformOpacityColorValues",
-    () => StyleSchemaValuesTransformOpacityColorValues,
-    (value) => {
-      StyleSchemaValuesTransformOpacityColorValues = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesColorBackgroundColorBackgroundGradientValues",
-    () => StyleSchemaValuesColorBackgroundColorBackgroundGradientValues,
-    (value) => {
-      StyleSchemaValuesColorBackgroundColorBackgroundGradientValues = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesSubscribers",
-    () => StyleSchemaValuesSubscribers,
-    (value) => {
-      StyleSchemaValuesSubscribers = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesSubscribers_2",
-    () => StyleSchemaValuesSubscribers_2,
-    (value) => {
-      StyleSchemaValuesSubscribers_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesSubscribers_3",
-    () => StyleSchemaValuesSubscribers_3,
-    (value) => {
-      StyleSchemaValuesSubscribers_3 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesSubscribers_4",
-    () => StyleSchemaValuesSubscribers_4,
-    (value) => {
-      StyleSchemaValuesSubscribers_4 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "StyleSchemaValuesRegistry",
-    () => StyleSchemaValuesRegistry,
-    (value) => {
-      StyleSchemaValuesRegistry = value;
-    },
-  );
+var StyleSchemaValuesSansSerifMonoConfig: Dynamic;
+var StyleSchemaValuesHandler: Dynamic;
+var numberRangeSpec: Dynamic;
+var integerRangeSpec: Dynamic;
+var enumSpec: Dynamic;
+var StyleSchemaValuesKindConfig: Dynamic;
+var StyleSchemaValuesLimit: Dynamic;
+var StyleSchemaValuesClosestSideClosestCornerFarthestSideValues: Dynamic;
+var StyleSchemaValuesItems: Dynamic;
+var transformFieldSpecs: Dynamic;
+var supportedStyleProperties: Dynamic;
+var StyleSchemaValuesBoxShadowTextShadowFilterValues: Dynamic;
+var StyleSchemaValuesTransformOpacityColorValues: Dynamic;
+var StyleSchemaValuesColorBackgroundColorBackgroundGradientValues: Dynamic;
+var StyleSchemaValuesSubscribers: Dynamic;
+var effectProperties: Dynamic;
+var animatableProperties: Dynamic;
+var hoverProperties: Dynamic;
+var StyleSchemaValuesRegistry: Dynamic;
+export {
+  StyleSchemaValuesBoxShadowTextShadowFilterValues,
+  StyleSchemaValuesClosestSideClosestCornerFarthestSideValues,
+  StyleSchemaValuesColorBackgroundColorBackgroundGradientValues,
+  StyleSchemaValuesHandler,
+  numberRangeSpec,
+  integerRangeSpec,
+  enumSpec,
+  StyleSchemaValuesItems,
+  transformFieldSpecs,
+  supportedStyleProperties,
+  StyleSchemaValuesKindConfig,
+  StyleSchemaValuesLimit,
+  StyleSchemaValuesRegistry,
+  StyleSchemaValuesSansSerifMonoConfig,
+  StyleSchemaValuesSubscribers,
+  effectProperties,
+  animatableProperties,
+  hoverProperties,
+  StyleSchemaValuesTransformOpacityColorValues,
+};
+export function installEditorStyleSchemaValues(): () => void {
   return () => {
     StyleSchemaValuesSansSerifMonoConfig = {
       sans: "ui-sans-serif, system-ui, sans-serif",
@@ -188,34 +53,34 @@ export function installEditorStyleSchemaValues(
       helvetica: "Helvetica Neue, Helvetica, Arial, sans-serif",
     };
     StyleSchemaValuesHandler = (
-      input?: Dynamic,
-      options?: Dynamic,
+      minValue?: Dynamic,
+      maxValue?: Dynamic,
     ): Dynamic => ({
       kind: "len",
-      lo: input,
-      hi: options,
+      lo: minValue,
+      hi: maxValue,
     });
-    StyleSchemaValuesHandler_2 = (
-      input?: Dynamic,
-      options?: Dynamic,
+    numberRangeSpec = (
+      minValue?: Dynamic,
+      maxValue?: Dynamic,
     ): Dynamic => ({
       kind: "num",
-      lo: input,
-      hi: options,
+      lo: minValue,
+      hi: maxValue,
     });
-    StyleSchemaValuesHandler_3 = (
-      input?: Dynamic,
-      options?: Dynamic,
-      context?: Dynamic,
+    integerRangeSpec = (
+      minValue?: Dynamic,
+      maxValue?: Dynamic,
+      stepValue?: Dynamic,
     ): Dynamic => ({
       kind: "int",
-      lo: input,
-      hi: options,
-      step: context,
+      lo: minValue,
+      hi: maxValue,
+      step: stepValue,
     });
-    StyleSchemaValuesHandler_4 = (input?: Dynamic): Dynamic => ({
+    enumSpec = (enumValues?: Dynamic): Dynamic => ({
       kind: "enum",
-      values: input,
+      values: enumValues,
     });
     StyleSchemaValuesKindConfig = {
       kind: "color",
@@ -235,48 +100,48 @@ export function installEditorStyleSchemaValues(
       },
       {
         field: "brightness",
-        cls: StyleSchemaValuesHandler_2(0, 2),
+        cls: numberRangeSpec(0, 2),
         fn: "brightness",
         unit: "",
       },
       {
         field: "contrast",
-        cls: StyleSchemaValuesHandler_2(0, 2),
+        cls: numberRangeSpec(0, 2),
         fn: "contrast",
         unit: "",
       },
       {
         field: "saturate",
-        cls: StyleSchemaValuesHandler_2(0, 3),
+        cls: numberRangeSpec(0, 3),
         fn: "saturate",
         unit: "",
       },
       {
         field: "grayscale",
-        cls: StyleSchemaValuesHandler_2(0, 1),
+        cls: numberRangeSpec(0, 1),
         fn: "grayscale",
         unit: "",
       },
       {
         field: "sepia",
-        cls: StyleSchemaValuesHandler_2(0, 1),
+        cls: numberRangeSpec(0, 1),
         fn: "sepia",
         unit: "",
       },
       {
         field: "invert",
-        cls: StyleSchemaValuesHandler_2(0, 1),
+        cls: numberRangeSpec(0, 1),
         fn: "invert",
         unit: "",
       },
       {
         field: "hueRotate",
-        cls: StyleSchemaValuesHandler_2(0, 360),
+        cls: numberRangeSpec(0, 360),
         fn: "hue-rotate",
         unit: "deg",
       },
     ];
-    StyleSchemaValuesItems_2 = [
+    transformFieldSpecs = [
       {
         field: "translateX",
         cls: StyleSchemaValuesHandler(-4096, 4096),
@@ -287,22 +152,22 @@ export function installEditorStyleSchemaValues(
       },
       {
         field: "rotate",
-        cls: StyleSchemaValuesHandler_2(-180, 180),
+        cls: numberRangeSpec(-180, 180),
       },
       {
         field: "scale",
-        cls: StyleSchemaValuesHandler_2(0.5, 2),
+        cls: numberRangeSpec(0.5, 2),
       },
       {
         field: "skewX",
-        cls: StyleSchemaValuesHandler_2(-60, 60),
+        cls: numberRangeSpec(-60, 60),
       },
       {
         field: "skewY",
-        cls: StyleSchemaValuesHandler_2(-60, 60),
+        cls: numberRangeSpec(-60, 60),
       },
     ];
-    StyleSchemaValuesItems_3 = [
+    supportedStyleProperties = [
       "fontSize",
       "fontWeight",
       "fontStyle",
@@ -398,105 +263,105 @@ export function installEditorStyleSchemaValues(
       "filter",
       "cursor",
     ];
-    StyleSchemaValuesSubscribers = new Set(StyleSchemaValuesItems_3);
-    StyleSchemaValuesSubscribers_2 = new Set(
+    StyleSchemaValuesSubscribers = new Set(supportedStyleProperties);
+    effectProperties = new Set(
       StyleSchemaValuesBoxShadowTextShadowFilterValues,
     );
-    StyleSchemaValuesSubscribers_3 = new Set(
+    animatableProperties = new Set(
       StyleSchemaValuesTransformOpacityColorValues,
     );
-    StyleSchemaValuesSubscribers_4 = new Set(
+    hoverProperties = new Set(
       StyleSchemaValuesColorBackgroundColorBackgroundGradientValues,
     );
     StyleSchemaValuesRegistry = {
       fontSize: {
         v: StyleSchemaValuesHandler(8, 128),
         slides: StyleSchemaValuesHandler(8, 400),
-        on: runtime.StyleSchemaNodeTypesFlatValue_3,
+        on: typographyNodes,
       },
       fontWeight: {
-        v: StyleSchemaValuesHandler_3(100, 900, 100),
-        on: runtime.StyleSchemaNodeTypesFlatValue_3,
+        v: integerRangeSpec(100, 900, 100),
+        on: typographyNodes,
       },
       fontStyle: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesNormalItalicValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesNormalItalicValues,
         ),
-        on: runtime.StyleSchemaNodeTypesFlatValue_3,
+        on: typographyNodes,
       },
       lineHeight: {
-        v: StyleSchemaValuesHandler_2(0.75, 4),
-        slides: StyleSchemaValuesHandler_2(0.5, 4),
-        on: runtime.StyleSchemaNodeTypesFlatValue_3,
+        v: numberRangeSpec(0.75, 4),
+        slides: numberRangeSpec(0.5, 4),
+        on: typographyNodes,
       },
       letterSpacing: {
         v: StyleSchemaValuesHandler(-4, 32),
         slides: StyleSchemaValuesHandler(-24, 32),
-        on: runtime.StyleSchemaNodeTypesFlatValue_3,
+        on: typographyNodes,
       },
       textAlign: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesLeftCenterRightValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesLeftCenterRightValues,
         ),
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-          runtime.StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+          StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+          StyleSchemaNodeTypesSlidesTableValues,
         ),
-        routed: runtime.StyleSchemaNodeTypesSlidesTextValues,
+        routed: StyleSchemaNodeTypesSlidesTextValues,
       },
       textTransform: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesNoneUppercaseLowercaseValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesNoneUppercaseLowercaseValues,
         ),
-        on: runtime.StyleSchemaNodeTypesFlatValue_3,
+        on: typographyNodes,
       },
       textDecorationLine: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesNoneUnderlineLineThroughValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesNoneUnderlineLineThroughValues,
         ),
-        on: runtime.StyleSchemaNodeTypesFlatValue_3,
+        on: typographyNodes,
       },
       textDecorationStyle: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesSolidDoubleDottedValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesSolidDoubleDottedValues,
         ),
-        on: runtime.StyleSchemaNodeTypesFlatValue_3,
+        on: typographyNodes,
       },
       textDecorationColor: {
         v: StyleSchemaValuesKindConfig,
-        on: runtime.StyleSchemaNodeTypesFlatValue_3,
+        on: typographyNodes,
       },
       fontFamily: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesSansSerifMonoValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesSansSerifMonoValues,
         ),
         slides: {
           kind: "fontFamily",
         },
-        on: runtime.StyleSchemaNodeTypesFlatValue_3,
+        on: typographyNodes,
       },
       fontVariantNumeric: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesNormalTabularNumsValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesNormalTabularNumsValues,
         ),
-        on: runtime.StyleSchemaNodeTypesFlatValue_3,
+        on: typographyNodes,
       },
       color: {
         v: StyleSchemaValuesKindConfig,
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-          runtime.StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+          StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+          StyleSchemaNodeTypesSlidesTableValues,
         ),
-        routed: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesIconValues,
+        routed: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesIconValues,
         ),
       },
       backgroundColor: {
         v: StyleSchemaValuesKindConfig,
-        on: runtime.StyleSchemaNodeTypesFlatValue,
+        on: StyleSchemaNodeTypesFlatValue,
       },
       backgroundGradient: {
         v: {
@@ -506,168 +371,168 @@ export function installEditorStyleSchemaValues(
           kind: "gradient",
           repeat: true,
         },
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesImgValues,
-          runtime.StyleSchemaNodeTypesSlidesStackValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesImgValues,
+          StyleSchemaNodeTypesSlidesStackValues,
+          StyleSchemaNodeTypesSlidesTableValues,
         ),
       },
       marginTop: {
         v: StyleSchemaValuesHandler(0, 256),
-        on: runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+        on: StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
       },
       marginRight: {
         v: StyleSchemaValuesHandler(0, 256),
-        on: runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+        on: StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
       },
       marginBottom: {
         v: StyleSchemaValuesHandler(0, 256),
-        on: runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+        on: StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
       },
       marginLeft: {
         v: StyleSchemaValuesHandler(0, 256),
-        on: runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+        on: StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
       },
       paddingTop: {
         v: StyleSchemaValuesHandler(0, 256),
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-          runtime.StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesStackValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+          StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesStackValues,
+          StyleSchemaNodeTypesSlidesTableValues,
         ),
       },
       paddingRight: {
         v: StyleSchemaValuesHandler(0, 256),
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-          runtime.StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesStackValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+          StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesStackValues,
+          StyleSchemaNodeTypesSlidesTableValues,
         ),
       },
       paddingBottom: {
         v: StyleSchemaValuesHandler(0, 256),
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-          runtime.StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesStackValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+          StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesStackValues,
+          StyleSchemaNodeTypesSlidesTableValues,
         ),
       },
       paddingLeft: {
         v: StyleSchemaValuesHandler(0, 256),
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-          runtime.StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesStackValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+          StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesStackValues,
+          StyleSchemaNodeTypesSlidesTableValues,
         ),
       },
       borderWidth: {
         v: StyleSchemaValuesHandler(0, 16),
         shape: StyleSchemaValuesHandler(0, 32),
-        on: runtime.StyleSchemaNodeTypesFlatValue,
+        on: StyleSchemaNodeTypesFlatValue,
       },
       borderStyle: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesNoneSolidDashedValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesNoneSolidDashedValues,
         ),
-        on: runtime.StyleSchemaNodeTypesFlatValue,
+        on: StyleSchemaNodeTypesFlatValue,
       },
       borderColor: {
         v: StyleSchemaValuesKindConfig,
-        on: runtime.StyleSchemaNodeTypesFlatValue,
+        on: StyleSchemaNodeTypesFlatValue,
       },
       borderSides: {
-        v: StyleSchemaValuesHandler_4(runtime.StyleSchemaNodeTypesItems),
-        on: runtime.StyleSchemaNodeTypesFlatValue_2,
+        v: enumSpec(StyleSchemaNodeTypesItems),
+        on: nodesSupportingBorderSidesAndTransform,
       },
       borderTopWidth: {
         v: StyleSchemaValuesHandler(0, 16),
-        on: runtime.StyleSchemaNodeTypesFlatValue_2,
+        on: nodesSupportingBorderSidesAndTransform,
       },
       borderRightWidth: {
         v: StyleSchemaValuesHandler(0, 16),
-        on: runtime.StyleSchemaNodeTypesFlatValue_2,
+        on: nodesSupportingBorderSidesAndTransform,
       },
       borderBottomWidth: {
         v: StyleSchemaValuesHandler(0, 16),
-        on: runtime.StyleSchemaNodeTypesFlatValue_2,
+        on: nodesSupportingBorderSidesAndTransform,
       },
       borderLeftWidth: {
         v: StyleSchemaValuesHandler(0, 16),
-        on: runtime.StyleSchemaNodeTypesFlatValue_2,
+        on: nodesSupportingBorderSidesAndTransform,
       },
       borderRadius: {
         v: StyleSchemaValuesHandler(0, 256),
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-          runtime.StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesImgValues,
-          runtime.StyleSchemaNodeTypesSlidesStackValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
-          runtime.StyleSchemaNodeTypesSlidesShapeValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+          StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesImgValues,
+          StyleSchemaNodeTypesSlidesStackValues,
+          StyleSchemaNodeTypesSlidesTableValues,
+          StyleSchemaNodeTypesSlidesShapeValues,
         ),
       },
       borderTopLeftRadius: {
         v: StyleSchemaValuesHandler(0, 256),
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-          runtime.StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesImgValues,
-          runtime.StyleSchemaNodeTypesSlidesStackValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
-          runtime.StyleSchemaNodeTypesSlidesShapeValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+          StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesImgValues,
+          StyleSchemaNodeTypesSlidesStackValues,
+          StyleSchemaNodeTypesSlidesTableValues,
+          StyleSchemaNodeTypesSlidesShapeValues,
         ),
       },
       borderTopRightRadius: {
         v: StyleSchemaValuesHandler(0, 256),
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-          runtime.StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesImgValues,
-          runtime.StyleSchemaNodeTypesSlidesStackValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
-          runtime.StyleSchemaNodeTypesSlidesShapeValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+          StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesImgValues,
+          StyleSchemaNodeTypesSlidesStackValues,
+          StyleSchemaNodeTypesSlidesTableValues,
+          StyleSchemaNodeTypesSlidesShapeValues,
         ),
       },
       borderBottomRightRadius: {
         v: StyleSchemaValuesHandler(0, 256),
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-          runtime.StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesImgValues,
-          runtime.StyleSchemaNodeTypesSlidesStackValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
-          runtime.StyleSchemaNodeTypesSlidesShapeValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+          StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesImgValues,
+          StyleSchemaNodeTypesSlidesStackValues,
+          StyleSchemaNodeTypesSlidesTableValues,
+          StyleSchemaNodeTypesSlidesShapeValues,
         ),
       },
       borderBottomLeftRadius: {
         v: StyleSchemaValuesHandler(0, 256),
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-          runtime.StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesImgValues,
-          runtime.StyleSchemaNodeTypesSlidesStackValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
-          runtime.StyleSchemaNodeTypesSlidesShapeValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+          StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesImgValues,
+          StyleSchemaNodeTypesSlidesStackValues,
+          StyleSchemaNodeTypesSlidesTableValues,
+          StyleSchemaNodeTypesSlidesShapeValues,
         ),
       },
       opacity: {
-        v: StyleSchemaValuesHandler_2(0, 1),
-        on: runtime.StyleSchemaNodeTypesFlatValue,
+        v: numberRangeSpec(0, 1),
+        on: StyleSchemaNodeTypesFlatValue,
       },
       boxShadow: {
         v: {
@@ -679,173 +544,173 @@ export function installEditorStyleSchemaValues(
           spread: true,
           blur: StyleSchemaValuesHandler(0, 160),
         },
-        on: runtime.StyleSchemaNodeTypesFlatValue_4,
+        on: effectNodes,
       },
       textShadow: {
         v: {
           kind: "shadow",
           spread: false,
         },
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesParagraphHeadingCodeBlockValues,
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesParagraphHeadingCodeBlockValues,
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesTableValues,
         ),
       },
       textStrokeWidth: {
         v: StyleSchemaValuesHandler(0, 8),
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesParagraphHeadingCodeBlockValues,
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesParagraphHeadingCodeBlockValues,
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesTableValues,
         ),
       },
       textStrokeColor: {
         v: StyleSchemaValuesKindConfig,
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesParagraphHeadingCodeBlockValues,
-          runtime.StyleSchemaNodeTypesSlidesTextValues,
-          runtime.StyleSchemaNodeTypesSlidesTableValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesParagraphHeadingCodeBlockValues,
+          StyleSchemaNodeTypesSlidesTextValues,
+          StyleSchemaNodeTypesSlidesTableValues,
         ),
       },
       filter: {
         v: {
           kind: "filter",
         },
-        on: runtime.StyleSchemaNodeTypesFlatValue_4,
+        on: effectNodes,
       },
       backdropFilter: {
         v: {
           kind: "filter",
         },
-        on: runtime.StyleSchemaNodeTypesFlatValue_4,
+        on: effectNodes,
       },
       transform: {
         v: {
           kind: "transform",
         },
-        on: runtime.StyleSchemaNodeTypesFlatValue_2,
-        routed: runtime.StyleSchemaNodeTypesSlidesShapeValues,
+        on: nodesSupportingBorderSidesAndTransform,
+        routed: StyleSchemaNodeTypesSlidesShapeValues,
       },
       mixBlendMode: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesNormalMultiplyScreenValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesNormalMultiplyScreenValues,
         ),
-        on: runtime.StyleSchemaNodeTypesFlatValue_4,
+        on: effectNodes,
       },
       position: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesStaticRelativeAbsoluteValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesStaticRelativeAbsoluteValues,
         ),
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        on: richDocumentLayoutNodes,
       },
       top: {
         v: StyleSchemaValuesHandler(-4096, 4096),
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        on: richDocumentLayoutNodes,
       },
       right: {
         v: StyleSchemaValuesHandler(-4096, 4096),
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        on: richDocumentLayoutNodes,
       },
       bottom: {
         v: StyleSchemaValuesHandler(-4096, 4096),
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        on: richDocumentLayoutNodes,
       },
       left: {
         v: StyleSchemaValuesHandler(-4096, 4096),
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        on: richDocumentLayoutNodes,
       },
       zIndex: {
-        v: StyleSchemaValuesHandler_3(-999, 999, 1),
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        v: integerRangeSpec(-999, 999, 1),
+        on: richDocumentLayoutNodes,
       },
       float: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesNoneLeftRightValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesNoneLeftRightValues,
         ),
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        on: richDocumentLayoutNodes,
       },
       display: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesBlockInlineBlockFlexValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesBlockInlineBlockFlexValues,
         ),
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        on: richDocumentLayoutNodes,
       },
       visibility: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesVisibleHiddenValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesVisibleHiddenValues,
         ),
-        on: runtime.StyleSchemaNodeTypesFlatValue,
+        on: StyleSchemaNodeTypesFlatValue,
       },
       overflow: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesVisibleHiddenClipValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesVisibleHiddenClipValues,
         ),
-        on: (0, runtime.StyleSchemaNodeTypesFlat)(
-          runtime.StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
-          runtime.StyleSchemaNodeTypesTableTableCellTableHeaderValues,
-          runtime.StyleSchemaNodeTypesSlidesStackValues,
+        on: StyleSchemaNodeTypesFlat(
+          StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues,
+          StyleSchemaNodeTypesTableTableCellTableHeaderValues,
+          StyleSchemaNodeTypesSlidesStackValues,
         ),
       },
       pointerEvents: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesAutoNoneValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesAutoNoneValues,
         ),
-        on: runtime.StyleSchemaNodeTypesFlatValue,
+        on: StyleSchemaNodeTypesFlatValue,
       },
       cursor: {
-        v: StyleSchemaValuesHandler_4(
-          runtime.StyleSchemaNodeTypesDefaultPointerTextValues,
+        v: enumSpec(
+          StyleSchemaNodeTypesDefaultPointerTextValues,
         ),
-        on: runtime.StyleSchemaNodeTypesFlatValue,
+        on: StyleSchemaNodeTypesFlatValue,
       },
       width: {
         v: {
           kind: "size",
         },
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        on: richDocumentLayoutNodes,
       },
       height: {
         v: {
           kind: "size",
         },
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        on: richDocumentLayoutNodes,
       },
       minWidth: {
         v: {
           kind: "size",
         },
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        on: richDocumentLayoutNodes,
       },
       minHeight: {
         v: {
           kind: "size",
         },
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        on: richDocumentLayoutNodes,
       },
       maxWidth: {
         v: {
           kind: "size",
         },
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        on: richDocumentLayoutNodes,
       },
       maxHeight: {
         v: {
           kind: "size",
         },
-        on: runtime.StyleSchemaNodeTypesFlatValue_5,
+        on: richDocumentLayoutNodes,
       },
       transition: {
         v: {
           kind: "transition",
         },
-        on: runtime.StyleSchemaNodeTypesFlatValue,
+        on: StyleSchemaNodeTypesFlatValue,
       },
       animation: {
         v: {
           kind: "animation",
         },
-        on: runtime.StyleSchemaNodeTypesFlatValue,
+        on: StyleSchemaNodeTypesFlatValue,
       },
     };
   };

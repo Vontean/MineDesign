@@ -27,7 +27,7 @@ export function parseDesignDocument(
   const scriptElement: RuntimeValue = documentNode.querySelector(
       "script[data-dc-script]",
     ),
-    { props: props, preview: preview } = parsePropsMetadata(
+    { props: props, preview: preview, motion: motion } = parsePropsMetadata(
       scriptElement?.getAttribute("data-props") ?? null,
     );
   return {
@@ -35,6 +35,7 @@ export function parseDesignDocument(
     js: (scriptElement && scriptElement.textContent) || "",
     props: props,
     preview: preview,
+    motion: motion,
   };
 }
 export function parseDesignHtml(html: string): ParsedDesignComponent | null {
@@ -49,7 +50,7 @@ export function parseDesignHtml(html: string): ParsedDesignComponent | null {
     scriptElement: RuntimeValue = new DOMParser()
       .parseFromString(html, "text/html")
       .querySelector("script[data-dc-script]"),
-    { props: props, preview: preview } = parsePropsMetadata(
+    { props: props, preview: preview, motion: motion } = parsePropsMetadata(
       scriptElement?.getAttribute("data-props") ?? null,
     );
   return {
@@ -57,6 +58,7 @@ export function parseDesignHtml(html: string): ParsedDesignComponent | null {
     js: (scriptElement && scriptElement.textContent) || "",
     props: props,
     preview: preview,
+    motion: motion,
   };
 }
 export function parsePropsMetadata(
@@ -92,6 +94,7 @@ export function parsePropsMetadata(
   return {
     props: Object.keys(props).length ? props : null,
     preview: preview,
+    motion: metadata.$motion ?? null,
   };
 }
 export function rootNameFromPath(pathname: string | null | undefined): string {

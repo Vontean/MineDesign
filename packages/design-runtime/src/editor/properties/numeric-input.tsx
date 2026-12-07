@@ -1,436 +1,447 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
-export function installEditorPropertiesNumericInput(
-  runtime: RuntimeBindings,
-): () => void {
-  var reactPropertiesNumericInput: Dynamic;
-  var jsxPropertiesNumericInput: Dynamic;
-  var PropertiesNumericInputLimit: Dynamic;
-  function NumericInput({
-    value: value,
-    onValue: onValue,
-    onScrub: onScrub,
-    onScrubEnd: onScrubEnd,
-    prefix: prefix,
-    unit: unit,
-    unitScrubs = true,
-    refuseLetters = false,
-    ownUnit = typeof unit == "string" ? unit : undefined,
-    min: min2,
-    max: max,
-    step: step,
-    scrubOrigin: scrubOrigin,
-    smallStep: smallStep,
-    emptyStepFrom: emptyStepFrom,
-    placeholder: placeholder,
-    hint: hint,
-    clearable: clearable,
-    mixed = false,
-    steppers = true,
-    fullWidth = true,
-    disabled: disabled2,
-    title: title,
-    "aria-label": ariaLabel,
-    inputRef: inputRef,
-    className: className,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value2: Dynamic = (0, runtime.reactPropertiesToolOptions.useRef)(null),
-      value3: Dynamic = (0, runtime.reactPropertiesToolOptions.useCallback)(
-        (input?: Dynamic): Dynamic => {
-          value2.current = input;
-          typeof inputRef == "function"
-            ? inputRef(input)
-            : inputRef && (inputRef.current = input);
-        },
-        [inputRef],
-      ),
-      value4: Dynamic = unit != null && unit !== false && unit !== "",
-      value5: Dynamic =
-        value === undefined &&
-        !mixed &&
-        emptyStepFrom !== null &&
-        placeholder !== undefined &&
-        /^-?\d+(\.\d+)?$/.test(placeholder)
-          ? Number(placeholder)
-          : undefined,
-      value6: Dynamic = value ?? value5,
-      value7: Dynamic = (0, runtime.reactPropertiesToolOptions.useRef)(false),
-      value8: Dynamic = (0, runtime.reactPropertiesToolOptions.useRef)(false),
-      value9: Dynamic = (0, runtime.reactPropertiesToolOptions.useRef)(false),
-      value10: Dynamic = (0, runtime.reactPropertiesToolOptions.useRef)(""),
-      value11: Dynamic = (0, runtime.reactPropertiesToolOptions.useRef)(false),
-      callback: Dynamic = (): Dynamic => {
-        let value21: Dynamic = value10.current.toLowerCase();
-        value10.current = "";
-        return !refuseLetters ||
-          !value21 ||
-          value21 === (ownUnit ?? "").toLowerCase()
-          ? false
-          : (value9.current && (value11.current = true), true);
-      },
-      value12: Dynamic = step ?? 1,
-      value13: Dynamic = smallStep ?? Math.min(0.1, value12),
-      value14: Dynamic =
-        ariaLabel ||
-        (typeof prefix == "string" && prefix !== "" ? prefix : undefined),
-      callback2: Dynamic = (input?: Dynamic): Dynamic => {
-        if (!value7.current) {
-          if (callback()) {
-            (0, runtime.announce)(
-              (0, runtime.invalidNumericValueMessage)(value14, ownUnit),
-            );
-            return;
-          }
-          if (input === null) {
-            clearable &&
-              !mixed &&
-              value !== undefined &&
-              !(value9.current && emptyStepFrom !== undefined) &&
-              onValue(undefined);
-            return;
-          }
-          value === undefined &&
-            min2 !== undefined &&
-            (input = Math.max(min2, input));
-          value === undefined &&
-            max !== undefined &&
-            (input = Math.min(max, input));
-          (mixed || input !== value) && onValue(input);
-        }
-      },
-      callback3: Dynamic = (event?: Dynamic): Dynamic => {
-        value8.current = false;
-        value11.current = false;
-        !event.metaKey &&
-          !event.ctrlKey &&
-          (/^[a-zA-Z%]$/.test(event.key)
-            ? (value10.current += event.key)
-            : /^[0-9.\-]$/.test(event.key) && (value10.current = ""));
-        if (event.key === "Enter") {
-          event.preventDefault();
-          let current: Dynamic = value2.current;
-          current?.blur();
-          current?.focus();
-          current?.select();
-          value8.current = true;
-          queueMicrotask((): Dynamic => {
-            !value8.current ||
-              !current ||
-              ((value8.current = false),
-              current.ownerDocument.activeElement === current &&
-                current.select());
-          });
-          return;
-        }
-        if (event.key === "Escape") {
-          event.preventDefault();
-          value10.current = "";
-          value7.current = true;
-          value2.current?.blur();
-          value7.current = false;
-          return;
-        }
-        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-          if (
-            emptyStepFrom !== undefined &&
-            (value2.current?.value ?? "").trim() === ""
-          ) {
-            let preventBaseUIHandler: Dynamic = event.preventBaseUIHandler;
-            preventBaseUIHandler && preventBaseUIHandler.call(event);
-            event.preventDefault();
-            event.stopPropagation();
-            callback6(event.key === "ArrowUp" ? 1 : -1, event);
-          }
-          let current: Dynamic = value2.current;
-          value8.current = true;
-          setTimeout((): Dynamic => {
-            !value8.current ||
-              !current ||
-              ((value8.current = false),
-              current.ownerDocument.activeElement === current &&
-                current.select());
-          }, 0);
-          return;
-        }
-        if (event.key === "Home" || event.key === "End") {
-          let preventBaseUIHandler: Dynamic = event.preventBaseUIHandler;
-          preventBaseUIHandler
-            ? preventBaseUIHandler.call(event)
-            : event.preventDefault();
-          event.stopPropagation();
-          return;
-        }
-        event.stopPropagation();
-      },
-      value15: Dynamic =
-        value ??
-        (typeof emptyStepFrom == "number" && Number.isFinite(emptyStepFrom)
-          ? emptyStepFrom
-          : onScrub
-            ? value5
-            : undefined),
-      value16: Dynamic = !disabled2 && !mixed && value15 !== undefined,
-      [value17, value18]: Dynamic = (0,
-      runtime.reactPropertiesToolOptions.useState)(null),
-      value19: Dynamic = (0, runtime.useNumericScrub)({
-        value: value15 ?? NaN,
-        step: step,
-        min: min2,
-        max: max,
-        origin: scrubOrigin,
-        disabled: !value16,
-        onScrub: (input?: Dynamic): Dynamic => {
-          value18(
-            (input2?: Dynamic): Dynamic => ({
-              from: input2 ? input2.from : value,
-              v: input,
-              hostMoved:
-                !!input2 &&
-                (input2.hostMoved || !Object.is(value, input2.from)),
-            }),
-          );
-          (onScrub ?? onValue)(input);
-        },
-        onScrubEnd: (): Dynamic => {
-          value18(null);
-          onScrubEnd?.();
-        },
-      }),
-      callback4: Dynamic = (input?: Dynamic): Dynamic => {
-        value19(input);
-        input.stopPropagation();
-      },
-      callback5: Dynamic = (): Dynamic => {
-        let current: Dynamic = value2.current;
-        if (current) {
-          value11.current = false;
-          if (current.ownerDocument.activeElement === current) {
-            value9.current = true;
-            try {
-              current.blur();
-            } finally {
-              value9.current = false;
-            }
-          }
-          current.focus({
-            preventScroll: true,
-          });
-        }
-      },
-      callback6: Dynamic = (input?: Dynamic, options?: Dynamic): Dynamic => {
-        let value21: Dynamic =
-            value6 === undefined || mixed
-              ? ""
-              : runtime.numericInputFormatter.format(value6),
-          callback7: Dynamic = (): Dynamic =>
-            value11.current
-              ? ((value11.current = false), (value10.current = ""), true)
-              : false;
-        if (callback7()) return;
-        let current: Dynamic = value2.current;
-        current &&
-          current.ownerDocument.activeElement === current &&
-          current.value !== value21 &&
-          callback5();
-        if (callback7()) return;
-        value10.current = "";
-        let value22: Dynamic = value2.current?.value ?? "",
-          value23: Dynamic =
-            value22 !== value21 ? Number.parseFloat(value22) : Number.NaN,
-          value24: Dynamic = mixed || value22.trim() === "";
-        if (value24 && !Number.isFinite(value23) && emptyStepFrom === null)
-          return;
-        let value25: Dynamic = Number.isFinite(value23)
-            ? value23
-            : value24
-              ? (emptyStepFrom ?? min2 ?? 0)
-              : (value6 ?? 0),
-          value26: Dynamic = options.altKey
-            ? value13
-            : value12 * (options.shiftKey ? 10 : 1),
-          value27: Dynamic = Math.min(
-            20,
-            Math.max(
-              (0, runtime.numericInputDecimalPlaces)(value25),
-              (0, runtime.numericInputDecimalPlaces)(value12),
-              options.altKey
-                ? (0, runtime.numericInputDecimalPlaces)(value13)
-                : 0,
-            ),
-          ),
-          value28: Dynamic = Number(
-            (value25 + input * value26).toFixed(value27),
-          );
-        min2 !== undefined && (value28 = Math.max(min2, value28));
-        max !== undefined && (value28 = Math.min(max, value28));
-        (mixed || value28 !== value6) && onValue(value28);
-      },
-      state: Dynamic = {
-        ref: value3,
-        value: mixed
-          ? null
-          : ((value17 && !value17.hostMoved && Object.is(value17.from, value)
-              ? value17.v
-              : value6) ?? null),
-        onValueCommitted: callback2,
-        min: min2,
-        max: max,
-        step: value12,
-        largeStep: value12 * 10,
-        smallStep: value13,
-        format: runtime.PropertiesNumericScrubberUseGroupingConfig,
-        locale: "en-US",
-        inputMode: "decimal",
-        "aria-label": value14,
-        disabled: disabled2,
-        placeholder: mixed ? runtime.MixedValue : (placeholder ?? hint),
-        onKeyDown: callback3,
-        onFocus: (event?: Dynamic): Dynamic => {
-          event.preventDefault();
-          event.currentTarget.select();
-          value10.current = "";
-        },
-      },
-      value20: Dynamic = steppers;
-    return (
-      <runtime.NumberInput
-        {...state}
-        title={title}
-        fullWidth={fullWidth}
-        className={(0, runtime.joinClassNames)(
-          "group/field min-w-12",
-          !mixed &&
-            value5 === undefined &&
-            placeholder !== undefined &&
-            placeholder !== runtime.MixedValue &&
-            "[&_input]:placeholder:text-primary",
-          className,
-        )}
-        slotStart={
-          prefix !== undefined && prefix !== "" ? (
-            <span
-              data-scrub={""}
-              onMouseDown={value16 ? callback4 : undefined}
-              onPointerDown={
-                value16 ? runtime.captureNumericPointer : undefined
-              }
-              className={(0, runtime.joinClassNames)(
-                runtime.PropertiesNumericScrubberClassNames,
-                "inline-flex items-center text-caption-medium",
-                value16 && "cursor-ew-resize",
-              )}
-            >
-              {prefix}
-            </span>
-          ) : undefined
-        }
-        slotEnd={
-          value4 || value20 ? (
-            <span className={"flex items-center gap-2"}>
-              {value4 ? (<span
-                  data-scrub={""}
-                  onMouseDown={value16 && unitScrubs ? callback4 : undefined}
-                  onPointerDown={
-                    value16 && unitScrubs
-                      ? runtime.captureNumericPointer
-                      : undefined
-                  }
-                  className={(0, runtime.joinClassNames)(
-                    runtime.PropertiesNumericScrubberResolvedValue,
-                    value16 && unitScrubs && "cursor-ew-resize",
-                  )}
-                >
-                  {unit}
-                </span>) : (null)}
-              {value20 ? (<span
-                  className={
-                    "hidden flex-col group-focus-within/field:flex pointer-coarse:hidden!"
-                  }
-                >
-                  <button
-                    type={"button"}
-                    tabIndex={-1}
-                    aria-label={
-                      value14 ? (((runtime.IncreaseValue) + (" ")) + (value14)) : (runtime.IncreaseValue)
-                    }
-                    className={runtime.PropertiesNumericScrubberClassNames_2}
-                    disabled={disabled2}
-                    onMouseDown={(event?: Dynamic): Dynamic => {
-                      event.preventDefault();
-                      event.button === 0 && callback5();
-                    }}
-                    onMouseLeave={(): Dynamic => (value11.current = false)}
-                    onClick={(input?: Dynamic): Dynamic => callback6(1, input)}
-                  >
-                    <runtime.EditorIcon name={"CaretUp"} size={12} />
-                  </button>
-                  <button
-                    type={"button"}
-                    tabIndex={-1}
-                    aria-label={
-                      value14 ? (((runtime.DecreaseValue) + (" ")) + (value14)) : (runtime.DecreaseValue)
-                    }
-                    className={runtime.PropertiesNumericScrubberClassNames_2}
-                    disabled={disabled2}
-                    onMouseDown={(event?: Dynamic): Dynamic => {
-                      event.preventDefault();
-                      event.button === 0 && callback5();
-                    }}
-                    onMouseLeave={(): Dynamic => (value11.current = false)}
-                    onClick={(input?: Dynamic): Dynamic => callback6(-1, input)}
-                  >
-                    <runtime.EditorIcon name={"CaretDown"} size={12} />
-                  </button>
-                </span>) : (null)}
-            </span>
-          ) : undefined
-        }
-      />
-    );
-  }
-  bindRuntimeValue(runtime, "NumericInput", () => NumericInput);
-  bindRuntimeValue(
-    runtime,
-    "reactPropertiesNumericInput",
-    () => reactPropertiesNumericInput,
-    (value) => {
-      reactPropertiesNumericInput = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "jsxPropertiesNumericInput",
-    () => jsxPropertiesNumericInput,
-    (value) => {
-      jsxPropertiesNumericInput = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PropertiesNumericInputLimit",
-    () => PropertiesNumericInputLimit,
-    (value) => {
-      PropertiesNumericInputLimit = value;
-    },
-  );
-  return () => {
-    reactPropertiesNumericInput = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
-      1,
-    );
-    (0, runtime.initializeCdsIndex)();
-    (0, runtime.initializeCdsIndex)();
-    jsxPropertiesNumericInput = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react_jsx_runtime)(),
-      1,
-    );
-    PropertiesNumericInputLimit = 12;
-  };
+import type * as React from "react";
+import { NumberInput } from "@minedesign/cds/components/number-field";
+import { announce } from "../accessibility/announcer";
+import { joinClassNames } from "../chrome/overlay-state";
+import { DecreaseValue, IncreaseValue, invalidNumericValueMessage, MixedValue } from "../color/contrast-copy";
+import { captureNumericPointer, numericInputDecimalPlaces, numericInputFormatter, PropertiesNumericScrubberClassNames, scrubberStepButtonClassName, PropertiesNumericScrubberResolvedValue, PropertiesNumericScrubberUseGroupingConfig, useNumericScrub, type NumericStepModifiers } from "./numeric-scrubber";
+import { EditorIcon } from "./primitives";
+import * as reactPropertiesToolOptions from "react";
+
+const PropertiesNumericInputLimit = 12;
+
+/** 数值输入框的外部参数。 */
+export interface NumericInputProps {
+  value?: number;
+  onValue(value?: number): void;
+  onScrub?(value?: number): void;
+  onScrubEnd?(): void;
+  prefix?: React.ReactNode;
+  unit?: React.ReactNode | false;
+  unitScrubs?: boolean;
+  refuseLetters?: boolean;
+  ownUnit?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  scrubOrigin?: number;
+  smallStep?: number;
+  emptyStepFrom?: number | null;
+  placeholder?: string;
+  hint?: string;
+  clearable?: boolean;
+  mixed?: boolean;
+  steppers?: boolean;
+  fullWidth?: boolean;
+  disabled?: boolean;
+  title?: string;
+  "aria-label"?: string;
+  inputRef?: ((instance: HTMLInputElement | null) => void) | React.MutableRefObject<HTMLInputElement | null>;
+  className?: string;
 }
+
+interface NumericKeyEvent extends React.KeyboardEvent<HTMLInputElement> {
+  preventBaseUIHandler?: () => void;
+}
+
+interface ScrubPreview {
+  from: number | undefined;
+  v: number | undefined;
+  hostMoved: boolean;
+}
+
+function NumericInput({
+  value: currentValue,
+  onValue: onValue,
+  onScrub: onScrub,
+  onScrubEnd: onScrubEnd,
+  prefix: prefix,
+  unit: unit,
+  unitScrubs = true,
+  refuseLetters = false,
+  ownUnit = typeof unit == "string" ? unit : undefined,
+  min: minValue,
+  max: max,
+  step: step,
+  scrubOrigin: scrubOrigin,
+  smallStep: smallStep,
+  emptyStepFrom: emptyStepFrom,
+  placeholder: placeholder,
+  hint: hint,
+  clearable: clearable,
+  mixed = false,
+  steppers = true,
+  fullWidth = true,
+  disabled: isDisabled,
+  title: title,
+  "aria-label": ariaLabel,
+  inputRef: inputRef,
+  className: className,
+}: NumericInputProps) {
+  useUiLocale();
+  let inputElementRef = (0, reactPropertiesToolOptions.useRef)(null) as React.MutableRefObject<HTMLInputElement | null>,
+    setInputRef = (0, reactPropertiesToolOptions.useCallback)(
+      (element: HTMLInputElement | null): void => {
+        inputElementRef.current = element;
+        typeof inputRef == "function"
+          ? inputRef(element)
+          : inputRef && (inputRef.current = element);
+      },
+      [inputRef],
+    ),
+    hasUnit: boolean = unit != null && unit !== false && unit !== "",
+    placeholderNumber: number | undefined =
+      currentValue === undefined &&
+      !mixed &&
+      emptyStepFrom !== null &&
+      placeholder !== undefined &&
+      /^-?\d+(\.\d+)?$/.test(placeholder)
+        ? Number(placeholder)
+        : undefined,
+    effectiveValue: number | undefined = currentValue ?? placeholderNumber,
+    isCancelingRef = (0, reactPropertiesToolOptions.useRef)(false),
+    keepSelectionRef = (0, reactPropertiesToolOptions.useRef)(false),
+    isProgrammaticBlurRef = (0, reactPropertiesToolOptions.useRef)(false),
+    typedLettersRef = (0, reactPropertiesToolOptions.useRef)(""),
+    skipNextCommitRef = (0, reactPropertiesToolOptions.useRef)(false),
+    consumeInvalidLetters = (): boolean => {
+      let typedLetters: string = typedLettersRef.current.toLowerCase();
+      typedLettersRef.current = "";
+      return !refuseLetters ||
+        !typedLetters ||
+        typedLetters === (ownUnit ?? "").toLowerCase()
+        ? false
+        : (isProgrammaticBlurRef.current && (skipNextCommitRef.current = true), true);
+    },
+    stepSize: number = step ?? 1,
+    fineStep: number = smallStep ?? Math.min(0.1, stepSize),
+    accessibleName: string | undefined =
+      ariaLabel ||
+      (typeof prefix == "string" && prefix !== "" ? prefix : undefined),
+    commitValue = (committedValue?: number | null): void => {
+      if (!isCancelingRef.current) {
+        if (consumeInvalidLetters()) {
+          announce(
+            invalidNumericValueMessage(accessibleName, ownUnit),
+          );
+          return;
+        }
+        if (committedValue === null) {
+          clearable &&
+            !mixed &&
+            currentValue !== undefined &&
+            !(isProgrammaticBlurRef.current && emptyStepFrom !== undefined) &&
+            onValue(undefined);
+          return;
+        }
+        currentValue === undefined &&
+          minValue !== undefined &&
+          (committedValue = Math.max(minValue, committedValue!));
+        currentValue === undefined &&
+          max !== undefined &&
+          (committedValue = Math.min(max, committedValue!));
+        (mixed || committedValue !== currentValue) && onValue(committedValue);
+      }
+    },
+    handleKeyDown = (event: NumericKeyEvent): void => {
+      keepSelectionRef.current = false;
+      skipNextCommitRef.current = false;
+      !event.metaKey &&
+        !event.ctrlKey &&
+        (/^[a-zA-Z%]$/.test(event.key)
+          ? (typedLettersRef.current += event.key)
+          : /^[0-9.\-]$/.test(event.key) && (typedLettersRef.current = ""));
+      if (event.key === "Enter") {
+        event.preventDefault();
+        let inputElement = inputElementRef.current;
+        inputElement?.blur();
+        inputElement?.focus();
+        inputElement?.select();
+        keepSelectionRef.current = true;
+        queueMicrotask((): void => {
+          !keepSelectionRef.current ||
+            !inputElement ||
+            ((keepSelectionRef.current = false),
+            inputElement.ownerDocument.activeElement === inputElement &&
+              inputElement.select());
+        });
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        typedLettersRef.current = "";
+        isCancelingRef.current = true;
+        inputElementRef.current?.blur();
+        isCancelingRef.current = false;
+        return;
+      }
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        if (
+          emptyStepFrom !== undefined &&
+          (inputElementRef.current?.value ?? "").trim() === ""
+        ) {
+          let preventBaseUIHandler = event.preventBaseUIHandler;
+          preventBaseUIHandler && preventBaseUIHandler.call(event);
+          event.preventDefault();
+          event.stopPropagation();
+          stepBy(event.key === "ArrowUp" ? 1 : -1, event);
+        }
+        let inputElement = inputElementRef.current;
+        keepSelectionRef.current = true;
+        setTimeout((): void => {
+          !keepSelectionRef.current ||
+            !inputElement ||
+            ((keepSelectionRef.current = false),
+            inputElement.ownerDocument.activeElement === inputElement &&
+              inputElement.select());
+        }, 0);
+        return;
+      }
+      if (event.key === "Home" || event.key === "End") {
+        let preventBaseUIHandler = event.preventBaseUIHandler;
+        preventBaseUIHandler
+          ? preventBaseUIHandler.call(event)
+          : event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      event.stopPropagation();
+    },
+    scrubBaseValue: number | undefined =
+      currentValue ??
+      (typeof emptyStepFrom == "number" && Number.isFinite(emptyStepFrom)
+        ? emptyStepFrom
+        : onScrub
+          ? placeholderNumber
+          : undefined),
+    canScrub: boolean = !isDisabled && !mixed && scrubBaseValue !== undefined,
+    [scrubPreview, setScrubPreview] = (0,
+    reactPropertiesToolOptions.useState)(null) as [
+    ScrubPreview | null,
+    React.Dispatch<React.SetStateAction<ScrubPreview | null>>,
+  ],
+    startScrub = useNumericScrub({
+      value: scrubBaseValue ?? NaN,
+      step: step,
+      min: minValue,
+      max: max,
+      origin: scrubOrigin,
+      disabled: !canScrub,
+      onScrub: (scrubbedValue?: number): void => {
+        setScrubPreview(
+          (previousPreview): ScrubPreview => ({
+            from: previousPreview ? previousPreview.from : currentValue,
+            v: scrubbedValue,
+            hostMoved:
+              !!previousPreview &&
+              (previousPreview.hostMoved || !Object.is(currentValue, previousPreview.from)),
+          }),
+        );
+        (onScrub ?? onValue)(scrubbedValue);
+      },
+      onScrubEnd: (): void => {
+        setScrubPreview(null);
+        onScrubEnd?.();
+      },
+    }),
+    handleScrubMouseDown = (event: React.MouseEvent<HTMLElement>): void => {
+      startScrub(event);
+      event.stopPropagation();
+    },
+    focusInput = (): void => {
+      let inputElement = inputElementRef.current;
+      if (inputElement) {
+        skipNextCommitRef.current = false;
+        if (inputElement.ownerDocument.activeElement === inputElement) {
+          isProgrammaticBlurRef.current = true;
+          try {
+            inputElement.blur();
+          } finally {
+            isProgrammaticBlurRef.current = false;
+          }
+        }
+        inputElement.focus({
+          preventScroll: true,
+        });
+      }
+    },
+    stepBy = (direction: number, modifiers: NumericStepModifiers): void => {
+      let displayedText: string =
+          effectiveValue === undefined || mixed
+            ? ""
+            : numericInputFormatter.format(effectiveValue),
+        consumeSkipFlag = (): boolean =>
+          skipNextCommitRef.current
+            ? ((skipNextCommitRef.current = false), (typedLettersRef.current = ""), true)
+            : false;
+      if (consumeSkipFlag()) return;
+      let inputElement = inputElementRef.current;
+      inputElement &&
+        inputElement.ownerDocument.activeElement === inputElement &&
+        inputElement.value !== displayedText &&
+        focusInput();
+      if (consumeSkipFlag()) return;
+      typedLettersRef.current = "";
+      let typedText: string = inputElementRef.current?.value ?? "",
+        parsedTyped: number =
+          typedText !== displayedText ? Number.parseFloat(typedText) : Number.NaN,
+        isTypedEmpty: boolean = mixed || typedText.trim() === "";
+      if (isTypedEmpty && !Number.isFinite(parsedTyped) && emptyStepFrom === null)
+        return;
+      let baseValue: number = Number.isFinite(parsedTyped)
+          ? parsedTyped
+          : isTypedEmpty
+            ? (emptyStepFrom ?? minValue ?? 0)
+            : (effectiveValue ?? 0),
+        stepAmount: number = modifiers.altKey
+          ? fineStep
+          : stepSize * (modifiers.shiftKey ? 10 : 1),
+        decimalPlaces: number = Math.min(
+          20,
+          Math.max(
+            numericInputDecimalPlaces(baseValue),
+            numericInputDecimalPlaces(stepSize),
+            modifiers.altKey
+              ? numericInputDecimalPlaces(fineStep)
+              : 0,
+          ),
+        ),
+        steppedValue: number = Number(
+          (baseValue + direction * stepAmount).toFixed(decimalPlaces),
+        );
+      minValue !== undefined && (steppedValue = Math.max(minValue, steppedValue));
+      max !== undefined && (steppedValue = Math.min(max, steppedValue));
+      (mixed || steppedValue !== effectiveValue) && onValue(steppedValue);
+    },
+    inputProps: React.ComponentPropsWithRef<typeof NumberInput> = {
+      ref: setInputRef,
+      value: mixed
+        ? null
+        : ((scrubPreview && !scrubPreview.hostMoved && Object.is(scrubPreview.from, currentValue)
+            ? scrubPreview.v
+            : effectiveValue) ?? null),
+      onValueCommitted: commitValue,
+      min: minValue,
+      max: max,
+      step: stepSize,
+      largeStep: stepSize * 10,
+      smallStep: fineStep,
+      format: PropertiesNumericScrubberUseGroupingConfig,
+      locale: "en-US",
+      inputMode: "decimal",
+      "aria-label": accessibleName,
+      disabled: isDisabled,
+      placeholder: mixed ? MixedValue : (placeholder ?? hint),
+      onKeyDown: handleKeyDown,
+      onFocus: (event: React.FocusEvent<HTMLInputElement>): void => {
+        event.preventDefault();
+        event.currentTarget.select();
+        typedLettersRef.current = "";
+      },
+    },
+    showSteppers: boolean = steppers;
+  return (
+    <NumberInput
+      {...inputProps}
+      title={title}
+      fullWidth={fullWidth}
+      className={joinClassNames(
+        "group/field min-w-12",
+        !mixed &&
+          placeholderNumber === undefined &&
+          placeholder !== undefined &&
+          placeholder !== MixedValue &&
+          "[&_input]:placeholder:text-primary",
+        className,
+      )}
+      slotStart={
+        prefix !== undefined && prefix !== "" ? (
+          <span
+            data-scrub={""}
+            onMouseDown={canScrub ? handleScrubMouseDown : undefined}
+            onPointerDown={
+              canScrub ? captureNumericPointer : undefined
+            }
+            className={joinClassNames(
+              PropertiesNumericScrubberClassNames,
+              "inline-flex items-center text-caption-medium",
+              canScrub && "cursor-ew-resize",
+            )}
+          >
+            {prefix}
+          </span>
+        ) : undefined
+      }
+      slotEnd={
+        hasUnit || showSteppers ? (
+          <span className={"flex items-center gap-2"}>
+            {hasUnit ? (<span
+                data-scrub={""}
+                onMouseDown={canScrub && unitScrubs ? handleScrubMouseDown : undefined}
+                onPointerDown={
+                  canScrub && unitScrubs
+                    ? captureNumericPointer
+                    : undefined
+                }
+                className={joinClassNames(
+                  PropertiesNumericScrubberResolvedValue,
+                  canScrub && unitScrubs && "cursor-ew-resize",
+                )}
+              >
+                {unit}
+              </span>) : (null)}
+            {showSteppers ? (<span
+                className={
+                  "hidden flex-col group-focus-within/field:flex pointer-coarse:hidden!"
+                }
+              >
+                <button
+                  type={"button"}
+                  tabIndex={-1}
+                  aria-label={
+                    accessibleName ? (((IncreaseValue) + (" ")) + (accessibleName)) : (IncreaseValue)
+                  }
+                  className={scrubberStepButtonClassName}
+                  disabled={isDisabled}
+                  onMouseDown={(event: React.MouseEvent<HTMLButtonElement>): void => {
+                    event.preventDefault();
+                    event.button === 0 && focusInput();
+                  }}
+                  onMouseLeave={(): void => {
+                    skipNextCommitRef.current = false;
+                  }}
+                  onClick={(event: React.MouseEvent<HTMLButtonElement>): void => stepBy(1, event)}
+                >
+                  <EditorIcon name={"CaretUp"} size={12} />
+                </button>
+                <button
+                  type={"button"}
+                  tabIndex={-1}
+                  aria-label={
+                    accessibleName ? (((DecreaseValue) + (" ")) + (accessibleName)) : (DecreaseValue)
+                  }
+                  className={scrubberStepButtonClassName}
+                  disabled={isDisabled}
+                  onMouseDown={(event: React.MouseEvent<HTMLButtonElement>): void => {
+                    event.preventDefault();
+                    event.button === 0 && focusInput();
+                  }}
+                  onMouseLeave={(): void => {
+                    skipNextCommitRef.current = false;
+                  }}
+                  onClick={(event: React.MouseEvent<HTMLButtonElement>): void => stepBy(-1, event)}
+                >
+                  <EditorIcon name={"CaretDown"} size={12} />
+                </button>
+              </span>) : (null)}
+          </span>
+        ) : undefined
+      }
+    />
+  );
+}
+export {
+  NumericInput,
+  PropertiesNumericInputLimit,
+};

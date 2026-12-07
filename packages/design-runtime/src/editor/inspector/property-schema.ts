@@ -2,140 +2,64 @@ import { uiPropertyLabel } from '@minedesign/contracts/ui-value';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { normalizeCssUnit, parseCssNumber } from "../css/values";
 
-export function installEditorInspectorPropertySchema(
-  runtime: RuntimeBindings,
-): () => void {
-  var InspectorPropertySchemaBackgroundFontWeightFontStyleConfig: Dynamic;
-  var InspectorPropertySchemaItems: Dynamic;
-  var InspectorPropertySchemaTextPattern: Dynamic;
-  var InspectorPropertySchemaBackdropFilterConfig: Dynamic;
-  var InspectorPropertySchemaHandler: Dynamic;
-  var InspectorPropertySchemaHandler_2: Dynamic;
-  var InspectorPropertySchemaItems_2: Dynamic;
-  var InspectorPropertySchemaCache: Dynamic;
-  var InspectorPropertySchemaCursorPointerEventsObjectFitValues: Dynamic;
-  function hasTextBackgroundClip(input?: Dynamic): Dynamic {
-    return (
-      InspectorPropertySchemaTextPattern.test(input("background-clip") ?? "") ||
-      InspectorPropertySchemaTextPattern.test(
-        input("-webkit-background-clip") ?? "",
-      )
-    );
-  }
-  function getPropertySpecification(input?: Dynamic): Dynamic {
-    return InspectorPropertySchemaCache.get(input.toLowerCase());
-  }
-  function normalizePropertyNumber(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = options.trim(),
-      value2: Dynamic = (0, runtime.parseCssNumber)(value);
-    return !value2 ||
-      input.startsWith("@") ||
-      /^(line-height|opacity|font-weight|z-index|order|flex|flex-grow|flex-shrink)$/.test(
-        input,
-      ) ||
-      !/(width|height|top|left|right|bottom|gap|radius|size|spacing|margin|padding|inset|indent|basis)/.test(
-        input,
-      ) ||
-      value === "0" ||
-      (value2.unit && (0, runtime.normalizeCssUnit)(value2.unit))
-      ? value
-      : `${value2.value}px`;
-  }
-  bindRuntimeValue(
-    runtime,
-    "InspectorPropertySchemaBackgroundFontWeightFontStyleConfig",
-    () => InspectorPropertySchemaBackgroundFontWeightFontStyleConfig,
-    (value) => {
-      InspectorPropertySchemaBackgroundFontWeightFontStyleConfig = value;
-    },
+var InspectorPropertySchemaBackgroundFontWeightFontStyleConfig: Dynamic;
+var InspectorPropertySchemaItems: Dynamic;
+var InspectorPropertySchemaTextPattern: Dynamic;
+var InspectorPropertySchemaBackdropFilterConfig: Dynamic;
+var InspectorPropertySchemaHandler: Dynamic;
+var selectPropertySpec: Dynamic;
+var propertySpecifications: Dynamic;
+var InspectorPropertySchemaCache: Dynamic;
+var InspectorPropertySchemaCursorPointerEventsObjectFitValues: Dynamic;
+function hasTextBackgroundClip(getValue?: Dynamic): Dynamic {
+  return (
+    InspectorPropertySchemaTextPattern.test(getValue("background-clip") ?? "") ||
+    InspectorPropertySchemaTextPattern.test(
+      getValue("-webkit-background-clip") ?? "",
+    )
   );
-  bindRuntimeValue(
-    runtime,
-    "InspectorPropertySchemaItems",
-    () => InspectorPropertySchemaItems,
-    (value) => {
-      InspectorPropertySchemaItems = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorPropertySchemaTextPattern",
-    () => InspectorPropertySchemaTextPattern,
-    (value) => {
-      InspectorPropertySchemaTextPattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "hasTextBackgroundClip",
-    () => hasTextBackgroundClip,
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorPropertySchemaBackdropFilterConfig",
-    () => InspectorPropertySchemaBackdropFilterConfig,
-    (value) => {
-      InspectorPropertySchemaBackdropFilterConfig = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorPropertySchemaHandler",
-    () => InspectorPropertySchemaHandler,
-    (value) => {
-      InspectorPropertySchemaHandler = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorPropertySchemaHandler_2",
-    () => InspectorPropertySchemaHandler_2,
-    (value) => {
-      InspectorPropertySchemaHandler_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorPropertySchemaItems_2",
-    () => InspectorPropertySchemaItems_2,
-    (value) => {
-      InspectorPropertySchemaItems_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorPropertySchemaCache",
-    () => InspectorPropertySchemaCache,
-    (value) => {
-      InspectorPropertySchemaCache = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "getPropertySpecification",
-    () => getPropertySpecification,
-  );
-  bindRuntimeValue(
-    runtime,
-    "InspectorPropertySchemaCursorPointerEventsObjectFitValues",
-    () => InspectorPropertySchemaCursorPointerEventsObjectFitValues,
-    (value) => {
-      InspectorPropertySchemaCursorPointerEventsObjectFitValues = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "normalizePropertyNumber",
-    () => normalizePropertyNumber,
-  );
+}
+function getPropertySpecification(prop?: Dynamic): Dynamic {
+  return InspectorPropertySchemaCache.get(prop.toLowerCase());
+}
+function normalizePropertyNumber(
+  prop?: Dynamic,
+  rawValue?: Dynamic,
+): Dynamic {
+  let trimmedValue: Dynamic = rawValue.trim(),
+    parsedNumber: Dynamic = parseCssNumber(trimmedValue);
+  return !parsedNumber ||
+    prop.startsWith("@") ||
+    /^(line-height|opacity|font-weight|z-index|order|flex|flex-grow|flex-shrink)$/.test(
+      prop,
+    ) ||
+    !/(width|height|top|left|right|bottom|gap|radius|size|spacing|margin|padding|inset|indent|basis)/.test(
+      prop,
+    ) ||
+    trimmedValue === "0" ||
+    (parsedNumber.unit && normalizeCssUnit(parsedNumber.unit))
+    ? trimmedValue
+    : `${parsedNumber.value}px`;
+}
+export {
+  getPropertySpecification,
+  hasTextBackgroundClip,
+  InspectorPropertySchemaBackdropFilterConfig,
+  InspectorPropertySchemaBackgroundFontWeightFontStyleConfig,
+  InspectorPropertySchemaCache,
+  InspectorPropertySchemaCursorPointerEventsObjectFitValues,
+  InspectorPropertySchemaHandler,
+  selectPropertySpec,
+  InspectorPropertySchemaItems,
+  propertySpecifications,
+  InspectorPropertySchemaTextPattern,
+  normalizePropertyNumber,
+};
+export function installEditorInspectorPropertySchema(): () => void {
   return () => {
     InspectorPropertySchemaBackgroundFontWeightFontStyleConfig = {
       background: "background-color",
@@ -157,33 +81,31 @@ export function installEditorInspectorPropertySchema(
       "backdrop-filter": "-webkit-backdrop-filter",
     };
     InspectorPropertySchemaHandler = (
-      input?: Dynamic,
-      options?: Dynamic,
-      context?: Dynamic,
-      value: Dynamic = {},
-    ): Dynamic => ({
-      prop: input,
-      get label() { return uiPropertyLabel(input, options); },
+      prop?: Dynamic,
+      defaultLabel?: Dynamic,
+      section?: Dynamic,
+      extraSpec: Dynamic = {},
+    ): Dynamic => Object.defineProperties({
+      prop: prop,
+      get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
       editor: "number",
-      section: context,
+      section: section,
       unit: "px",
-      ...value,
-    });
-    InspectorPropertySchemaHandler_2 = (
-      input?: Dynamic,
-      options?: Dynamic,
-      context?: Dynamic,
-      value?: Dynamic,
-      extra: Dynamic = {},
-    ): Dynamic => ({
-      prop: input,
-      get label() { return uiPropertyLabel(input, options); },
+    }, Object.getOwnPropertyDescriptors(extraSpec));
+    selectPropertySpec = (
+      prop?: Dynamic,
+      defaultLabel?: Dynamic,
+      section?: Dynamic,
+      choices?: Dynamic,
+      extraSpec: Dynamic = {},
+    ): Dynamic => Object.defineProperties({
+      prop: prop,
+      get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
       editor: "select",
-      section: context,
-      options: value,
-      ...extra,
-    });
-    InspectorPropertySchemaItems_2 = [
+      section: section,
+      options: choices,
+    }, Object.getOwnPropertyDescriptors(extraSpec));
+    propertySpecifications = [
       {
         prop: "font-family",
         get label() { return uiMessage("inspector.propertySchema.font"); },
@@ -205,7 +127,7 @@ export function installEditorInspectorPropertySchema(
       }),
       InspectorPropertySchemaHandler(
         "line-height",
-        uiMessage("inspector.propertySchema.lineHeight"),
+        () => uiMessage("inspector.propertySchema.lineHeight"),
         "typography",
         {
           unit: "",
@@ -218,7 +140,7 @@ export function installEditorInspectorPropertySchema(
       ),
       InspectorPropertySchemaHandler(
         "letter-spacing",
-        uiMessage("inspector.propertySchema.letterSpacing"),
+        () => uiMessage("inspector.propertySchema.letterSpacing"),
         "typography",
         {
           step: 0.1,
@@ -249,7 +171,7 @@ export function installEditorInspectorPropertySchema(
         options: ["left", "center", "right", "justify"],
         defaultValue: "left",
       },
-      InspectorPropertySchemaHandler_2(
+      selectPropertySpec(
         "text-transform",
         "Case",
         "typography",
@@ -280,7 +202,7 @@ export function installEditorInspectorPropertySchema(
         options: ["row", "column", "row-reverse", "column-reverse"],
         defaultValue: "row",
       },
-      InspectorPropertySchemaHandler_2(
+      selectPropertySpec(
         "flex-wrap",
         "Wrap",
         "layout",
@@ -363,7 +285,7 @@ export function installEditorInspectorPropertySchema(
         max: 12,
         get hint() { return uiMessage("inspector.propertySchema.trackCountEqualRowsUnsetLetsRowsSizeToContent"); },
       },
-      InspectorPropertySchemaHandler_2(
+      selectPropertySpec(
         "position",
         "",
         "position",
@@ -431,19 +353,19 @@ export function installEditorInspectorPropertySchema(
         editor: "size",
         section: "sizing",
       },
-      InspectorPropertySchemaHandler("min-width", uiMessage("inspector.propertySchema.minWidth"), "sizing", {
+      InspectorPropertySchemaHandler("min-width", () => uiMessage("inspector.propertySchema.minWidth"), "sizing", {
         min: 0,
         longTail: true,
       }),
-      InspectorPropertySchemaHandler("max-width", uiMessage("inspector.propertySchema.maxWidth"), "sizing", {
+      InspectorPropertySchemaHandler("max-width", () => uiMessage("inspector.propertySchema.maxWidth"), "sizing", {
         min: 0,
         longTail: true,
       }),
-      InspectorPropertySchemaHandler("min-height", uiMessage("inspector.propertySchema.minHeight"), "sizing", {
+      InspectorPropertySchemaHandler("min-height", () => uiMessage("inspector.propertySchema.minHeight"), "sizing", {
         min: 0,
         longTail: true,
       }),
-      InspectorPropertySchemaHandler("max-height", uiMessage("inspector.propertySchema.maxHeight"), "sizing", {
+      InspectorPropertySchemaHandler("max-height", () => uiMessage("inspector.propertySchema.maxHeight"), "sizing", {
         min: 0,
         longTail: true,
       }),
@@ -521,7 +443,7 @@ export function installEditorInspectorPropertySchema(
       }),
       InspectorPropertySchemaHandler(
         "border-top-left-radius",
-        uiMessage("inspector.propertySchema.radiusTopLeft"),
+        () => uiMessage("inspector.propertySchema.radiusTopLeft"),
         "radius",
         {
           min: 0,
@@ -530,7 +452,7 @@ export function installEditorInspectorPropertySchema(
       ),
       InspectorPropertySchemaHandler(
         "border-top-right-radius",
-        uiMessage("inspector.propertySchema.radiusTopRight"),
+        () => uiMessage("inspector.propertySchema.radiusTopRight"),
         "radius",
         {
           min: 0,
@@ -539,7 +461,7 @@ export function installEditorInspectorPropertySchema(
       ),
       InspectorPropertySchemaHandler(
         "border-bottom-right-radius",
-        uiMessage("inspector.propertySchema.radiusBottomRight"),
+        () => uiMessage("inspector.propertySchema.radiusBottomRight"),
         "radius",
         {
           min: 0,
@@ -548,20 +470,20 @@ export function installEditorInspectorPropertySchema(
       ),
       InspectorPropertySchemaHandler(
         "border-bottom-left-radius",
-        uiMessage("inspector.propertySchema.radiusBottomLeft"),
+        () => uiMessage("inspector.propertySchema.radiusBottomLeft"),
         "radius",
         {
           min: 0,
           defaultValue: "0px",
         },
       ),
-      InspectorPropertySchemaHandler("border-width", uiMessage("inspector.propertySchema.borderWidth"), "border", {
+      InspectorPropertySchemaHandler("border-width", () => uiMessage("inspector.propertySchema.borderWidth"), "border", {
         min: 0,
         defaultValue: "0px",
       }),
       InspectorPropertySchemaHandler(
         "border-top-width",
-        uiMessage("inspector.propertySchema.borderWidthTop"),
+        () => uiMessage("inspector.propertySchema.borderWidthTop"),
         "borderSides",
         {
           min: 0,
@@ -570,7 +492,7 @@ export function installEditorInspectorPropertySchema(
       ),
       InspectorPropertySchemaHandler(
         "border-right-width",
-        uiMessage("inspector.propertySchema.borderWidthRight"),
+        () => uiMessage("inspector.propertySchema.borderWidthRight"),
         "borderSides",
         {
           min: 0,
@@ -579,7 +501,7 @@ export function installEditorInspectorPropertySchema(
       ),
       InspectorPropertySchemaHandler(
         "border-bottom-width",
-        uiMessage("inspector.propertySchema.borderWidthBottom"),
+        () => uiMessage("inspector.propertySchema.borderWidthBottom"),
         "borderSides",
         {
           min: 0,
@@ -588,16 +510,16 @@ export function installEditorInspectorPropertySchema(
       ),
       InspectorPropertySchemaHandler(
         "border-left-width",
-        uiMessage("inspector.propertySchema.borderWidthLeft"),
+        () => uiMessage("inspector.propertySchema.borderWidthLeft"),
         "borderSides",
         {
           min: 0,
           defaultValue: "0px",
         },
       ),
-      InspectorPropertySchemaHandler_2(
+      selectPropertySpec(
         "border-style",
-        uiMessage("inspector.propertySchema.borderStyle"),
+        () => uiMessage("inspector.propertySchema.borderStyle"),
         "border",
         ["none", "solid", "dashed", "dotted", "double"],
         {
@@ -610,7 +532,7 @@ export function installEditorInspectorPropertySchema(
         editor: "color",
         section: "border",
       },
-      InspectorPropertySchemaHandler_2(
+      selectPropertySpec(
         "overflow",
         "Overflow",
         "advanced",
@@ -658,8 +580,8 @@ export function installEditorInspectorPropertySchema(
       },
     ];
     InspectorPropertySchemaCache = new Map(
-      InspectorPropertySchemaItems_2.map(
-        (input?: Dynamic): Dynamic => [input.prop, input],
+      propertySpecifications.map(
+        (spec?: Dynamic): Dynamic => [spec.prop, spec],
       ),
     );
     InspectorPropertySchemaCursorPointerEventsObjectFitValues = [

@@ -2,433 +2,400 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as Host from "../contracts/platform-host";
 import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
-import { bindRuntimeValue, type RuntimeBindings } from "../runtime-types";
-export function installHostHotReload(runtime: RuntimeBindings): () => void {
-  var isAppCodePath: (path: string) => boolean;
-  var hotReloadBridges: WeakMap<object, Host.ActiveHotReloadBridge>;
-  var activeHotReloadSession: Host.HotReloadBridge | undefined;
-  function resolveClaudeHotApi(): Host.HotCapability | null {
-    try {
-      // MineDesign: the host is globalThis.designSystemHost (packages/design-system/src/editor/design-system-host.ts), not globalThis.claude.
-      let value = (
-        globalThis as typeof globalThis &
-          Pick<Host.ProtocolGlobal, "designSystemHost">
-      ).designSystemHost?.hot;
-      if (
-        (typeof value === "object" || typeof value === "function") &&
-        value !== null
-      ) {
-        return value;
-      } else {
-        return null;
-      }
-    } catch {
+
+const isAppCodePath: (path: string) => boolean = (path: string) =>
+  path === "index.html" ||
+  path === "SKILL.md" ||
+  path.startsWith("artifact-type/");
+const hotReloadBridges: WeakMap<object, Host.ActiveHotReloadBridge> = new WeakMap();
+var activeHotReloadSession: Host.HotReloadBridge | undefined;
+function resolveClaudeHotApi(): Host.HotCapability | null {
+  try {
+    // MineDesign: the host is globalThis.designSystemHost (packages/design-system/src/editor/design-system-host.ts), not globalThis.claude.
+    let value = (
+      globalThis as typeof globalThis &
+        Pick<Host.ProtocolGlobal, "designSystemHost">
+    ).designSystemHost?.hot;
+    if (
+      (typeof value === "object" || typeof value === "function") &&
+      value !== null
+    ) {
+      return value;
+    } else {
       return null;
     }
+  } catch {
+    return null;
   }
-  function createInactiveHotReloadBridge(): Host.HotReloadBridge {
-    return {
-      active: false,
-      queued: [],
-      restarted: false,
-      carried: undefined,
-      events: [],
-      owed: (): undefined => {
-        return;
-      },
-      takeOwed: (): undefined => {
-        return;
-      },
-      attach(): void {},
-      release(): void {},
-      detach(): void {},
-      armReady(): void {},
-    };
+}
+function createInactiveHotReloadBridge(): Host.HotReloadBridge {
+  return {
+    active: false,
+    queued: [],
+    restarted: false,
+    carried: undefined,
+    events: [],
+    owed: (): undefined => {
+      return;
+    },
+    takeOwed: (): undefined => {
+      return;
+    },
+    attach(): void {},
+    release(): void {},
+    detach(): void {},
+    armReady(): void {},
+  };
+}
+function currentHotReloadBridge(
+  hot?: Host.HotCapability | null,
+): Host.ActiveHotReloadBridge | undefined {
+  let value = hot === undefined ? resolveClaudeHotApi() : hot;
+  if (value === null) {
+    return;
   }
-  function currentHotReloadBridge(
-    hot?: Host.HotCapability | null,
-  ): Host.ActiveHotReloadBridge | undefined {
-    let value = hot === undefined ? resolveClaudeHotApi() : hot;
-    if (value === null) {
+  let entry = hotReloadBridges.get(value);
+  if (entry !== undefined && entry.live()) {
+    return entry;
+  } else {
+    return undefined;
+  }
+}
+function createHotReloadBridge(
+  reloadOptions: Host.HotReloadOptions = {},
+): Host.HotReloadBridge {
+  let value = reloadOptions.hot !== undefined ? reloadOptions.hot : resolveClaudeHotApi();
+  if (
+    reloadOptions.embedded === true ||
+    value === null ||
+    typeof value.accept !== "function"
+  ) {
+    return createInactiveHotReloadBridge();
+  }
+  let entry = hotReloadBridges.get(value);
+  if (entry !== undefined && entry.live()) {
+    return entry;
+  }
+  let isCodePath = reloadOptions.isCode ?? isAppCodePath,
+    now = reloadOptions.now ?? ((): number => Date.now()),
+    callback = (timerCallback: () => void, delayMs: number) =>
+      reloadOptions.timers !== undefined
+        ? reloadOptions.timers.setTimeout(timerCallback, delayMs)
+        : setTimeout(timerCallback, delayMs),
+    clearTimer = (timer: ReturnType<typeof setTimeout>): void => {
+      if (reloadOptions.timers !== undefined) {
+        reloadOptions.timers.clearTimeout?.(timer);
+      } else {
+        clearTimeout(timer);
+      }
+    },
+    items: Host.HotQueuedUpdate[] = [],
+    pendingEvents: Host.HotEvent[] = [],
+    queuedEvents: Host.HotEvent[] = [],
+    state: Host.HotAttachment = {},
+    pendingOwedUpdate: Host.HotOwedUpdate | undefined,
+    restoreValue: unknown,
+    flag: boolean = false,
+    hasRestored: boolean = false,
+    isCodeUpdate: boolean = false,
+    isContentUpdate: boolean = false,
+    timeoutHandler: ((timedOut: boolean) => void) | undefined;
+  function handleHotEvent(event: Host.HotEvent): void {
+    pendingEvents.push(event);
+    if (pendingEvents.length > 50) {
+      pendingEvents.shift();
+    }
+    if (state.onEvent === undefined) {
+      queuedEvents.push(event);
+      if (queuedEvents.length > 50) {
+        queuedEvents.shift();
+      }
       return;
     }
-    let entry = hotReloadBridges.get(value);
-    if (entry !== undefined && entry.live()) {
-      return entry;
-    } else {
-      return undefined;
+    try {
+      state.onEvent(event);
+    } catch {}
+  }
+  let formatVersion = (version: Host.HotVersion) => ({
+    version: version.ver,
+    ...(version.seq !== undefined
+      ? {
+          seq: version.seq,
+        }
+      : {}),
+  });
+  function expireTimeout(): void {
+    let onTimeout = timeoutHandler;
+    if (onTimeout === undefined) {
+      return;
+    }
+    if (state.reveal !== undefined) {
+      Promise.resolve(state.reveal).then(
+        () => onTimeout(false),
+        () => onTimeout(false),
+      );
+    } else if (isCodeUpdate || isContentUpdate) {
+      onTimeout(false);
     }
   }
-  function createHotReloadBridge(
-    options: Host.HotReloadOptions = {},
-  ): Host.HotReloadBridge {
-    let value = options.hot !== undefined ? options.hot : resolveClaudeHotApi();
-    if (
-      options.embedded === true ||
-      value === null ||
-      typeof value.accept !== "function"
-    ) {
-      return createInactiveHotReloadBridge();
-    }
-    let entry = hotReloadBridges.get(value);
-    if (entry !== undefined && entry.live()) {
-      return entry;
-    }
-    let value2 = options.isCode ?? isAppCodePath,
-      value3 = options.now ?? ((): number => Date.now()),
-      callback = (input: () => void, options2: number) =>
-        options.timers !== undefined
-          ? options.timers.setTimeout(input, options2)
-          : setTimeout(input, options2),
-      callback2 = (input: ReturnType<typeof setTimeout>): void => {
-        if (options.timers !== undefined) {
-          options.timers.clearTimeout?.(input);
-        } else {
-          clearTimeout(input);
-        }
-      },
-      items: Host.HotQueuedUpdate[] = [],
-      items2: Host.HotEvent[] = [],
-      items3: Host.HotEvent[] = [],
-      state: Host.HotAttachment = {},
-      value4: Host.HotOwedUpdate | undefined,
-      value5: unknown,
-      flag: boolean = false,
-      flag2: boolean = false,
-      flag3: boolean = false,
-      flag4: boolean = false,
-      value6: ((timedOut: boolean) => void) | undefined;
-    function value7(input: Host.HotEvent): void {
-      items2.push(input);
-      if (items2.length > 50) {
-        items2.shift();
-      }
-      if (state.onEvent === undefined) {
-        items3.push(input);
-        if (items3.length > 50) {
-          items3.shift();
-        }
-        return;
-      }
-      try {
-        state.onEvent(input);
-      } catch {}
-    }
-    let callback3 = (input: Host.HotVersion) => ({
-      version: input.ver,
-      ...(input.seq !== undefined
-        ? {
-            seq: input.seq,
-          }
-        : {}),
+  function recordUpdate(
+    update: Host.HotUpdate,
+    event: Host.HotEvent,
+    updateKind: string,
+    fromVersion: { version: string; seq?: number },
+    toVersion: { version: string; seq?: number },
+  ): "deferred" | undefined {
+    pendingOwedUpdate = {
+      reason: updateKind,
+      from: pendingOwedUpdate?.from ?? fromVersion,
+      to: toVersion,
+      at: now(),
+    };
+    let updateReason: string =
+      updateKind === "code"
+        ? "a changed path is the page’s own code"
+        : "required is " + String(update.required);
+    handleHotEvent({
+      ...event,
+      decision: "defer",
+      get why() { return (updateReason) + ("; the editor is still booting, so the restart waits until it has attached"); },
     });
-    function value8(): void {
-      let value11 = value6;
-      if (value11 === undefined) {
-        return;
-      }
-      if (state.reveal !== undefined) {
-        Promise.resolve(state.reveal).then(
-          () => value11(false),
-          () => value11(false),
-        );
-      } else if (flag3 || flag4) {
-        value11(false);
-      }
+    handleHotEvent({
+      type: "deferred",
+      from: fromVersion.version,
+      to: toVersion.version,
+      reason: updateKind,
+    });
+    if (typeof update.defer === "function") {
+      try {
+        update.defer();
+      } catch {}
+      return;
     }
-    function value9(
-      input: Host.HotUpdate,
-      options2: Host.HotEvent,
-      context: string,
-      value11: { version: string; seq?: number },
-      extra: { version: string; seq?: number },
-    ): "deferred" | undefined {
-      value4 = {
-        reason: context,
-        from: value4?.from ?? value11,
-        to: extra,
-        at: value3(),
-      };
-      let value12: string =
-        context === "code"
-          ? "a changed path is the page’s own code"
-          : "required is " + String(input.required);
-      value7({
-        ...options2,
-        decision: "defer",
-        get why() { return (value12) + ("; the editor is still booting, so the restart waits until it has attached"); },
-      });
-      value7({
-        type: "deferred",
-        from: value11.version,
-        to: extra.version,
-        reason: context,
-      });
-      if (typeof input.defer === "function") {
+    return "deferred";
+  }
+  value.accept((update) => {
+    if (isContentUpdate) {
+      if (typeof update.restart === "function") {
         try {
-          input.defer();
+          update.restart();
         } catch {}
         return;
       }
-      return "deferred";
+      return "restart";
     }
-    value.accept((input) => {
-      if (flag4) {
-        if (typeof input.restart === "function") {
-          try {
-            input.restart();
-          } catch {}
-          return;
-        }
-        return "restart";
-      }
-      if (flag3) {
-        return;
-      }
-      let value11 = callback3(input.from),
-        value12 = callback3(input.to),
-        value13: string | string | undefined =
-          input.required !== "none"
-            ? "required"
-            : input.changed !== null &&
-                input.changed.some((input2) => value2(input2.path))
-              ? "code"
-              : undefined,
-        state3 = {
-          type: "update",
-          from: value11.version,
-          to: value12.version,
-          ...(value11.seq !== undefined
-            ? {
-                fromSeq: value11.seq,
-              }
-            : {}),
-          ...(value12.seq !== undefined
-            ? {
-                toSeq: value12.seq,
-              }
-            : {}),
-          required: String(input.required),
-          shape: typeof input.adopt === "function" ? "calls" : "string",
-          changed:
-            input.changed === null
-              ? null
-              : input.changed.map((source) => ({
-                  path: source.path,
-                  kind: String(source.kind),
-                  klass: value2(source.path) ? "code" : "content",
-                })),
-          busy: false,
-          early: true,
-        };
-      if (value13 !== undefined) {
-        return value9(input, state3, value13, value11, value12);
-      }
-      if (typeof input.adopt === "function") {
-        try {
-          input.adopt();
-        } catch {
-          return value9(input, state3, "required", value11, value12);
-        }
-      }
-      items.push({
-        from: value11,
-        to: value12,
-        changed: input.changed,
-        at: value3(),
-      });
-      value7({
-        ...state3,
-        decision: "adopt",
-        why: "content only; the editor is still booting, so the rows wait for it",
-      });
-      return "applied";
-    });
-    let flag5: boolean = false;
-    function value10(): void {
-      if (flag5 || typeof value?.ready !== "function") {
-        return;
-      }
-      flag5 = true;
+    if (isCodeUpdate) {
+      return;
+    }
+    let fromVersion = formatVersion(update.from),
+      toVersion = formatVersion(update.to),
+      requiredBy: string | string | undefined =
+        update.required !== "none"
+          ? "required"
+          : update.changed !== null &&
+              update.changed.some((change) => isCodePath(change.path))
+            ? "code"
+            : undefined,
+      eventState = {
+        type: "update",
+        from: fromVersion.version,
+        to: toVersion.version,
+        ...(fromVersion.seq !== undefined
+          ? {
+              fromSeq: fromVersion.seq,
+            }
+          : {}),
+        ...(toVersion.seq !== undefined
+          ? {
+              toSeq: toVersion.seq,
+            }
+          : {}),
+        required: String(update.required),
+        shape: typeof update.adopt === "function" ? "calls" : "string",
+        changed:
+          update.changed === null
+            ? null
+            : update.changed.map((source) => ({
+                path: source.path,
+                kind: String(source.kind),
+                klass: isCodePath(source.path) ? "code" : "content",
+              })),
+        busy: false,
+        early: true,
+      };
+    if (requiredBy !== undefined) {
+      return recordUpdate(update, eventState, requiredBy, fromVersion, toVersion);
+    }
+    if (typeof update.adopt === "function") {
       try {
-        value.ready((input) => {
-          value5 = input;
-          flag = true;
-          if (state.restore !== undefined && !flag2) {
-            flag2 = true;
-            try {
-              state.restore(input);
-            } catch {}
-          }
-          let value11 = value3();
-          return new Promise<void>((input2): void => {
-            let callback4 = (input3: boolean): void => {
-                if (value6 !== callback4) {
-                  return;
-                }
-                value6 = undefined;
-                if (!input3) {
-                  callback2(value12);
-                }
-                value7({
-                  type: "reveal",
-                  heldMs: value3() - value11,
-                  timedOut: input3,
-                  carried: input !== undefined && input !== null,
-                });
-                input2();
-              },
-              value12 = callback(
-                () => callback4(true),
-                options.revealHoldMs ?? 4500,
-              );
-            value6 = callback4;
-            value8();
-          });
+        update.adopt();
+      } catch {
+        return recordUpdate(update, eventState, "required", fromVersion, toVersion);
+      }
+    }
+    items.push({
+      from: fromVersion,
+      to: toVersion,
+      changed: update.changed,
+      at: now(),
+    });
+    handleHotEvent({
+      ...eventState,
+      decision: "adopt",
+      why: "content only; the editor is still booting, so the rows wait for it",
+    });
+    return "applied";
+  });
+  let isReady: boolean = false;
+  function flushPending(): void {
+    if (isReady || typeof value?.ready !== "function") {
+      return;
+    }
+    isReady = true;
+    try {
+      value.ready((restoreState) => {
+        restoreValue = restoreState;
+        flag = true;
+        if (state.restore !== undefined && !hasRestored) {
+          hasRestored = true;
+          try {
+            state.restore(restoreState);
+          } catch {}
+        }
+        let startedAt = now();
+        return new Promise<void>((resolve): void => {
+          let finishWait = (timedOut: boolean): void => {
+              if (timeoutHandler !== finishWait) {
+                return;
+              }
+              timeoutHandler = undefined;
+              if (!timedOut) {
+                clearTimer(timeoutHandle);
+              }
+              handleHotEvent({
+                type: "reveal",
+                heldMs: now() - startedAt,
+                timedOut: timedOut,
+                carried: restoreState !== undefined && restoreState !== null,
+              });
+              resolve();
+            },
+            timeoutHandle = callback(
+              () => finishWait(true),
+              reloadOptions.revealHoldMs ?? 4500,
+            );
+          timeoutHandler = finishWait;
+          expireTimeout();
+        });
+      });
+    } catch {}
+  }
+  if (reloadOptions.ready === "now") {
+    flushPending();
+  }
+  if (typeof value.snapshot === "function") {
+    try {
+      value.snapshot((snapshot) =>
+        isContentUpdate
+          ? null
+          : state.snapshot !== undefined
+            ? state.snapshot(snapshot)
+            : (restoreValue ?? null),
+      );
+    } catch {}
+  }
+  let bridgeState: Host.ActiveHotReloadBridge = {
+    active: true,
+    queued: items,
+    get restarted(): boolean {
+      return flag;
+    },
+    get carried() {
+      return restoreValue;
+    },
+    events: pendingEvents,
+    owed: () => pendingOwedUpdate,
+    takeOwed() {
+      let owedUpdate = pendingOwedUpdate;
+      pendingOwedUpdate = undefined;
+      return owedUpdate;
+    },
+    attach(bridge): void {
+      flushPending();
+      if (bridge.snapshot !== undefined) {
+        state.snapshot = bridge.snapshot;
+      }
+      if (bridge.restore !== undefined) {
+        state.restore = bridge.restore;
+      }
+      if (bridge.reveal !== undefined) {
+        state.reveal = bridge.reveal;
+      }
+      if (bridge.onBeforeRestart !== undefined) {
+        state.onBeforeRestart = bridge.onBeforeRestart;
+      }
+      if (bridge.onEvent !== undefined) {
+        state.onEvent = bridge.onEvent;
+        for (let event of queuedEvents.splice(0)) {
+          try {
+            bridge.onEvent(event);
+          } catch {}
+        }
+      }
+      if (flag && !hasRestored && state.restore !== undefined) {
+        hasRestored = true;
+        try {
+          state.restore(restoreValue);
+        } catch {}
+      }
+      expireTimeout();
+    },
+    release(): void {
+      isCodeUpdate = true;
+      expireTimeout();
+    },
+    detach(): void {
+      if (isContentUpdate) {
+        return;
+      }
+      isCodeUpdate = true;
+      isContentUpdate = true;
+      expireTimeout();
+      let owedUpdate = pendingOwedUpdate;
+      pendingOwedUpdate = undefined;
+      if (owedUpdate === undefined) {
+        return;
+      }
+      try {
+        state.onBeforeRestart?.("deferred-update");
+      } catch {}
+      try {
+        value.restart?.({
+          note: "deferred-update",
         });
       } catch {}
-    }
-    if (options.ready === "now") {
-      value10();
-    }
-    if (typeof value.snapshot === "function") {
-      try {
-        value.snapshot((input) =>
-          flag4
-            ? null
-            : state.snapshot !== undefined
-              ? state.snapshot(input)
-              : (value5 ?? null),
-        );
-      } catch {}
-    }
-    let state2: Host.ActiveHotReloadBridge = {
-      active: true,
-      queued: items,
-      get restarted(): boolean {
-        return flag;
-      },
-      get carried() {
-        return value5;
-      },
-      events: items2,
-      owed: () => value4,
-      takeOwed() {
-        let value11 = value4;
-        value4 = undefined;
-        return value11;
-      },
-      attach(input): void {
-        value10();
-        if (input.snapshot !== undefined) {
-          state.snapshot = input.snapshot;
-        }
-        if (input.restore !== undefined) {
-          state.restore = input.restore;
-        }
-        if (input.reveal !== undefined) {
-          state.reveal = input.reveal;
-        }
-        if (input.onBeforeRestart !== undefined) {
-          state.onBeforeRestart = input.onBeforeRestart;
-        }
-        if (input.onEvent !== undefined) {
-          state.onEvent = input.onEvent;
-          for (let value11 of items3.splice(0)) {
-            try {
-              input.onEvent(value11);
-            } catch {}
-          }
-        }
-        if (flag && !flag2 && state.restore !== undefined) {
-          flag2 = true;
-          try {
-            state.restore(value5);
-          } catch {}
-        }
-        value8();
-      },
-      release(): void {
-        flag3 = true;
-        value8();
-      },
-      detach(): void {
-        if (flag4) {
-          return;
-        }
-        flag3 = true;
-        flag4 = true;
-        value8();
-        let value11 = value4;
-        value4 = undefined;
-        if (value11 === undefined) {
-          return;
-        }
-        try {
-          state.onBeforeRestart?.("deferred-update");
-        } catch {}
-        try {
-          value.restart?.({
-            note: "deferred-update",
-          });
-        } catch {}
-      },
-      armReady(): void {
-        if (!flag4) {
-          value10();
-        }
-      },
-      live: () => !flag3 && !flag4,
-    };
-    hotReloadBridges.set(value, state2);
-    return state2;
-  }
-  bindRuntimeValue(
-    runtime,
-    "isAppCodePath",
-    () => isAppCodePath,
-    (value) => {
-      isAppCodePath = value;
     },
-  );
-  bindRuntimeValue(
-    runtime,
-    "hotReloadBridges",
-    () => hotReloadBridges,
-    (value) => {
-      hotReloadBridges = value;
+    armReady(): void {
+      if (!isContentUpdate) {
+        flushPending();
+      }
     },
-  );
-  bindRuntimeValue(runtime, "resolveClaudeHotApi", () => resolveClaudeHotApi);
-  bindRuntimeValue(
-    runtime,
-    "createInactiveHotReloadBridge",
-    () => createInactiveHotReloadBridge,
-  );
-  bindRuntimeValue(
-    runtime,
-    "currentHotReloadBridge",
-    () => currentHotReloadBridge,
-  );
-  bindRuntimeValue(
-    runtime,
-    "createHotReloadBridge",
-    () => createHotReloadBridge,
-  );
-  bindRuntimeValue(
-    runtime,
-    "activeHotReloadSession",
-    () => activeHotReloadSession,
-    (value) => {
-      activeHotReloadSession = value;
-    },
-  );
+    live: () => !isCodeUpdate && !isContentUpdate,
+  };
+  hotReloadBridges.set(value, bridgeState);
+  return bridgeState;
+}
+export {
+  activeHotReloadSession,
+  createHotReloadBridge,
+  createInactiveHotReloadBridge,
+  currentHotReloadBridge,
+  hotReloadBridges,
+  isAppCodePath,
+  resolveClaudeHotApi,
+};
+export function installHostHotReload(): () => void {
   return () => {
-    isAppCodePath = (path: string) =>
-      path === "index.html" ||
-      path === "SKILL.md" ||
-      path.startsWith("artifact-type/");
-    hotReloadBridges = new WeakMap();
     activeHotReloadSession =
       typeof window === "undefined" ? undefined : createHotReloadBridge();
   };

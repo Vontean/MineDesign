@@ -1,145 +1,68 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { load_react, load_react_jsx_runtime } from "../../dependencies";
+import { toModuleNamespace } from "../../module-helpers";
+import { artboardStorePath } from "../../platform/file-content";
 
-export function installEditorSessionArtboardState(
-  runtime: RuntimeBindings,
-): () => void {
-  var SessionArtboardStateConstant: Dynamic;
-  var SessionArtboardStateAlias: Dynamic;
-  var SessionArtboardStateAlias_2: Dynamic;
-  var reactSessionArtboardState: Dynamic;
-  var jsxSessionArtboardState: Dynamic;
-  var SessionArtboardStatePausedCurrentTimeDurationConfig: Dynamic;
-  var SessionArtboardStateEscape: Dynamic;
-  var SessionArtboardStateHandler: Dynamic;
-  function setArtboardWritableCheck(input?: Dynamic): Dynamic {
-    SessionArtboardStateAlias_2 = input;
-  }
-  function isArtboardWritable(input?: Dynamic): Dynamic {
-    return SessionArtboardStateAlias_2 === "cannot tell"
-      ? SessionArtboardStateAlias === input
-      : SessionArtboardStateAlias_2?.(input) === true;
-  }
-  function artboardStorePath(input?: Dynamic): Dynamic {
-    return (
-      runtime.BoardsValue + "/" + (0, runtime.encodeStorePathSegment)(input)
-    );
-  }
-  function currentEditingArtboardPath(): Dynamic {
-    return SessionArtboardStateAlias === null
-      ? null
-      : artboardStorePath(SessionArtboardStateAlias);
-  }
-  function currentEditingArtboard(): Dynamic {
-    return SessionArtboardStateAlias;
-  }
-  function setCurrentEditingArtboard(input?: Dynamic): Dynamic {
-    if (input === SessionArtboardStateAlias) return null;
-    let value: Dynamic = currentEditingArtboardPath();
-    SessionArtboardStateAlias = input;
-    return value;
-  }
-  bindRuntimeValue(
-    runtime,
-    "SessionArtboardStateConstant",
-    () => SessionArtboardStateConstant,
-    (value) => {
-      SessionArtboardStateConstant = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SessionArtboardStateAlias",
-    () => SessionArtboardStateAlias,
-    (value) => {
-      SessionArtboardStateAlias = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SessionArtboardStateAlias_2",
-    () => SessionArtboardStateAlias_2,
-    (value) => {
-      SessionArtboardStateAlias_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "setArtboardWritableCheck",
-    () => setArtboardWritableCheck,
-  );
-  bindRuntimeValue(runtime, "isArtboardWritable", () => isArtboardWritable);
-  bindRuntimeValue(runtime, "artboardStorePath", () => artboardStorePath);
-  bindRuntimeValue(
-    runtime,
-    "currentEditingArtboardPath",
-    () => currentEditingArtboardPath,
-  );
-  bindRuntimeValue(
-    runtime,
-    "currentEditingArtboard",
-    () => currentEditingArtboard,
-  );
-  bindRuntimeValue(
-    runtime,
-    "setCurrentEditingArtboard",
-    () => setCurrentEditingArtboard,
-  );
-  bindRuntimeValue(
-    runtime,
-    "reactSessionArtboardState",
-    () => reactSessionArtboardState,
-    (value) => {
-      reactSessionArtboardState = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "jsxSessionArtboardState",
-    () => jsxSessionArtboardState,
-    (value) => {
-      jsxSessionArtboardState = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SessionArtboardStatePausedCurrentTimeDurationConfig",
-    () => SessionArtboardStatePausedCurrentTimeDurationConfig,
-    (value) => {
-      SessionArtboardStatePausedCurrentTimeDurationConfig = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SessionArtboardStateEscape",
-    () => SessionArtboardStateEscape,
-    (value) => {
-      SessionArtboardStateEscape = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "SessionArtboardStateHandler",
-    () => SessionArtboardStateHandler,
-    (value) => {
-      SessionArtboardStateHandler = value;
-    },
-  );
+var SessionArtboardStateConstant: Dynamic;
+var SessionArtboardStateAlias: Dynamic;
+var writableCheck: Dynamic;
+var reactSessionArtboardState: Dynamic;
+var jsxSessionArtboardState: Dynamic;
+var SessionArtboardStatePausedCurrentTimeDurationConfig: Dynamic;
+var SessionArtboardStateEscape: Dynamic;
+var SessionArtboardStateHandler: Dynamic;
+function setArtboardWritableCheck(check?: Dynamic): Dynamic {
+  writableCheck = check;
+}
+function isArtboardWritable(file: string): Dynamic {
+  return writableCheck === "cannot tell"
+    ? SessionArtboardStateAlias === file
+    : writableCheck?.(file) === true;
+}
+function currentEditingArtboardPath(): Dynamic {
+  return SessionArtboardStateAlias === null
+    ? null
+    : artboardStorePath(SessionArtboardStateAlias);
+}
+function currentEditingArtboard(): Dynamic {
+  return SessionArtboardStateAlias;
+}
+function setCurrentEditingArtboard(file?: Dynamic): Dynamic {
+  if (file === SessionArtboardStateAlias) return null;
+  let previousPath: Dynamic = currentEditingArtboardPath();
+  SessionArtboardStateAlias = file;
+  return previousPath;
+}
+export {
+  currentEditingArtboard,
+  currentEditingArtboardPath,
+  isArtboardWritable,
+  jsxSessionArtboardState,
+  reactSessionArtboardState,
+  SessionArtboardStateAlias,
+  SessionArtboardStateConstant,
+  SessionArtboardStateEscape,
+  SessionArtboardStateHandler,
+  SessionArtboardStatePausedCurrentTimeDurationConfig,
+  setArtboardWritableCheck,
+  setCurrentEditingArtboard,
+};
+export function installEditorSessionArtboardState(): () => void {
   return () => {
     SessionArtboardStateConstant = 3e4;
     SessionArtboardStateAlias = null;
-    SessionArtboardStateAlias_2 = null;
-    reactSessionArtboardState = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
+    writableCheck = null;
+    reactSessionArtboardState = toModuleNamespace(
+      load_react(),
       1,
     );
-    (0, runtime.initializeCdsIndex)();
-    jsxSessionArtboardState = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react_jsx_runtime)(),
+    initializeCdsIndex();
+    jsxSessionArtboardState = toModuleNamespace(
+      load_react_jsx_runtime(),
       1,
     );
     SessionArtboardStatePausedCurrentTimeDurationConfig = {
@@ -150,11 +73,11 @@ export function installEditorSessionArtboardState(
       seekable: false,
       failed: false,
     };
-    SessionArtboardStateEscape = (input?: Dynamic): Dynamic =>
-      '[data-mega-annotation="' + CSS.escape(input) + '"] video';
+    SessionArtboardStateEscape = (annotationId?: Dynamic): Dynamic =>
+      '[data-mega-annotation="' + CSS.escape(annotationId) + '"] video';
     SessionArtboardStateHandler = (
-      input?: Dynamic,
-      options?: Dynamic,
-    ): Dynamic => "video[" + input + '="' + String(options) + '"]';
+      attribute?: Dynamic,
+      attributeValue?: Dynamic,
+    ): Dynamic => "video[" + attribute + '="' + String(attributeValue) + '"]';
   };
 }

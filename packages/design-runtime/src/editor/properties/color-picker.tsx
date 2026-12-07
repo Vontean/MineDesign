@@ -1,122 +1,120 @@
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
-export function installEditorPropertiesColorPicker(
-  runtime: RuntimeBindings,
-): () => void {
-  var jsxPropertiesColorPicker: Dynamic;
-  function ColorPickerWithSwatches({
-    value: value,
-    unset: unset,
-    opaque: opaque,
-    onChange: onChange,
-    onPickEnd: onPickEnd,
-    contrast: contrast,
-    swatches: swatches,
-    none: none2,
-    current: current,
-    onSwatch: onSwatch,
-    ...props
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value2: Dynamic = (0, runtime.reactPropertiesTooltip.useMemo)(
-        (): Dynamic =>
-          (0, runtime.normalizeColorSwatches)(
-            swatches,
-            none2 !== undefined,
-            none2?.disabledReason,
-          ),
-        [swatches, none2 !== undefined, none2?.disabledReason],
-      ),
-      callback: Dynamic = (input?: Dynamic): Dynamic =>
-        (0, runtime.hsvaToRgbaHex)({
-          ...(0, runtime.parseHsvaColor)(input),
-          ...(opaque
-            ? {
-                a: 1,
-              }
-            : {}),
-        }),
-      value3: Dynamic = JSON.stringify(
-        value2.map((input?: Dynamic): Dynamic => [input.name, input.color]),
-      ),
-      value4: Dynamic = (0, runtime.reactPropertiesTooltip.useMemo)(
-        (): Dynamic =>
-          value2.map(
-            (input?: Dynamic): Dynamic =>
-              input.empty === true ? null : callback(input.color),
-          ),
-        [value3, opaque],
-      ),
-      value5: Dynamic = (0,
-      runtime.reactPropertiesTooltip.useMemo)((): Dynamic => {
-        if (none2?.current) return runtime.NoneValue;
-        if (current !== undefined) return current;
-        if (unset) return null;
-        let value6: Dynamic = callback(value),
-          value7: Dynamic = value4.indexOf(value6);
-        return value7 < 0
-          ? null
-          : (value2[value7].picks ?? value2[value7].name);
-      }, [value2, value4, value, unset, opaque, none2?.current, current]);
-    return (
-      <runtime.ColorSwatchPicker
-        {...props}
-        swatches={value2}
-        current={value5}
-        onSwatch={(input?: Dynamic): Dynamic => {
-          if (input === runtime.NoneValue) return none2?.onPick();
-          if (onSwatch !== undefined) return onSwatch(input);
-          let value6: Dynamic = value2.find(
-            (input2?: Dynamic): Dynamic => input2.name === input,
-          );
-          if (value6 === undefined) return;
-          let value7: Dynamic = callback(value6.color);
-          onChange(value7);
-          onPickEnd?.(value7);
-          contrast !== undefined &&
-            (0, runtime.announce)((): Dynamic => {
-              let value8: Dynamic = (0, runtime.evaluateColorContrast)(
-                value7,
-                contrast,
-              );
-              return value8 === undefined
-                ? null
-                : (0, runtime.summarizeContrastResults)(value8).spoken;
-            });
-        }}
-        color={{
-          value: value,
-          unset: unset,
-          opaque: opaque,
-          onChange: onChange,
-          onPickEnd: onPickEnd,
-          contrast: contrast,
-        }}
-      />
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "ColorPickerWithSwatches",
-    () => ColorPickerWithSwatches,
-  );
-  bindRuntimeValue(
-    runtime,
-    "jsxPropertiesColorPicker",
-    () => jsxPropertiesColorPicker,
-    (value) => {
-      jsxPropertiesColorPicker = value;
-    },
-  );
-  return () => {
-    jsxPropertiesColorPicker = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react_jsx_runtime)(),
-      1,
-    );
+import { announce } from "../accessibility/announcer";
+import { summarizeContrastResults } from "../color/contrast-ui";
+import { evaluateColorContrast } from "../color/contrast";
+import { hsvaToRgbaHex, parseHsvaColor } from "../color/picker-primitives";
+import { ColorSwatchPicker, NoneValue, normalizeColorSwatches, type ColorSwatchPickerProps, type ColorSwatchSource } from "./color-swatches";
+import * as reactPropertiesTooltip from "react";
+
+export interface ColorPickerWithSwatchesProps
+  extends Omit<ColorSwatchPickerProps, "swatches" | "current" | "onSwatch" | "color"> {
+  value?: string;
+  unset?: boolean;
+  opaque?: boolean;
+  onChange: (value: string) => void;
+  onPickEnd?: (value: string) => void;
+  contrast?: unknown;
+  swatches?: readonly (ColorSwatchSource | string)[];
+  none?: {
+    current?: boolean;
+    disabledReason?: string;
+    onPick: () => void;
   };
+  current?: string;
+  onSwatch?: (swatchName: string) => void;
 }
+
+function ColorPickerWithSwatches({
+  value: colorValue,
+  unset: unset,
+  opaque: opaque,
+  onChange: onChange,
+  onPickEnd: onPickEnd,
+  contrast: contrast,
+  swatches: swatches,
+  none: noneOption,
+  current: current,
+  onSwatch: onSwatch,
+  ...props
+}: ColorPickerWithSwatchesProps) {
+  useUiLocale();
+  let normalizedSwatches = (0, reactPropertiesTooltip.useMemo)(
+      () =>
+        normalizeColorSwatches(
+          swatches,
+          noneOption !== undefined,
+          noneOption?.disabledReason,
+        ),
+      [swatches, noneOption !== undefined, noneOption?.disabledReason],
+    ),
+    toHex = (hsvaInput?: string): string =>
+      hsvaToRgbaHex({
+        ...parseHsvaColor(hsvaInput),
+        ...(opaque
+          ? {
+              a: 1,
+            }
+          : {}),
+      }),
+    swatchSignature = JSON.stringify(
+      normalizedSwatches.map((swatch) => [swatch.name, swatch.color]),
+    ),
+    swatchHexes: (string | null)[] = (0, reactPropertiesTooltip.useMemo)(
+      () =>
+        normalizedSwatches.map(
+          (swatch) =>
+            swatch.empty === true ? null : toHex(swatch.color),
+        ),
+      [swatchSignature, opaque],
+    ),
+    currentSwatchName: string | null = (0,
+    reactPropertiesTooltip.useMemo)(() => {
+      if (noneOption?.current) return NoneValue;
+      if (current !== undefined) return current;
+      if (unset) return null;
+      let currentHex = toHex(colorValue),
+        swatchIndex = swatchHexes.indexOf(currentHex);
+      return swatchIndex < 0
+        ? null
+        : (normalizedSwatches[swatchIndex].picks ?? normalizedSwatches[swatchIndex].name);
+    }, [normalizedSwatches, swatchHexes, colorValue, unset, opaque, noneOption?.current, current]);
+  return (
+    <ColorSwatchPicker
+      {...props}
+      swatches={normalizedSwatches}
+      current={currentSwatchName}
+      onSwatch={(swatchName: string): void => {
+        if (swatchName === NoneValue) return noneOption?.onPick();
+        if (onSwatch !== undefined) return onSwatch(swatchName);
+        let pickedSwatch = normalizedSwatches.find(
+          (swatch) => swatch.name === swatchName,
+        );
+        if (pickedSwatch === undefined) return;
+        let pickedHex = toHex(pickedSwatch.color);
+        onChange(pickedHex);
+        onPickEnd?.(pickedHex);
+        contrast !== undefined &&
+          announce(() => {
+            let contrastResults = evaluateColorContrast(
+              pickedHex,
+              contrast,
+            );
+            return contrastResults === undefined
+              ? null
+              : summarizeContrastResults(contrastResults).spoken;
+          });
+      }}
+      color={{
+        value: colorValue,
+        unset: unset,
+        opaque: opaque,
+        onChange: onChange,
+        onPickEnd: onPickEnd,
+        contrast: contrast,
+      }}
+    />
+  );
+}
+export {
+  ColorPickerWithSwatches,
+};

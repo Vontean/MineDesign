@@ -1,129 +1,215 @@
-import { useUiLocale } from '../ui-locale.ts';
-import { uiMessage } from '@minedesign/contracts/ui-messages';
+import { uiMessage } from "@minedesign/contracts/ui-messages";
 import type * as React from "react";
 import type * as Core from "../contracts";
 import type * as M from "../contracts/documentation";
-import type * as Files from "../contracts/file-browser";
-import type * as Application from "../contracts/application";
-/** Restored application module; prepare first, initialize in original order. */
-import { bindRuntimeValue, type RuntimeBindings } from "../runtime-types";
-export function installEditorDocumentSections(
-  runtime: RuntimeBindings,
-): () => void {
-  var EMPTY_DOC_LINKS: Set<string>;
-  var jsxDocumentSections: typeof import("react/jsx-runtime");
-  function firstMarkdownTitle(markdown: string): {
-    line: number;
-    text: string;
-  } | null {
-    let flag: boolean = false,
-      value = markdown.split(`
-`);
-    for (let index: number = 0; index < value.length; index++) {
-      let value2 = value[index];
-      if (/^```/.test(value2)) {
-        flag = !flag;
-        continue;
-      }
-      if (flag) {
-        continue;
-      }
-      let value3 = /^#\s+(.+)$/.exec(value2);
-      if (value3 !== null) {
-        return {
-          line: index,
-          text: value3[1].trim(),
-        };
-      }
+import { loadJsxNamespace } from "../dependencies";
+import { toModuleNamespace } from "../module-helpers";
+import { useUiLocale } from "../ui-locale";
+import { Button } from "../ui/buttons";
+import { Icon } from "@minedesign/cds/components/icon";
+import { COMMENT_TARGET_PROPS, commentTargetId, UNCOMMENTABLE_PROPS } from "./comment-anchors";
+import { EditableName } from "./editable-name";
+import { MarkdownEditor } from "./markdown-editor";
+import { summarizeMarkdownDocument } from "./markdown-parser";
+import { README_MEASURE_CLASS_NAME } from "./readme-article";
+import { SectionHeader, SectionSheet } from "./section-headers";
+
+const EMPTY_DOC_LINKS: Set<string> = new Set();
+const jsxDocumentSections: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+
+function firstMarkdownTitle(markdown: string): {
+  line: number;
+  text: string;
+} | null {
+  let flag = false;
+  const value = markdown.split("\n");
+  for (let index = 0; index < value.length; index++) {
+    const lineText = value[index] ?? "";
+    if (/^(?:`{3,}|~{3,})/.test(lineText.trim())) {
+      flag = !flag;
+      continue;
     }
+    if (flag) {
+      continue;
+    }
+    const titleMatch = /^#\s+(.+)$/.exec(lineText);
+    if (titleMatch !== null) {
+      return {
+        line: index,
+        text: titleMatch[1].trim(),
+      };
+    }
+  }
+  return null;
+}
+
+function replaceMarkdownTitle(markdown: string, title: string): string {
+  const value = firstMarkdownTitle(markdown);
+  if (value === null) {
+    return markdown;
+  }
+  const lines = markdown.split("\n");
+  lines[value.line] = "# " + title;
+  return lines.join("\n");
+}
+
+/** 总览页中的附加文档卡片列表（点击下钻进入长文档独立阅读与目录页） */
+function DocumentSections({
+  docs,
+  onOpenDoc,
+}: M.DocumentSectionsProps) {
+  useUiLocale();
+  if (docs.length === 0) {
     return null;
   }
-  function replaceMarkdownTitle(markdown: string, title: string): string {
-    let value = firstMarkdownTitle(markdown);
-    if (value === null) {
-      return markdown;
-    }
-    let value2 = markdown.split(`
-`);
-    value2[value.line] = "# " + title;
-    return value2.join(`
-`);
-  }
-  function DocumentSections({
-    docs: docs,
-    edit: edit,
-    headFor: headFor,
-  }: M.DocumentSectionsProps) {
-    useUiLocale();
-    return (
-      <jsxDocumentSections.Fragment>
-        {docs.map((input: Core.ParsedDesignSystem["docs"][number]) =>
-          (() => {
-            const _Element = runtime.SectionCard;
-            const _elementProps = {
-              head: headFor(input),
-              className: "ds-readme-sec ds-guidance-sec",
-              "data-testid": "ds-guidance-" + input.path,
-              cardKey: "guidance:" + input.path,
-              anchorId: (0, runtime.commentTargetId)("doc", input.path),
-              children: [
-                <div
-                  className={
-                    "ds-doc-path ds-pad pt-sm font-mono text-caption text-muted"
-                  }
-                  {...runtime.UNCOMMENTABLE_PROPS}
-                >
-                  {input.path}
-                </div>,
-                <div className={runtime.README_MEASURE_CLASS_NAME}>
-                  <runtime.MarkdownEditor
-                    markdown={input.markdown}
-                    readOnly={edit === undefined}
-                    placeholder={
-                      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-                      uiMessage("design-system.documentSections.guidanceForTheAgentVoiceDoSAndDonTsAnythingTheTokensCanTSay")
-                    }
-                    label={input.title}
-                    testId={"ds-guidance-text-" + input.path}
-                    onMarkdown={(input2: string) =>
-                      edit?.setText(input.path, input2)
-                    }
-                    onDone={edit?.done}
-                  />
-                </div>,
-              ],
-            };
-            const _elementKey = input.path;
-            return <_Element key={_elementKey} {..._elementProps} />;
-          })(),
-        )}
-      </jsxDocumentSections.Fragment>
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "EMPTY_DOC_LINKS",
-    () => EMPTY_DOC_LINKS,
-    (value) => {
-      EMPTY_DOC_LINKS = value;
-    },
+  return (
+    <SectionSheet data-testid={"ds-docs-sheet"}>
+      <SectionHeader
+        title={uiMessage("design-system.documentSections.documents")}
+        data-testid={"ds-page-head-docs"}
+      />
+      <div className={"ds-doc-list ds-pad"} data-testid={"ds-doc-list"}>
+        {docs.map((doc: Core.ParsedDesignSystem["docs"][number]) => {
+          const summary = summarizeMarkdownDocument(doc.markdown);
+          return (
+            <div
+              key={doc.path}
+              role={"button"}
+              tabIndex={0}
+              className={"ds-doc-card"}
+              data-testid={"ds-doc-card-" + doc.path}
+              data-id={commentTargetId("doc", doc.path)}
+              data-comment-name={doc.path}
+              {...COMMENT_TARGET_PROPS}
+              onClick={() => onOpenDoc?.(doc.path)}
+              onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>): void => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onOpenDoc?.(doc.path);
+                }
+              }}
+            >
+              <div className={"ds-doc-card-icon"} aria-hidden={"true"}>
+                <Icon name={"BookText"} size={"sm"} />
+              </div>
+              <div className={"min-w-0 flex-1"}>
+                <div className={"ds-doc-card-head"}>
+                  <span className={"ds-doc-card-title"}>{doc.title}</span>
+                  <span className={"ds-doc-card-path font-mono text-caption text-muted"}>
+                    {doc.path}
+                  </span>
+                </div>
+                {summary !== "" ? (
+                  <p className={"ds-doc-card-summary text-caption text-secondary"}>
+                    {summary}
+                  </p>
+                ) : null}
+              </div>
+              <span className={"ds-doc-card-arrow text-muted"} aria-hidden={"true"}>
+                <Icon name={"ArrowRight"} size={"sm"} />
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </SectionSheet>
   );
-  bindRuntimeValue(
-    runtime,
-    "jsxDocumentSections",
-    () => jsxDocumentSections,
-    (value) => {
-      jsxDocumentSections = value;
-    },
-  );
-  bindRuntimeValue(runtime, "firstMarkdownTitle", () => firstMarkdownTitle);
-  bindRuntimeValue(runtime, "replaceMarkdownTitle", () => replaceMarkdownTitle);
-  bindRuntimeValue(runtime, "DocumentSections", () => DocumentSections);
-  return () => {
-    EMPTY_DOC_LINKS = new Set();
-    jsxDocumentSections = (0, runtime.toModuleNamespace)(
-      (0, runtime.loadJsxNamespace)(),
-      1,
-    );
-  };
 }
+
+/** 附加文档下钻详情页：顶部标题栏 + 隐藏正文重复首 H1 + 双击编辑与站内链接跳转 */
+function DocumentDetailView({
+  doc,
+  head,
+  files,
+  storage,
+  edit,
+  onNavigateLink,
+}: M.DocumentDetailViewProps): React.ReactElement {
+  useUiLocale();
+  const testId = head["data-testid"];
+  const measureClass =
+    README_MEASURE_CLASS_NAME ??
+    "ds-readme-measure ds-pad prose w-full max-w-[calc(680px+28px)] pt-md pb-lg";
+
+  return (
+    <SectionSheet data-testid={"ds-guidance-" + doc.path}>
+      <header
+        className={"ds-page-head ds-doc-detail-head"}
+        data-testid={testId}
+        data-id={commentTargetId("doc", doc.path)}
+        data-comment-name={doc.path}
+        {...COMMENT_TARGET_PROPS}
+      >
+        <div className={"flex min-w-0 flex-col gap-xs"}>
+          <h1 className={"ds-page-title min-w-0"}>
+            {head.onRename !== undefined ? (
+              <EditableName
+                kind={"title"}
+                name={head.title}
+                defaultTitle={head.defaultTitle}
+                placeholder={head.placeholder}
+                taken={EMPTY_DOC_LINKS}
+                commit={(name: string) => head.onRename?.(name) ?? true}
+                data-testid={testId !== undefined ? testId + "-title" : undefined}
+                inputTestId={testId !== undefined ? testId + "-field" : undefined}
+              />
+            ) : (
+              <span data-testid={testId !== undefined ? testId + "-title" : undefined}>
+                {head.title}
+              </span>
+            )}
+          </h1>
+          <div
+            className={"ds-doc-detail-path font-mono text-caption text-muted"}
+            data-testid={"ds-doc-detail-path"}
+            {...UNCOMMENTABLE_PROPS}
+          >
+            {doc.path}
+          </div>
+        </div>
+        {head.onRemove !== undefined ? (
+          <div className={"ds-page-actions flex items-center gap-sm"} {...UNCOMMENTABLE_PROPS}>
+            <Button
+              variant={"ghost"}
+              size={"sm"}
+              iconOnly={true}
+              icon={"Trash"}
+              aria-label={uiMessage("design-system.sectionCard.delete") + " " + doc.title}
+              tooltip={uiMessage("design-system.sectionCard.delete")}
+              onClick={head.onRemove}
+              data-testid={testId !== undefined ? testId + "-delete" : undefined}
+            />
+          </div>
+        ) : null}
+      </header>
+      <div className={measureClass}>
+        <MarkdownEditor
+          markdown={doc.markdown}
+          docPath={doc.path}
+          hideFirstH1={true}
+          headingIdPrefix={"ds-doc-h"}
+          files={files}
+          storage={storage}
+          readOnly={edit === undefined}
+          placeholder={uiMessage(
+            "design-system.documentSections.guidanceForTheAgentVoiceDoSAndDonTsAnythingTheTokensCanTSay",
+          )}
+          label={doc.title}
+          testId={"ds-guidance-text-" + doc.path}
+          onMarkdown={(markdown: string) => edit?.setText(doc.path, markdown)}
+          onDone={edit?.done}
+          onNavigateLink={onNavigateLink}
+        />
+      </div>
+    </SectionSheet>
+  );
+}
+
+export {
+  DocumentDetailView,
+  DocumentSections,
+  EMPTY_DOC_LINKS,
+  firstMarkdownTitle,
+  jsxDocumentSections,
+  replaceMarkdownTitle,
+};

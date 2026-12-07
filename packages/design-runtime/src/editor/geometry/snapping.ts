@@ -1,194 +1,136 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
+import type { Rectangle, ResizeHandle } from "../../contracts/geometry";
 
-export function installEditorGeometrySnapping(
-  runtime: RuntimeBindings,
-): () => void {
-  function createElementEditId(input?: Dynamic): Dynamic {
-    return (
-      "d" +
-      Date.now().toString(36) +
-      Math.random().toString(36).slice(2, 8) +
-      "-" +
-      String(input)
+/** 一条对齐参考线：axis 为 x 是竖线（位置是 x 坐标）。kind 区分元素边缘与中线。 */
+export interface SnapGuide {
+  axis: "x" | "y";
+  pos: number;
+  kind: "edge" | "center";
+}
+
+/** 吸附结果：dx、dy 是吸附后的位移，guides 是起作用的参考线。 */
+export interface SnapResult {
+  dx: number;
+  dy: number;
+  guides: SnapGuide[];
+}
+
+/** 生成元素编辑 id：时间戳加随机串，再接序号。 */
+export function createElementEditId(editIndex: number | string): string {
+  return "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + "-" + String(editIndex);
+}
+
+const isUsablePosition = (guide: SnapGuide): boolean => typeof guide.pos == "number" && isFinite(guide.pos);
+
+/**
+ * 移动时让矩形的边缘或中线吸附到参考线。
+ * 每个轴在 threshold 内取最近的一条参考线（距离相同时中线优先）；enabledAxes 里关掉的轴不吸附。
+ * 返回吸附修正量 dx、dy（只有吸附到才非 0）与起作用的参考线。
+ */
+export function snapTranslation(
+  rect: Rectangle,
+  guides: readonly SnapGuide[],
+  threshold: number,
+  enabledAxes?: { x?: boolean; y?: boolean } | null,
+): SnapResult {
+  const state: SnapResult = { dx: 0, dy: 0, guides: [] };
+  for (const axis of ["x", "y"] as const) {
+    if (enabledAxes && !enabledAxes[axis]) continue;
+    const start = axis === "x" ? rect.x : rect.y;
+    const size = axis === "x" ? rect.w : rect.h;
+    const movingLines: Array<{ kind: SnapGuide["kind"]; at: number }> = [
+      { kind: "edge", at: start },
+      { kind: "center", at: start + size / 2 },
+      { kind: "edge", at: start + size },
+    ];
+    let bestSnap: { adjust: number; dist: number; line: SnapGuide } | null = null;
+    for (const guide of guides)
+      if (!(guide.axis !== axis || !isUsablePosition(guide)))
+        for (const movingLine of movingLines) {
+          if (movingLine.kind !== guide.kind) continue;
+          const adjustment = guide.pos - movingLine.at;
+          const distance = Math.abs(adjustment);
+          distance <= threshold &&
+            (!bestSnap ||
+              distance < bestSnap.dist ||
+              (distance === bestSnap.dist && guide.kind === "center" && bestSnap.line.kind !== "center")) &&
+            (bestSnap = { adjust: adjustment, dist: distance, line: guide });
+        }
+    if (bestSnap) {
+      axis === "x" ? (state.dx = bestSnap.adjust) : (state.dy = bestSnap.adjust);
+      state.guides.push(bestSnap.line);
+    }
+  }
+  return state;
+}
+
+/**
+ * 缩放时让正在拖动的边吸附到参考线（只认边缘线）。handle 为 null 的方向不处理。
+ * 返回的 dx、dy 是吸附后的拖动位移；没有吸附到时保持传入的 dx、dy。
+ */
+export function snapResize(
+  rect: Rectangle,
+  handle: ResizeHandle,
+  dx: number,
+  dy: number,
+  guides: readonly SnapGuide[],
+  threshold: number,
+): SnapResult {
+  const state: SnapResult = { dx, dy, guides: [] };
+  for (const axis of ["x", "y"] as const) {
+    const handleSide = axis === "x" ? handle.x : handle.y;
+    if (handleSide === null) continue;
+    const delta = axis === "x" ? dx : dy;
+    const movingEdge =
+      (axis === "x"
+        ? handleSide === "left"
+          ? rect.x
+          : rect.x + rect.w
+        : handleSide === "top"
+          ? rect.y
+          : rect.y + rect.h) + delta;
+    let bestSnap: { adjust: number; dist: number; line: SnapGuide } | null = null;
+    for (const guide of guides) {
+      if (guide.axis !== axis || guide.kind !== "edge" || !isUsablePosition(guide)) continue;
+      const adjustment = guide.pos - movingEdge;
+      const distance = Math.abs(adjustment);
+      distance <= threshold && (!bestSnap || distance < bestSnap.dist) && (bestSnap = { adjust: adjustment, dist: distance, line: guide });
+    }
+    if (bestSnap) {
+      axis === "x" ? (state.dx = delta + bestSnap.adjust) : (state.dy = delta + bestSnap.adjust);
+      state.guides.push(bestSnap.line);
+    }
+  }
+  return state;
+}
+
+/** 缩放结束后仍与正在拖动的边对齐（误差 0.5 以内）的参考线，用于继续显示。 */
+export function activeResizeGuides(rect: Rectangle, handle: ResizeHandle, guides: readonly SnapGuide[]): SnapGuide[] {
+  return guides.filter((guide) => {
+    const handleSide = guide.axis === "x" ? handle.x : handle.y;
+    if (handleSide === null) return false;
+    const edgePosition =
+      guide.axis === "x"
+        ? handleSide === "left"
+          ? rect.x
+          : rect.x + rect.w
+        : handleSide === "top"
+          ? rect.y
+          : rect.y + rect.h;
+    return Math.abs(edgePosition - guide.pos) <= 0.5;
+  });
+}
+
+/** 每个矩形贡献 x、y 方向各三条参考线：两条边缘和一条中线。 */
+export function rectangleSnapGuides(rects: readonly Rectangle[]): SnapGuide[] {
+  const guides: SnapGuide[] = [];
+  for (const rect of rects)
+    guides.push(
+      { axis: "x", pos: rect.x, kind: "edge" },
+      { axis: "x", pos: rect.x + rect.w / 2, kind: "center" },
+      { axis: "x", pos: rect.x + rect.w, kind: "edge" },
+      { axis: "y", pos: rect.y, kind: "edge" },
+      { axis: "y", pos: rect.y + rect.h / 2, kind: "center" },
+      { axis: "y", pos: rect.y + rect.h, kind: "edge" },
     );
-  }
-  function snapTranslation(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    let state: Dynamic = {
-      dx: 0,
-      dy: 0,
-      guides: [],
-    };
-    for (let value2 of ["x", "y"] as Dynamic) {
-      if (value && !value[value2]) continue;
-      let value3: Dynamic = value2 === "x" ? input.x : input.y,
-        value4: Dynamic = value2 === "x" ? input.w : input.h,
-        items: Dynamic = [
-          {
-            kind: "edge",
-            at: value3,
-          },
-          {
-            kind: "center",
-            at: value3 + value4 / 2,
-          },
-          {
-            kind: "edge",
-            at: value3 + value4,
-          },
-        ],
-        value5: Dynamic = null;
-      for (let value6 of options as Dynamic)
-        if (
-          !(
-            value6.axis !== value2 ||
-            !(typeof value6.pos == "number" && isFinite(value6.pos))
-          )
-        )
-          for (let value7 of items as Dynamic) {
-            if (value7.kind !== value6.kind) continue;
-            let value8: Dynamic = value6.pos - value7.at,
-              value9: Dynamic = Math.abs(value8);
-            value9 <= context &&
-              (!value5 ||
-                value9 < value5.dist ||
-                (value9 === value5.dist &&
-                  value6.kind === "center" &&
-                  value5.line.kind !== "center")) &&
-              (value5 = {
-                adjust: value8,
-                dist: value9,
-                line: value6,
-              });
-          }
-      value5 &&
-        (value2 === "x"
-          ? (state.dx = value5.adjust)
-          : (state.dy = value5.adjust),
-        state.guides.push(value5.line));
-    }
-    return state;
-  }
-  function snapResize(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-    extra?: Dynamic,
-    detail?: Dynamic,
-  ): Dynamic {
-    let state: Dynamic = {
-      dx: context,
-      dy: value,
-      guides: [],
-    };
-    for (let value2 of ["x", "y"] as Dynamic) {
-      let value3: Dynamic = value2 === "x" ? options.x : options.y;
-      if (value3 === null) continue;
-      let value4: Dynamic = value2 === "x" ? context : value,
-        value5: Dynamic =
-          (value2 === "x"
-            ? value3 === "left"
-              ? input.x
-              : input.x + input.w
-            : value3 === "top"
-              ? input.y
-              : input.y + input.h) + value4,
-        value6: Dynamic = null;
-      for (let value7 of extra as Dynamic) {
-        if (
-          value7.axis !== value2 ||
-          value7.kind !== "edge" ||
-          !(typeof value7.pos == "number" && isFinite(value7.pos))
-        )
-          continue;
-        let value8: Dynamic = value7.pos - value5,
-          value9: Dynamic = Math.abs(value8);
-        value9 <= detail &&
-          (!value6 || value9 < value6.dist) &&
-          (value6 = {
-            adjust: value8,
-            dist: value9,
-            line: value7,
-          });
-      }
-      value6 &&
-        (value2 === "x"
-          ? (state.dx = value4 + value6.adjust)
-          : (state.dy = value4 + value6.adjust),
-        state.guides.push(value6.line));
-    }
-    return state;
-  }
-  function activeResizeGuides(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    return context.filter((input2?: Dynamic): Dynamic => {
-      let value: Dynamic = input2.axis === "x" ? options.x : options.y;
-      if (value === null) return false;
-      let value2: Dynamic =
-        input2.axis === "x"
-          ? value === "left"
-            ? input.x
-            : input.x + input.w
-          : value === "top"
-            ? input.y
-            : input.y + input.h;
-      return Math.abs(value2 - input2.pos) <= 0.5;
-    });
-  }
-  function rectangleSnapGuides(input?: Dynamic): Dynamic {
-    let items: Dynamic = [];
-    for (let value of input as Dynamic)
-      items.push(
-        {
-          axis: "x",
-          pos: value.x,
-          kind: "edge",
-        },
-        {
-          axis: "x",
-          pos: value.x + value.w / 2,
-          kind: "center",
-        },
-        {
-          axis: "x",
-          pos: value.x + value.w,
-          kind: "edge",
-        },
-        {
-          axis: "y",
-          pos: value.y,
-          kind: "edge",
-        },
-        {
-          axis: "y",
-          pos: value.y + value.h / 2,
-          kind: "center",
-        },
-        {
-          axis: "y",
-          pos: value.y + value.h,
-          kind: "edge",
-        },
-      );
-    return items;
-  }
-  bindRuntimeValue(runtime, "createElementEditId", () => createElementEditId);
-  bindRuntimeValue(runtime, "snapTranslation", () => snapTranslation);
-  bindRuntimeValue(runtime, "snapResize", () => snapResize);
-  bindRuntimeValue(runtime, "activeResizeGuides", () => activeResizeGuides);
-  bindRuntimeValue(runtime, "rectangleSnapGuides", () => rectangleSnapGuides);
-  return () => {};
+  return guides;
 }

@@ -1,1180 +1,1048 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
+/** 从设计系统源码里声明式地推断组件属性（类型、枚举选项、默认值）。 */
 
-export function installEditorComponentsTypeInference(
-  runtime: RuntimeBindings,
-): () => void {
-  var ComponentsTypeInferenceLimit: Dynamic;
-  var ComponentsTypeInferenceLimit_2: Dynamic;
-  var ComponentsTypeInferenceLimit_3: Dynamic;
-  var ComponentsTypeInferenceLimit_4: Dynamic;
-  var ComponentsTypeInferenceResolvedValue: Dynamic;
-  var TYPE_INFERENCE_OVER_BUDGET: Dynamic;
-  var ComponentsTypeInferenceLimit_5: Dynamic;
-  var ComponentsTypeInferenceAZaZPattern: Dynamic;
-  var ComponentsTypeInferencePattern: Dynamic;
-  var ComponentsTypeInferencePattern_2: Dynamic;
-  var ComponentsTypeInferenceLimit_6: Dynamic;
-  var ComponentsTypeInferenceLimit_7: Dynamic;
-  var ComponentsTypeInferenceLimit_8: Dynamic;
-  var ComponentsTypeInferenceLimit_9: Dynamic;
-  var ComponentsTypeInferenceSubscribers: Dynamic;
-  var ComponentsTypeInferenceElementCache: Dynamic;
-  var TypeDeclarationResolver: Dynamic;
-  var ComponentsTypeInferenceSubscribers_2: Dynamic;
-  var ComponentsTypeInferenceTextsRsConfig: Dynamic;
-  var typeInferenceIncomplete: Dynamic;
-  function convertInferredEnumValue(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    return input.numeric === true
-      ? Number(options)
-      : input.withBool === true && (options === "true" || options === "false")
-        ? options === "true"
-        : options;
-  }
-  function isValidTypeDeclarationName(items?: Dynamic): Dynamic {
-    return ComponentsTypeInferenceAZaZPattern.test(items) && items.length <= 80;
-  }
-  function skipBalancedTypeExpression(
-    items?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = items[options],
-      value2: Dynamic =
-        value === "{" ? "}" : value === "(" ? ")" : value === "[" ? "]" : ">",
-      index: Dynamic = 0;
-    for (let value3: Dynamic = options; value3 < items.length; value3++) {
-      let value4: Dynamic = items[value3];
-      if (value4 === '"' || value4 === "'" || value4 === "`") {
-        let value5: Dynamic = value4;
-        for (value3++; value3 < items.length && items[value3] !== value5; ) {
-          items[value3] === "\\" && value3++;
-          value3++;
-        }
-        continue;
-      }
-      if (value4 === "/" && items[value3 + 1] === "*") {
-        let value5: Dynamic = items.indexOf("*/", value3 + 2);
-        if (value5 === -1) return -1;
-        value3 = value5 + 1;
-        continue;
-      }
-      if (value4 === "/" && items[value3 + 1] === "/") {
-        let value5: Dynamic = items.indexOf(
-          `
-`,
-          value3,
-        );
-        if (value5 === -1) return -1;
-        value3 = value5;
-        continue;
-      }
-      if (value4 === value) index++;
-      else if (value4 === value2 && (index--, index === 0)) return value3 + 1;
-    }
-    return -1;
-  }
-  function typeDeclarationEnd(items?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = options;
-    for (; value < items.length; ) {
-      let value2: Dynamic = items[value];
-      if (value2 === ";") return value;
-      if (value2 === "{" || value2 === "(" || value2 === "[") {
-        let value3: Dynamic = skipBalancedTypeExpression(items, value);
-        if (value3 === -1) return items.length;
-        value = value3;
-        continue;
-      }
-      if (value2 === '"' || value2 === "'" || value2 === "`") {
-        let value3: Dynamic = value2;
-        for (value++; value < items.length && items[value] !== value3; ) {
-          items[value] === "\\" && value++;
-          value++;
-        }
-        value++;
-        continue;
-      }
-      if (value2 === "/" && items[value + 1] === "*") {
-        let value3: Dynamic = items.indexOf("*/", value + 2);
-        value = value3 === -1 ? items.length : value3 + 2;
-        continue;
-      }
-      if (value2 === "/" && items[value + 1] === "/") {
-        let value3: Dynamic = items.indexOf(
-          `
-`,
-          value,
-        );
-        value = value3 === -1 ? items.length : value3 + 1;
-        continue;
-      }
-      value++;
-    }
-    return items.length;
-  }
-  function findTypeDeclaration(input?: Dynamic, options?: Dynamic): Dynamic {
-    for (let value of input as Dynamic)
-      for (let value2 of ["interface", "type", "const", "enum"] as Dynamic) {
-        let index: Dynamic = 0,
-          value3: Dynamic = value2 + " " + options;
-        for (;;) {
-          let value4: Dynamic = value.indexOf(value3, index);
-          if (value4 === -1) break;
-          index = value4 + value3.length;
-          let value5: Dynamic = value4 === 0 ? " " : (value[value4 - 1] ?? " "),
-            value6: Dynamic = value[index] ?? " ";
-          if (/[\w$]/.test(value5) || /[\w$]/.test(value6)) continue;
-          if (value2 === "interface" || value2 === "enum") {
-            let value11: Dynamic = value.indexOf("{", index);
-            if (value11 === -1) break;
-            let value12: Dynamic = skipBalancedTypeExpression(value, value11);
-            if (value12 === -1) break;
-            return {
-              kind: value2,
-              head: value.slice(index, value11),
-              body: value.slice(value11 + 1, value12 - 1),
-            };
-          }
-          let value7: Dynamic = value
-              .slice(index)
-              .replace(/^\s*(?:<[^=]*>\s*)?[=:]\s*/, ""),
-            value8: Dynamic = value.length - index - value7.length,
-            value9: Dynamic = index + value8,
-            value10: Dynamic = typeDeclarationEnd(value, value9);
-          return {
-            kind: value2,
-            head: value.slice(value9, value10),
-            body: "",
-          };
-        }
-      }
-    return null;
-  }
-  function tokenizeTypeExpression(items?: Dynamic): Dynamic {
-    let items2: Dynamic = [],
-      index: Dynamic = 0,
-      text: Dynamic = "";
-    for (
-      ;
-      index < items.length && items2.length < ComponentsTypeInferenceLimit_3;
+/** 已找到的 TypeScript 声明。 */
+export interface TypeDeclaration {
+  kind: "interface" | "type" | "const" | "enum";
+  head: string;
+  body: string;
+}
 
-    ) {
-      let value: Dynamic = items[index];
-      if (
-        value === " " ||
-        value ===
-          `
-` ||
-        value === "	" ||
-        value === "\r"
-      ) {
-        index++;
-        continue;
+/** 接口或对象类型里的一个成员。 */
+export interface TypeMember {
+  name: string;
+  optional: boolean;
+  type: string;
+  doc: string;
+}
+
+/** 一个类型表达式解析后的可编辑形态。 */
+export interface InferredType {
+  kind: "enum" | "boolean" | "number" | "string";
+  options?: string[];
+  numeric?: boolean;
+  withBool?: boolean;
+  typeName?: string;
+}
+
+/** 推断过程中累积的类型线索。 */
+export interface InferredTypeState {
+  literals: string[];
+  numeric: boolean;
+  str: boolean;
+  num: boolean;
+  bool: boolean;
+  node: boolean;
+  other: boolean;
+  unresolved: string[];
+}
+
+const ComponentsTypeInferenceLimit = 24;
+const maxReferencedTypes = 32;
+const maxMembersPerBody = 2e3;
+const maxWorkUnits = 5e4;
+const ComponentsTypeInferenceResolvedValue = 256 * 1024 * 1024;
+const TYPE_INFERENCE_OVER_BUDGET = Symbol("over budget");
+const maxReferenceDepth = 4;
+const ComponentsTypeInferenceAZaZPattern = /^[A-Za-z_$][\w$]*$/;
+const ComponentsTypeInferencePattern = /^(?:"([^"\\]*)"|'([^'\\]*)')$/;
+const numberLiteralPattern = /^-?\d+(?:\.\d+)?$/;
+const maxResolveDepth = 12;
+const maxTemplateCombinations = 64;
+const maxEnumOptions = 400;
+const fewNumberLiteralsLimit = 3;
+const ComponentsTypeInferenceSubscribers = new Set([
+  "ReactElement",
+  "JSX.Element",
+  "Element",
+  "HTMLElement",
+  "ComponentType",
+  "FC",
+  "FunctionComponent",
+  "ElementType",
+  "Ref",
+  "RefObject",
+  "CSSProperties",
+]);
+const ComponentsTypeInferenceElementCache = new WeakMap<string[], Set<string>>();
+const reservedPropNames = new Set([
+  "ref",
+  "key",
+  "render",
+  "style",
+  "className",
+  "id",
+  "tabIndex",
+  "role",
+  "name",
+  "form",
+  "type",
+  "value",
+  "defaultValue",
+  "suppressHydrationWarning",
+]);
+
+/** 最近一次类型推断使用的源码与解析器缓存。 */
+var ComponentsTypeInferenceTextsRsConfig: { texts: string[]; rs: TypeDeclarationResolver } | null = null;
+/** 最近一次推断是否因为工作量预算提前结束。 */
+var typeInferenceIncomplete = false;
+/** 把枚举文本按类型转换成数字或布尔；其他类型原样返回。 */
+function convertInferredEnumValue(
+  inferredType: { numeric?: boolean; withBool?: boolean },
+  text: unknown,
+): unknown {
+  return inferredType.numeric === true
+    ? Number(text)
+    : inferredType.withBool === true && (text === "true" || text === "false")
+      ? text === "true"
+      : text;
+}
+/** 类型名是否是合法的 TypeScript 标识符且不超过 80 字符。 */
+function isValidTypeDeclarationName(name: string) {
+  return ComponentsTypeInferenceAZaZPattern.test(name) && name.length <= 80;
+}
+/** 从开括号位置跳到配对的闭括号之后；找不到配对时返回 -1。 */
+function skipBalancedTypeExpression(source: string, start: number): number {
+  let openChar = source[start],
+    closeChar =
+      openChar === "{" ? "}" : openChar === "(" ? ")" : openChar === "[" ? "]" : ">",
+    depth = 0;
+  for (let position = start; position < source.length; position++) {
+    let char = source[position];
+    if (char === '"' || char === "'" || char === "`") {
+      let quote = char;
+      for (position++; position < source.length && source[position] !== quote; ) {
+        source[position] === "\\" && position++;
+        position++;
       }
-      if (value === "/" && items[index + 1] === "*") {
-        let value5: Dynamic = items.indexOf("*/", index + 2),
-          value6: Dynamic = items.slice(
-            index,
-            value5 === -1 ? items.length : value5 + 2,
-          );
-        text = value6.startsWith("/**") ? value6 : "";
-        index = value5 === -1 ? items.length : value5 + 2;
-        continue;
-      }
-      if (value === "/" && items[index + 1] === "/") {
-        let value5: Dynamic = items.indexOf(
-          `
+      continue;
+    }
+    if (char === "/" && source[position + 1] === "*") {
+      let commentEnd = source.indexOf("*/", position + 2);
+      if (commentEnd === -1) return -1;
+      position = commentEnd + 1;
+      continue;
+    }
+    if (char === "/" && source[position + 1] === "/") {
+      let lineEnd = source.indexOf(
+        `
 `,
-          index,
-        );
-        index = value5 === -1 ? items.length : value5 + 1;
-        continue;
-      }
-      let value2: Dynamic = typeDeclarationEnd(items, index),
-        value3: Dynamic = items.slice(index, value2);
-      index = value2 + 1;
-      let value4: Dynamic =
-        /^\s*(?:readonly\s+)?(?:"([^"]+)"|'([^']+)'|([A-Za-z_$][\w$]*))(?:\s*(\?))?\s*:\s*([\s\S]+)$/.exec(
-          value3,
-        );
-      if (value4 !== null) {
-        let value5: Dynamic = value4[1] ?? value4[2] ?? value4[3] ?? "";
-        items2.push({
-          name: value5,
-          optional: value4[4] !== undefined,
-          type: (value4[5] ?? "").trim(),
-          doc: text,
-        });
-      }
-      text = "";
-    }
-    return items2;
-  }
-  function typeExpressionReferences(items?: Dynamic): Dynamic {
-    let text: Dynamic = "",
-      index: Dynamic = 0;
-    for (; index < items.length; ) {
-      if (items[index] === "{") {
-        let value3: Dynamic = skipBalancedTypeExpression(items, index);
-        if (value3 === -1) break;
-        index = value3;
-        continue;
-      }
-      text += items[index];
-      index++;
-    }
-    let items2: Dynamic = [],
-      value: Dynamic = /\b([A-Z][\w$]*)\b(\s*\[)?/g,
-      value2: Dynamic;
-    for (; (value2 = value.exec(text)) !== null; ) {
-      let value3: Dynamic = value2[1] ?? "";
-      if (
-        value2[2] === undefined &&
-        !(
-          value3 === "Omit" ||
-          value3 === "Pick" ||
-          value3 === "Partial" ||
-          value3 === "Required" ||
-          value3 === "NonNullable" ||
-          value3 === "Readonly" ||
-          value3 === "React"
-        ) &&
-        (items2.includes(value3) || items2.push(value3),
-        items2.length >= ComponentsTypeInferenceLimit_2)
-      )
-        break;
-    }
-    return items2;
-  }
-  function typeObjectBodies(items?: Dynamic): Dynamic {
-    let items2: Dynamic = [],
-      index: Dynamic = 0;
-    for (; index < items.length; ) {
-      let value: Dynamic = items[index];
-      if (value === "{") {
-        let value2: Dynamic = skipBalancedTypeExpression(items, index);
-        if (value2 === -1) break;
-        items2.push(items.slice(index + 1, value2 - 1));
-        index = value2;
-        continue;
-      }
-      if (value === "(" || value === "[") {
-        index++;
-        continue;
-      }
-      if (value === "<") {
-        let value2: Dynamic = skipBalancedTypeExpression(items, index);
-        index = value2 === -1 ? items.length : value2;
-        continue;
-      }
-      index++;
-    }
-    return items2;
-  }
-  function createTypeInferenceState(): Dynamic {
-    return {
-      literals: [],
-      numeric: true,
-      str: false,
-      num: false,
-      bool: false,
-      node: false,
-      other: false,
-      unresolved: [],
-    };
-  }
-  function addInferredLiteral(
-    input?: Dynamic,
-    options?: Dynamic,
-    context: Dynamic = false,
-  ): Dynamic {
-    let entry: Dynamic = ComponentsTypeInferenceElementCache.get(
-      input.literals,
-    );
-    entry === undefined &&
-      ComponentsTypeInferenceElementCache.set(
-        input.literals,
-        (entry = new Set(input.literals)),
+        position,
       );
-    !(entry.size > ComponentsTypeInferenceLimit_8) &&
-      (entry.has(options) || (entry.add(options), input.literals.push(options)),
-      (context || !ComponentsTypeInferencePattern_2.test(options)) &&
-        (input.numeric = false));
-  }
-  function mergeInferredType(input?: Dynamic, source?: Dynamic): Dynamic {
-    if (source === null) {
-      input.other = true;
-      return;
+      if (lineEnd === -1) return -1;
+      position = lineEnd;
+      continue;
     }
-    if (source.kind === "enum") {
-      let value: Dynamic = source.options ?? [];
-      source.withBool === true && (input.bool = true);
-      for (let value2 of (source.withBool === true
-        ? value.slice(2)
-        : value) as Dynamic)
-        addInferredLiteral(input, value2);
-      source.numeric !== true && (input.numeric = false);
-    } else
-      source.kind === "boolean"
-        ? (input.bool = true)
-        : source.kind === "number"
-          ? (input.num = true)
-          : ((input.str = true),
-            source.typeName !== undefined &&
-              input.unresolved.push(source.typeName));
+    if (char === openChar) depth++;
+    else if (char === closeChar && (depth--, depth === 0)) return position + 1;
   }
-  function inferredEnumType(input?: Dynamic): Dynamic {
-    let state: Dynamic = {
-      kind: "enum",
-      options: [...new Set(input)].slice(0, ComponentsTypeInferenceLimit_8 + 1),
-    };
-    state.options !== undefined &&
-      state.options.length > 0 &&
-      state.options.every(
-        (input2?: Dynamic): Dynamic =>
-          ComponentsTypeInferencePattern_2.test(input2),
-      ) &&
-      (state.numeric = true);
-    return state;
-  }
-  function inferDeclaredEnum(input?: Dynamic): Dynamic {
-    let items: Dynamic = [],
-      flag: Dynamic = true,
-      index: Dynamic = 0;
-    for (let value of splitTypeExpression(
-      stripTypeComments(input),
-      ",",
-    ) as Dynamic) {
-      let value2: Dynamic =
-        /^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z_$][\w$]*))\s*(?:=([\s\S]*))?$/.exec(
-          value.trim(),
-        );
-      if (value2 === null) continue;
-      let value3: Dynamic =
-        value2[4] === undefined ? undefined : value2[4].trim() || undefined;
-      if (value3 === undefined) {
-        items.push(String(index++));
-        continue;
-      }
-      let value4: Dynamic = ComponentsTypeInferencePattern.exec(value3);
-      if (value4 !== null) {
-        items.push(value4[1] ?? value4[2] ?? "");
-        flag = false;
-        continue;
-      }
-      if (ComponentsTypeInferencePattern_2.test(value3)) {
-        items.push(value3);
-        index = Number(value3) + 1;
-        continue;
-      }
-      return null;
+  return -1;
+}
+/** 从成员起点找到它结束的分号或源码末尾。 */
+function typeDeclarationEnd(source: string, start: number): number {
+  let position = start;
+  for (; position < source.length; ) {
+    let char = source[position];
+    if (char === ";") return position;
+    if (char === "{" || char === "(" || char === "[") {
+      let balancedEnd = skipBalancedTypeExpression(source, position);
+      if (balancedEnd === -1) return source.length;
+      position = balancedEnd;
+      continue;
     }
-    if (items.length === 0) return null;
-    let state: Dynamic = {
-      kind: "enum",
-      options: items,
-    };
-    flag && (state.numeric = true);
-    return state;
-  }
-  function normalizeArrayType(input?: Dynamic): Dynamic {
-    let value: Dynamic = unwrapTypeExpression(stripTypeComments(input)).replace(
-      /^readonly\s+/,
-      "",
-    );
-    if (value.startsWith("[") && value.endsWith("]"))
-      return splitTypeExpression(value.slice(1, -1), ",").join(" | ");
-    let value2: Dynamic = /^(?:ReadonlyArray|Array)\s*<([\s\S]*)>$/.exec(value);
-    return value2 !== null
-      ? (value2[1] ?? "")
-      : value.endsWith("[]")
-        ? value.slice(0, -2)
-        : value;
-  }
-  function stripTypeComments(items?: Dynamic): Dynamic {
-    let text: Dynamic = "",
-      index: Dynamic = 0,
-      index2: Dynamic = 0;
-    for (; index2 < items.length; ) {
-      let value: Dynamic = items[index2];
-      if (value === '"' || value === "'" || value === "`") {
-        for (index2++; index2 < items.length && items[index2] !== value; )
-          index2 += items[index2] === "\\" ? 2 : 1;
-        index2++;
-        continue;
+    if (char === '"' || char === "'" || char === "`") {
+      let quote = char;
+      for (position++; position < source.length && source[position] !== quote; ) {
+        source[position] === "\\" && position++;
+        position++;
       }
-      if (value === "/" && items[index2 + 1] === "*") {
-        text += items.slice(index, index2);
-        let value2: Dynamic = items.indexOf("*/", index2 + 2);
-        if (value2 === -1) return text.trim();
-        index2 = index = value2 + 2;
-        continue;
-      }
-      index2++;
+      position++;
+      continue;
     }
-    return (text + items.slice(index)).trim();
-  }
-  function unwrapTypeExpression(input?: Dynamic): Dynamic {
-    let value: Dynamic = input.trim();
-    for (
-      let index: Dynamic = 0;
-      index < 8 &&
-      value.startsWith("(") &&
-      skipBalancedTypeExpression(value, 0) === value.length;
-      index++
-    )
-      value = value.slice(1, -1).trim();
-    return value;
-  }
-  function conciseTypeDescription(input?: Dynamic): Dynamic {
-    let value: Dynamic = stripTypeComments(input).replace(/\s+/g, " ");
-    return value.length > 40 ? value.slice(0, 37) + "\u2026" : value;
-  }
-  function splitTypeExpression(items?: Dynamic, options?: Dynamic): Dynamic {
-    let items2: Dynamic = [],
-      index: Dynamic = 0,
-      index2: Dynamic = 0,
-      index3: Dynamic = 0;
-    for (; index3 < items.length; ) {
-      let value: Dynamic = items[index3];
-      if (value === '"' || value === "'" || value === "`") {
-        let value2: Dynamic = value;
-        for (index3++; index3 < items.length && items[index3] !== value2; ) {
-          items[index3] === "\\" && index3++;
-          index3++;
-        }
-        index3++;
-        continue;
-      }
-      value === "{" || value === "(" || value === "[" || value === "<"
-        ? index++
-        : value === "}" || value === ")" || value === "]" || value === ">"
-          ? (value === ">" && items[index3 - 1] === "=") || index--
-          : value === options &&
-            index === 0 &&
-            (items2.push(items.slice(index2, index3).trim()),
-            (index2 = index3 + 1));
-      index3++;
+    if (char === "/" && source[position + 1] === "*") {
+      let commentEnd = source.indexOf("*/", position + 2);
+      position = commentEnd === -1 ? source.length : commentEnd + 2;
+      continue;
     }
-    items2.push(items.slice(index2).trim());
-    return items2.filter((input?: Dynamic): Dynamic => input !== "");
-  }
-  function inferVariantPropsType(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic =
-      /VariantProps<typeof\s+([A-Za-z_$][\w$]*)>\s*\[\s*"([^"]+)"\s*\]/.exec(
-        input,
+    if (char === "/" && source[position + 1] === "/") {
+      let lineEnd = source.indexOf(
+        `
+`,
+        position,
       );
-    if (value === null) return null;
-    let value2: Dynamic = options.decl(value[1] ?? "");
-    if (value2 === null) return null;
-    let value3: Dynamic = value[2] ?? "";
-    for (let value4 of options.heads(value2.head) as Dynamic)
-      for (let value5 of options.members(value4) as Dynamic)
-        if (value5.name === value3) return value5.type;
-    return null;
-  }
-  function inferJSDocDefault(input?: Dynamic, source?: Dynamic): Dynamic {
-    let value: Dynamic =
-      /@default\s+(?:`([^`]*)`|"([^"]*)"|'([^']*)'|(\S+))/.exec(input);
-    if (value === null) return;
-    let value2: Dynamic = (
-      value[1] ??
-      value[2] ??
-      value[3] ??
-      value[4] ??
-      ""
-    ).replace(/^["'`]|["'`]$/g, "");
-    if (source.kind === "boolean")
-      return value2 === "true" ? true : value2 === "false" ? false : undefined;
-    if (source.kind === "number") {
-      let value3: Dynamic = Number(value2);
-      return Number.isFinite(value3) ? value3 : undefined;
+      position = lineEnd === -1 ? source.length : lineEnd + 1;
+      continue;
     }
-    return source.kind === "enum"
-      ? source.options?.includes(value2) !== true
-        ? undefined
-        : convertInferredEnumValue(source, value2)
-      : value2;
+    position++;
   }
-  bindRuntimeValue(
-    runtime,
-    "convertInferredEnumValue",
-    () => convertInferredEnumValue,
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceLimit",
-    () => ComponentsTypeInferenceLimit,
-    (value) => {
-      ComponentsTypeInferenceLimit = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceLimit_2",
-    () => ComponentsTypeInferenceLimit_2,
-    (value) => {
-      ComponentsTypeInferenceLimit_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceLimit_3",
-    () => ComponentsTypeInferenceLimit_3,
-    (value) => {
-      ComponentsTypeInferenceLimit_3 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceLimit_4",
-    () => ComponentsTypeInferenceLimit_4,
-    (value) => {
-      ComponentsTypeInferenceLimit_4 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceResolvedValue",
-    () => ComponentsTypeInferenceResolvedValue,
-    (value) => {
-      ComponentsTypeInferenceResolvedValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "TYPE_INFERENCE_OVER_BUDGET",
-    () => TYPE_INFERENCE_OVER_BUDGET,
-    (value) => {
-      TYPE_INFERENCE_OVER_BUDGET = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceLimit_5",
-    () => ComponentsTypeInferenceLimit_5,
-    (value) => {
-      ComponentsTypeInferenceLimit_5 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceAZaZPattern",
-    () => ComponentsTypeInferenceAZaZPattern,
-    (value) => {
-      ComponentsTypeInferenceAZaZPattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "isValidTypeDeclarationName",
-    () => isValidTypeDeclarationName,
-  );
-  bindRuntimeValue(
-    runtime,
-    "skipBalancedTypeExpression",
-    () => skipBalancedTypeExpression,
-  );
-  bindRuntimeValue(runtime, "typeDeclarationEnd", () => typeDeclarationEnd);
-  bindRuntimeValue(runtime, "findTypeDeclaration", () => findTypeDeclaration);
-  bindRuntimeValue(
-    runtime,
-    "tokenizeTypeExpression",
-    () => tokenizeTypeExpression,
-  );
-  bindRuntimeValue(
-    runtime,
-    "typeExpressionReferences",
-    () => typeExpressionReferences,
-  );
-  bindRuntimeValue(runtime, "typeObjectBodies", () => typeObjectBodies);
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferencePattern",
-    () => ComponentsTypeInferencePattern,
-    (value) => {
-      ComponentsTypeInferencePattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferencePattern_2",
-    () => ComponentsTypeInferencePattern_2,
-    (value) => {
-      ComponentsTypeInferencePattern_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceLimit_6",
-    () => ComponentsTypeInferenceLimit_6,
-    (value) => {
-      ComponentsTypeInferenceLimit_6 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceLimit_7",
-    () => ComponentsTypeInferenceLimit_7,
-    (value) => {
-      ComponentsTypeInferenceLimit_7 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceLimit_8",
-    () => ComponentsTypeInferenceLimit_8,
-    (value) => {
-      ComponentsTypeInferenceLimit_8 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceLimit_9",
-    () => ComponentsTypeInferenceLimit_9,
-    (value) => {
-      ComponentsTypeInferenceLimit_9 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceSubscribers",
-    () => ComponentsTypeInferenceSubscribers,
-    (value) => {
-      ComponentsTypeInferenceSubscribers = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "createTypeInferenceState",
-    () => createTypeInferenceState,
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceElementCache",
-    () => ComponentsTypeInferenceElementCache,
-    (value) => {
-      ComponentsTypeInferenceElementCache = value;
-    },
-  );
-  bindRuntimeValue(runtime, "addInferredLiteral", () => addInferredLiteral);
-  bindRuntimeValue(runtime, "mergeInferredType", () => mergeInferredType);
-  bindRuntimeValue(
-    runtime,
-    "TypeDeclarationResolver",
-    () => TypeDeclarationResolver,
-    (value) => {
-      TypeDeclarationResolver = value;
-    },
-  );
-  bindRuntimeValue(runtime, "inferredEnumType", () => inferredEnumType);
-  bindRuntimeValue(runtime, "inferDeclaredEnum", () => inferDeclaredEnum);
-  bindRuntimeValue(runtime, "normalizeArrayType", () => normalizeArrayType);
-  bindRuntimeValue(runtime, "stripTypeComments", () => stripTypeComments);
-  bindRuntimeValue(runtime, "unwrapTypeExpression", () => unwrapTypeExpression);
-  bindRuntimeValue(
-    runtime,
-    "conciseTypeDescription",
-    () => conciseTypeDescription,
-  );
-  bindRuntimeValue(runtime, "splitTypeExpression", () => splitTypeExpression);
-  bindRuntimeValue(
-    runtime,
-    "inferVariantPropsType",
-    () => inferVariantPropsType,
-  );
-  bindRuntimeValue(runtime, "inferJSDocDefault", () => inferJSDocDefault);
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceSubscribers_2",
-    () => ComponentsTypeInferenceSubscribers_2,
-    (value) => {
-      ComponentsTypeInferenceSubscribers_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ComponentsTypeInferenceTextsRsConfig",
-    () => ComponentsTypeInferenceTextsRsConfig,
-    (value) => {
-      ComponentsTypeInferenceTextsRsConfig = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "typeInferenceIncomplete",
-    () => typeInferenceIncomplete,
-    (value) => {
-      typeInferenceIncomplete = value;
-    },
-  );
-  return () => {
-    ComponentsTypeInferenceLimit = 24;
-    ComponentsTypeInferenceLimit_2 = 32;
-    ComponentsTypeInferenceLimit_3 = 2e3;
-    ComponentsTypeInferenceLimit_4 = 5e4;
-    ComponentsTypeInferenceResolvedValue = 256 * 1024 * 1024;
-    TYPE_INFERENCE_OVER_BUDGET = Symbol("over budget");
-    ComponentsTypeInferenceLimit_5 = 4;
-    ComponentsTypeInferenceAZaZPattern = /^[A-Za-z_$][\w$]*$/;
-    ComponentsTypeInferencePattern = /^(?:"([^"\\]*)"|'([^'\\]*)')$/;
-    ComponentsTypeInferencePattern_2 = /^-?\d+(?:\.\d+)?$/;
-    ComponentsTypeInferenceLimit_6 = 12;
-    ComponentsTypeInferenceLimit_7 = 64;
-    ComponentsTypeInferenceLimit_8 = 400;
-    ComponentsTypeInferenceLimit_9 = 3;
-    ComponentsTypeInferenceSubscribers = new Set([
-      "ReactElement",
-      "JSX.Element",
-      "Element",
-      "HTMLElement",
-      "ComponentType",
-      "FC",
-      "FunctionComponent",
-      "ElementType",
-      "Ref",
-      "RefObject",
-      "CSSProperties",
-    ]);
-    ComponentsTypeInferenceElementCache = new WeakMap();
-    TypeDeclarationResolver = class {
-      constructor(input: Dynamic) {
-        this.texts = input;
-        this.textBytes = input.reduce(
-          (input2?: Dynamic, items?: Dynamic): Dynamic => input2 + items.length,
-          0,
-        );
-      }
-      texts: Dynamic;
-      decls: Dynamic = new Map();
-      named: Dynamic = new Map();
-      busy: Dynamic = new Set();
-      textBytes: Dynamic;
-      work: Dynamic = 0;
-      scanned: Dynamic = 0;
-      reuse(): Dynamic {
-        this.work = 0;
-        this.scanned = 0;
-        this.busy.clear();
-        this.named.clear();
-        return this;
-      }
-      tick(input: Dynamic = 1): Dynamic {
-        if ((this.work += input) > ComponentsTypeInferenceLimit_4)
-          throw TYPE_INFERENCE_OVER_BUDGET;
-      }
-      charge(input: Dynamic): Dynamic {
-        if ((this.scanned += input) > ComponentsTypeInferenceResolvedValue)
-          throw TYPE_INFERENCE_OVER_BUDGET;
-      }
-      headBodies: Dynamic = new Map();
-      heads(items: Dynamic): Dynamic {
-        let entry: Dynamic = this.headBodies.get(items);
-        entry === undefined &&
-          (this.charge(items.length),
-          (entry = typeObjectBodies(items)),
-          this.headBodies.set(items, entry));
-        this.tick();
-        return entry;
-      }
-      bodies: Dynamic = new Map();
-      members(items: Dynamic): Dynamic {
-        let entry: Dynamic = this.bodies.get(items);
-        entry === undefined &&
-          (this.charge(items.length),
-          (entry = tokenizeTypeExpression(items)),
-          this.bodies.set(items, entry));
-        this.tick(1 + (entry.length >> 4));
-        return entry;
-      }
-      decl(input: Dynamic): Dynamic {
-        let entry: Dynamic = this.decls.get(input);
-        if (entry !== undefined) return entry;
-        this.tick(25);
-        this.charge(this.textBytes);
-        let value: Dynamic = findTypeDeclaration(this.texts, input);
-        this.decls.set(input, value);
-        return value;
-      }
-      resolve(input: Dynamic, options: Dynamic): Dynamic {
-        this.tick();
-        let value: Dynamic = createTypeInferenceState();
-        this.arms(input, options, value);
-        return this.control(value, input);
-      }
-      resolveName(input: Dynamic, options: Dynamic): Dynamic {
-        let entry: Dynamic = this.named.get(input);
-        if (entry !== undefined) return entry;
-        if (this.busy.has(input) || options > ComponentsTypeInferenceLimit_6)
+  return source.length;
+}
+/** 在多份源码里查找某个名字的接口、类型别名、常量或枚举声明；没有则返回 null。 */
+function findTypeDeclaration(texts: string[], name: string): TypeDeclaration | null {
+  for (let text of texts)
+    for (let kind of ["interface", "type", "const", "enum"] as const) {
+      let searchFrom = 0,
+        keywordPhrase = kind + " " + name;
+      for (;;) {
+        let matchIndex = text.indexOf(keywordPhrase, searchFrom);
+        if (matchIndex === -1) break;
+        searchFrom = matchIndex + keywordPhrase.length;
+        let charBefore = matchIndex === 0 ? " " : (text[matchIndex - 1] ?? " "),
+          charAfter = text[searchFrom] ?? " ";
+        if (/[\w$]/.test(charBefore) || /[\w$]/.test(charAfter)) continue;
+        if (kind === "interface" || kind === "enum") {
+          let braceIndex = text.indexOf("{", searchFrom);
+          if (braceIndex === -1) break;
+          let bodyEnd = skipBalancedTypeExpression(text, braceIndex);
+          if (bodyEnd === -1) break;
           return {
-            kind: "string",
-            typeName: input,
+            kind: kind,
+            head: text.slice(searchFrom, braceIndex),
+            body: text.slice(braceIndex + 1, bodyEnd - 1),
           };
-        this.busy.add(input);
-        let value: Dynamic,
-          value2: Dynamic = this.decl(input);
-        value2 === null
-          ? (value = ComponentsTypeInferenceSubscribers.has(input)
-              ? null
-              : {
-                  kind: "string",
-                  typeName: input,
-                })
-          : value2.kind === "type"
-            ? ((value = this.resolve(value2.head, options + 1)),
-              value !== null &&
-                value.kind === "string" &&
-                value.typeName !== undefined &&
-                this.decl(value.typeName) === null &&
-                (value = {
-                  kind: "string",
-                  typeName: input,
-                }))
-            : value2.kind === "enum"
-              ? (value = inferDeclaredEnum(value2.body))
-              : (value = null);
-        this.busy.delete(input);
-        this.named.set(input, value);
-        return value;
-      }
-      arms(items: Dynamic, options: Dynamic, context: Dynamic): Dynamic {
-        this.charge(items.length);
-        for (let value of splitTypeExpression(
-          stripTypeComments(items),
-          "|",
-        ) as Dynamic) {
-          this.tick();
-          this.charge(value.length);
-          let value2: Dynamic = unwrapTypeExpression(value);
-          if (
-            value2 === "" ||
-            value2 === "undefined" ||
-            value2 === "null" ||
-            value2 === "never"
-          )
-            continue;
-          let value3: Dynamic = ComponentsTypeInferencePattern.exec(value2);
-          if (value3 !== null) {
-            addInferredLiteral(context, value3[1] ?? value3[2] ?? "", true);
-            continue;
-          }
-          if (ComponentsTypeInferencePattern_2.test(value2)) {
-            addInferredLiteral(context, value2);
-            continue;
-          }
-          if (value2 === "boolean" || value2 === "true" || value2 === "false") {
-            context.bool = true;
-            continue;
-          }
-          if (value2 === "number") {
-            context.num = true;
-            continue;
-          }
-          if (value2 === "string") {
-            context.str = true;
-            continue;
-          }
-          if (value2 === "ReactNode" || value2 === "React.ReactNode") {
-            context.node = true;
-            continue;
-          }
-          if (value2.startsWith("`") && value2.endsWith("`")) {
-            let value5: Dynamic = this.template(value2.slice(1, -1), options);
-            if (value5 === null) context.str = true;
-            else
-              for (let value6 of value5 as Dynamic)
-                addInferredLiteral(context, value6);
-            continue;
-          }
-          let value4: Dynamic = this.special(value2, options);
-          if (value4 !== undefined) {
-            mergeInferredType(context, value4);
-            continue;
-          }
-          if (ComponentsTypeInferenceAZaZPattern.test(value2)) {
-            mergeInferredType(context, this.resolveName(value2, options));
-            continue;
-          }
-          context.other = true;
         }
-      }
-      special(input: Dynamic, options: Dynamic): Dynamic {
-        let value: Dynamic = /^([A-Za-z_$][\w$]*)\s*<([\s\S]*)>$/.exec(input);
-        if (value !== null) {
-          if (options > ComponentsTypeInferenceLimit_6) return null;
-          let value6: Dynamic = value[1] ?? "",
-            value7: Dynamic = splitTypeExpression(value[2] ?? "", ",");
-          return value6 === "NonNullable" && value7.length === 1
-            ? this.resolve(value7[0] ?? "", options + 1)
-            : (value6 === "Extract" || value6 === "Exclude") &&
-                value7.length === 2
-              ? this.extract(
-                  value6 === "Extract",
-                  value7[0] ?? "",
-                  value7[1] ?? "",
-                  options,
-                )
-              : null;
-        }
-        let value2: Dynamic = inferVariantPropsType(input, this);
-        if (value2 !== null) return this.resolve(value2, options + 1);
-        let value3: Dynamic = /^keyof\s+(typeof\s+)?([A-Za-z_$][\w$]*)$/.exec(
-          input,
-        );
-        if (value3 !== null) {
-          let value6: Dynamic = this.keysOf(
-            value3[2] ?? "",
-            value3[1] !== undefined,
-            options,
-          );
-          return value6 === null ? null : inferredEnumType(value6);
-        }
-        let value4: Dynamic =
-          /^\(?\s*typeof\s+([A-Za-z_$][\w$]*)\s*\)?\s*\[\s*number\s*\]$/.exec(
-            input,
-          );
-        if (value4 !== null) {
-          let value6: Dynamic = this.decl(value4[1] ?? "");
-          return value6 === null || value6.kind !== "const"
-            ? null
-            : (this.charge(value6.head.length),
-              this.resolve(normalizeArrayType(value6.head), options + 1));
-        }
-        let value5: Dynamic =
-          /^([A-Za-z_$][\w$]*)\s*\[\s*(?:"([^"]+)"|'([^']+)')\s*\]$/.exec(
-            input,
-          );
-        if (value5 !== null) {
-          let value6: Dynamic = this.memberType(
-            value5[1] ?? "",
-            value5[2] ?? value5[3] ?? "",
-            options,
-          );
-          return value6 === null ? null : this.resolve(value6, options + 1);
-        }
-        if (input.startsWith("typeof ")) return null;
-      }
-      extract(
-        input: Dynamic,
-        options: Dynamic,
-        context: Dynamic,
-        value: Dynamic,
-      ): Dynamic {
-        let value2: Dynamic = createTypeInferenceState();
-        this.arms(context, value + 1, value2);
-        let value3: Dynamic = createTypeInferenceState();
-        this.arms(options, value + 1, value3);
-        if (input) {
-          if (
-            value3.literals.length === 0 &&
-            !value3.str &&
-            !value3.num &&
-            !value3.bool &&
-            value2.literals.length > 0 &&
-            !value2.str
-          )
-            return inferredEnumType(value2.literals);
-          let state2: Dynamic = {
-            ...createTypeInferenceState(),
-            literals: value2.str
-              ? value3.literals
-              : value3.literals.filter(
-                  (input2?: Dynamic): Dynamic =>
-                    value2.literals.includes(input2),
-                ),
-          };
-          state2.numeric = state2.literals.every(
-            (input2?: Dynamic): Dynamic =>
-              ComponentsTypeInferencePattern_2.test(input2),
-          );
-          state2.str = value3.str && value2.str;
-          state2.num = value3.num && value2.num;
-          state2.bool = value3.bool && value2.bool;
-          state2.node = value3.node && value2.node;
-          return this.control(state2, options);
-        }
-        let state: Dynamic = {
-          ...value3,
-          literals: value3.literals.filter(
-            (input2?: Dynamic): Dynamic => !value2.literals.includes(input2),
-          ),
-          unresolved: [...value3.unresolved],
+        let headSource = text
+            .slice(searchFrom)
+            .replace(/^\s*(?:<[^=]*>\s*)?[=:]\s*/, ""),
+          strippedLength = text.length - searchFrom - headSource.length,
+          headStart = searchFrom + strippedLength,
+          headEnd = typeDeclarationEnd(text, headStart);
+        return {
+          kind: kind,
+          head: text.slice(headStart, headEnd),
+          body: "",
         };
-        value2.str && (state.literals = []);
-        state.numeric = state.literals.every(
-          (input2?: Dynamic): Dynamic =>
-            ComponentsTypeInferencePattern_2.test(input2),
+      }
+    }
+  return null;
+}
+/** 把对象类型体切成成员列表，附带可选标记与紧挨着的 JSDoc。 */
+function tokenizeTypeExpression(source: string): TypeMember[] {
+  let members: TypeMember[] = [],
+    position = 0,
+    pendingDoc = "";
+  for (
+    ;
+    position < source.length && members.length < maxMembersPerBody;
+
+  ) {
+    let char = source[position];
+    if (
+      char === " " ||
+      char ===
+        `
+` ||
+      char === "	" ||
+      char === "\r"
+    ) {
+      position++;
+      continue;
+    }
+    if (char === "/" && source[position + 1] === "*") {
+      let commentEnd = source.indexOf("*/", position + 2),
+        comment = source.slice(
+          position,
+          commentEnd === -1 ? source.length : commentEnd + 2,
         );
-        value2.bool && (state.bool = false);
-        value2.num && (state.num = false);
-        value2.str && (state.str = false);
-        return this.control(state, options);
+      pendingDoc = comment.startsWith("/**") ? comment : "";
+      position = commentEnd === -1 ? source.length : commentEnd + 2;
+      continue;
+    }
+    if (char === "/" && source[position + 1] === "/") {
+      let lineEnd = source.indexOf(
+        `
+`,
+        position,
+      );
+      position = lineEnd === -1 ? source.length : lineEnd + 1;
+      continue;
+    }
+    let memberEnd = typeDeclarationEnd(source, position),
+      memberText = source.slice(position, memberEnd);
+    position = memberEnd + 1;
+    let memberMatch =
+      /^\s*(?:readonly\s+)?(?:"([^"]+)"|'([^']+)'|([A-Za-z_$][\w$]*))(?:\s*(\?))?\s*:\s*([\s\S]+)$/.exec(
+        memberText,
+      );
+    if (memberMatch !== null) {
+      let memberName = memberMatch[1] ?? memberMatch[2] ?? memberMatch[3] ?? "";
+      members.push({
+        name: memberName,
+        optional: memberMatch[4] !== undefined,
+        type: (memberMatch[5] ?? "").trim(),
+        doc: pendingDoc,
+      });
+    }
+    pendingDoc = "";
+  }
+  return members;
+}
+/** 收集类型表达式头部引用的大写开头类型名，最多 32 个。 */
+function typeExpressionReferences(source: string): string[] {
+  let outerText = "",
+    position = 0;
+  for (; position < source.length; ) {
+    if (source[position] === "{") {
+      let blockEnd = skipBalancedTypeExpression(source, position);
+      if (blockEnd === -1) break;
+      position = blockEnd;
+      continue;
+    }
+    outerText += source[position];
+    position++;
+  }
+  let references: string[] = [],
+    namePattern = /\b([A-Z][\w$]*)\b(\s*\[)?/g,
+    match: RegExpExecArray | null;
+  for (; (match = namePattern.exec(outerText)) !== null; ) {
+    let typeName = match[1] ?? "";
+    if (
+      match[2] === undefined &&
+      !(
+        typeName === "Omit" ||
+        typeName === "Pick" ||
+        typeName === "Partial" ||
+        typeName === "Required" ||
+        typeName === "NonNullable" ||
+        typeName === "Readonly" ||
+        typeName === "React"
+      ) &&
+      (references.includes(typeName) || references.push(typeName),
+      references.length >= maxReferencedTypes)
+    )
+      break;
+  }
+  return references;
+}
+/** 取出类型表达式里所有对象体的内部文本。 */
+function typeObjectBodies(source: string): string[] {
+  let bodies = [],
+    position = 0;
+  for (; position < source.length; ) {
+    let char = source[position];
+    if (char === "{") {
+      let blockEnd = skipBalancedTypeExpression(source, position);
+      if (blockEnd === -1) break;
+      bodies.push(source.slice(position + 1, blockEnd - 1));
+      position = blockEnd;
+      continue;
+    }
+    if (char === "(" || char === "[") {
+      position++;
+      continue;
+    }
+    if (char === "<") {
+      let angleEnd = skipBalancedTypeExpression(source, position);
+      position = angleEnd === -1 ? source.length : angleEnd;
+      continue;
+    }
+    position++;
+  }
+  return bodies;
+}
+/** 新建一份空的推断状态。 */
+function createTypeInferenceState(): InferredTypeState {
+  return {
+    literals: [],
+    numeric: true,
+    str: false,
+    num: false,
+    bool: false,
+    node: false,
+    other: false,
+    unresolved: [],
+  };
+}
+/** 记录一个字面量；数字字面量以外会关闭 numeric。 */
+function addInferredLiteral(
+  state: InferredTypeState,
+  literal: string,
+  isQuoted = false,
+): void {
+  let literalSet = ComponentsTypeInferenceElementCache.get(
+    state.literals,
+  );
+  literalSet === undefined &&
+    ComponentsTypeInferenceElementCache.set(
+      state.literals,
+      (literalSet = new Set(state.literals)),
+    );
+  !(literalSet.size > maxEnumOptions) &&
+    (literalSet.has(literal) || (literalSet.add(literal), state.literals.push(literal)),
+    (isQuoted || !numberLiteralPattern.test(literal)) &&
+      (state.numeric = false));
+}
+/** 把另一个推断结果合并进当前状态；null 表示无法识别。 */
+function mergeInferredType(state: InferredTypeState, source: InferredType | null): void {
+  if (source === null) {
+    state.other = true;
+    return;
+  }
+  if (source.kind === "enum") {
+    let enumOptions = source.options ?? [];
+    source.withBool === true && (state.bool = true);
+    for (let literal of (source.withBool === true
+      ? enumOptions.slice(2)
+      : enumOptions) as string[])
+      addInferredLiteral(state, literal);
+    source.numeric !== true && (state.numeric = false);
+  } else
+    source.kind === "boolean"
+      ? (state.bool = true)
+      : source.kind === "number"
+        ? (state.num = true)
+        : ((state.str = true),
+          source.typeName !== undefined &&
+            state.unresolved.push(source.typeName));
+}
+/** 把字面量去重后组成枚举推断结果，纯数字时标记 numeric。 */
+function inferredEnumType(literals: string[]): InferredType {
+  let state: InferredType = {
+    kind: "enum",
+    options: [...new Set(literals)].slice(0, maxEnumOptions + 1),
+  };
+  state.options !== undefined &&
+    state.options.length > 0 &&
+    state.options.every(
+      (literal: string): boolean =>
+        numberLiteralPattern.test(literal),
+    ) &&
+    (state.numeric = true);
+  return state;
+}
+/** 把 enum 声明的体转成枚举推断结果；无法解析时返回 null。 */
+function inferDeclaredEnum(body: string): InferredType | null {
+  let values: string[] = [],
+    isNumeric = true,
+    nextIndex = 0;
+  for (let member of splitTypeExpression(
+    stripTypeComments(body),
+    ",",
+  ) as string[]) {
+    let memberMatch =
+      /^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z_$][\w$]*))\s*(?:=([\s\S]*))?$/.exec(
+        member.trim(),
+      );
+    if (memberMatch === null) continue;
+    let initializer: string | undefined =
+      memberMatch[4] === undefined ? undefined : memberMatch[4].trim() || undefined;
+    if (initializer === undefined) {
+      values.push(String(nextIndex++));
+      continue;
+    }
+    let quotedInitializer = ComponentsTypeInferencePattern.exec(initializer);
+    if (quotedInitializer !== null) {
+      values.push(quotedInitializer[1] ?? quotedInitializer[2] ?? "");
+      isNumeric = false;
+      continue;
+    }
+    if (numberLiteralPattern.test(initializer)) {
+      values.push(initializer);
+      nextIndex = Number(initializer) + 1;
+      continue;
+    }
+    return null;
+  }
+  if (values.length === 0) return null;
+  let state: InferredType = {
+    kind: "enum",
+    options: values,
+  };
+  isNumeric && (state.numeric = true);
+  return state;
+}
+/** 把数组类型还原成元素类型，元组还原成联合。 */
+function normalizeArrayType(typeText: string): string {
+  let unwrapped = unwrapTypeExpression(stripTypeComments(typeText)).replace(
+    /^readonly\s+/,
+    "",
+  );
+  if (unwrapped.startsWith("[") && unwrapped.endsWith("]"))
+    return splitTypeExpression(unwrapped.slice(1, -1), ",").join(" | ");
+  let arrayMatch = /^(?:ReadonlyArray|Array)\s*<([\s\S]*)>$/.exec(unwrapped);
+  return arrayMatch !== null
+    ? (arrayMatch[1] ?? "")
+    : unwrapped.endsWith("[]")
+      ? unwrapped.slice(0, -2)
+      : unwrapped;
+}
+/** 去掉类型表达式里的块注释并修剪首尾空白。 */
+function stripTypeComments(source: string): string {
+  let kept = "",
+    segmentStart = 0,
+    position = 0;
+  for (; position < source.length; ) {
+    let char = source[position];
+    if (char === '"' || char === "'" || char === "`") {
+      for (position++; position < source.length && source[position] !== char; )
+        position += source[position] === "\\" ? 2 : 1;
+      position++;
+      continue;
+    }
+    if (char === "/" && source[position + 1] === "*") {
+      kept += source.slice(segmentStart, position);
+      let commentEnd = source.indexOf("*/", position + 2);
+      if (commentEnd === -1) return kept.trim();
+      position = segmentStart = commentEnd + 2;
+      continue;
+    }
+    position++;
+  }
+  return (kept + source.slice(segmentStart)).trim();
+}
+/** 去掉完全包住整个类型的多余圆括号，最多 8 层。 */
+function unwrapTypeExpression(typeText: string): string {
+  let inner = typeText.trim();
+  for (
+    let index = 0;
+    index < 8 &&
+    inner.startsWith("(") &&
+    skipBalancedTypeExpression(inner, 0) === inner.length;
+    index++
+  )
+    inner = inner.slice(1, -1).trim();
+  return inner;
+}
+/** 生成不超过 40 字符的类型摘要。 */
+function conciseTypeDescription(typeText: string): string {
+  let collapsed = stripTypeComments(typeText).replace(/\s+/g, " ");
+  return collapsed.length > 40 ? collapsed.slice(0, 37) + "\u2026" : collapsed;
+}
+/** 按顶层的分隔符拆分类型表达式，保留泛型、括号与字符串里的分隔符。 */
+function splitTypeExpression(source: string, separator: string): string[] {
+  let parts = [],
+    depth = 0,
+    partStart = 0,
+    position = 0;
+  for (; position < source.length; ) {
+    let char = source[position];
+    if (char === '"' || char === "'" || char === "`") {
+      let quote = char;
+      for (position++; position < source.length && source[position] !== quote; ) {
+        source[position] === "\\" && position++;
+        position++;
       }
-      keysOf(input: Dynamic, options: Dynamic, context: Dynamic): Dynamic {
-        if (context > ComponentsTypeInferenceLimit_6) return null;
-        let value: Dynamic = this.decl(input);
-        if (value === null) return null;
-        if (options) {
-          if (value.kind !== "const") return null;
-          let value5: Dynamic = this.heads(value.head);
-          return value5.length === 0
-            ? null
-            : this.members(value5[0] ?? "").map(
-                (input2?: Dynamic): Dynamic => input2.name,
-              );
-        }
-        if (value.kind === "interface")
-          return this.members(value.body).map(
-            (input2?: Dynamic): Dynamic => input2.name,
-          );
-        if (value.kind !== "type") return null;
-        this.charge(value.head.length);
-        let value2: Dynamic = unwrapTypeExpression(
-            stripTypeComments(value.head),
-          ),
-          value3: Dynamic = /^typeof\s+([A-Za-z_$][\w$]*)$/.exec(value2);
-        if (value3 !== null)
-          return this.keysOf(value3[1] ?? "", true, context + 1);
-        if (ComponentsTypeInferenceAZaZPattern.test(value2))
-          return this.keysOf(value2, false, context + 1);
-        let value4: Dynamic = this.heads(value2);
-        return value4.length === 0
+      position++;
+      continue;
+    }
+    char === "{" || char === "(" || char === "[" || char === "<"
+      ? depth++
+      : char === "}" || char === ")" || char === "]" || char === ">"
+        ? (char === ">" && source[position - 1] === "=") || depth--
+        : char === separator &&
+          depth === 0 &&
+          (parts.push(source.slice(partStart, position).trim()),
+          (partStart = position + 1));
+    position++;
+  }
+  parts.push(source.slice(partStart).trim());
+  return parts.filter((part: string) => part !== "");
+}
+/** 解析 VariantProps<typeof X>["member"]，返回该成员的原始类型文本；不匹配时返回 null。 */
+function inferVariantPropsType(typeText: string, resolver: TypeDeclarationResolver): string | null {
+  let variantMatch =
+    /VariantProps<typeof\s+([A-Za-z_$][\w$]*)>\s*\[\s*"([^"]+)"\s*\]/.exec(
+      typeText,
+    );
+  if (variantMatch === null) return null;
+  let declaration = resolver.decl(variantMatch[1] ?? "");
+  if (declaration === null) return null;
+  let variantName = variantMatch[2] ?? "";
+  for (let head of resolver.heads(declaration.head))
+    for (let member of resolver.members(head))
+      if (member.name === variantName) return member.type;
+  return null;
+}
+/** 读取 JSDoc 的 @default，并按推断类型转换成数字或布尔；没有可用默认值时返回 undefined。 */
+function inferJSDocDefault(doc: string, source: InferredType): unknown {
+  let match =
+    /@default\s+(?:`([^`]*)`|"([^"]*)"|'([^']*)'|(\S+))/.exec(doc);
+  if (match === null) return;
+  let defaultText = (
+    match[1] ??
+    match[2] ??
+    match[3] ??
+    match[4] ??
+    ""
+  ).replace(/^["'`]|["'`]$/g, "");
+  if (source.kind === "boolean")
+    return defaultText === "true" ? true : defaultText === "false" ? false : undefined;
+  if (source.kind === "number") {
+    let numberValue = Number(defaultText);
+    return Number.isFinite(numberValue) ? numberValue : undefined;
+  }
+  return source.kind === "enum"
+    ? source.options?.includes(defaultText) !== true
+      ? undefined
+      : convertInferredEnumValue(source, defaultText)
+    : defaultText;
+}
+/** 解析一份设计系统源码里的类型声明；带内存与工作量预算。 */
+class TypeDeclarationResolver {
+  constructor(texts: string[]) {
+    this.texts = texts;
+    this.textBytes = texts.reduce(
+      (total: number, text: string): number => total + text.length,
+      0,
+    );
+  }
+  texts: string[];
+  decls: Map<string, TypeDeclaration | null> = new Map();
+  named: Map<string, InferredType | null> = new Map();
+  busy = new Set<string>();
+  textBytes: number;
+  work = 0;
+  scanned = 0;
+  reuse(): this {
+    this.work = 0;
+    this.scanned = 0;
+    this.busy.clear();
+    this.named.clear();
+    return this;
+  }
+  tick(units = 1): void {
+    if ((this.work += units) > maxWorkUnits)
+      throw TYPE_INFERENCE_OVER_BUDGET;
+  }
+  charge(chars: number): void {
+    if ((this.scanned += chars) > ComponentsTypeInferenceResolvedValue)
+      throw TYPE_INFERENCE_OVER_BUDGET;
+  }
+  headBodies: Map<string, string[]> = new Map();
+  heads(headText: string): string[] {
+    let entry = this.headBodies.get(headText);
+    entry === undefined &&
+      (this.charge(headText.length),
+      (entry = typeObjectBodies(headText)),
+      this.headBodies.set(headText, entry));
+    this.tick();
+    return entry;
+  }
+  bodies: Map<string, TypeMember[]> = new Map();
+  members(bodyText: string): TypeMember[] {
+    let entry = this.bodies.get(bodyText);
+    entry === undefined &&
+      (this.charge(bodyText.length),
+      (entry = tokenizeTypeExpression(bodyText)),
+      this.bodies.set(bodyText, entry));
+    this.tick(1 + (entry.length >> 4));
+    return entry;
+  }
+  decl(name: string): TypeDeclaration | null {
+    let entry = this.decls.get(name);
+    if (entry !== undefined) return entry;
+    this.tick(25);
+    this.charge(this.textBytes);
+    let declaration = findTypeDeclaration(this.texts, name);
+    this.decls.set(name, declaration);
+    return declaration;
+  }
+  resolve(typeText: string, depth: number): InferredType | null {
+    this.tick();
+    let state = createTypeInferenceState();
+    this.arms(typeText, depth, state);
+    return this.control(state, typeText);
+  }
+  resolveName(name: string, depth: number): InferredType | null {
+    let entry = this.named.get(name);
+    if (entry !== undefined) return entry;
+    if (this.busy.has(name) || depth > maxResolveDepth)
+      return {
+        kind: "string",
+        typeName: name,
+      };
+    this.busy.add(name);
+    let resolved: InferredType | null,
+      declaration = this.decl(name);
+    declaration === null
+      ? (resolved = ComponentsTypeInferenceSubscribers.has(name)
           ? null
-          : this.members(value4[0] ?? "").map(
-              (input2?: Dynamic): Dynamic => input2.name,
-            );
+          : {
+              kind: "string",
+              typeName: name,
+            })
+      : declaration.kind === "type"
+        ? ((resolved = this.resolve(declaration.head, depth + 1)),
+          resolved !== null &&
+            resolved.kind === "string" &&
+            resolved.typeName !== undefined &&
+            this.decl(resolved.typeName) === null &&
+            (resolved = {
+              kind: "string",
+              typeName: name,
+            }))
+        : declaration.kind === "enum"
+          ? (resolved = inferDeclaredEnum(declaration.body))
+          : (resolved = null);
+    this.busy.delete(name);
+    this.named.set(name, resolved);
+    return resolved;
+  }
+  arms(typeText: string, depth: number, state: InferredTypeState): void {
+    this.charge(typeText.length);
+    for (let arm of splitTypeExpression(
+      stripTypeComments(typeText),
+      "|",
+    ) as string[]) {
+      this.tick();
+      this.charge(arm.length);
+      let armText = unwrapTypeExpression(arm);
+      if (
+        armText === "" ||
+        armText === "undefined" ||
+        armText === "null" ||
+        armText === "never"
+      )
+        continue;
+      let quotedMatch = ComponentsTypeInferencePattern.exec(armText);
+      if (quotedMatch !== null) {
+        addInferredLiteral(state, quotedMatch[1] ?? quotedMatch[2] ?? "", true);
+        continue;
       }
-      memberType(input: Dynamic, options: Dynamic, context: Dynamic): Dynamic {
-        if (context > ComponentsTypeInferenceLimit_6) return null;
-        let value: Dynamic = this.decl(input);
-        if (value === null || value.kind === "enum") return null;
-        let value2: Dynamic =
-          value.kind === "interface" ? [value.body] : this.heads(value.head);
-        for (let value3 of value2 as Dynamic)
-          for (let value4 of this.members(value3) as Dynamic)
-            if (value4.name === options) return value4.type;
-        if (value.kind === "type") {
-          this.charge(value.head.length);
-          let value3: Dynamic = unwrapTypeExpression(
-            stripTypeComments(value.head),
+      if (numberLiteralPattern.test(armText)) {
+        addInferredLiteral(state, armText);
+        continue;
+      }
+      if (armText === "boolean" || armText === "true" || armText === "false") {
+        state.bool = true;
+        continue;
+      }
+      if (armText === "number") {
+        state.num = true;
+        continue;
+      }
+      if (armText === "string") {
+        state.str = true;
+        continue;
+      }
+      if (armText === "ReactNode" || armText === "React.ReactNode") {
+        state.node = true;
+        continue;
+      }
+      if (armText.startsWith("`") && armText.endsWith("`")) {
+        let templateValues = this.template(armText.slice(1, -1), depth);
+        if (templateValues === null) state.str = true;
+        else
+          for (let templateValue of templateValues as string[])
+            addInferredLiteral(state, templateValue);
+        continue;
+      }
+      let specialType = this.special(armText, depth);
+      if (specialType !== undefined) {
+        mergeInferredType(state, specialType);
+        continue;
+      }
+      if (ComponentsTypeInferenceAZaZPattern.test(armText)) {
+        mergeInferredType(state, this.resolveName(armText, depth));
+        continue;
+      }
+      state.other = true;
+    }
+  }
+  special(typeText: string, depth: number): InferredType | null | undefined {
+    let genericMatch = /^([A-Za-z_$][\w$]*)\s*<([\s\S]*)>$/.exec(typeText);
+    if (genericMatch !== null) {
+      if (depth > maxResolveDepth) return null;
+      let genericName = genericMatch[1] ?? "",
+        genericArgs = splitTypeExpression(genericMatch[2] ?? "", ",");
+      return genericName === "NonNullable" && genericArgs.length === 1
+        ? this.resolve(genericArgs[0] ?? "", depth + 1)
+        : (genericName === "Extract" || genericName === "Exclude") &&
+            genericArgs.length === 2
+          ? this.extract(
+              genericName === "Extract",
+              genericArgs[0] ?? "",
+              genericArgs[1] ?? "",
+              depth,
+            )
+          : null;
+    }
+    let variantType = inferVariantPropsType(typeText, this);
+    if (variantType !== null) return this.resolve(variantType, depth + 1);
+    let keyofMatch = /^keyof\s+(typeof\s+)?([A-Za-z_$][\w$]*)$/.exec(
+      typeText,
+    );
+    if (keyofMatch !== null) {
+      let keys = this.keysOf(
+        keyofMatch[2] ?? "",
+        keyofMatch[1] !== undefined,
+        depth,
+      );
+      return keys === null ? null : inferredEnumType(keys);
+    }
+    let typeofIndexMatch =
+      /^\(?\s*typeof\s+([A-Za-z_$][\w$]*)\s*\)?\s*\[\s*number\s*\]$/.exec(
+        typeText,
+      );
+    if (typeofIndexMatch !== null) {
+      let constDeclaration = this.decl(typeofIndexMatch[1] ?? "");
+      return constDeclaration === null || constDeclaration.kind !== "const"
+        ? null
+        : (this.charge(constDeclaration.head.length),
+          this.resolve(normalizeArrayType(constDeclaration.head), depth + 1));
+    }
+    let memberMatch =
+      /^([A-Za-z_$][\w$]*)\s*\[\s*(?:"([^"]+)"|'([^']+)')\s*\]$/.exec(
+        typeText,
+      );
+    if (memberMatch !== null) {
+      let memberTypeText = this.memberType(
+        memberMatch[1] ?? "",
+        memberMatch[2] ?? memberMatch[3] ?? "",
+        depth,
+      );
+      return memberTypeText === null ? null : this.resolve(memberTypeText, depth + 1);
+    }
+    if (typeText.startsWith("typeof ")) return null;
+  }
+  extract(
+    isExtract: boolean,
+    sourceText: string,
+    filterText: string,
+    depth: number,
+  ): InferredType | null {
+    let filterState = createTypeInferenceState();
+    this.arms(filterText, depth + 1, filterState);
+    let sourceState = createTypeInferenceState();
+    this.arms(sourceText, depth + 1, sourceState);
+    if (isExtract) {
+      if (
+        sourceState.literals.length === 0 &&
+        !sourceState.str &&
+        !sourceState.num &&
+        !sourceState.bool &&
+        filterState.literals.length > 0 &&
+        !filterState.str
+      )
+        return inferredEnumType(filterState.literals);
+      let extractedState: InferredTypeState = {
+        ...createTypeInferenceState(),
+        literals: filterState.str
+          ? sourceState.literals
+          : sourceState.literals.filter(
+              (literal: string): boolean =>
+                filterState.literals.includes(literal),
+            ),
+      };
+      extractedState.numeric = extractedState.literals.every(
+        (literal: string): boolean =>
+          numberLiteralPattern.test(literal),
+      );
+      extractedState.str = sourceState.str && filterState.str;
+      extractedState.num = sourceState.num && filterState.num;
+      extractedState.bool = sourceState.bool && filterState.bool;
+      extractedState.node = sourceState.node && filterState.node;
+      return this.control(extractedState, sourceText);
+    }
+    let state: InferredTypeState = {
+      ...sourceState,
+      literals: sourceState.literals.filter(
+        (literal: string): boolean => !filterState.literals.includes(literal),
+      ),
+      unresolved: [...sourceState.unresolved],
+    };
+    filterState.str && (state.literals = []);
+    state.numeric = state.literals.every(
+      (literal: string): boolean =>
+        numberLiteralPattern.test(literal),
+    );
+    filterState.bool && (state.bool = false);
+    filterState.num && (state.num = false);
+    filterState.str && (state.str = false);
+    return this.control(state, sourceText);
+  }
+  keysOf(name: string, isTypeof: boolean, depth: number): string[] | null {
+    if (depth > maxResolveDepth) return null;
+    let declaration = this.decl(name);
+    if (declaration === null) return null;
+    if (isTypeof) {
+      if (declaration.kind !== "const") return null;
+      let typeofHeads = this.heads(declaration.head);
+      return typeofHeads.length === 0
+        ? null
+        : this.members(typeofHeads[0] ?? "").map(
+            (member: TypeMember): string => member.name,
           );
-          if (ComponentsTypeInferenceAZaZPattern.test(value3))
-            return this.memberType(value3, options, context + 1);
-        }
+    }
+    if (declaration.kind === "interface")
+      return this.members(declaration.body).map(
+        (member: TypeMember): string => member.name,
+      );
+    if (declaration.kind !== "type") return null;
+    this.charge(declaration.head.length);
+    let headText = unwrapTypeExpression(
+        stripTypeComments(declaration.head),
+      ),
+      typeofMatch = /^typeof\s+([A-Za-z_$][\w$]*)$/.exec(headText);
+    if (typeofMatch !== null)
+      return this.keysOf(typeofMatch[1] ?? "", true, depth + 1);
+    if (ComponentsTypeInferenceAZaZPattern.test(headText))
+      return this.keysOf(headText, false, depth + 1);
+    let aliasHeads = this.heads(headText);
+    return aliasHeads.length === 0
+      ? null
+      : this.members(aliasHeads[0] ?? "").map(
+          (member: TypeMember): string => member.name,
+        );
+  }
+  memberType(name: string, memberName: string, depth: number): string | null {
+    if (depth > maxResolveDepth) return null;
+    let declaration = this.decl(name);
+    if (declaration === null || declaration.kind === "enum") return null;
+    let bodies =
+      declaration.kind === "interface" ? [declaration.body] : this.heads(declaration.head);
+    for (let body of bodies as string[])
+      for (let member of this.members(body) as TypeMember[])
+        if (member.name === memberName) return member.type;
+    if (declaration.kind === "type") {
+      this.charge(declaration.head.length);
+      let aliasTarget = unwrapTypeExpression(
+        stripTypeComments(declaration.head),
+      );
+      if (ComponentsTypeInferenceAZaZPattern.test(aliasTarget))
+        return this.memberType(aliasTarget, memberName, depth + 1);
+    }
+    return null;
+  }
+  template(templateText: string, depth: number): string[] | null {
+    let combinations = [""],
+      position = 0;
+    for (; position < templateText.length; ) {
+      let dollarIndex = templateText.indexOf("${", position);
+      if (dollarIndex === -1) {
+        let rest = templateText.slice(position);
+        combinations = combinations.map((prefix: string): string => prefix + rest);
+        break;
+      }
+      let literalPart = templateText.slice(position, dollarIndex),
+        expressionEnd = skipBalancedTypeExpression(templateText, dollarIndex + 1);
+      if (expressionEnd === -1) return null;
+      let expressionType = this.resolve(
+        templateText.slice(dollarIndex + 2, expressionEnd - 1),
+        depth + 1,
+      );
+      if (expressionType === null || expressionType.kind !== "enum") return null;
+      let expressionOptions = expressionType.options ?? [];
+      if (combinations.length * expressionOptions.length > maxTemplateCombinations)
         return null;
-      }
-      template(items: Dynamic, options: Dynamic): Dynamic {
-        let items2: Dynamic = [""],
-          index: Dynamic = 0;
-        for (; index < items.length; ) {
-          let value: Dynamic = items.indexOf("${", index);
-          if (value === -1) {
-            let value6: Dynamic = items.slice(index);
-            items2 = items2.map((input?: Dynamic): Dynamic => input + value6);
-            break;
+      combinations = combinations.flatMap(
+        (prefix: string): string[] =>
+          expressionOptions.map(
+            (option: string): string => prefix + literalPart + option,
+          ),
+      );
+      position = expressionEnd;
+    }
+    return combinations;
+  }
+  control(inferenceState: InferredTypeState, typeText: string): InferredType | null {
+    let literals = inferenceState.literals,
+      isStringLike = inferenceState.str || inferenceState.node;
+    if (literals.length > 0 && !isStringLike) {
+      if (inferenceState.num && literals.length < fewNumberLiteralsLimit)
+        return {
+          kind: "string",
+          typeName: conciseTypeDescription(typeText),
+        };
+      if (literals.length > maxEnumOptions)
+        return {
+          kind: "string",
+          typeName: conciseTypeDescription(typeText),
+        };
+      let state: InferredType = {
+        kind: "enum",
+        options: inferenceState.bool ? ["true", "false", ...literals] : literals,
+      };
+      inferenceState.bool
+        ? (state.withBool = true)
+        : inferenceState.numeric && (state.numeric = true);
+      return state;
+    }
+    return isStringLike
+      ? !inferenceState.str && inferenceState.other && inferenceState.unresolved.length === 0
+        ? {
+            kind: "string",
+            typeName: "ReactNode",
           }
-          let value2: Dynamic = items.slice(index, value),
-            value3: Dynamic = skipBalancedTypeExpression(items, value + 1);
-          if (value3 === -1) return null;
-          let value4: Dynamic = this.resolve(
-            items.slice(value + 2, value3 - 1),
-            options + 1,
-          );
-          if (value4 === null || value4.kind !== "enum") return null;
-          let value5: Dynamic = value4.options ?? [];
-          if (items2.length * value5.length > ComponentsTypeInferenceLimit_7)
-            return null;
-          items2 = items2.flatMap(
-            (input?: Dynamic): Dynamic =>
-              value5.map(
-                (input2?: Dynamic): Dynamic => input + value2 + input2,
-              ),
-          );
-          index = value3;
-        }
-        return items2;
-      }
-      control(input: Dynamic, options: Dynamic): Dynamic {
-        let literals: Dynamic = input.literals,
-          value: Dynamic = input.str || input.node;
-        if (literals.length > 0 && !value) {
-          if (input.num && literals.length < ComponentsTypeInferenceLimit_9)
-            return {
+        : inferenceState.unresolved.length > 0
+          ? {
               kind: "string",
-              typeName: conciseTypeDescription(options),
-            };
-          if (literals.length > ComponentsTypeInferenceLimit_8)
-            return {
+              typeName: inferenceState.unresolved[0],
+            }
+          : {
               kind: "string",
-              typeName: conciseTypeDescription(options),
-            };
-          let state: Dynamic = {
-            kind: "enum",
-            options: input.bool ? ["true", "false", ...literals] : literals,
-          };
-          input.bool
-            ? (state.withBool = true)
-            : input.numeric && (state.numeric = true);
-          return state;
-        }
-        return value
-          ? !input.str && input.other && input.unresolved.length === 0
+            }
+      : inferenceState.num && !inferenceState.bool
+        ? {
+            kind: "number",
+          }
+        : inferenceState.bool && !inferenceState.num
+          ? {
+              kind: "boolean",
+            }
+          : inferenceState.num && inferenceState.bool
             ? {
                 kind: "string",
-                typeName: "ReactNode",
+                typeName: conciseTypeDescription(typeText),
               }
-            : input.unresolved.length > 0
+            : inferenceState.unresolved.length > 0
               ? {
                   kind: "string",
-                  typeName: input.unresolved[0],
+                  typeName: inferenceState.unresolved[0],
                 }
-              : {
-                  kind: "string",
-                }
-          : input.num && !input.bool
-            ? {
-                kind: "number",
-              }
-            : input.bool && !input.num
-              ? {
-                  kind: "boolean",
-                }
-              : input.num && input.bool
-                ? {
-                    kind: "string",
-                    typeName: conciseTypeDescription(options),
-                  }
-                : input.unresolved.length > 0
-                  ? {
-                      kind: "string",
-                      typeName: input.unresolved[0],
-                    }
-                  : null;
-      }
-    };
-    ComponentsTypeInferenceSubscribers_2 = new Set([
-      "ref",
-      "key",
-      "render",
-      "style",
-      "className",
-      "id",
-      "tabIndex",
-      "role",
-      "name",
-      "form",
-      "type",
-      "value",
-      "defaultValue",
-      "suppressHydrationWarning",
-    ]);
-    ComponentsTypeInferenceTextsRsConfig = null;
-    typeInferenceIncomplete = false;
-  };
+              : null;
+  }
+}
+export {
+  addInferredLiteral,
+  ComponentsTypeInferenceAZaZPattern,
+  ComponentsTypeInferenceElementCache,
+  ComponentsTypeInferenceLimit,
+  maxReferencedTypes,
+  maxMembersPerBody,
+  maxWorkUnits,
+  maxReferenceDepth,
+  maxResolveDepth,
+  maxTemplateCombinations,
+  maxEnumOptions,
+  fewNumberLiteralsLimit,
+  ComponentsTypeInferencePattern,
+  numberLiteralPattern,
+  ComponentsTypeInferenceResolvedValue,
+  ComponentsTypeInferenceSubscribers,
+  reservedPropNames,
+  ComponentsTypeInferenceTextsRsConfig,
+  conciseTypeDescription,
+  convertInferredEnumValue,
+  createTypeInferenceState,
+  findTypeDeclaration,
+  inferDeclaredEnum,
+  inferJSDocDefault,
+  inferredEnumType,
+  inferVariantPropsType,
+  isValidTypeDeclarationName,
+  mergeInferredType,
+  normalizeArrayType,
+  skipBalancedTypeExpression,
+  splitTypeExpression,
+  stripTypeComments,
+  tokenizeTypeExpression,
+  TYPE_INFERENCE_OVER_BUDGET,
+  typeDeclarationEnd,
+  TypeDeclarationResolver,
+  typeExpressionReferences,
+  typeInferenceIncomplete,
+  typeObjectBodies,
+  unwrapTypeExpression,
+};
+/** 替换最近一次推断的源码与解析器缓存；返回写入的值。 */
+export function set_ComponentsTypeInferenceTextsRsConfig(
+  value: { texts: string[]; rs: TypeDeclarationResolver } | null,
+): typeof value {
+  ComponentsTypeInferenceTextsRsConfig = value;
+  return value;
+}
+/** 记录最近一次推断是否超出预算；返回写入的值。 */
+export function set_typeInferenceIncomplete(value: boolean): boolean {
+  typeInferenceIncomplete = value;
+  return value;
 }

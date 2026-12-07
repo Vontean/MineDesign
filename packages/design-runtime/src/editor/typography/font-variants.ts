@@ -1,240 +1,181 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { getKnownWebFont, TypographyFontCatalogItems, TypographyFontCatalogSerifSansSerifPattern } from "../../fonts/font-catalog";
 
-export function installEditorTypographyFontVariants(
-  runtime: RuntimeBindings,
-): () => void {
-  var TypographyFontVariants100200300Config: Dynamic;
-  var TypographyFontVariantsItems: Dynamic;
-  var TypographyFontVariantsItems_2: Dynamic;
-  var TypographyFontVariantsFlatMapValue: Dynamic;
-  var TypographyFontVariantsSubscribers: Dynamic;
-  var sortFontVariants: Dynamic;
-  function normalizeFontWeightHundreds(input?: Dynamic): Dynamic {
-    return Math.min(900, Math.max(100, Math.round(input / 100) * 100));
-  }
-  function fontVariantLabel(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic =
-      TypographyFontVariants100200300Config[
-        normalizeFontWeightHundreds(input)
-      ] ?? String(input);
-    return options
-      ? normalizeFontWeightHundreds(input) === 400
-        ? "Italic"
-        : value + " italic"
-      : value;
-  }
-  function fontVariantKey(input?: Dynamic, options?: Dynamic): Dynamic {
-    return String(normalizeFontWeightHundreds(input)) + (options ? "i" : "");
-  }
-  function parseFontVariantKey(input?: Dynamic): Dynamic {
-    let value: Dynamic = /^([1-9]00)(i?)$/.exec(input);
-    return value
-      ? {
-          weight: Number(value[1]),
-          italic: value[2] === "i",
-        }
-      : undefined;
-  }
-  function normalizeFirstFontFamily(input?: Dynamic): Dynamic {
-    return (input.split(",")[0] ?? "")
-      .trim()
-      .replace(/^["']|["']$/g, "")
-      .trim();
-  }
-  function getAvailableFontVariants(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = normalizeFirstFontFamily(options).toLowerCase(),
-      entries: Dynamic = new Map();
-    for (let value2 of input as Dynamic) {
-      if (
-        typeof value2?.family != "string" ||
-        typeof value2.weight != "string" ||
-        typeof value2.style != "string" ||
-        value2.status === "error" ||
-        normalizeFirstFontFamily(value2.family).toLowerCase() !== value
-      )
-        continue;
-      let value3: Dynamic = /^(?:italic|oblique)/.test(value2.style.trim()),
-        value4: Dynamic = value2.weight.trim(),
-        value5: Dynamic = /^(\d+(?:\.\d+)?)(?:\s+(\d+(?:\.\d+)?))?$/.exec(
-          value4,
-        ),
-        value6: Dynamic =
-          value4 === "normal"
-            ? 400
-            : value4 === "bold"
-              ? 700
-              : value5
-                ? Number(value5[1])
-                : NaN;
-      if (!Number.isFinite(value6)) continue;
-      let value7: Dynamic =
-          value5?.[2] !== undefined ? Number(value5[2]) : value6,
-        value8: Dynamic = TypographyFontVariantsItems.filter(
-          (input2?: Dynamic): Dynamic =>
-            input2 >= Math.min(value6, value7) &&
-            input2 <= Math.max(value6, value7),
-        );
-      for (let value9 of (value8.length > 0
-        ? value8
-        : [normalizeFontWeightHundreds(value6)]) as Dynamic)
-        entries.set(fontVariantKey(value9, value3), {
-          weight: value9,
-          italic: value3,
-        });
-    }
-    return entries.size === 0 ? undefined : sortFontVariants(entries.values());
-  }
-  function knownWebFontVariants(input?: Dynamic): Dynamic {
-    let value: Dynamic = normalizeFirstFontFamily(input),
-      value2: Dynamic = (0, runtime.getKnownWebFont)(value);
-    if (value2 !== undefined)
-      return (
-        value2.wght !== undefined
-          ? TypographyFontVariantsItems.filter(
-              (input2?: Dynamic): Dynamic =>
-                input2 >= value2.wght[0] && input2 <= value2.wght[1],
-            )
-          : [...(value2.statics ?? [400])]
-      ).flatMap(
-        (input2?: Dynamic): Dynamic =>
-          value2.italic
-            ? [
-                {
-                  weight: input2,
-                  italic: false,
-                },
-                {
-                  weight: input2,
-                  italic: true,
-                },
-              ]
-            : [
-                {
-                  weight: input2,
-                  italic: false,
-                },
-              ],
-      );
-    let value3: Dynamic = value.toLowerCase();
+var TypographyFontVariants100200300Config: Dynamic;
+var TypographyFontVariantsItems: Dynamic;
+var DEFAULT_FONT_VARIANTS: Dynamic;
+var TypographyFontVariantsFlatMapValue: Dynamic;
+var TypographyFontVariantsSubscribers: Dynamic;
+var sortFontVariants: Dynamic;
+function normalizeFontWeightHundreds(weight?: Dynamic): Dynamic {
+  return Math.min(900, Math.max(100, Math.round(weight / 100) * 100));
+}
+function fontVariantLabel(weight?: Dynamic, italic?: Dynamic): Dynamic {
+  let value: Dynamic =
+    TypographyFontVariants100200300Config[
+      normalizeFontWeightHundreds(weight)
+    ] ?? String(weight);
+  return italic
+    ? normalizeFontWeightHundreds(weight) === 400
+      ? "Italic"
+      : value + " italic"
+    : value;
+}
+function fontVariantKey(weight?: Dynamic, italic?: Dynamic): Dynamic {
+  return String(normalizeFontWeightHundreds(weight)) + (italic ? "i" : "");
+}
+function parseFontVariantKey(key?: Dynamic): Dynamic {
+  let value: Dynamic = /^([1-9]00)(i?)$/.exec(key);
+  return value
+    ? {
+        weight: Number(value[1]),
+        italic: value[2] === "i",
+      }
+    : undefined;
+}
+function normalizeFirstFontFamily(fontStack?: Dynamic): Dynamic {
+  return (fontStack.split(",")[0] ?? "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .trim();
+}
+function getAvailableFontVariants(
+  fonts?: Dynamic,
+  familyName?: Dynamic,
+): Dynamic {
+  let value: Dynamic = normalizeFirstFontFamily(familyName).toLowerCase(),
+    entries: Dynamic = new Map();
+  for (let font of fonts as Dynamic) {
     if (
-      TypographyFontVariantsSubscribers.has(value3) ||
-      value3 === "helvetica neue" ||
-      runtime.TypographyFontCatalogSerifSansSerifPattern.test(value3) ||
-      /^(?:-apple-system|blinkmacsystemfont)$/.test(value3)
+      typeof font?.family != "string" ||
+      typeof font.weight != "string" ||
+      typeof font.style != "string" ||
+      font.status === "error" ||
+      normalizeFirstFontFamily(font.family).toLowerCase() !== value
     )
-      return [...TypographyFontVariantsItems_2];
-  }
-  function resolveFontVariants(input?: Dynamic, items?: Dynamic): Dynamic {
-    return (
-      knownWebFontVariants(input) ??
-      (items !== undefined && items.length > 0
-        ? items
-        : TypographyFontVariantsFlatMapValue)
-    );
-  }
-  function includeCurrentFontVariant(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = sortFontVariants(input);
-    options !== undefined &&
-      !value.some(
-        (input2?: Dynamic): Dynamic =>
-          input2.weight === normalizeFontWeightHundreds(options.weight) &&
-          input2.italic === options.italic,
-      ) &&
-      value.unshift({
-        weight: normalizeFontWeightHundreds(options.weight),
-        italic: options.italic,
+      continue;
+    let isItalic: Dynamic = /^(?:italic|oblique)/.test(font.style.trim()),
+      weightText: Dynamic = font.weight.trim(),
+      weightRange: Dynamic = /^(\d+(?:\.\d+)?)(?:\s+(\d+(?:\.\d+)?))?$/.exec(
+        weightText,
+      ),
+      minWeight: Dynamic =
+        weightText === "normal"
+          ? 400
+          : weightText === "bold"
+            ? 700
+            : weightRange
+              ? Number(weightRange[1])
+              : NaN;
+    if (!Number.isFinite(minWeight)) continue;
+    let maxWeight: Dynamic =
+        weightRange?.[2] !== undefined ? Number(weightRange[2]) : minWeight,
+      matchingWeights: Dynamic = TypographyFontVariantsItems.filter(
+        (weight?: Dynamic): Dynamic =>
+          weight >= Math.min(minWeight, maxWeight) &&
+          weight <= Math.max(minWeight, maxWeight),
+      );
+    for (let weight of (matchingWeights.length > 0
+      ? matchingWeights
+      : [normalizeFontWeightHundreds(minWeight)]) as Dynamic)
+      entries.set(fontVariantKey(weight, isItalic), {
+        weight: weight,
+        italic: isItalic,
       });
-    return value.map(
-      (input2?: Dynamic): Dynamic => ({
-        value: fontVariantKey(input2.weight, input2.italic),
-        label: fontVariantLabel(input2.weight, input2.italic),
-      }),
-    );
   }
-  bindRuntimeValue(
-    runtime,
-    "TypographyFontVariants100200300Config",
-    () => TypographyFontVariants100200300Config,
-    (value) => {
-      TypographyFontVariants100200300Config = value;
-    },
+  return entries.size === 0 ? undefined : sortFontVariants(entries.values());
+}
+function knownWebFontVariants(fontStack?: Dynamic): Dynamic {
+  let value: Dynamic = normalizeFirstFontFamily(fontStack),
+    fontRecord: Dynamic = getKnownWebFont(value);
+  if (fontRecord !== undefined)
+    return (
+      fontRecord.wght !== undefined
+        ? TypographyFontVariantsItems.filter(
+            (weight?: Dynamic): Dynamic =>
+              weight >= fontRecord.wght[0] && weight <= fontRecord.wght[1],
+          )
+        : [...(fontRecord.statics ?? [400])]
+    ).flatMap(
+      (weight?: Dynamic): Dynamic =>
+        fontRecord.italic
+          ? [
+              {
+                weight: weight,
+                italic: false,
+              },
+              {
+                weight: weight,
+                italic: true,
+              },
+            ]
+          : [
+              {
+                weight: weight,
+                italic: false,
+              },
+            ],
+    );
+  let familyName: Dynamic = value.toLowerCase();
+  if (
+    TypographyFontVariantsSubscribers.has(familyName) ||
+    familyName === "helvetica neue" ||
+    TypographyFontCatalogSerifSansSerifPattern.test(familyName) ||
+    /^(?:-apple-system|blinkmacsystemfont)$/.test(familyName)
+  )
+    return [...DEFAULT_FONT_VARIANTS];
+}
+function resolveFontVariants(fontStack?: Dynamic, items?: Dynamic): Dynamic {
+  return (
+    knownWebFontVariants(fontStack) ??
+    (items !== undefined && items.length > 0
+      ? items
+      : TypographyFontVariantsFlatMapValue)
   );
-  bindRuntimeValue(
-    runtime,
-    "TypographyFontVariantsItems",
-    () => TypographyFontVariantsItems,
-    (value) => {
-      TypographyFontVariantsItems = value;
-    },
+}
+function includeCurrentFontVariant(
+  fontVariants?: Dynamic,
+  currentVariant?: Dynamic,
+): Dynamic {
+  let value: Dynamic = sortFontVariants(fontVariants);
+  currentVariant !== undefined &&
+    !value.some(
+      (variant?: Dynamic): Dynamic =>
+        variant.weight === normalizeFontWeightHundreds(currentVariant.weight) &&
+        variant.italic === currentVariant.italic,
+    ) &&
+    value.unshift({
+      weight: normalizeFontWeightHundreds(currentVariant.weight),
+      italic: currentVariant.italic,
+    });
+  return value.map(
+    (variant?: Dynamic): Dynamic => ({
+      value: fontVariantKey(variant.weight, variant.italic),
+      label: fontVariantLabel(variant.weight, variant.italic),
+    }),
   );
-  bindRuntimeValue(
-    runtime,
-    "TypographyFontVariantsItems_2",
-    () => TypographyFontVariantsItems_2,
-    (value) => {
-      TypographyFontVariantsItems_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "TypographyFontVariantsFlatMapValue",
-    () => TypographyFontVariantsFlatMapValue,
-    (value) => {
-      TypographyFontVariantsFlatMapValue = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "TypographyFontVariantsSubscribers",
-    () => TypographyFontVariantsSubscribers,
-    (value) => {
-      TypographyFontVariantsSubscribers = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "normalizeFontWeightHundreds",
-    () => normalizeFontWeightHundreds,
-  );
-  bindRuntimeValue(runtime, "fontVariantLabel", () => fontVariantLabel);
-  bindRuntimeValue(runtime, "fontVariantKey", () => fontVariantKey);
-  bindRuntimeValue(runtime, "parseFontVariantKey", () => parseFontVariantKey);
-  bindRuntimeValue(
-    runtime,
-    "normalizeFirstFontFamily",
-    () => normalizeFirstFontFamily,
-  );
-  bindRuntimeValue(
-    runtime,
-    "sortFontVariants",
-    () => sortFontVariants,
-    (value) => {
-      sortFontVariants = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "getAvailableFontVariants",
-    () => getAvailableFontVariants,
-  );
-  bindRuntimeValue(runtime, "knownWebFontVariants", () => knownWebFontVariants);
-  bindRuntimeValue(runtime, "resolveFontVariants", () => resolveFontVariants);
-  bindRuntimeValue(
-    runtime,
-    "includeCurrentFontVariant",
-    () => includeCurrentFontVariant,
-  );
+}
+export {
+  fontVariantKey,
+  fontVariantLabel,
+  getAvailableFontVariants,
+  includeCurrentFontVariant,
+  knownWebFontVariants,
+  normalizeFirstFontFamily,
+  normalizeFontWeightHundreds,
+  parseFontVariantKey,
+  resolveFontVariants,
+  sortFontVariants,
+  TypographyFontVariants100200300Config,
+  TypographyFontVariantsFlatMapValue,
+  TypographyFontVariantsItems,
+  DEFAULT_FONT_VARIANTS,
+  TypographyFontVariantsSubscribers,
+};
+export function installEditorTypographyFontVariants(): () => void {
   return () => {
     TypographyFontVariants100200300Config = {
       100: "Thin",
@@ -248,7 +189,7 @@ export function installEditorTypographyFontVariants(
       900: "Black",
     };
     TypographyFontVariantsItems = [100, 200, 300, 400, 500, 600, 700, 800, 900];
-    TypographyFontVariantsItems_2 = [
+    DEFAULT_FONT_VARIANTS = [
       {
         weight: 400,
         italic: false,
@@ -267,27 +208,27 @@ export function installEditorTypographyFontVariants(
       },
     ];
     TypographyFontVariantsFlatMapValue = TypographyFontVariantsItems.flatMap(
-      (input?: Dynamic): Dynamic => [
+      (weight?: Dynamic): Dynamic => [
         {
-          weight: input,
+          weight: weight,
           italic: false,
         },
         {
-          weight: input,
+          weight: weight,
           italic: true,
         },
       ],
     );
     TypographyFontVariantsSubscribers = new Set(
-      runtime.TypographyFontCatalogItems.map(
-        (input?: Dynamic): Dynamic => input.family.toLowerCase(),
+      TypographyFontCatalogItems.map(
+        (font?: Dynamic): Dynamic => font.family.toLowerCase(),
       ),
     );
-    sortFontVariants = (input?: Dynamic): Dynamic =>
-      [...input].sort(
-        (input2?: Dynamic, options?: Dynamic): Dynamic =>
-          input2.weight - options.weight ||
-          Number(input2.italic) - Number(options.italic),
+    sortFontVariants = (variants?: Dynamic): Dynamic =>
+      [...variants].sort(
+        (left?: Dynamic, right?: Dynamic): Dynamic =>
+          left.weight - right.weight ||
+          Number(left.italic) - Number(right.italic),
       );
   };
 }

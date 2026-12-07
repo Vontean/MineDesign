@@ -8,10 +8,12 @@
  *   comments comments/capability.ts 的 customAnchors（标注：运行时算锚点，宿主弹批注框）
  *   chat     host/agent-session.ts 的 resolvePromptSuggestion（「让智能体修好这页」：提示放进会话的输入框）
  *   commentLabels comments/labels.ts（标注位置标签里的词，跟随 MineDesign 的界面语言；MineDesign 加的，不是原宿主能力）
- * 不提供 db（文件模式不读）、room（单用户）、hot（外部改动时重新载入）与 downloads。
+ *   hot      外部改动的就地应用：设计稿 platform/files-hot-reload.ts、设计系统 files/hot-updates.ts 登记 accept；
+ *            幻灯片运行时不登记，外部改动时仍重新载入（shared/index.ts 的 watchDeckEvents）
+ * 不提供 db（文件模式不读）、room（单用户）与 downloads。
  */
 import type { AnchorDescription, EditorPoint } from '../../../contracts/src/editor-messages.ts';
-import type { PublishBatch, PublishResult, UploadOptions, UploadResult } from '../../../contracts/src/file-protocol.ts';
+import type { BlobDeleteResult, BlobListing, PublishBatch, PublishResult, UploadOptions, UploadResult } from '../../../contracts/src/file-protocol.ts';
 
 export interface UserProfile {
   name: string;
@@ -34,6 +36,9 @@ export interface HostPublishCapability {
 
 export interface HostAssetsCapability {
   upload(file: Blob, options?: UploadOptions): Promise<UploadResult>;
+  /** 列出与删除当前作品的素材（`_blobs/`）；设计系统编辑器的「清理未使用的文件」用，其他编辑器不读。 */
+  list?(): Promise<BlobListing>;
+  delete?(id: string): Promise<BlobDeleteResult>;
 }
 
 /** 运行时交给宿主的回调（comments/slide-layer.ts 的 useSlideCommentController）。 */
@@ -50,6 +55,7 @@ export interface CommentAnchorHandlers {
   hotkey?: boolean;
   /** 跳到这条标注所在的页。 */
   reveal(id: string): void;
+  checkAnchor?(anchor: string, sameVersion: boolean): Promise<boolean>;
 }
 
 /** 宿主交回给运行时的控制器。 */
@@ -92,6 +98,34 @@ export interface HostCommentLabels {
   covered(n: number): string;
 }
 
+/** 外部改动前后的清单版本（`_files.json` 的 ver）。 */
+export interface HostHotVersion {
+  ver: string;
+}
+
+/**
+ * 一次外部改动。changed 为 null：运行时自己对比 `_files.json` 找出变了哪些文件，再按三方合并、冲突提示处理。
+ * required 恒为 "none"：MineDesign 的外部改动只涉及作品文件，不涉及运行时代码。
+ */
+export interface HostHotUpdate {
+  from: HostHotVersion;
+  to: HostHotVersion;
+  changed: null;
+  required: 'none';
+  adopt(): void;
+  defer(): void;
+  restart(): void;
+}
+
+export type HostHotAnswer = void | 'restart' | 'deferred' | 'applied' | Promise<'applied'>;
+
+export interface HostHotCapability {
+  /** 运行时登记外部改动的处理函数；登记后宿主不再整页重新载入。 */
+  accept(callback: (update: HostHotUpdate) => HostHotAnswer): void;
+  /** 运行时判断只能重启时调用：先发布未保存的改动，再重新载入。 */
+  restart(options?: { note?: string }): void;
+}
+
 export interface SlidesHost {
   artifact: HostPublishCapability;
   self: HostPublishCapability;
@@ -100,6 +134,7 @@ export interface SlidesHost {
   comments?: HostCommentsCapability;
   chat?: HostChatCapability;
   commentLabels?: HostCommentLabels;
+  hot?: HostHotCapability;
   /** 按名字异步加载能力（environment/host-capabilities.ts）。MineDesign 不提供，运行时就直接读上面的字段。 */
   use?(name: string): Promise<unknown>;
 }

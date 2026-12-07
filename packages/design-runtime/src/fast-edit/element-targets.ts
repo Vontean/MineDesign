@@ -1,388 +1,284 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../runtime-types";
+import { extractVisibleElementText } from "../canvas/content-snapshots";
+import { toParserHtml } from "../editor/html/tag-normalization";
+import { isDecorativeElement } from "./journal";
+import { truncateLargeDataUris } from "./prompt-context";
+import { FAST_EDIT_TIMEOUT_SENTINEL, resolveRenderedElementPath, resolveTemplateHandleId, withFastEditTimeout } from "./session";
 
-export function installFastEditElementTargets(
-  runtime: RuntimeBindings,
-): () => void {
-  var STRUCTURAL_LEAF_ELEMENT_TAGS: Dynamic;
-  var pickTargetAppearanceContext: Dynamic;
-  var pickTargetSiblingContext: Dynamic;
-  var readTemplateLoopHtml: Dynamic;
-  var LEAF_TARGET_ELEMENT_TAGS: Dynamic;
-  var isInsideSvgDefinitions: Dynamic;
-  var countEmptySvgDrawings: Dynamic;
-  var isEmptyStructuralTemplate: Dynamic;
-  var targetUtf8Encoder: Dynamic;
-  var nearestRawTemplateParent: Dynamic;
-  var isSuitableTextTarget: Dynamic;
-  var containsOnlyTemplateInterpolation: Dynamic;
-  var directTargetText: Dynamic;
-  function parseTargetTemplate(html?: Dynamic): Dynamic {
-    let template: Dynamic = (document as Dynamic).createElement("template");
-    template.innerHTML = (0, runtime.toParserHtml)(html);
-    return template.content;
-  }
-  function findEmptyDrawingTarget(
-    element?: Dynamic,
-    prefix?: Dynamic,
-  ): Dynamic {
-    if (
-      element.localName !== "svg" &&
-      (element.textContent ?? "").trim() !== ""
+var STRUCTURAL_LEAF_ELEMENT_TAGS: Dynamic;
+var pickTargetAppearanceContext: Dynamic;
+var pickTargetSiblingContext: Dynamic;
+var readTemplateLoopHtml: Dynamic;
+var LEAF_TARGET_ELEMENT_TAGS: Dynamic;
+var isInsideSvgDefinitions: Dynamic;
+var countEmptySvgDrawings: Dynamic;
+var isEmptyStructuralTemplate: Dynamic;
+var targetUtf8Encoder: Dynamic;
+var nearestRawTemplateParent: Dynamic;
+var isSuitableTextTarget: Dynamic;
+var containsOnlyTemplateInterpolation: Dynamic;
+var directTargetText: Dynamic;
+function parseTargetTemplate(html: string): Dynamic {
+  let template: Dynamic = (document as Dynamic).createElement("template");
+  template.innerHTML = toParserHtml(html);
+  return template.content;
+}
+function findEmptyDrawingTarget(
+  element?: Dynamic,
+  prefix?: Dynamic,
+): Dynamic {
+  if (
+    element.localName !== "svg" &&
+    (element.textContent ?? "").trim() !== ""
+  )
+    return null;
+  let drawing: Dynamic = element.closest("svg") ?? element;
+  if (element.localName !== "svg")
+    for (
+      let parentElement: Dynamic = drawing.parentElement;
+      parentElement !== null &&
+      isDecorativeElement(parentElement);
+      parentElement = parentElement.parentElement
     )
-      return null;
-    let drawing: Dynamic = element.closest("svg") ?? element;
-    if (element.localName !== "svg")
-      for (
-        let parentElement: Dynamic = drawing.parentElement;
-        parentElement !== null &&
-        (0, runtime.isDecorativeElement)(parentElement);
-        parentElement = parentElement.parentElement
-      )
-        drawing = parentElement;
-    let value: Dynamic = drawing.getAttribute("id") ?? "";
-    return (0, runtime.isDecorativeElement)(drawing) && prefix.test(value)
-      ? {
-          id: value,
-          parts: drawing.querySelectorAll("*").length,
-        }
-      : null;
-  }
-  function describeTemplateElementTarget(
-    element?: Dynamic,
-    prefix?: Dynamic,
-    loopIndex?: Dynamic,
-  ): Dynamic {
-    let id: Dynamic = element.getAttribute("id") ?? "",
-      directText: Dynamic = directTargetText(element);
-    if (/^sc-(?!raw-)/.test(element.localName)) return null;
-    let value: Dynamic = new RegExp("^" + prefix + "\\d{1,6}$"),
-      value2: Dynamic = findEmptyDrawingTarget(element, value);
-    return value.test(id)
-      ? {
-          id: id,
-          tag: element.localName.replace(/^sc-raw-/, ""),
-          text: element.textContent ?? "",
-          own: directText,
-          parent: element.parentElement?.getAttribute("id") ?? "",
-          hollow:
-            directText === "" &&
-            value2 === null &&
-            !LEAF_TARGET_ELEMENT_TAGS.has(
-              element.localName.replace(/^sc-raw-/, ""),
-            ) &&
-            (element.children.length > 0 ||
-              !value.test(element.parentElement?.getAttribute("id") ?? "")) &&
-            !isSuitableTextTarget(element),
-          inList: loopIndex >= 0,
-          list: loopIndex,
-          drawing: value2,
-        }
-      : null;
-  }
-  function resolveClickedElementTarget(
-    selectorPath?: Dynamic,
-    hit2?: Dynamic,
-    handles?: Dynamic,
-    html?: Dynamic,
-    prefix?: Dynamic,
-  ): Dynamic {
-    let pathTarget: Dynamic =
-        hit2 !== null && !hit2.atPath
-          ? null
-          : (0, runtime.resolveRenderedElementPath)(selectorPath, html, prefix),
-      handleTarget: Dynamic =
-        hit2 === null || hit2.tid === null
-          ? null
-          : (0, runtime.resolveTemplateHandleId)(
-              hit2.tid,
-              handles,
-              html,
-              prefix,
-            ),
-      target: Dynamic = pathTarget ?? handleTarget;
-    return target === null ||
-      (pathTarget !== null &&
-        handleTarget !== null &&
-        pathTarget.id !== handleTarget.id) ||
-      (hit2 !== null &&
-        (hit2.tag !== target.tag ||
-          (!target.own.includes("{{") && hit2.own !== target.own)))
-      ? null
-      : target;
-  }
-  async function resolveFastEditClickTarget(
-    webview?: Dynamic,
-    html?: Dynamic,
-    click?: Dynamic,
-    options?: Dynamic,
-    prefix?: Dynamic,
-  ): Promise<Dynamic> {
-    if (
-      click.x === undefined ||
-      click.y === undefined ||
-      !/^[a-z]{1,8}$/.test(prefix)
-    )
-      return {};
-    let template: Dynamic = (document as Dynamic).createElement("template");
-    template.innerHTML = options;
-    let value: Dynamic = new RegExp("^" + prefix + "\\d{1,6}$"),
-      items: Dynamic = [],
-      callback: Dynamic = (
-        input?: Dynamic,
-        options2?: Dynamic,
-        context?: Dynamic,
-      ): Dynamic => {
-        let value10: Dynamic = Array.from(input.children);
-        if (
-          value10.some(
-            (input2?: Dynamic): Dynamic =>
-              /^sc-|^(?:dc|x)-import$/.test(input2.localName),
-          )
-        )
-          return;
-        let entries: Dynamic = new Map();
-        for (let value11 of value10 as Dynamic) {
-          let value12: Dynamic = (entries.get(value11.localName) ?? 0) + 1;
-          entries.set(value11.localName, value12);
-          let value13: Dynamic = value11.getAttribute("id") ?? "";
-          if (
-            !/^[a-z][a-z0-9-]{0,23}$/.test(value11.localName) ||
-            !value.test(value13) ||
-            items.length >= 256
-          )
-            continue;
-          let value14: Dynamic =
-            options2 +
-            " > " +
-            value11.localName +
-            ":nth-of-type(" +
-            String(value12) +
-            ")";
-          items.push({
-            id: value13,
-            path: value14,
-            parent: context,
-          });
-          callback(value11, value14, items.length - 1);
-        }
-      },
-      firstElementChild: Dynamic = template.content.firstElementChild;
-    if (firstElementChild === null) return {};
-    callback(firstElementChild, "#dc-root > div:nth-of-type(1)", -1);
-    let value2: Dynamic = items.find(
-        (input?: Dynamic): Dynamic =>
-          input.parent === -1 &&
-          !/ > (?:sc-)?helmet:nth-of-type\(\d+\)$/.test(input.path),
-      ),
-      value3: Dynamic = Array.from(firstElementChild.children).filter(
-        (input?: Dynamic): Dynamic => !/^(?:sc-)?helmet$/.test(input.localName),
-      ),
-      value4: Dynamic = value3[value3.length - 1]?.getAttribute("id") ?? "",
-      value5: Dynamic =
-        value2 === undefined
-          ? {}
-          : {
-              first: value2.id,
-              ...(value3.length > 1 && value.test(value4)
-                ? {
-                    lastTop: value4,
-                  }
-                : {}),
-            };
-    if (webview.rectsOf === undefined) return value5;
-    let value6: Dynamic = await (0, runtime.withFastEditTimeout)(
-      webview
-        .rectsOf(
-          html,
-          items.map(
-            (input?: Dynamic): Dynamic => ({
-              path: input.path,
-              tid: null,
-            }),
+      drawing = parentElement;
+  let value: Dynamic = drawing.getAttribute("id") ?? "";
+  return isDecorativeElement(drawing) && prefix.test(value)
+    ? {
+        id: value,
+        parts: drawing.querySelectorAll("*").length,
+      }
+    : null;
+}
+function describeTemplateElementTarget(
+  element?: Dynamic,
+  prefix?: Dynamic,
+  loopIndex?: Dynamic,
+): Dynamic {
+  let id: Dynamic = element.getAttribute("id") ?? "",
+    directText: Dynamic = directTargetText(element);
+  if (/^sc-(?!raw-)/.test(element.localName)) return null;
+  let value: Dynamic = new RegExp("^" + prefix + "\\d{1,6}$"),
+    drawingTarget: Dynamic = findEmptyDrawingTarget(element, value);
+  return value.test(id)
+    ? {
+        id: id,
+        tag: element.localName.replace(/^sc-raw-/, ""),
+        text: element.textContent ?? "",
+        own: directText,
+        parent: element.parentElement?.getAttribute("id") ?? "",
+        hollow:
+          directText === "" &&
+          drawingTarget === null &&
+          !LEAF_TARGET_ELEMENT_TAGS.has(
+            element.localName.replace(/^sc-raw-/, ""),
+          ) &&
+          (element.children.length > 0 ||
+            !value.test(element.parentElement?.getAttribute("id") ?? "")) &&
+          !isSuitableTextTarget(element),
+        inList: loopIndex >= 0,
+        list: loopIndex,
+        drawing: drawingTarget,
+      }
+    : null;
+}
+function resolveClickedElementTarget(
+  selectorPath?: Dynamic,
+  hit?: Dynamic,
+  handles?: Dynamic,
+  html?: string,
+  prefix?: Dynamic,
+): Dynamic {
+  let pathTarget: Dynamic =
+      hit !== null && !hit.atPath
+        ? null
+        : resolveRenderedElementPath(selectorPath, html, prefix),
+    handleTarget: Dynamic =
+      hit === null || hit.tid === null
+        ? null
+        : resolveTemplateHandleId(
+            hit.tid,
+            handles,
+            html,
+            prefix,
           ),
+    target: Dynamic = pathTarget ?? handleTarget;
+  return target === null ||
+    (pathTarget !== null &&
+      handleTarget !== null &&
+      pathTarget.id !== handleTarget.id) ||
+    (hit !== null &&
+      (hit.tag !== target.tag ||
+        (!target.own.includes("{{") && hit.own !== target.own)))
+    ? null
+    : target;
+}
+async function resolveFastEditClickTarget(
+  webview?: Dynamic,
+  html?: string,
+  click?: Dynamic,
+  options?: Dynamic,
+  prefix?: Dynamic,
+): Promise<Dynamic> {
+  if (
+    click.x === undefined ||
+    click.y === undefined ||
+    !/^[a-z]{1,8}$/.test(prefix)
+  )
+    return {};
+  let template: Dynamic = (document as Dynamic).createElement("template");
+  template.innerHTML = options;
+  let value: Dynamic = new RegExp("^" + prefix + "\\d{1,6}$"),
+    items: Dynamic = [],
+    callback: Dynamic = (
+      input?: Dynamic,
+      parentPath?: Dynamic,
+      context?: Dynamic,
+    ): Dynamic => {
+      let children: Dynamic = Array.from(input.children);
+      if (
+        children.some(
+          (child?: Dynamic): Dynamic =>
+            /^sc-|^(?:dc|x)-import$/.test(child.localName),
         )
-        .catch((): Dynamic => null),
-      2500,
-    );
-    if (value6 === runtime.FAST_EDIT_TIMEOUT_SENTINEL || value6 === null)
-      return value5;
-    let x: Dynamic = click.x,
-      y3: Dynamic = click.y,
-      callback2: Dynamic = (input?: Dynamic): Dynamic =>
-        input != null &&
-        [input.x, input.y, input.w, input.h].every(
-          (input2?: Dynamic): Dynamic => Number.isFinite(input2),
+      )
+        return;
+      let entries: Dynamic = new Map();
+      for (let child of children as Dynamic) {
+        let siblingIndex: Dynamic = (entries.get(child.localName) ?? 0) + 1;
+        entries.set(child.localName, siblingIndex);
+        let elementId: Dynamic = child.getAttribute("id") ?? "";
+        if (
+          !/^[a-z][a-z0-9-]{0,23}$/.test(child.localName) ||
+          !value.test(elementId) ||
+          items.length >= 256
+        )
+          continue;
+        let elementPath: Dynamic =
+          parentPath +
+          " > " +
+          child.localName +
+          ":nth-of-type(" +
+          String(siblingIndex) +
+          ")";
+        items.push({
+          id: elementId,
+          path: elementPath,
+          parent: context,
+        });
+        callback(child, elementPath, items.length - 1);
+      }
+    },
+    firstElementChild: Dynamic = template.content.firstElementChild;
+  if (firstElementChild === null) return {};
+  callback(firstElementChild, "#dc-root > div:nth-of-type(1)", -1);
+  let firstTarget: Dynamic = items.find(
+      (input?: Dynamic): Dynamic =>
+        input.parent === -1 &&
+        !/ > (?:sc-)?helmet:nth-of-type\(\d+\)$/.test(input.path),
+    ),
+    topLevelElements: Dynamic = Array.from(firstElementChild.children).filter(
+      (input?: Dynamic): Dynamic => !/^(?:sc-)?helmet$/.test(input.localName),
+    ),
+    lastTopId: Dynamic = topLevelElements[topLevelElements.length - 1]?.getAttribute("id") ?? "",
+    fallbackTarget: Dynamic =
+      firstTarget === undefined
+        ? {}
+        : {
+            first: firstTarget.id,
+            ...(topLevelElements.length > 1 && value.test(lastTopId)
+              ? {
+                  lastTop: lastTopId,
+                }
+              : {}),
+          };
+  if (webview.rectsOf === undefined) return fallbackTarget;
+  let rectangles: Dynamic = await withFastEditTimeout(
+    webview
+      .rectsOf(
+        html,
+        items.map(
+          (input?: Dynamic): Dynamic => ({
+            path: input.path,
+            tid: null,
+          }),
         ),
-      value7: Dynamic = -1;
-    // MineDesign: restorer fix — the pointer's x is the outer `x` (click.x), as in the original; the restored code compared the
-    // element entry (`input`) with the rect, so no artboard child ever matched the click horizontally.
-    items.forEach((input?: Dynamic, options2?: Dynamic): Dynamic => {
-      let value10: Dynamic = value6[options2];
-      input.parent === value7 &&
-        callback2(value10) &&
-        x >= value10.x &&
-        x <= value10.x + value10.w &&
-        y3 >= value10.y &&
-        y3 <= value10.y + value10.h &&
-        (value7 = options2);
-    });
-    if (value7 < 0) return value5;
-    let value8: Dynamic, value9: Dynamic;
-    items.forEach((input?: Dynamic, options2?: Dynamic): Dynamic => {
-      let value10: Dynamic = value6[options2];
-      input.parent !== value7 ||
-        !callback2(value10) ||
-        (value10.y + value10.h <= y3
-          ? (value8 = input.id)
-          : value10.x + value10.w <= x && // MineDesign: restorer fix — outer `x` (click.x), as above
-            y3 >= value10.y &&
-            y3 <= value10.y + value10.h &&
-            (value9 = input.id));
-    });
-    return {
-      ...value5,
-      inside: items[value7].id,
-      ...(value9 !== undefined
+      )
+      .catch((): Dynamic => null),
+    2500,
+  );
+  if (rectangles === FAST_EDIT_TIMEOUT_SENTINEL || rectangles === null)
+    return fallbackTarget;
+  let x: Dynamic = click.x,
+    y3: Dynamic = click.y,
+    isValidRectangle: Dynamic = (input?: Dynamic): Dynamic =>
+      input != null &&
+      [input.x, input.y, input.w, input.h].every(
+        (coordinate?: Dynamic): Dynamic => Number.isFinite(coordinate),
+      ),
+    matchedIndex: Dynamic = -1;
+  // MineDesign: restorer fix — the pointer's x is the outer `x` (click.x), as in the original; the restored code compared the
+  // element entry (`input`) with the rect, so no artboard child ever matched the click horizontally.
+  items.forEach((input?: Dynamic, itemIndex?: Dynamic): Dynamic => {
+    let rectangle: Dynamic = rectangles[itemIndex];
+    input.parent === matchedIndex &&
+      isValidRectangle(rectangle) &&
+      x >= rectangle.x &&
+      x <= rectangle.x + rectangle.w &&
+      y3 >= rectangle.y &&
+      y3 <= rectangle.y + rectangle.h &&
+      (matchedIndex = itemIndex);
+  });
+  if (matchedIndex < 0) return fallbackTarget;
+  let belowId: Dynamic, afterId: Dynamic;
+  items.forEach((input?: Dynamic, itemIndex?: Dynamic): Dynamic => {
+    let rectangle: Dynamic = rectangles[itemIndex];
+    input.parent !== matchedIndex ||
+      !isValidRectangle(rectangle) ||
+      (rectangle.y + rectangle.h <= y3
+        ? (belowId = input.id)
+        : rectangle.x + rectangle.w <= x && // MineDesign: restorer fix — outer `x` (click.x), as above
+          y3 >= rectangle.y &&
+          y3 <= rectangle.y + rectangle.h &&
+          (afterId = input.id));
+  });
+  return {
+    ...fallbackTarget,
+    inside: items[matchedIndex].id,
+    ...(afterId !== undefined
+      ? {
+          after: afterId,
+        }
+      : belowId !== undefined
         ? {
-            after: value9,
+            below: belowId,
           }
-        : value8 !== undefined
-          ? {
-              below: value8,
-            }
-          : {}),
-    };
-  }
-  bindRuntimeValue(
-    runtime,
-    "STRUCTURAL_LEAF_ELEMENT_TAGS",
-    () => STRUCTURAL_LEAF_ELEMENT_TAGS,
-    (value) => {
-      STRUCTURAL_LEAF_ELEMENT_TAGS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "pickTargetAppearanceContext",
-    () => pickTargetAppearanceContext,
-    (value) => {
-      pickTargetAppearanceContext = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "pickTargetSiblingContext",
-    () => pickTargetSiblingContext,
-    (value) => {
-      pickTargetSiblingContext = value;
-    },
-  );
-  bindRuntimeValue(runtime, "parseTargetTemplate", () => parseTargetTemplate);
-  bindRuntimeValue(
-    runtime,
-    "readTemplateLoopHtml",
-    () => readTemplateLoopHtml,
-    (value) => {
-      readTemplateLoopHtml = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "LEAF_TARGET_ELEMENT_TAGS",
-    () => LEAF_TARGET_ELEMENT_TAGS,
-    (value) => {
-      LEAF_TARGET_ELEMENT_TAGS = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "isInsideSvgDefinitions",
-    () => isInsideSvgDefinitions,
-    (value) => {
-      isInsideSvgDefinitions = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "countEmptySvgDrawings",
-    () => countEmptySvgDrawings,
-    (value) => {
-      countEmptySvgDrawings = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "findEmptyDrawingTarget",
-    () => findEmptyDrawingTarget,
-  );
-  bindRuntimeValue(
-    runtime,
-    "isEmptyStructuralTemplate",
-    () => isEmptyStructuralTemplate,
-    (value) => {
-      isEmptyStructuralTemplate = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "targetUtf8Encoder",
-    () => targetUtf8Encoder,
-    (value) => {
-      targetUtf8Encoder = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "nearestRawTemplateParent",
-    () => nearestRawTemplateParent,
-    (value) => {
-      nearestRawTemplateParent = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "isSuitableTextTarget",
-    () => isSuitableTextTarget,
-    (value) => {
-      isSuitableTextTarget = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "containsOnlyTemplateInterpolation",
-    () => containsOnlyTemplateInterpolation,
-    (value) => {
-      containsOnlyTemplateInterpolation = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "directTargetText",
-    () => directTargetText,
-    (value) => {
-      directTargetText = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "describeTemplateElementTarget",
-    () => describeTemplateElementTarget,
-  );
-  bindRuntimeValue(
-    runtime,
-    "resolveClickedElementTarget",
-    () => resolveClickedElementTarget,
-  );
-  bindRuntimeValue(
-    runtime,
-    "resolveFastEditClickTarget",
-    () => resolveFastEditClickTarget,
-  );
+        : {}),
+  };
+}
+export {
+  containsOnlyTemplateInterpolation,
+  countEmptySvgDrawings,
+  describeTemplateElementTarget,
+  directTargetText,
+  findEmptyDrawingTarget,
+  isEmptyStructuralTemplate,
+  isInsideSvgDefinitions,
+  isSuitableTextTarget,
+  LEAF_TARGET_ELEMENT_TAGS,
+  nearestRawTemplateParent,
+  parseTargetTemplate,
+  pickTargetAppearanceContext,
+  pickTargetSiblingContext,
+  readTemplateLoopHtml,
+  resolveClickedElementTarget,
+  resolveFastEditClickTarget,
+  STRUCTURAL_LEAF_ELEMENT_TAGS,
+  targetUtf8Encoder,
+};
+export function installFastEditElementTargets(): () => void {
   return () => {
     STRUCTURAL_LEAF_ELEMENT_TAGS = new Set([
       "img",
@@ -461,16 +357,16 @@ export function installFastEditElementTargets(
     countEmptySvgDrawings = (input?: Dynamic): Dynamic =>
       /<svg\b/i.test(input)
         ? Array.from(parseTargetTemplate(input).querySelectorAll("svg")).filter(
-            (input2?: Dynamic): Dynamic =>
+            (svg?: Dynamic): Dynamic =>
               !Array.from(
-                input2.querySelectorAll(
+                svg.querySelectorAll(
                   "path, circle, ellipse, rect, line, polyline, polygon, use, text",
                 ),
               ).some(
-                (input3?: Dynamic): Dynamic =>
-                  (input3.localName !== "text" ||
-                    (input3.textContent ?? "").trim() !== "") &&
-                  !isInsideSvgDefinitions(input3, input2),
+                (shape?: Dynamic): Dynamic =>
+                  (shape.localName !== "text" ||
+                    (shape.textContent ?? "").trim() !== "") &&
+                  !isInsideSvgDefinitions(shape, svg),
               ),
           ).length
         : 0;
@@ -481,10 +377,10 @@ export function installFastEditElementTargets(
         firstElementChild !== null &&
         (firstElementChild.textContent ?? "").trim() === "" &&
         Array.from(firstElementChild.children).every(
-          (input2?: Dynamic): Dynamic =>
-            input2.children.length === 0 &&
-            !STRUCTURAL_LEAF_ELEMENT_TAGS.has(input2.localName) &&
-            !input2.localName.includes("-"),
+          (element?: Dynamic): Dynamic =>
+            element.children.length === 0 &&
+            !STRUCTURAL_LEAF_ELEMENT_TAGS.has(element.localName) &&
+            !element.localName.includes("-"),
         )
       );
     };
@@ -501,19 +397,19 @@ export function installFastEditElementTargets(
     };
     isSuitableTextTarget = (input?: Dynamic): Dynamic =>
       (nearestRawTemplateParent(input)?.parentElement ?? null) !== null &&
-      (0, runtime.extractVisibleElementText)(input, {
+      extractVisibleElementText(input, {
         enough: 1 / 0,
       }).trim() !== "" &&
       targetUtf8Encoder.encode(
-        (0, runtime.truncateLargeDataUris)(input.outerHTML),
+        truncateLargeDataUris(input.outerHTML),
       ).length <= 12e3;
     containsOnlyTemplateInterpolation = (input?: Dynamic): Dynamic =>
       input.includes("{{") &&
       input.replace(/\{\{[\s\S]*?\}\}/g, "").trim() === "";
     directTargetText = (input?: Dynamic): Dynamic =>
       Array.from(input.childNodes)
-        .filter((input2?: Dynamic): Dynamic => input2.nodeType === 3)
-        .map((input2?: Dynamic): Dynamic => input2.textContent ?? "")
+        .filter((node?: Dynamic): Dynamic => node.nodeType === 3)
+        .map((node?: Dynamic): Dynamic => node.textContent ?? "")
         .join("")
         .replace(/\s+/g, " ")
         .trim();

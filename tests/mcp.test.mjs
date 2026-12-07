@@ -1,3 +1,4 @@
+import { DATA } from '../src/paths.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -59,9 +60,45 @@ test('backend reload preserves the same stdio connection, documents and persiste
     assert.equal((await client.callTool({name:'minedesign_http',arguments:{path:current.editorPath}})).structuredContent.status,200);
     assert.match((await client.readResource({uri:APP_URI})).contents[0].text,/MineDesign/);
     assert.ok((await client.listTools()).tools.some(t=>t.name==='minedesign_reload'));
+    // Agent 报告已处理的评论：工具对模型可见，参数校验，调用后批注状态改变
+    const resolveTool=(await client.listTools()).tools.find(t=>t.name==='minedesign_resolve_feedback');
+    assert.ok(resolveTool);assert.equal(resolveTool._meta?.ui,undefined);assert.match(resolveTool.description,/minedesign-feedback/);
+    assert.ok(['path','ids'].every(key=>resolveTool.inputSchema.required.includes(key)));assert.equal(resolveTool.inputSchema.properties.ids.maxItems,100);
+    const sent={status:'sent',sentAt:'2026-11-17T08:00:00.000Z'};
+    await client.callTool({name:'minedesign_annotations',arguments:{id:doc.id,annotations:[{...saved[0],...sent},{id:'kept-note',anchor:'Main.dc.html',label:'工作台',text:'未处理',...sent}]}});
+    for(const ids of [[],[''],Array.from({length:101},(_,i)=>`n${i}`)]){
+      const invalid=await client.callTool({name:'minedesign_resolve_feedback',arguments:{path:'studio',ids}}).catch(error=>({isError:true,error}));
+      assert.equal(invalid.isError,true);
+    }
+    const resolved=await client.callTool({name:'minedesign_resolve_feedback',arguments:{path:'studio',kind:'design',ids:['reload-note']}});
+    assert.equal(resolved.isError,undefined);assert.deepEqual(resolved.structuredContent,{resolved:1,remaining:1});
+    const after=(await client.callTool({name:'minedesign_annotations',arguments:{id:doc.id}})).structuredContent.annotations;
+    assert.deepEqual(after.map(n=>[n.id,n.status]),[['reload-note','resolved'],['kept-note','sent']]);
   }finally{
     await client.close();
-    if(doc)await fs.rm(path.join(ROOT,'.local/annotations',doc.id+'.json'),{force:true});
+    if(doc)await fs.rm(path.join(DATA,'annotations',doc.id+'.json'),{force:true});
     await fs.rm(tmp,{recursive:true,force:true});
   }
+});
+
+test('one editor page saving reaches other pages of the same document, without echoing to itself',async()=>{
+  const fs=await import('node:fs/promises');
+  const os=await import('node:os');
+  const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'mdn-pages-'));
+  await fs.cp(path.join(ROOT,'tests/fixtures/studio'),path.join(tmp,'studio'),{recursive:true});
+  const client=new Client({name:'pages-test',version:'1'});
+  try{
+    await client.connect(new StdioClientTransport({command:process.execPath,args:[path.join(ROOT,'dist/cli.mjs'),'mcp','--workspace',tmp]}));
+    const doc=(await client.callTool({name:'minedesign_open_document',arguments:{path:'studio',kind:'design'}})).structuredContent.document;
+    const events=(page,after,waitMs=0)=>client.callTool({name:'minedesign_events',arguments:{path:`${doc.editorPath}__deck/events?client=${page}`,after,waitMs}}).then(r=>r.structuredContent);
+    const a=await events('page-a',-1),b=await events('page-b',-1);
+    await new Promise(resolve=>setTimeout(resolve,500));
+    const body={files:{'project/Extra.dc.html':{base64:Buffer.from('<!doctype html><title>x</title>').toString('base64'),contentType:'text/html',ifMatch:null}}};
+    const published=await client.callTool({name:'minedesign_http',arguments:{method:'POST',path:`${doc.editorPath}__deck/publish`,headers:{'content-type':'application/json','x-minedesign-client':'page-a'},body:Buffer.from(JSON.stringify(body)).toString('base64')}});
+    assert.equal(published.structuredContent.status,200);
+    const toB=await events('page-b',b.cursor,5000);
+    assert.equal(toB.events.length,1);assert.equal(toB.events[0].type,'external-change');
+    assert.deepEqual(JSON.parse(toB.events[0].data).paths,['project/Extra.dc.html']);
+    assert.deepEqual((await events('page-a',a.cursor,1000)).events,[]);
+  }finally{await client.close();await fs.rm(tmp,{recursive:true,force:true});}
 });

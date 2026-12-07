@@ -1,6 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import { bindRuntimeValue, type RuntimeBindings } from "../runtime-types";
 import type {
   IndexMergeNotice,
   IndexPresentationPatch,
@@ -8,277 +7,221 @@ import type {
   FileIndexDelta,
 } from "../contracts/files-core";
 import type * as Files from "../contracts";
-export function installFilesIndexConflicts(
-  runtime: RuntimeBindings,
-): () => void {
-  var HOT_CARRY_PROTOCOL_FIELD: string;
-  var describeIndexConflicts: (
-    paths: readonly string[],
-    index: Files.FilesIndex,
-  ) => string[];
-  var isGeneratedIndexField: (path: string) => boolean;
-  var indexPresentationField: (
-    index: Files.FilesIndex,
-    path: string,
-  ) => string | undefined;
-  function indexWithoutTitleAndDocs(index: Files.FilesIndex) {
-    let { title: title, docs: docs, ...contentIndex } = index;
-    return contentIndex;
+import { decodeFileIndexKey } from "../editor/files-index";
+import { isOrderSubsequence } from "../editor/files-merge";
+import { FILE_MIGRATION_MARKER_FIELDS, mergeValuesEqual } from "../editor/index-file-store";
+
+const HOT_CARRY_PROTOCOL_FIELD: string = "books";
+const describeIndexConflicts: (
+  paths: readonly string[],
+  index: Files.FilesIndex,
+) => string[] = (
+  paths: readonly string[],
+  index: Files.FilesIndex,
+) => [
+  ...new Set(
+    paths.map((path: string) =>
+      describeIndexConflictPath(path, index),
+    ),
+  ),
+];
+const isGeneratedIndexField: (path: string) => boolean = (field: string) =>
+  FILE_MIGRATION_MARKER_FIELDS.includes(field.split("/")[0]);
+const indexPresentationField: (
+  index: Files.FilesIndex,
+  path: string,
+) => string | undefined = (index: Files.FilesIndex, path: string) => {
+  if (path.startsWith("sections/")) {
+    return index.sections?.[path.slice(9)];
   }
-  function describeIndexConflictPath(
-    path: string,
-    index: Files.FilesIndex,
-  ): string {
-    let parts = path.split("/");
-    if (parts[0] === "sections") {
-      return (
-        uiMessage("design-system.indexConflicts.theCardTitle") +
-        (typeof index.sections?.[parts[1] ?? ""] === "string"
-          ? index.sections[parts[1]]
-          : (0, runtime.decodeFileIndexKey)(parts[1] ?? "")) +
-        "”"
-      );
-    }
-    if (parts[0] === "assetGroups" && parts[2] === "order") {
-      return (
-        uiMessage("design-system.indexConflicts.theOrderOf") +
-        (index.assetGroups?.[parts[1] ?? ""]?.name ??
-          (0, runtime.decodeFileIndexKey)(parts[1] ?? ""))
-      );
-    }
-    if (parts[0] === "assetGroups" && parts[2] === "tile") {
-      return (
-        uiMessage("design-system.indexConflicts.theTileSizeOf") +
-        (index.assetGroups?.[parts[1] ?? ""]?.name ??
-          (0, runtime.decodeFileIndexKey)(parts[1] ?? ""))
-      );
-    }
-    if (parts[0] === "assetGroups" && parts[2] === "files") {
-      return (
-        (0, runtime.decodeFileIndexKey)(parts[3] ?? "") +
-        " in " +
-        (index.assetGroups?.[parts[1] ?? ""]?.name ??
-          (0, runtime.decodeFileIndexKey)(parts[1] ?? ""))
-      );
-    }
-    if (parts[0] === "groups") {
-      return uiMessage("design-system.indexConflicts.theOrderOfTheAsset");
-    }
-    if (parts[0] === "title") {
-      return uiMessage("design-system.indexConflicts.theNameOfTheSystem");
-    }
-    if (parts[0] === "libraries") {
-      return uiMessage("design-system.indexConflicts.theRuntimeLibraries");
-    }
-    return uiMessage("design-system.indexConflicts.thisDesignSystemSList");
+  let value = /^assetGroups\/([^/]+)\/tile$/.exec(path);
+  if (value !== null) {
+    return index.assetGroups?.[value[1]]?.tile;
+  } else {
+    return undefined;
   }
-  function invalidAssetGroupOrders(
-    index: Files.FilesIndex,
-    knownGroupFiles: (name: string) => ReadonlySet<string> = () => new Set(),
-  ) {
-    let fixedOrders: Record<string, string[]> = {};
-    for (let [value, value2] of Object.entries(index.assetGroups ?? {})) {
-      if (typeof value2 !== "object" || value2 === null) {
-        continue;
-      }
-      let value3 = Array.isArray(value2.order) ? value2.order : [];
-      if (value3.length === 0) {
-        continue;
-      }
-      let values = new Set([
-          ...Object.values(value2.files ?? {})
-            .map((input: Files.IndexBlobRecord) => input?.name)
-            .filter((input: string): boolean => typeof input === "string"),
-          ...knownGroupFiles(value2.name),
-        ]),
-        values2 = new Set(),
-        value4 = value3.filter(
-          (input: string) =>
-            typeof input === "string" &&
-            values.has(input) &&
-            !values2.has(input) &&
-            (values2.add(input), true),
-        );
-      if (!(0, runtime.mergeValuesEqual)(value4, value3)) {
-        fixedOrders[value] = value4;
-      }
-    }
-    return fixedOrders;
-  }
-  function indexAuthoredFieldsEqual(
-    left: import("../contracts/files-core").CarriedFilesIndex,
-    right: import("../contracts/files-core").CarriedFilesIndex,
-  ) {
-    let authoredFields = (
-      input: import("../contracts/files-core").CarriedFilesIndex,
-    ) =>
-      Object.fromEntries(
-        Object.entries(input).filter(
-          ([input2]: [string, unknown]): boolean =>
-            !isGeneratedIndexField(input2),
-        ),
-      );
-    return (0, runtime.mergeValuesEqual)(
-      authoredFields(left),
-      authoredFields(right),
+};
+function indexWithoutTitleAndDocs(index: Files.FilesIndex) {
+  let { title: title, docs: docs, ...contentIndex } = index;
+  return contentIndex;
+}
+function describeIndexConflictPath(
+  path: string,
+  index: Files.FilesIndex,
+): string {
+  let parts = path.split("/");
+  if (parts[0] === "sections") {
+    return (
+      uiMessage("design-system.indexConflicts.theCardTitle") +
+      (typeof index.sections?.[parts[1] ?? ""] === "string"
+        ? index.sections[parts[1]]
+        : decodeFileIndexKey(parts[1] ?? "")) +
+      "”"
     );
   }
-  function authoredIndexMergeConflicts(merge: IndexMergeNotice) {
-    let conflicts = new Set(
-      merge.conflicts.filter(
-        (input: string) =>
-          !input.startsWith("docs") && !isGeneratedIndexField(input),
+  if (parts[0] === "assetGroups" && parts[2] === "order") {
+    return (
+      uiMessage("design-system.indexConflicts.theOrderOf") +
+      (index.assetGroups?.[parts[1] ?? ""]?.name ??
+        decodeFileIndexKey(parts[1] ?? ""))
+    );
+  }
+  if (parts[0] === "assetGroups" && parts[2] === "tile") {
+    return (
+      uiMessage("design-system.indexConflicts.theTileSizeOf") +
+      (index.assetGroups?.[parts[1] ?? ""]?.name ??
+        decodeFileIndexKey(parts[1] ?? ""))
+    );
+  }
+  if (parts[0] === "assetGroups" && parts[2] === "files") {
+    return (
+      decodeFileIndexKey(parts[3] ?? "") +
+      " in " +
+      (index.assetGroups?.[parts[1] ?? ""]?.name ??
+        decodeFileIndexKey(parts[1] ?? ""))
+    );
+  }
+  if (parts[0] === "groups") {
+    return uiMessage("design-system.indexConflicts.theOrderOfTheAsset");
+  }
+  if (parts[0] === "title") {
+    return uiMessage("design-system.indexConflicts.theNameOfTheSystem");
+  }
+  if (parts[0] === "libraries") {
+    return uiMessage("design-system.indexConflicts.theRuntimeLibraries");
+  }
+  return uiMessage("design-system.indexConflicts.thisDesignSystemSList");
+}
+function invalidAssetGroupOrders(
+  index: Files.FilesIndex,
+  knownGroupFiles: (name: string) => ReadonlySet<string> = () => new Set(),
+) {
+  let fixedOrders: Record<string, string[]> = {};
+  for (let [value, groupIndex] of Object.entries(index.assetGroups ?? {})) {
+    if (typeof groupIndex !== "object" || groupIndex === null) {
+      continue;
+    }
+    let order = Array.isArray(groupIndex.order) ? groupIndex.order : [];
+    if (order.length === 0) {
+      continue;
+    }
+    let values = new Set([
+        ...Object.values(groupIndex.files ?? {})
+          .map((name: Files.IndexBlobRecord) => name?.name)
+          .filter((name: string): boolean => typeof name === "string"),
+        ...knownGroupFiles(groupIndex.name),
+      ]),
+      seenNames = new Set(),
+      fixedOrder = order.filter(
+        (name: string) =>
+          typeof name === "string" &&
+          values.has(name) &&
+          !seenNames.has(name) &&
+          (seenNames.add(name), true),
+      );
+    if (!mergeValuesEqual(fixedOrder, order)) {
+      fixedOrders[value] = fixedOrder;
+    }
+  }
+  return fixedOrders;
+}
+function indexAuthoredFieldsEqual(
+  left: import("../contracts/files-core").CarriedFilesIndex,
+  right: import("../contracts/files-core").CarriedFilesIndex,
+) {
+  let authoredFields = (
+    index: import("../contracts/files-core").CarriedFilesIndex,
+  ) =>
+    Object.fromEntries(
+      Object.entries(index).filter(
+        ([field]: [string, unknown]): boolean =>
+          !isGeneratedIndexField(field),
       ),
     );
+  return mergeValuesEqual(
+    authoredFields(left),
+    authoredFields(right),
+  );
+}
+function authoredIndexMergeConflicts(merge: IndexMergeNotice) {
+  let conflicts = new Set(
+    merge.conflicts.filter(
+      (path: string) =>
+        !path.startsWith("docs") && !isGeneratedIndexField(path),
+    ),
+  );
+  if (
+    !mergeValuesEqual(merge.mine.groups, merge.base.groups) &&
+    !isOrderSubsequence(merge.mine.groups, merge.merged.groups)
+  ) {
+    conflicts.add("groups");
+  }
+  for (let [value, mergedGroup] of Object.entries(merge.mine.assetGroups ?? {})) {
+    let baseOrder = merge.base.assetGroups?.[value]?.order,
+      mergedOrder = merge.merged.assetGroups?.[value]?.order;
     if (
-      !(0, runtime.mergeValuesEqual)(merge.mine.groups, merge.base.groups) &&
-      !(0, runtime.isOrderSubsequence)(merge.mine.groups, merge.merged.groups)
+      baseOrder !== undefined &&
+      mergedOrder !== undefined &&
+      !mergeValuesEqual(mergedGroup.order, baseOrder) &&
+      !isOrderSubsequence(mergedGroup.order, mergedOrder)
     ) {
-      conflicts.add("groups");
+      conflicts.add("assetGroups/" + value + "/order");
     }
-    for (let [value, value2] of Object.entries(merge.mine.assetGroups ?? {})) {
-      let value3 = merge.base.assetGroups?.[value]?.order,
-        value4 = merge.merged.assetGroups?.[value]?.order;
-      if (
-        value3 !== undefined &&
-        value4 !== undefined &&
-        !(0, runtime.mergeValuesEqual)(value2.order, value3) &&
-        !(0, runtime.isOrderSubsequence)(value2.order, value4)
-      ) {
-        conflicts.add("assetGroups/" + value + "/order");
-      }
-    }
-    return [...conflicts];
   }
-  function indexUndoForeignChanges(
-    changes: FileIndexDelta[],
-    conflicts: Iterable<string>,
-    index: Files.FilesIndex,
-  ) {
-    let from: IndexPresentationPatch = {},
-      to2: IndexPresentationPatch = {};
-    for (let value of conflicts) {
-      let value2 = /^assetGroups\/([^/]+)\/tile$/.exec(value)?.[1],
-        value3 = value.startsWith("sections/") ? value.slice(9) : undefined,
-        value4 = [...changes]
-          .reverse()
-          .find((input: FileIndexDelta) =>
-            value3 !== undefined
-              ? (input.from.sections !== undefined ||
-                  input.to.sections !== undefined) &&
-                input.from.sections?.[value3] !== input.to.sections?.[value3]
-              : value2 !== undefined &&
-                (input.from.assetGroups !== undefined ||
-                  input.to.assetGroups !== undefined) &&
-                input.from.assetGroups?.[value2]?.tile !==
-                  input.to.assetGroups?.[value2]?.tile,
-          );
-      if (value4 === undefined) {
-        continue;
-      }
-      if (value3 !== undefined) {
-        (from.sections ??= {})[value3] = index.sections?.[value3];
-        (to2.sections ??= {})[value3] = value4.to.sections?.[value3];
-      } else if (value2 !== undefined) {
-        (from.assetGroups ??= {})[value2] = {
-          tile: index.assetGroups?.[value2]?.tile,
-        };
-        (to2.assetGroups ??= {})[value2] = {
-          tile: value4.to.assetGroups?.[value2]?.tile,
-        };
-      }
+  return [...conflicts];
+}
+function indexUndoForeignChanges(
+  changes: FileIndexDelta[],
+  conflicts: Iterable<string>,
+  index: Files.FilesIndex,
+) {
+  let from: IndexPresentationPatch = {},
+    to2: IndexPresentationPatch = {};
+  for (let value of conflicts) {
+    let groupName = /^assetGroups\/([^/]+)\/tile$/.exec(value)?.[1],
+      sectionName = value.startsWith("sections/") ? value.slice(9) : undefined,
+      change = [...changes]
+        .reverse()
+        .find((delta: FileIndexDelta) =>
+          sectionName !== undefined
+            ? (delta.from.sections !== undefined ||
+                delta.to.sections !== undefined) &&
+              delta.from.sections?.[sectionName] !== delta.to.sections?.[sectionName]
+            : groupName !== undefined &&
+              (delta.from.assetGroups !== undefined ||
+                delta.to.assetGroups !== undefined) &&
+              delta.from.assetGroups?.[groupName]?.tile !==
+                delta.to.assetGroups?.[groupName]?.tile,
+        );
+    if (change === undefined) {
+      continue;
     }
-    return {
-      from: from,
-      to: to2,
-    };
+    if (sectionName !== undefined) {
+      (from.sections ??= {})[sectionName] = index.sections?.[sectionName];
+      (to2.sections ??= {})[sectionName] = change.to.sections?.[sectionName];
+    } else if (groupName !== undefined) {
+      (from.assetGroups ??= {})[groupName] = {
+        tile: index.assetGroups?.[groupName]?.tile,
+      };
+      (to2.assetGroups ??= {})[groupName] = {
+        tile: change.to.assetGroups?.[groupName]?.tile,
+      };
+    }
   }
-  bindRuntimeValue(
-    runtime,
-    "indexWithoutTitleAndDocs",
-    () => indexWithoutTitleAndDocs,
-  );
-  bindRuntimeValue(
-    runtime,
-    "HOT_CARRY_PROTOCOL_FIELD",
-    () => HOT_CARRY_PROTOCOL_FIELD,
-    (value) => {
-      HOT_CARRY_PROTOCOL_FIELD = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "describeIndexConflictPath",
-    () => describeIndexConflictPath,
-  );
-  bindRuntimeValue(
-    runtime,
-    "describeIndexConflicts",
-    () => describeIndexConflicts,
-    (value) => {
-      describeIndexConflicts = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "invalidAssetGroupOrders",
-    () => invalidAssetGroupOrders,
-  );
-  bindRuntimeValue(
-    runtime,
-    "isGeneratedIndexField",
-    () => isGeneratedIndexField,
-    (value) => {
-      isGeneratedIndexField = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "indexAuthoredFieldsEqual",
-    () => indexAuthoredFieldsEqual,
-  );
-  bindRuntimeValue(
-    runtime,
-    "authoredIndexMergeConflicts",
-    () => authoredIndexMergeConflicts,
-  );
-  bindRuntimeValue(
-    runtime,
-    "indexUndoForeignChanges",
-    () => indexUndoForeignChanges,
-  );
-  bindRuntimeValue(
-    runtime,
-    "indexPresentationField",
-    () => indexPresentationField,
-    (value) => {
-      indexPresentationField = value;
-    },
-  );
-  return () => {
-    HOT_CARRY_PROTOCOL_FIELD = "books";
-    describeIndexConflicts = (
-      input: readonly string[],
-      options: Files.FilesIndex,
-    ) => [
-      ...new Set(
-        input.map((input2: string) =>
-          describeIndexConflictPath(input2, options),
-        ),
-      ),
-    ];
-    isGeneratedIndexField = (input: string) =>
-      runtime.FILE_MIGRATION_MARKER_FIELDS.includes(input.split("/")[0]);
-    indexPresentationField = (input: Files.FilesIndex, options: string) => {
-      if (options.startsWith("sections/")) {
-        return input.sections?.[options.slice(9)];
-      }
-      let value = /^assetGroups\/([^/]+)\/tile$/.exec(options);
-      if (value !== null) {
-        return input.assetGroups?.[value[1]]?.tile;
-      } else {
-        return undefined;
-      }
-    };
+  return {
+    from: from,
+    to: to2,
   };
 }
+export {
+  authoredIndexMergeConflicts,
+  describeIndexConflictPath,
+  describeIndexConflicts,
+  HOT_CARRY_PROTOCOL_FIELD,
+  indexAuthoredFieldsEqual,
+  indexPresentationField,
+  indexUndoForeignChanges,
+  indexWithoutTitleAndDocs,
+  invalidAssetGroupOrders,
+  isGeneratedIndexField,
+};

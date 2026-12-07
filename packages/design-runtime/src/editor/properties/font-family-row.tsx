@@ -1,153 +1,147 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
-export function installEditorPropertiesFontFamilyRow(
-  runtime: RuntimeBindings,
-): () => void {
-  var PropertiesFontFamilyRowTest: Dynamic;
-  function normalizedFontFamilyOption(input?: Dynamic): Dynamic {
-    let entry: Dynamic = runtime.PropertiesAlignmentRowCache.get(
-      input.toLowerCase(),
-    );
-    return entry ? entry.family + ", " + entry.generic : input;
-  }
-  function fontFamilyPickerOptions(input?: Dynamic): Dynamic {
-    let values: Dynamic = new Set(),
-      value: Dynamic = [...runtime.PropertiesAlignmentRowCache.values()]
-        .map((input2?: Dynamic): Dynamic => input2.family)
-        .sort();
-    return [
-      ...input.map(
-        (input2?: Dynamic): Dynamic =>
-          runtime.PropertiesAlignmentRowCache.get(input2.toLowerCase())
-            ?.family ?? input2,
-      ),
-      ...value,
-    ].flatMap(
-      (input2?: Dynamic): Dynamic =>
-        values.has(input2.toLowerCase())
-          ? []
-          : (values.add(input2.toLowerCase()),
-            [
-              {
-                value: input2,
-                label: input2,
-                labelStyle: PropertiesFontFamilyRowTest(input2),
-              },
-            ]),
-    );
-  }
-  function PropertyFontFamilyRow({
-    state: state,
-    onCommit: onCommit,
-    pageFonts = [],
-    pageWebfonts = [],
-    shell: shell,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = (0, runtime.inspectorFieldDisplay)(state);
-    if (!value.isLiteral && value.text)
-      return (
-        <runtime.PropertyCssTextRow
-          state={state}
-          onCommit={onCommit}
-          shell={shell}
-        />
-      );
-    let value2: Dynamic = (0, runtime.normalizeFontFamilyList)(value.text),
-      value3: Dynamic = (0, runtime.displayFontFamily)(value.placeholder),
-      value4: Dynamic = fontFamilyPickerOptions(pageFonts),
-      value5: Dynamic = (0, runtime.displayFontFamily)(value2),
-      value6: Dynamic =
-        value2 === ""
-          ? undefined
-          : value4.find(
-              (input?: Dynamic): Dynamic =>
-                input.value.toLowerCase() === value5.toLowerCase(),
-            ),
-      value7: Dynamic =
-        value2 !== "" && !value6
-          ? [
-              {
-                value: value2,
-                label: value5,
-                labelStyle: {
-                  fontFamily: value.text,
-                },
-              },
-              ...value4,
-            ]
-          : value4,
-      value8: Dynamic = value2 === "" ? null : (value6?.value ?? value2);
-    return (
-      <runtime.PropertyRow {...shell}>
-        <runtime.PropertySelect
-          aria-label={state.label}
-          items={value7}
-          value={state.mixed ? null : value8}
-          placeholder={state.mixed ? (uiMessage("inspector.fontFamilyRow.mixed")) : (value3 || ("\u2014"))}
-          title={
-            value8 === null && !state.mixed && !state.inheritedFrom ? (uiMessage("inspector.fontFamilyRow.inheritedRightClickToKeep")) : (undefined)
-          }
-          disabled={state.disabled}
-          searchable={true}
-          searchLabel={"Search fonts"}
-          onOpenChange={(input?: Dynamic): Dynamic => {
-            input &&
-              (0, runtime.ensureWebFonts)([
-                ...runtime.TypographyFontCatalogMapValue,
-                ...pageWebfonts,
-              ]);
-          }}
-          onChange={(input?: Dynamic): Dynamic => {
-            input !== value8 &&
-              onCommit(
-                state.prop,
-                input === value2 ? input : normalizedFontFamilyOption(input),
-              );
-          }}
-        />
-      </runtime.PropertyRow>
-    );
-  }
-  bindRuntimeValue(
-    runtime,
-    "normalizedFontFamilyOption",
-    () => normalizedFontFamilyOption,
+import type * as React from "react";
+import { normalizeFontFamilyList } from "../css/values";
+import { PropertiesAlignmentRowCache } from "./alignment-row";
+import { PropertyCssTextRow } from "./css-value-row";
+import { inspectorFieldDisplay } from "./inherited-field";
+import { PropertyRow, type PropertyRowProps } from "./row";
+import { PropertySelect } from "./select";
+import type { InheritedField } from "./inherited-field";
+import { ensureWebFonts, TypographyFontCatalogMapValue, TypographyFontCatalogSerifSansSerifPattern } from "../../fonts/font-catalog";
+import { displayFontFamily } from "../typography/font-family";
+
+const PropertiesFontFamilyRowTest = (familyName?: string): { fontFamily: string } | undefined =>
+  TypographyFontCatalogSerifSansSerifPattern.test(familyName as string)
+    ? {
+        fontFamily: familyName as string,
+      }
+    : /^[\w .-]+$/.test(familyName as string)
+      ? {
+          fontFamily: `'${familyName as string}', sans-serif`,
+        }
+      : undefined;
+
+function normalizedFontFamilyOption(familyName?: string): string {
+  let entry = PropertiesAlignmentRowCache.get(
+    (familyName as string).toLowerCase(),
   );
-  bindRuntimeValue(
-    runtime,
-    "PropertiesFontFamilyRowTest",
-    () => PropertiesFontFamilyRowTest,
-    (value) => {
-      PropertiesFontFamilyRowTest = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "fontFamilyPickerOptions",
-    () => fontFamilyPickerOptions,
-  );
-  bindRuntimeValue(
-    runtime,
-    "PropertyFontFamilyRow",
-    () => PropertyFontFamilyRow,
-  );
-  return () => {
-    PropertiesFontFamilyRowTest = (input?: Dynamic): Dynamic =>
-      runtime.TypographyFontCatalogSerifSansSerifPattern.test(input)
-        ? {
-            fontFamily: input,
-          }
-        : /^[\w .-]+$/.test(input)
-          ? {
-              fontFamily: `'${input}', sans-serif`,
-            }
-          : undefined;
-  };
+  return entry ? entry.family + ", " + entry.generic : (familyName as string);
 }
+function fontFamilyPickerOptions(pageFontFamilies: readonly string[]): Array<{ value: string; label: string; labelStyle: { fontFamily: string } | undefined }> {
+  let seenFamilies = new Set<string>(),
+    catalogFamilies = [...PropertiesAlignmentRowCache.values()]
+      .map((entry) => entry.family)
+      .sort();
+  return [
+    ...pageFontFamilies.map(
+      (family): string =>
+        PropertiesAlignmentRowCache.get(family.toLowerCase())
+          ?.family ?? family,
+    ),
+    ...catalogFamilies,
+  ].flatMap(
+    (family) =>
+      seenFamilies.has(family.toLowerCase())
+        ? []
+        : (seenFamilies.add(family.toLowerCase()),
+          [
+            {
+              value: family,
+              label: family,
+              labelStyle: PropertiesFontFamilyRowTest(family),
+            },
+          ]),
+  );
+}
+export interface FontFamilyRowState extends InheritedField {
+  prop: string;
+}
+
+interface PropertyFontFamilyRowProps {
+  state: FontFamilyRowState;
+  onCommit(prop: string, value: unknown): void;
+  pageFonts?: readonly string[];
+  pageWebfonts?: readonly string[];
+  shell: Omit<PropertyRowProps, "label">;
+}
+
+function PropertyFontFamilyRow({
+  state: state,
+  onCommit: onCommit,
+  pageFonts = [],
+  pageWebfonts = [],
+  shell: shell,
+}: PropertyFontFamilyRowProps) {
+  useUiLocale();
+  let display = inspectorFieldDisplay(state);
+  if (!display.isLiteral && display.text)
+    return (
+      <PropertyCssTextRow
+        state={state}
+        onCommit={onCommit}
+        shell={shell}
+      />
+    );
+  let normalizedFamily = normalizeFontFamilyList(display.text),
+    placeholderFamily = displayFontFamily(display.placeholder),
+    pickerOptions = fontFamilyPickerOptions(pageFonts),
+    displayedFamily = displayFontFamily(normalizedFamily),
+    matchedOption =
+      normalizedFamily === ""
+        ? undefined
+        : pickerOptions.find(
+            (option) =>
+              option.value.toLowerCase() === displayedFamily.toLowerCase(),
+          ),
+    selectItems =
+      normalizedFamily !== "" && !matchedOption
+        ? [
+            {
+              value: normalizedFamily,
+              label: displayedFamily,
+              labelStyle: {
+                fontFamily: display.text,
+              },
+            },
+            ...pickerOptions,
+          ]
+        : pickerOptions,
+    selectedValue = normalizedFamily === "" ? null : (matchedOption?.value ?? normalizedFamily);
+  return (
+    <PropertyRow {...shell}>
+      <PropertySelect
+        aria-label={state.label}
+        items={selectItems}
+        value={state.mixed ? null : selectedValue}
+        placeholder={state.mixed ? (uiMessage("inspector.fontFamilyRow.mixed")) : (placeholderFamily || ("\u2014"))}
+        title={
+          selectedValue === null && !state.mixed && !state.inheritedFrom ? (uiMessage("inspector.fontFamilyRow.inheritedRightClickToKeep")) : (undefined)
+        }
+        disabled={state.disabled}
+        searchable={true}
+        searchLabel={"Search fonts"}
+        onOpenChange={(isOpen: boolean): void => {
+          isOpen &&
+            ensureWebFonts([
+              ...TypographyFontCatalogMapValue,
+              ...pageWebfonts,
+            ]);
+        }}
+        onChange={(nextFamily: string): void => {
+          nextFamily !== selectedValue &&
+            onCommit(
+              state.prop,
+              nextFamily === normalizedFamily ? nextFamily : normalizedFontFamilyOption(nextFamily),
+            );
+        }}
+      />
+    </PropertyRow>
+  );
+}
+export {
+  fontFamilyPickerOptions,
+  normalizedFontFamilyOption,
+  PropertiesFontFamilyRowTest,
+  PropertyFontFamilyRow,
+};

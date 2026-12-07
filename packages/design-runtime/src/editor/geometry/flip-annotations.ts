@@ -1,334 +1,140 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
+import type { CanvasAnnotation, PenAnnotation } from "../../contracts/canvas";
+import { FlippingThisWayWouldnTChangeItMessage, type FlipAxis } from "./flip-elements";
+import { annotationRotation, normalizeRotationDegrees, sanitizePenPath } from "../../platform/file-content";
 
-export function installEditorGeometryFlipAnnotations(
-  runtime: RuntimeBindings,
-): () => void {
-  var GeometryFlipAnnotationsLabel: Dynamic;
-  var ThisDrawingHasTooManyPointsMessage: Dynamic;
-  var ThisDrawingSSavedPathCouldnTBeMessage: Dynamic;
-  var GeometryFlipAnnotationsLabel_2: Dynamic;
-  var PartOfTheSelectionCouldnTBeMessage: Dynamic;
-  var GeometryFlipAnnotationsLabel_3: Dynamic;
-  var GeometryFlipAnnotationsWytKytYtConfig: Dynamic;
-  var CropDoesNotWorkWhileThisMessage: Dynamic;
-  var GeometryFlipAnnotationsPattern: Dynamic;
-  var GeometryFlipAnnotationsHandler: Dynamic;
-  var GeometryFlipAnnotationsConstant: Dynamic;
-  function flipAnnotationPen(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = options === "horizontal" ? 0 : 1,
-      value2: Dynamic = input.d.match(GeometryFlipAnnotationsPattern) ?? [],
-      value3: Dynamic = value2
-        .map(Number)
-        .filter(
-          (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-            options2 % 2 === value,
-        ),
-      [items, items2]: Dynamic = [Math.min(...value3), Math.max(...value3)],
-      value4: Dynamic = Math.min(
-        GeometryFlipAnnotationsConstant,
-        Math.max(
-          0,
-          ...value2.map(
-            (input2?: Dynamic): Dynamic => (input2.split(".")[1] ?? "").length,
-          ),
-        ),
-      ),
-      callback: Dynamic = (input2?: Dynamic): Dynamic =>
-        value4 > 0
-          ? input2.toFixed(value4).replace(/\.?0+$/, "")
-          : input2.toFixed(0),
-      index: Dynamic = 0,
-      value5: Dynamic = input.d.replace(
-        GeometryFlipAnnotationsPattern,
-        (input2?: Dynamic): Dynamic =>
-          index++ % 2 === value
-            ? callback(items + items2 - Number(input2))
-            : input2,
-      ),
-      [items3, items4]: Dynamic = [
-        (0, runtime.annotationRotation)(input),
-        (0, runtime.normalizeRotationDegrees)(
-          -(0, runtime.annotationRotation)(input),
-        ),
-      ];
-    if (value5 === input.d && items4 === items3) return "same";
-    if ((0, runtime.PlatformFileContentTrim_2)(value5) !== value5) return null;
-    let state: Dynamic = {
-        d: input.d,
-        ...(items4 !== items3
-          ? {
-              rotate: items3,
-            }
-          : {}),
-      },
-      state2: Dynamic = {
-        d: value5,
-        ...(items4 !== items3
-          ? {
-              rotate: items4,
-            }
-          : {}),
-      },
-      value6: Dynamic = value2.map(Number),
-      value7: Dynamic = value6.filter(
-        (input2?: Dynamic, options2?: Dynamic): Dynamic => options2 % 2 === 0,
-      ),
-      value8: Dynamic = value6.filter(
-        (input2?: Dynamic, options2?: Dynamic): Dynamic => options2 % 2 === 1,
-      ),
-      callback2: Dynamic = (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-        ((Math.min(...input2) + Math.max(...input2)) /
-          2 /
-          Math.max(1, ...input2) -
-          0.5) *
-        options2,
-      value9: Dynamic = Math.sin((items3 * Math.PI) / 180),
-      [items5, items6]: Dynamic = [
-        GeometryFlipAnnotationsHandler(
-          -2 * callback2(value8, input.h) * value9,
-        ),
-        GeometryFlipAnnotationsHandler(2 * callback2(value7, input.w) * value9),
-      ];
-    items5 !== 0 &&
-      ([state.x, state2.x] = [
-        input.x,
-        GeometryFlipAnnotationsHandler(input.x + items5),
-      ]);
-    items6 !== 0 &&
-      ([state.y, state2.y] = [
-        input.y,
-        GeometryFlipAnnotationsHandler(input.y + items6),
-      ]);
-    return {
-      id: input.id,
-      from: state,
-      to: state2,
-    };
-  }
-  function flipAnnotation(source?: Dynamic, options?: Dynamic): Dynamic {
-    if (!(0, runtime.isShapeAnnotation)(source))
-      return GeometryFlipAnnotationsLabel;
-    if (source.kind === "pen")
-      try {
-        let value2: Dynamic = flipAnnotationPen(source, options);
-        return value2 === "same"
-          ? null
-          : (value2 ?? ThisDrawingHasTooManyPointsMessage);
-      } catch {
-        return ThisDrawingSSavedPathCouldnTBeMessage;
-      }
-    if (source.kind === "line" || source.kind === "arrow")
-      return (
-        options === "horizontal"
-          ? source.x === source.x2
-          : source.y === source.y2
-      )
-        ? null
-        : options === "horizontal"
-          ? {
-              id: source.id,
-              from: {
-                x: source.x,
-                x2: source.x2,
-              },
-              to: {
-                x: source.x2,
-                x2: source.x,
-              },
-            }
-          : {
-              id: source.id,
-              from: {
-                y: source.y,
-                y2: source.y2,
-              },
-              to: {
-                y: source.y2,
-                y2: source.y,
-              },
-            };
-    let value: Dynamic = options === "horizontal" ? "flipX" : "flipY",
-      [items, items2]: Dynamic = [
-        (0, runtime.annotationRotation)(source),
-        (0, runtime.normalizeRotationDegrees)(
-          -(0, runtime.annotationRotation)(source),
-        ),
-      ];
-    return {
-      id: source.id,
-      from: {
-        [value]: source[value],
-        ...(items2 !== items
-          ? {
-              rotate: items,
-            }
-          : {}),
-      },
-      to: {
-        [value]: source[value] === true ? undefined : true,
-        ...(items2 !== items
-          ? {
-              rotate: items2,
-            }
-          : {}),
-      },
-    };
-  }
-  function flipAnnotations(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = input.map(
-        (input2?: Dynamic): Dynamic => flipAnnotation(input2, options),
-      ),
-      value2: Dynamic =
-        value.find((input2?: Dynamic): Dynamic => typeof input2 == "string") ??
-        (value.length > 0 &&
-        value.every((input2?: Dynamic): Dynamic => input2 === null)
-          ? runtime.FlippingThisWayWouldnTChangeItMessage
-          : undefined),
-      value3: Dynamic = value.filter(
-        (input2?: Dynamic): Dynamic =>
-          input2 !== null && typeof input2 != "string",
-      );
-    return value2 === undefined
-      ? {
-          flips: value3,
-        }
-      : {
-          flips: value3,
-          refused: value2,
-        };
-  }
-  function imageFlipCss(input?: Dynamic): Dynamic {
-    return input.flipX === true || input.flipY === true
-      ? {
-          transform:
-            "scale(" +
-            (input.flipX === true ? "-1" : "1") +
-            ", " +
-            (input.flipY === true ? "-1" : "1") +
-            ")",
-        }
-      : undefined;
-  }
-  bindRuntimeValue(
-    runtime,
-    "GeometryFlipAnnotationsLabel",
-    () => GeometryFlipAnnotationsLabel,
-    (value) => {
-      GeometryFlipAnnotationsLabel = value;
-    },
+export const GeometryFlipAnnotationsLabel = (): string => uiMessage("inspector.flipAnnotations.notesAndTitlesCanT");
+export const ThisDrawingHasTooManyPointsMessage = (): string => uiMessage("inspector.flipAnnotations.thisDrawingHasTooMany");
+export const ThisDrawingSSavedPathCouldnTBeMessage = (): string => uiMessage("inspector.flipAnnotations.thisDrawingSSavedPath");
+export const artboardFlipRefusalMessage = (): string => uiMessage("inspector.flipAnnotations.artboardsCanTBeFlipped");
+export const PartOfTheSelectionCouldnTBeMessage = (): string => uiMessage("inspector.flipAnnotations.partOfTheSelectionCouldn");
+export const flipStillInProgressMessage = (): string => uiMessage("inspector.flipAnnotations.stillFinishingTheLastFlip");
+// 拒绝原因 -> 被拒绝对象的描述；读取时取值，切换语言后立即生效
+export const GeometryFlipAnnotationsWytKytYtConfig = (): Record<string, string> => ({
+  [GeometryFlipAnnotationsLabel()]: uiMessage("inspector.flipAnnotations.describeNoteOrTitle"),
+  [ThisDrawingHasTooManyPointsMessage()]: uiMessage("inspector.flipAnnotations.describeTooManyPoints"),
+  [ThisDrawingSSavedPathCouldnTBeMessage()]: uiMessage("inspector.flipAnnotations.describeUnreadablePath"),
+});
+export const CropDoesNotWorkWhileThisMessage = (): string => uiMessage("inspector.flipAnnotations.cropDoesNotWorkWhile");
+
+/** 一个标注翻转前后需要写回的字段；to 里值为 undefined 表示清除该字段。 */
+export interface AnnotationFlip {
+  id: string;
+  from: Record<string, number | string | boolean | undefined>;
+  to: Record<string, number | string | boolean | undefined>;
+}
+
+const numberPattern = /\d+(?:\.\d+)?/g;
+/** 笔迹路径坐标最多保留的小数位数。 */
+const penPathDecimals = 6;
+const roundToHundredth = (value: number): number => Math.round(value * 100) / 100 || 0;
+
+/**
+ * 翻转手绘笔迹：把路径坐标在外框内镜像，并取反旋转角；旋转过的笔迹同时补偿外框位置。
+ * 返回 "same"（翻转后没有变化）、null（翻转后的路径无法保存）或要写回的字段。
+ */
+function flipAnnotationPen(penAnnotation: PenAnnotation, axis: FlipAxis): AnnotationFlip | "same" | null {
+  const coordParity = axis === "horizontal" ? 0 : 1;
+  const numberTexts = penAnnotation.d.match(numberPattern) ?? [];
+  const axisCoords = numberTexts.map(Number).filter((_coord, coordIndex) => coordIndex % 2 === coordParity);
+  const [minCoord, maxCoord] = [Math.min(...axisCoords), Math.max(...axisCoords)];
+  const decimals = Math.min(
+    penPathDecimals,
+    Math.max(0, ...numberTexts.map((numberText) => (numberText.split(".")[1] ?? "").length)),
   );
-  bindRuntimeValue(
-    runtime,
-    "ThisDrawingHasTooManyPointsMessage",
-    () => ThisDrawingHasTooManyPointsMessage,
-    (value) => {
-      ThisDrawingHasTooManyPointsMessage = value;
-    },
+  const formatNumber = (value: number): string =>
+    decimals > 0 ? value.toFixed(decimals).replace(/\.?0+$/, "") : value.toFixed(0);
+  let index = 0;
+  const flippedPath = penAnnotation.d.replace(numberPattern, (matchedNumber) =>
+    index++ % 2 === coordParity ? formatNumber(minCoord + maxCoord - Number(matchedNumber)) : matchedNumber,
   );
-  bindRuntimeValue(
-    runtime,
-    "ThisDrawingSSavedPathCouldnTBeMessage",
-    () => ThisDrawingSSavedPathCouldnTBeMessage,
-    (value) => {
-      ThisDrawingSSavedPathCouldnTBeMessage = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "GeometryFlipAnnotationsLabel_2",
-    () => GeometryFlipAnnotationsLabel_2,
-    (value) => {
-      GeometryFlipAnnotationsLabel_2 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "PartOfTheSelectionCouldnTBeMessage",
-    () => PartOfTheSelectionCouldnTBeMessage,
-    (value) => {
-      PartOfTheSelectionCouldnTBeMessage = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "GeometryFlipAnnotationsLabel_3",
-    () => GeometryFlipAnnotationsLabel_3,
-    (value) => {
-      GeometryFlipAnnotationsLabel_3 = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "GeometryFlipAnnotationsWytKytYtConfig",
-    () => GeometryFlipAnnotationsWytKytYtConfig,
-    (value) => {
-      GeometryFlipAnnotationsWytKytYtConfig = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "CropDoesNotWorkWhileThisMessage",
-    () => CropDoesNotWorkWhileThisMessage,
-    (value) => {
-      CropDoesNotWorkWhileThisMessage = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "GeometryFlipAnnotationsPattern",
-    () => GeometryFlipAnnotationsPattern,
-    (value) => {
-      GeometryFlipAnnotationsPattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "GeometryFlipAnnotationsHandler",
-    () => GeometryFlipAnnotationsHandler,
-    (value) => {
-      GeometryFlipAnnotationsHandler = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "GeometryFlipAnnotationsConstant",
-    () => GeometryFlipAnnotationsConstant,
-    (value) => {
-      GeometryFlipAnnotationsConstant = value;
-    },
-  );
-  bindRuntimeValue(runtime, "flipAnnotationPen", () => flipAnnotationPen);
-  bindRuntimeValue(runtime, "flipAnnotation", () => flipAnnotation);
-  bindRuntimeValue(runtime, "flipAnnotations", () => flipAnnotations);
-  bindRuntimeValue(runtime, "imageFlipCss", () => imageFlipCss);
-  return () => {
-    GeometryFlipAnnotationsLabel = uiMessage("inspector.flipAnnotations.notesAndTitlesCanT");
-    ThisDrawingHasTooManyPointsMessage =
-      uiMessage("inspector.flipAnnotations.thisDrawingHasTooMany");
-    ThisDrawingSSavedPathCouldnTBeMessage =
-      uiMessage("inspector.flipAnnotations.thisDrawingSSavedPath");
-    GeometryFlipAnnotationsLabel_2 =
-      uiMessage("inspector.flipAnnotations.artboardsCanTBeFlipped");
-    PartOfTheSelectionCouldnTBeMessage =
-      uiMessage("inspector.flipAnnotations.partOfTheSelectionCouldn");
-    GeometryFlipAnnotationsLabel_3 = uiMessage("inspector.flipAnnotations.stillFinishingTheLastFlip");
-    GeometryFlipAnnotationsWytKytYtConfig = {
-      [GeometryFlipAnnotationsLabel]: "notes and titles",
-      [ThisDrawingHasTooManyPointsMessage]: "a drawing with too many points",
-      [ThisDrawingSSavedPathCouldnTBeMessage]:
-        "a drawing whose saved path couldn\u2019t be read",
-    };
-    CropDoesNotWorkWhileThisMessage =
-      uiMessage("inspector.flipAnnotations.cropDoesNotWorkWhile");
-    GeometryFlipAnnotationsPattern = /\d+(?:\.\d+)?/g;
-    GeometryFlipAnnotationsHandler = (input?: Dynamic): Dynamic =>
-      Math.round(input * 100) / 100 || 0;
-    GeometryFlipAnnotationsConstant = 6;
+  const rotation: number = annotationRotation(penAnnotation);
+  const flippedRotation: number = normalizeRotationDegrees(-annotationRotation(penAnnotation));
+  if (flippedPath === penAnnotation.d && flippedRotation === rotation) return "same";
+  if (sanitizePenPath(flippedPath) !== flippedPath) return null;
+  const fromState: AnnotationFlip["from"] = {
+    d: penAnnotation.d,
+    ...(flippedRotation !== rotation ? { rotate: rotation } : {}),
   };
+  const toState: AnnotationFlip["to"] = {
+    d: flippedPath,
+    ...(flippedRotation !== rotation ? { rotate: flippedRotation } : {}),
+  };
+  const allCoords = numberTexts.map(Number);
+  const xCoords = allCoords.filter((_coord, coordIndex) => coordIndex % 2 === 0);
+  const yCoords = allCoords.filter((_coord, coordIndex) => coordIndex % 2 === 1);
+  const centerOffset = (coords: number[], size: number): number =>
+    ((Math.min(...coords) + Math.max(...coords)) / 2 / Math.max(1, ...coords) - 0.5) * size;
+  const sinRotation = Math.sin((rotation * Math.PI) / 180);
+  const [shiftX, shiftY] = [
+    roundToHundredth(-2 * centerOffset(yCoords, penAnnotation.h) * sinRotation),
+    roundToHundredth(2 * centerOffset(xCoords, penAnnotation.w) * sinRotation),
+  ];
+  if (shiftX !== 0) [fromState.x, toState.x] = [penAnnotation.x, roundToHundredth(penAnnotation.x + shiftX)];
+  if (shiftY !== 0) [fromState.y, toState.y] = [penAnnotation.y, roundToHundredth(penAnnotation.y + shiftY)];
+  return { id: penAnnotation.id, from: fromState, to: toState };
+}
+
+/** 单个标注的翻转：返回要写回的字段、null（翻转后没有变化），或拒绝原因（字符串）。 */
+function flipAnnotation(source: CanvasAnnotation, axis: FlipAxis): AnnotationFlip | string | null {
+  switch (source.kind) {
+    case "note":
+      return GeometryFlipAnnotationsLabel();
+    case "pen":
+      try {
+        const penFlip = flipAnnotationPen(source, axis);
+        return penFlip === "same" ? null : (penFlip ?? ThisDrawingHasTooManyPointsMessage());
+      } catch {
+        return ThisDrawingSSavedPathCouldnTBeMessage();
+      }
+    case "line":
+    case "arrow":
+      return (axis === "horizontal" ? source.x === source.x2 : source.y === source.y2)
+        ? null
+        : axis === "horizontal"
+          ? { id: source.id, from: { x: source.x, x2: source.x2 }, to: { x: source.x2, x2: source.x } }
+          : { id: source.id, from: { y: source.y, y2: source.y2 }, to: { y: source.y2, y2: source.y } };
+    default: {
+      const flipKey = axis === "horizontal" ? "flipX" : "flipY";
+      const rotation: number = annotationRotation(source);
+      const flippedRotation: number = normalizeRotationDegrees(-annotationRotation(source));
+      return {
+        id: source.id,
+        from: { [flipKey]: source[flipKey], ...(flippedRotation !== rotation ? { rotate: rotation } : {}) },
+        to: {
+          [flipKey]: source[flipKey] === true ? undefined : true,
+          ...(flippedRotation !== rotation ? { rotate: flippedRotation } : {}),
+        },
+      };
+    }
+  }
+}
+
+/**
+ * 翻转一批标注（便签、线条、图形、手绘）。
+ * 返回 flips（每个有变化的标注要写回的 from/to 字段），以及 refused：
+ * 有标注无法翻转时是第一条拒绝原因；全部翻转后都没有变化时是“翻转不会有变化”的提示；否则没有 refused。
+ * 部分标注被拒绝时 flips 仍包含其余标注。
+ */
+export function flipAnnotations(
+  annotations: readonly CanvasAnnotation[],
+  axis: FlipAxis,
+): { flips: AnnotationFlip[]; refused?: string } {
+  const flipResults = annotations.map((annotation) => flipAnnotation(annotation, axis));
+  const refusal =
+    flipResults.find((flipResult): flipResult is string => typeof flipResult == "string") ??
+    (flipResults.length > 0 && flipResults.every((flipResult) => flipResult === null)
+      ? FlippingThisWayWouldnTChangeItMessage()
+      : undefined);
+  const flips = flipResults.filter(
+    (flipResult): flipResult is AnnotationFlip => flipResult !== null && typeof flipResult != "string",
+  );
+  return refusal === undefined ? { flips } : { flips, refused: refusal };
+}
+
+/** 图片翻转对应的 CSS transform；没有翻转时返回 undefined。 */
+export function imageFlipCss(image: { flipX?: boolean; flipY?: boolean }): { transform: string } | undefined {
+  return image.flipX === true || image.flipY === true
+    ? { transform: "scale(" + (image.flipX === true ? "-1" : "1") + ", " + (image.flipY === true ? "-1" : "1") + ")" }
+    : undefined;
 }

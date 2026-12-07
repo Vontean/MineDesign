@@ -18,9 +18,17 @@ version: 1.0.0
 告诉用户设计稿上发生了什么，绝不讲背后的机制。
 被要求把它发到 Canva 之类的应用：MineDesign 没有 Send to；照实说。不要把设计稿的路径或链接交给任何应用的导入工具。
 
+## 收到 MineDesign 画板或元素引用
+
+`minedesign://design/<doc>/artboard/<file>` 指向画板。带 `?el=<selector>` 时指向画板内的元素，可能附带 `&tid=<id>` 和 `&fp=<fingerprint>`。先按 URI 的边界拆字段，再分别用 `decodeURIComponent` 解码一次。能读取共享契约时，用 `parseMineDesignRef`。解码后的 `doc` 是作品原机的绝对目录，`file` 是相对于该目录的文件路径。
+
+1. 核对目录在当前工作授权范围内，读取其中的 `canvas.json` 和目标 `.dc.html`。目录不可访问时，请用户提供当前工作区中的对应作品位置。
+2. 对元素，在当前画板预览 DOM 中查找 `el` 的完整 CSS 选择器，再沿 DOM 对应到 `.dc.html` 的源节点。DCLogic、循环和组件导入可能改变渲染树，需要检查声明或调用点。若有 `tid`，可比对渲染时的 `data-dc-tpl`，它是模板编号。若有 `fp`，它是标签名与规范化文字的短指纹，可辅助判断目标是否变化。
+3. 引用和现有源码无法对应到同一目标时，请用户重新复制该元素链接。确认后按「修改」流程改对应文件并验证。
+
 ## 设计稿的文件：确切格式
 
-- **`<canvas>/canvas.json`**，index：`{"v":3,"createdOnFiles":{"v":1,"at":"2026-09-14T18:20:00Z"},"title":"Spring Menu Poster","launch":{"view":"canvas"},"pages":[],"boards":{"Main.dc.html":{"x":0,"y":0,"w":880,"h":560}},"order":["Main.dc.html"],"notes":{},"designSystems":[]}`。`createdOnFiles`：**你**新建的 index 原样带上它，`at` = 当前时间。`boards` = 每块画板一个 entry，键是它的文件在 `<canvas>/` 下的路径：`x`,`y`,`w`,`h` = 画布上的 **frame**，单位 CSS px（`w`,`h` 40–8000；同一行的 frame 之间隔 80 px，行与行之间隔 120），另有可选的 `title`、`page`（没有 = 第一页）、`expand`（`"fill"`：**PAGE**）、`print`（`"flow"`：PDF 分页）、`paper`（`"letter"`|`"a4"`）、`is_interactive`（`true`：控件真能用）、`frameless`（编辑器设置的，保留它）、`guides`（见 format.md）、`radius`（圆角 px）。`order` = 同样这些路径，从后到前；第一块画板命名为 `Main.dc.html`（入口）。`<canvas>/ds/` 之外的**每个** `.dc.html` 都会显示，不管列没列出，被 `<dc-import>` 引入的也一样：每个都要列出（`w`,`h` = 它的 `$preview`）；给它加上引入它的文件的那些 `<head>` 行，让它能单独渲染；它的 `<helmet>`（会在引入它的文件里重跑）只放字体 `<link>`、导入的 `@font-face`、`body{margin:0}`；`font-family` 和颜色写在它的根元素上。有 entry 就要有文件：把它写出来。可选的 `pages` `[{"id","name"}]`（≤40；id 为 `[A-Za-z0-9_-]{1,40}`）和 `launch`：`{"view":"canvas"}`（可加 `"page"`：已列出的某页的 id）或 `{"view":"focused","file":"Main.dc.html"}`。`notes` `{"<id>":{"x":0,"y":-300,"text":"Flows","kind":"title1","maxW":1840}}`：`x`,`y`,`text` 必填；≤200 个 note；id 规则同页。`kind` 为 `title1` = 标题，给**多块**画板用，绝不只给一块用（frame 的名称条会显示它的 `title` 或文件名）：一行 72 px 粗体；设好 `maxW`（它那一行的宽度；空间紧时再设 `maxH`）：更长的文字会缩小。放在它那一行上方 ≥223 px，避开名称条，上面不压任何东西。没有 `kind` = 便签：设好 `w`；文字按 `w` 换行，便签随文字长高，不截断不滚动；`maxH` 是它的最小高度（用户拖出来的），文字更多时照样长高：给它下方留足空间。两者都接受 `size` px|s|m|l|xl|xxl、`bold`、`italic`、`page`，以及 `color`/便签的 `fill` gray|red|orange|green|teal|blue|purple|pink。`kind` 为 rect|oval|pen|line|arrow|image 的是用户的；不要动它。`designSystems` 以及 `<canvas>/ds/<folder>/` 下的文件：只由第 4 步的安装写入。已存在的 index：你不改的每个键和 entry 都保留，这里没提到的也一样。
+- **`<canvas>/canvas.json`**，index：`{"v":3,"createdOnFiles":{"v":1,"at":"2026-09-14T18:20:00Z"},"title":"Spring Menu Poster","launch":{"view":"canvas"},"pages":[],"boards":{"Main.dc.html":{"x":0,"y":0,"w":880,"h":560}},"order":["Main.dc.html"],"notes":{},"designSystems":[]}`。`createdOnFiles`：**你**新建的 index 原样带上它，`at` = 当前时间。`boards` = 每块画板一个 entry，键是它的文件在 `<canvas>/` 下的路径：`x`,`y`,`w`,`h` = 画布上的 **frame**，单位 CSS px（`w`,`h` 40–8000；同一行的 frame 之间隔 80 px，行与行之间隔 120），另有可选的 `title`、`page`（没有 = 第一页）、`expand`（`"fill"`：**PAGE**）、`print`（`"flow"`：PDF 分页）、`paper`（`"letter"`|`"a4"`）、`is_interactive`（`true`：控件真能用）、`frameless`（编辑器设置的，保留它）、`guides`（见 format.md）、`radius`（圆角 px）。`order` = 同样这些路径，从后到前；第一块画板命名为 `Main.dc.html`（入口）。`<canvas>/ds/` 之外的**每个** `.dc.html` 都会显示，不管列没列出，被 `<dc-import>` 引入的也一样：每个都要列出（`w`,`h` = 它的 `$preview`）；给它加上引入它的文件的那些 `<head>` 行，让它能单独渲染；它的 `<helmet>`（会在引入它的文件里重跑）只放字体 `<link>`、导入的 `@font-face`、`body{margin:0}`；`font-family` 和颜色写在它的根元素上。有 entry 就要有文件：把它写出来。可选的 `pages` `[{"id","name"}]`（≤40；id 为 `[A-Za-z0-9_-]{1,40}`）和 `launch`：`{"view":"canvas"}`（可加 `"page"`：已列出的某页的 id）或 `{"view":"focused","file":"Main.dc.html"}`。`notes` `{"<id>":{"x":0,"y":-300,"text":"Flows","kind":"title1","maxW":1840}}`：`x`,`y`,`text` 必填；≤200 个 note；id 规则同页。`kind` 为 `title1` = 标题，给**多块**画板用，绝不只给一块用（frame 的名称条会显示它的 `title` 或文件名）：一行 72 px 粗体；设好 `maxW`（它那一行的宽度；空间紧时再设 `maxH`）：更长的文字会缩小。放在它那一行上方 ≥223 px，避开名称条，上面不压任何东西。没有 `kind` = 便签：设好 `w`；文字按 `w` 换行，便签随文字长高，不截断不滚动；`maxH` 是它的最小高度（用户拖出来的），文字更多时照样长高：给它下方留足空间。便签再加 `"spec":{"boards":["Main.dc.html"]}` = **设计说明**（见「设计说明」）：`boards` 是它关联的画板路径（每个都是 `boards` 的键，不重复，可以为空）；一条可关联多块，一块也可有多条；全屏播放某块画板时，底部显示关联到它的说明。`spec` 只放在便签上（不带 `kind`）。两者都接受 `size` px|s|m|l|xl|xxl、`bold`、`italic`、`page`，以及 `color`/便签的 `fill` gray|red|orange|green|teal|blue|purple|pink。`kind` 为 rect|oval|pen|line|arrow|image 的是用户的；不要动它。`designSystems` 以及 `<canvas>/ds/<folder>/` 下的文件：只由第 4 步的安装写入。已存在的 index：你不改的每个键和 entry 都保留，这里没提到的也一样。
 - **`<canvas>/<path>`**，每块画板一个文件：**完整的** `.dc.html` 源码。`<path>` 以 `.dc.html` 结尾；每一段以字母、数字或 `_` 开头，后面只能是这些字符和 `.` `-`，不能有空格；stem 不能重复。
 - 你按名字引用的辅助文件也放在 `<canvas>/` 下，用相对路径链接；不按名字引用的图片，以及字体，则导入（第 3 步）。
 
@@ -97,10 +105,21 @@ return { accent: this.props.accent ?? '#666666' };
 ## 做好设计（全文见 `references/craft.md`）
 
 - 不放凑数内容、编造的数据或 lorem ipsum；缺的事实写成 [YOUR PRICE] 这样的 placeholder。
-- 设计理由和备选说明写在你的回复里，绝不写进画板；设计上的调节杆是 `data-props` tweak，绝不做成 widget。
+- 设计理由和备选说明写在你的回复里，绝不写进画板；设计上的调节杆是 `data-props` tweak，绝不做成 widget。值得设计师调时间和曲线的主动效（进场编排、关键操作反馈、加载状态）声明为 `$motion`，细小的状态过渡仍用 CSS：先读 `references/motion.md`。
 - 没有设计系统？从题材出发定一套小的：1–3 种字体、一个底色、0–2 个彩度和明度相近的 accent。奶油色底、衬线标题字和陶土色是你的习惯：只有需求或品牌要求时才用。Anthropic 品牌的作品：Ivory #FAF9F5、Slate #141413、Clay #D97757，衬线标题字配无衬线正文（stack：`references/brand-colors.md`、`references/brand-typography.md`）。
 - 不用 AI 套路（大片渐变铺底、左边框卡片、emoji；Inter、Roboto、Arial）。触控目标 ≥44px；印刷正文 ≥12pt；不画假的状态栏；**PAGE** 在手机宽度下也能用。宁可过高，也不要被裁切。只有依据真实来源，复刻才做到精确；不用其他公司的专有设计。
+- 移动端全屏演示的安全区与设备预设见 [设备外观](references/format.md#设备外观与安全区)。
 - 画出来就无障碍：即使是静态 mockup 也用真的 `<button>`、`<a href>`、`<input>` + `<label>`；绝不在 div 或 span 上加 `role`/`onClick`（Tab 键会跳过它）；只有图标的按钮加 `aria-label`；SVG：装饰性的加 `aria-hidden="true"`，否则加 `role="img" aria-label`。文字 4.5:1（24px 及以上为 3:1）：说明文字的灰色和白字底下的填充色最常不达标；两者都要加深。必须区分开的颜色在明度上也要有差别，不能只靠色相；优先用蓝/橙，而不是红/绿。
+
+## 设计说明：代码里看不出的意图与约定
+
+可交互的原型已经说明了「它做了什么」，读代码比读文档可靠。设计说明只记**代码里看不出来的东西**，读者是 Agent 和后续实现的人：
+- 后端约定：接口、数据来源、校验规则；
+- 没画出来的状态：空、错误、加载、锁定等；
+- 业务规则与设计理由；
+- 待定问题（写明还缺谁的决定）。
+
+不写走查清单，不复述原型已经表达的内容（布局、颜色、点了跳哪里）。一条说明讲一件事，几句话写完；关联到它适用的每块画板，放在那些画板下方或旁边的空处，不压画板。原型有上面这类信息时才写；没有就不写。用户改过或新加的说明原样保留，只在它与你的改动矛盾时更新文字，并照实说。
 
 ## 修改：改一份设计稿
 
@@ -113,11 +132,11 @@ return { accent: this.props.accent ?? '#666666' };
 
 ## 参考页
 
-在本 skill 的 `references/` 下（用 `文件读取工具` 取）：`format.md`（写第一块画板之前读）、`craft.md`、`diagrams.md`（做示意图时**先**读）、`print.md`（做印刷品时**先**读）、`questions.md`、`view-state.md`（处理「这块画板」、选区或设计标注之前读）、`design-system-components.md`、`brand-colors.md`、`brand-typography.md`。
+在本 skill 的 `references/` 下（用 `文件读取工具` 取）：`format.md`（写第一块画板之前读）、`craft.md`、`diagrams.md`（做示意图时**先**读）、`print.md`（做印刷品时**先**读）、`questions.md`、`view-state.md`（处理「这块画板」、选区或设计标注之前读）、`motion.md`（画板要带可调动效，或用户要调某段动效时**先**读）、`design-system-components.md`、`brand-colors.md`、`brand-typography.md`。
 
 
 ## MineDesign Codex 适配（优先于上方原始流程）
 
 来源和许可统一见 FORK.md。先读取项目 DESIGN.md 和用户指定设计系统。使用 Codex 原生文件工具读取和修改文件，references 按技能所在目录读取，不依赖外部 skills_read 服务。保留 canvas.json、.dc.html、DCLogic 和设计系统文件协议，使用本插件的 design_check / design_system_check 检查；通过后调用 minedesign_open_document 打开作品。使用打开工具展示作品，不承诺自动出现卡片。design_import_asset 使用 canvas 参数，支持图片与字体；design_system_import_asset 使用 system 参数，额外支持视频和 PDF，可传 group 并返回 record 与 indexPath。工具返回的 src 或 url 写入原引用位置。
 
-上游“只做结构检查、禁止渲染验证”的规定在这里不适用：交付前实际打开预览，验证关键行为。用户的反馈通过 JSON kind=minedesign-feedback 传来，其中 document 是目录，annotations 是本轮反馈；修改前重新读取文件，批注定位失效时不可猜测。不要改变用户作品配色来匹配编辑器外壳。Space、分享、多人协作和 sample 目前没有宿主能力。
+上游“只做结构检查、禁止渲染验证”的规定在这里不适用：交付前实际打开预览，验证关键行为。用户的反馈通过 JSON kind=minedesign-feedback 传来，其中 document 是目录，annotations 是本轮反馈；修改前重新读取文件，批注定位失效时不可猜测。按反馈改完并通过 design_check 与预览检查后，调用 minedesign_resolve_feedback（path 与 kind 同 minedesign_open_document，ids 为 annotations 里的 id），只传已经处理的评论；没有处理或有疑问的评论不要传，并在回复里说明原因。不要改变用户作品配色来匹配编辑器外壳。Space、分享、多人协作和 sample 目前没有宿主能力。

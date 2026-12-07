@@ -1,301 +1,271 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { canContainHtmlTag, DcTplAttribute, isInlineTextContainer } from "../html/authoring";
+import { toParserHtml } from "../html/tag-normalization";
+import { classifyElementStyleKind } from "./element-kinds";
+import { isUnconstrainedAbsoluteElement } from "../layout/insets";
+import { readableTagName } from "../model/labels";
+import { pickerElementSignature } from "../picker/runtime-script";
+import { SelectionActionsHelmetScHelmetPattern } from "../selection/actions";
 
-export function installEditorInsertDropTargets(
-  runtime: RuntimeBindings,
-): () => void {
-  function fileDropPosition(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-  ): Dynamic {
-    return {
-      left:
-        Math.max(
-          0,
-          Math.min(
-            Math.round(input.x - context / 2) + options * 24,
-            input.w - context,
-          ),
-        ) + input.sx,
-      top:
-        Math.max(
-          0,
-          Math.min(
-            Math.round(input.y - value / 2) + options * 24,
-            input.h - value,
-          ),
-        ) + input.sy,
-    };
-  }
-  function isAbsolutelyPositionedModelElement(
-    input?: Dynamic,
-    options?: Dynamic,
-    context: Dynamic = false,
-  ): Dynamic {
-    let value: Dynamic = input.element(options);
-    return (
-      value != null &&
-      (0, runtime.isUnconstrainedAbsoluteElement)(value, context)
-    );
-  }
-  function isAbsolutelyPositionedHtml(
-    input?: Dynamic,
-    options: Dynamic = document,
-  ): Dynamic {
-    let value: Dynamic = singlePastedRootElement(input, options);
-    return (
-      value != null && (0, runtime.isUnconstrainedAbsoluteElement)(value, true)
-    );
-  }
-  function parseHtmlFragment(input?: Dynamic, doc?: Dynamic): Dynamic {
-    let value: Dynamic = doc.createElement("template");
-    value.innerHTML = (0, runtime.toParserHtml)(input);
-    return value.content;
-  }
-  function fragmentContentElements(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    return [...parseHtmlFragment(input, options).children].filter(
-      (input2?: Dynamic): Dynamic =>
-        !runtime.SelectionActionsHelmetScHelmetPattern.test(input2.tagName),
-    );
-  }
-  function wrapInlinePastedHtml(
-    input?: Dynamic,
-    options: Dynamic = document,
-  ): Dynamic {
-    let value: Dynamic = parseHtmlFragment(input, options);
-    return value.children.length > 0 &&
-      (0, runtime.isInlineTextContainer)(value) &&
-      ![...value.children].some(
-        (input2?: Dynamic): Dynamic =>
-          (0, runtime.isUnconstrainedAbsoluteElement)(input2, false),
-      )
-      ? `<p style="margin: 0">${input}</p>`
-      : input;
-  }
-  function pastedRootElementCount(
-    input?: Dynamic,
-    options: Dynamic = document,
-  ): Dynamic {
-    return fragmentContentElements(input, options).length;
-  }
-  function singlePastedRootElement(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = fragmentContentElements(input, options);
-    return value.length === 1 ? value[0] : null;
-  }
-  function containsFlowPastedElements(
-    input?: Dynamic,
-    options?: Dynamic,
-    context: Dynamic = document,
-  ): Dynamic {
-    return (
-      !input &&
-      fragmentContentElements(options, context).some(
-        (input2?: Dynamic): Dynamic =>
-          !(0, runtime.isUnconstrainedAbsoluteElement)(input2, true),
-      )
-    );
-  }
-  function pastedElementGeometry(
-    input?: Dynamic,
-    options?: Dynamic,
-    context: Dynamic = document,
-  ): Dynamic {
-    let value: Dynamic = singlePastedRootElement(input, context);
-    return value
-      ? {
-          tid: 0,
-          tag: (0, runtime.readableTagName)(value.tagName.toLowerCase()),
-          w: options.ew,
-          h: options.eh,
-          dx: options.ox - options.gx,
-          dy: options.oy - options.gy,
-        }
-      : null;
-  }
-  function canFreezeSinglePaste(
-    input?: Dynamic,
-    items?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-    extra: Dynamic = document,
-  ): Dynamic {
-    return (
-      !input &&
-      items.length === 1 &&
-      !value &&
-      singlePastedRootElement(context, extra) != null &&
-      !isAbsolutelyPositionedHtml(context, extra)
-    );
-  }
-  function pasteParentTarget(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-    extra: Dynamic = document,
-  ): Dynamic {
-    return options == null
-      ? null
-      : context != null ||
-          (input === "root-end" && isAbsolutelyPositionedHtml(value, extra))
-        ? options
-        : null;
-  }
-  function rootDropContainer(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = context;
-    for (
-      let value3: Dynamic = input.parentTid(value);
-      value3 != null && value3 !== options.page;
-      value3 = input.parentTid(value)
+function fileDropPosition(
+  viewport?: Dynamic,
+  cascadeIndex?: Dynamic,
+  itemWidth?: Dynamic,
+  itemHeight?: Dynamic,
+): Dynamic {
+  return {
+    left:
+      Math.max(
+        0,
+        Math.min(
+          Math.round(viewport.x - itemWidth / 2) + cascadeIndex * 24,
+          viewport.w - itemWidth,
+        ),
+      ) + viewport.sx,
+    top:
+      Math.max(
+        0,
+        Math.min(
+          Math.round(viewport.y - itemHeight / 2) + cascadeIndex * 24,
+          viewport.h - itemHeight,
+        ),
+      ) + viewport.sy,
+  };
+}
+function isAbsolutelyPositionedModelElement(
+  model?: Dynamic,
+  tid?: number,
+  isStrict: Dynamic = false,
+): Dynamic {
+  let element: Dynamic = model.element(tid);
+  return (
+    element != null &&
+    isUnconstrainedAbsoluteElement(element, isStrict)
+  );
+}
+function isAbsolutelyPositionedHtml(
+  html?: string,
+  doc: Dynamic = document,
+): Dynamic {
+  let rootElement: Dynamic = singlePastedRootElement(html, doc);
+  return (
+    rootElement != null && isUnconstrainedAbsoluteElement(rootElement, true)
+  );
+}
+function parseHtmlFragment(html?: string, doc?: Dynamic): Dynamic {
+  let template: Dynamic = doc.createElement("template");
+  template.innerHTML = toParserHtml(html);
+  return template.content;
+}
+function fragmentContentElements(
+  html?: string,
+  doc?: Dynamic,
+): Dynamic {
+  return [...parseHtmlFragment(html, doc).children].filter(
+    (element: Element): Dynamic =>
+      !SelectionActionsHelmetScHelmetPattern.test(element.tagName),
+  );
+}
+function wrapInlinePastedHtml(
+  html?: string,
+  doc: Dynamic = document,
+): Dynamic {
+  let fragment: Dynamic = parseHtmlFragment(html, doc);
+  return fragment.children.length > 0 &&
+    isInlineTextContainer(fragment) &&
+    ![...fragment.children].some(
+      (child?: Dynamic): Dynamic =>
+        isUnconstrainedAbsoluteElement(child, false),
     )
-      value = value3;
-    let value2: Dynamic = input.tagName(value) ?? "";
+    ? `<p style="margin: 0">${html}</p>`
+    : html;
+}
+function pastedRootElementCount(
+  html?: string,
+  doc: Dynamic = document,
+): Dynamic {
+  return fragmentContentElements(html, doc).length;
+}
+function singlePastedRootElement(
+  html?: string,
+  doc?: Dynamic,
+): Dynamic {
+  let elements: Dynamic = fragmentContentElements(html, doc);
+  return elements.length === 1 ? elements[0] : null;
+}
+function containsFlowPastedElements(
+  hasBlocker?: Dynamic,
+  html?: string,
+  doc: Dynamic = document,
+): Dynamic {
+  return (
+    !hasBlocker &&
+    fragmentContentElements(html, doc).some(
+      (element: Element): Dynamic =>
+        !isUnconstrainedAbsoluteElement(element, true),
+    )
+  );
+}
+function pastedElementGeometry(
+  html?: string,
+  geometry?: Dynamic,
+  doc: Dynamic = document,
+): Dynamic {
+  let rootElement: Dynamic = singlePastedRootElement(html, doc);
+  return rootElement
+    ? {
+        tid: 0,
+        tag: readableTagName(rootElement.tagName.toLowerCase()),
+        w: geometry.ew,
+        h: geometry.eh,
+        dx: geometry.ox - geometry.gx,
+        dy: geometry.oy - geometry.gy,
+      }
+    : null;
+}
+function canFreezeSinglePaste(
+  hasBlocker?: Dynamic,
+  pastedItems?: Dynamic,
+  html?: string,
+  hasOtherBlocker?: Dynamic,
+  doc: Dynamic = document,
+): Dynamic {
+  return (
+    !hasBlocker &&
+    pastedItems.length === 1 &&
+    !hasOtherBlocker &&
+    singlePastedRootElement(html, doc) != null &&
+    !isAbsolutelyPositionedHtml(html, doc)
+  );
+}
+function pasteParentTarget(
+  position?: Dynamic,
+  parentTarget?: Dynamic,
+  explicitTarget?: Dynamic,
+  html?: string,
+  doc: Dynamic = document,
+): Dynamic {
+  return parentTarget == null
+    ? null
+    : explicitTarget != null ||
+        (position === "root-end" && isAbsolutelyPositionedHtml(html, doc))
+      ? parentTarget
+      : null;
+}
+function rootDropContainer(
+  model?: Dynamic,
+  artboard?: Dynamic,
+  startTid?: Dynamic,
+): Dynamic {
+  let topTid: Dynamic = startTid;
+  for (
+    let parentTid: Dynamic = model.parentTid(topTid);
+    parentTid != null && parentTid !== artboard.page;
+    parentTid = model.parentTid(topTid)
+  )
+    topTid = parentTid;
+  let topTagName: Dynamic = model.tagName(topTid) ?? "";
+  return {
+    top: topTid,
+    takesFiles:
+      topTagName !== "svg" &&
+      canContainHtmlTag(topTagName, "img") &&
+      !model.isTextEditable(topTid),
+  };
+}
+function emptyArtboardDropTarget(
+  model?: Dynamic,
+  droppedTags?: Dynamic,
+): Dynamic {
+  if (model.rootText().trim() !== "") return null;
+  let flowChildren: Dynamic = model
+    .childTids(null)
+    .filter(
+      (childTid?: Dynamic): Dynamic =>
+        !SelectionActionsHelmetScHelmetPattern.test(
+          model.tagName(childTid) ?? "",
+        ) && !isAbsolutelyPositionedModelElement(model, childTid, true),
+    );
+  if (flowChildren.length === 0)
     return {
-      top: value,
-      takesFiles:
-        value2 !== "svg" &&
-        (0, runtime.canContainHtmlTag)(value2, "img") &&
-        !input.isTextEditable(value),
+      page: null,
+      placement: {
+        targetTid: null,
+        position: "root-end",
+      },
     };
+  let candidateTid: Dynamic = flowChildren[0],
+    candidateElement: Dynamic = flowChildren.length === 1 ? model.element(candidateTid) : null;
+  if (
+    !candidateElement ||
+    !/^(div|section|main|article)$/.test(model.tagName(candidateTid) ?? "") ||
+    model.isUneditable(candidateTid)
+  )
+    return null;
+  let clonedElement: Dynamic = candidateElement.cloneNode(true);
+  for (let clonedChild of [...clonedElement.children] as Dynamic) {
+    let attribute: Dynamic = clonedChild.getAttribute(DcTplAttribute);
+    attribute != null &&
+      isAbsolutelyPositionedModelElement(model, parseInt(attribute, 10)) &&
+      clonedChild.remove();
   }
-  function emptyArtboardDropTarget(
-    input?: Dynamic,
-    options?: Dynamic,
-  ): Dynamic {
-    if (input.rootText().trim() !== "") return null;
-    let value: Dynamic = input
-      .childTids(null)
-      .filter(
-        (input2?: Dynamic): Dynamic =>
-          !runtime.SelectionActionsHelmetScHelmetPattern.test(
-            input.tagName(input2) ?? "",
-          ) && !isAbsolutelyPositionedModelElement(input, input2, true),
-      );
-    if (value.length === 0)
-      return {
-        page: null,
-        placement: {
+  if (
+    !pickerElementSignature(
+      clonedElement,
+      (element: Element): Dynamic =>
+        classifyElementStyleKind(element) === "text",
+    )
+  )
+    return null;
+  let hasStyleValue: Dynamic = (property?: Dynamic, expectedValue?: Dynamic): Dynamic =>
+      [expectedValue, ""].includes(
+        model.effectiveStyleValue(candidateTid, property).trim(),
+      ),
+    canDropInto: Dynamic =
+      hasStyleValue("position", "static") &&
+      ["transform", "filter", "contain"].every(
+        (property?: Dynamic): Dynamic => hasStyleValue(property, "none"),
+      ) &&
+      hasStyleValue("will-change", "auto") &&
+      (droppedTags == null ||
+        model
+          .topLevelTags(droppedTags)
+          .every(
+            (droppedTag?: Dynamic): Dynamic =>
+              canContainHtmlTag(
+                model.tagName(candidateTid) ?? "",
+                droppedTag,
+              ),
+          ));
+  return {
+    page: candidateTid,
+    placement: canDropInto
+      ? {
+          targetTid: candidateTid,
+          position: "into",
+        }
+      : {
           targetTid: null,
           position: "root-end",
         },
-      };
-    let value2: Dynamic = value[0],
-      value3: Dynamic = value.length === 1 ? input.element(value2) : null;
-    if (
-      !value3 ||
-      !/^(div|section|main|article)$/.test(input.tagName(value2) ?? "") ||
-      input.isUneditable(value2)
-    )
-      return null;
-    let value4: Dynamic = value3.cloneNode(true);
-    for (let value6 of [...value4.children] as Dynamic) {
-      let attribute: Dynamic = value6.getAttribute(runtime.DcTplAttribute);
-      attribute != null &&
-        isAbsolutelyPositionedModelElement(input, parseInt(attribute, 10)) &&
-        value6.remove();
-    }
-    if (
-      !(0, runtime.pickerElementSignature)(
-        value4,
-        (input2?: Dynamic): Dynamic =>
-          (0, runtime.classifyElementStyleKind)(input2) === "text",
-      )
-    )
-      return null;
-    let callback: Dynamic = (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-        [options2, ""].includes(
-          input.effectiveStyleValue(value2, input2).trim(),
-        ),
-      value5: Dynamic =
-        callback("position", "static") &&
-        ["transform", "filter", "contain"].every(
-          (input2?: Dynamic): Dynamic => callback(input2, "none"),
-        ) &&
-        callback("will-change", "auto") &&
-        (options == null ||
-          input
-            .topLevelTags(options)
-            .every(
-              (input2?: Dynamic): Dynamic =>
-                (0, runtime.canContainHtmlTag)(
-                  input.tagName(value2) ?? "",
-                  input2,
-                ),
-            ));
-    return {
-      page: value2,
-      placement: value5
-        ? {
-            targetTid: value2,
-            position: "into",
-          }
-        : {
-            targetTid: null,
-            position: "root-end",
-          },
-    };
-  }
-  bindRuntimeValue(runtime, "fileDropPosition", () => fileDropPosition);
-  bindRuntimeValue(
-    runtime,
-    "isAbsolutelyPositionedModelElement",
-    () => isAbsolutelyPositionedModelElement,
-  );
-  bindRuntimeValue(
-    runtime,
-    "isAbsolutelyPositionedHtml",
-    () => isAbsolutelyPositionedHtml,
-  );
-  bindRuntimeValue(runtime, "parseHtmlFragment", () => parseHtmlFragment);
-  bindRuntimeValue(
-    runtime,
-    "fragmentContentElements",
-    () => fragmentContentElements,
-  );
-  bindRuntimeValue(runtime, "wrapInlinePastedHtml", () => wrapInlinePastedHtml);
-  bindRuntimeValue(
-    runtime,
-    "pastedRootElementCount",
-    () => pastedRootElementCount,
-  );
-  bindRuntimeValue(
-    runtime,
-    "singlePastedRootElement",
-    () => singlePastedRootElement,
-  );
-  bindRuntimeValue(
-    runtime,
-    "containsFlowPastedElements",
-    () => containsFlowPastedElements,
-  );
-  bindRuntimeValue(
-    runtime,
-    "pastedElementGeometry",
-    () => pastedElementGeometry,
-  );
-  bindRuntimeValue(runtime, "canFreezeSinglePaste", () => canFreezeSinglePaste);
-  bindRuntimeValue(runtime, "pasteParentTarget", () => pasteParentTarget);
-  bindRuntimeValue(runtime, "rootDropContainer", () => rootDropContainer);
-  bindRuntimeValue(
-    runtime,
-    "emptyArtboardDropTarget",
-    () => emptyArtboardDropTarget,
-  );
-  return () => {};
+  };
 }
+export {
+  canFreezeSinglePaste,
+  containsFlowPastedElements,
+  emptyArtboardDropTarget,
+  fileDropPosition,
+  fragmentContentElements,
+  isAbsolutelyPositionedHtml,
+  isAbsolutelyPositionedModelElement,
+  parseHtmlFragment,
+  pastedElementGeometry,
+  pastedRootElementCount,
+  pasteParentTarget,
+  rootDropContainer,
+  singlePastedRootElement,
+  wrapInlinePastedHtml,
+};

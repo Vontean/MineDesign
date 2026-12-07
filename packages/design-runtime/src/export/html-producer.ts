@@ -1,422 +1,426 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../runtime-types";
+/** 单文件 HTML 导出：挑选画板、把画板打成自包含页面并加上静态副本。 */
+import { normalizeDcScriptType } from "../editor/html/dc-document";
+import { escapeHtml, escapeHtmlAttributeValue } from "../editor/html/escaping";
+import { createExportAssetResolver, exportMimeForPath, type ExportLibraries } from "./asset-resolver";
+import { maxExportFileBytes } from "../platform/host-downloads";
+import { exportBaseFileName, sanitizeExportFileName } from "../editor/capture/file-names";
+import { createFontAwareExportResolver } from "./font-usage";
+import { artboardsInReadingOrder } from "./reading-order";
+import { bundleStandaloneDesignHtml, decodeBinaryBase64, redactProjectServeAccessToken, type TemplateResource } from "./standalone-html";
+import { prepareStaticArtboardExport } from "./static-artboard";
+import { artboardRadiusCss, designPageId } from "../platform/file-content";
+import type { ExportAsset, ExportAssetResolver, FontDescriptor } from "../contracts/fonts";
 
-export function installExportHtmlProducer(
-  runtime: RuntimeBindings,
-): () => void {
-  var designExportRuntimeSource: Dynamic;
-  var exportImageFilenamePattern: Dynamic;
-  var exportBlobPathPattern: Dynamic;
-  var ExportHtmlError: Dynamic;
-  var exportedCanvasOverviewFilename: Dynamic;
-  function selectHtmlExportArtboards(
-    manifest?: Dynamic,
-    pageId?: Dynamic,
-    focusedFile?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic =
-      focusedFile === null
-        ? undefined
-        : manifest.artboards.find(
-            (input?: Dynamic): Dynamic => input.file === focusedFile,
-          );
-    return value !== undefined
-      ? {
-          artboards: [value],
-          open: value.file,
-        }
-      : {
-          artboards: manifest.artboards.filter(
-            (input?: Dynamic): Dynamic =>
-              (0, runtime.designPageId)(input, manifest.pages) === pageId &&
-              !input.frameless,
-          ),
-        };
+/** 单个导出文件（设计文件）字节上限；由 install 从宿主下载模块取值。 */
+export var designExportRuntimeSource: number;
+const exportImageFilenamePattern = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
+const exportBlobPathPattern = /(?:^|\/)(_blob\/[0-9a-f]{32})$/;
+const exportedCanvasOverviewFilename = "__design-canvas__.html";
+
+/** 导出时用到的画板字段。 */
+export interface HtmlExportArtboard {
+  file: string;
+  title?: string;
+  w: number;
+  h: number;
+  frameless?: boolean;
+  page?: string;
+  radius?: number | string;
+}
+
+/** 画板所在页面。 */
+export interface HtmlExportPage {
+  id: string;
+}
+
+/** 画板清单与页面表。 */
+export interface HtmlExportManifest {
+  artboards: readonly HtmlExportArtboard[];
+  pages?: readonly HtmlExportPage[];
+}
+
+/** 单文件 HTML 导出的输入。`read`、`fetchBlob` 与 `paths` 提供项目文件。 */
+export interface HtmlExportInput extends HtmlExportManifest {
+  kind: "canvas" | "project";
+  title: string;
+  /** 聚焦的画板；不在清单里时报错。 */
+  open?: string;
+  paths: readonly string[];
+  read(path: string): Promise<string | undefined>;
+  fetchBlob?(path: string): Promise<Response>;
+  assets: ExportLibraries;
+  importerReady?: boolean;
+  fontLoads?: FontDescriptor[];
+}
+
+/** 单文件 HTML 导出的结果。 */
+export interface HtmlExportResult {
+  filename: string;
+  blob: Blob;
+  bytes: number;
+  warnings: string[];
+}
+
+/** 单文件 HTML 导出的选项。 */
+export interface HtmlExportOptions {
+  signal?: AbortSignal;
+}
+
+/** 单文件导出失败的原因码。 */
+export type ExportHtmlErrorCode = "empty" | "timeout" | "blocked" | "too_large" | "not_loaded";
+
+/** 单文件导出失败；`code` 是给调用方判断的原因码，`message` 是技术原因。 */
+export class ExportHtmlError extends Error {
+  code: ExportHtmlErrorCode;
+  constructor(code: ExportHtmlErrorCode, cause: string) {
+    super(cause);
+    this.code = code;
+    this.name = "ExportHtmlError";
   }
-  function exportedCanvasOverviewHtml(
-    title?: Dynamic,
-    manifest?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = (0, runtime.artboardsInReadingOrder)(manifest).map(
-      (input?: Dynamic): Dynamic => {
-        let value2: Dynamic =
-            input.title ?? (0, runtime.exportBaseFileName)(input.file),
-          value3: Dynamic = Math.max(1, Math.round(input.w)),
-          value4: Dynamic = Math.max(1, Math.round(input.h)),
-          value5: Dynamic = (0, runtime.artboardRadiusCss)(input.radius);
-        return (
-          '<section class="board"><h2>' +
-          (0, runtime.escapeHtml)(value2) +
-          '</h2><iframe src="' +
-          (0, runtime.escapeHtmlAttributeValue)(encodeURI(input.file)) +
-          '" title="' +
-          (0, runtime.escapeHtmlAttributeValue)(value2) +
-          '" width="' +
-          String(value3) +
-          '" height="' +
-          String(value4) +
-          '" loading="eager" style="width:' +
-          String(value3) +
-          "px;height:" +
-          String(value4) +
-          "px" +
-          (value5 === undefined ? "" : ";border-radius:" + value5) +
-          '"></iframe></section>'
+}
+
+/**
+ * 按聚焦画板或页面挑选要导出的画板。
+ * 有聚焦画板时只返回它；否则返回该页面里所有非无边框画板。
+ */
+export function selectHtmlExportArtboards(
+  manifest: HtmlExportManifest,
+  pageId?: string,
+  focusedFile?: string | null,
+): { artboards: HtmlExportArtboard[]; open?: string } {
+  let value =
+    focusedFile === null
+      ? undefined
+      : manifest.artboards.find(
+          (artboard: HtmlExportArtboard) => artboard.file === focusedFile,
         );
-      },
-    ).join(`
-`);
-    return [
-      "<!DOCTYPE html>",
-      '<html lang="en">',
-      "<head>",
-      '<meta charset="utf-8">',
-      '<meta name="viewport" content="width=device-width, initial-scale=1">',
-      "<title>" + (0, runtime.escapeHtml)(title) + "</title>",
-      "<style>",
-      'html{background:#f5f4ef;color:#1f1e1d;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}',
-      "body{margin:0;padding:48px;display:flex;flex-direction:column;align-items:flex-start;gap:48px}",
-      ".board h2{margin:0 0 12px;font-size:13px;font-weight:500;color:#6b6a68}",
-      ".board iframe{display:block;border:0;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}",
-      "</style>",
-      "</head>",
-      "<body>",
-      value,
-      "</body>",
-      "</html>",
-      "",
-    ].join(`
-`);
-  }
-  function standaloneExportFilename(
-    title?: Dynamic,
-    file?: Dynamic,
-    artboardTitle?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic =
-        (0, runtime.sanitizeExportFileName)(title) ||
-        (0, runtime.exportBaseFileName)(file),
-      value2: Dynamic =
-        artboardTitle === undefined
-          ? ""
-          : (0, runtime.sanitizeExportFileName)(artboardTitle);
-    return (
-      [...(value2 === "" ? value : value + " \u2013 " + value2)]
-        .slice(0, 120)
-        .join("")
-        .trimEnd()
-        .replace(/ –$/, "") + ".html"
-    );
-  }
-  function findUnremovedServeTokenWarning(warnings?: Dynamic): Dynamic {
-    return warnings.find(
-      (input?: Dynamic): Dynamic =>
-        input.startsWith("serve token not removed:"),
-    );
-  }
-  async function fetchExportProjectBlob(
-    fetchBlob?: Dynamic,
-    path?: Dynamic,
-  ): Promise<Dynamic> {
-    if (!fetchBlob) return null;
-    try {
-      let value: Dynamic = await fetchBlob(path);
-      if (!value.ok) return null;
-      let value2: Dynamic =
-        value.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ||
-        "application/octet-stream";
-      return {
-        data: new Uint8Array(await value.arrayBuffer()),
-        mime: value2,
-      };
-    } catch {
-      return null;
-    }
-  }
-  function createDesignDocumentAssetReader(document2?: Dynamic): Dynamic {
-    let values: Dynamic = new Set(document2.paths),
-      value: Dynamic = new TextEncoder();
-    return async (input?: Dynamic): Promise<Dynamic> => {
-      let value2: Dynamic = exportBlobPathPattern.exec(input)?.[1];
-      if (value2 !== undefined)
-        return fetchExportProjectBlob(document2.fetchBlob, value2);
-      if (!values.has(input)) return null;
-      let value3: Dynamic = await document2.read(input);
-      if (value3 === undefined) return null;
-      let value4: Dynamic = (0, runtime.exportMimeForPath)(input);
-      if (exportImageFilenamePattern.test(input))
-        try {
-          return {
-            data: (0, runtime.decodeBinaryBase64)(
-              value3.replace(/^data:[^,]*,/, ""),
-            ),
-            mime: value4,
-          };
-        } catch {
-          return null;
-        }
-      return {
-        data: value.encode(
-          value4 === "text/html"
-            ? (0, runtime.normalizeDcScriptType)(value3)
-            : value3,
+  return value !== undefined
+    ? {
+        artboards: [value],
+        open: value.file,
+      }
+    : {
+        artboards: manifest.artboards.filter(
+          (artboard: HtmlExportArtboard) =>
+            designPageId(artboard, manifest.pages) === pageId &&
+            !artboard.frameless,
         ),
-        mime: value4,
       };
+}
+
+/** 整个画布的概览页：每块画板一个 iframe，按阅读顺序排列。 */
+export function exportedCanvasOverviewHtml(
+  title: string,
+  manifest: HtmlExportManifest,
+): string {
+  let value = artboardsInReadingOrder(manifest.artboards).map(
+    (artboard: HtmlExportArtboard) => {
+      let artboardTitleText =
+          artboard.title ?? exportBaseFileName(artboard.file),
+        width = Math.max(1, Math.round(artboard.w)),
+        height = Math.max(1, Math.round(artboard.h)),
+        radius = artboardRadiusCss(artboard.radius);
+      return (
+        '<section class="board"><h2>' +
+        escapeHtml(artboardTitleText) +
+        '</h2><iframe src="' +
+        escapeHtmlAttributeValue(encodeURI(artboard.file)) +
+        '" title="' +
+        escapeHtmlAttributeValue(artboardTitleText) +
+        '" width="' +
+        String(width) +
+        '" height="' +
+        String(height) +
+        '" loading="eager" style="width:' +
+        String(width) +
+        "px;height:" +
+        String(height) +
+        "px" +
+        (radius === undefined ? "" : ";border-radius:" + radius) +
+        '"></iframe></section>'
+      );
+    },
+  ).join(`
+`);
+  return [
+    "<!DOCTYPE html>",
+    '<html lang="en">',
+    "<head>",
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    "<title>" + escapeHtml(title) + "</title>",
+    "<style>",
+    'html{background:#f5f4ef;color:#1f1e1d;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}',
+    "body{margin:0;padding:48px;display:flex;flex-direction:column;align-items:flex-start;gap:48px}",
+    ".board h2{margin:0 0 12px;font-size:13px;font-weight:500;color:#6b6a68}",
+    ".board iframe{display:block;border:0;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}",
+    "</style>",
+    "</head>",
+    "<body>",
+    value,
+    "</body>",
+    "</html>",
+    "",
+  ].join(`
+`);
+}
+
+/** 单文件导出的文件名：设计标题（或文件名），有画板标题时附在后面，最长 120 个字符。 */
+export function standaloneExportFilename(
+  title: string,
+  file: string,
+  artboardTitle?: string,
+): string {
+  let value =
+      sanitizeExportFileName(title) ||
+      exportBaseFileName(file),
+    sanitizedArtboardTitle =
+      artboardTitle === undefined
+        ? ""
+        : sanitizeExportFileName(artboardTitle);
+  return (
+    [...(sanitizedArtboardTitle === "" ? value : value + " \u2013 " + sanitizedArtboardTitle)]
+      .slice(0, 120)
+      .join("")
+      .trimEnd()
+      .replace(/ –$/, "") + ".html"
+  );
+}
+
+/** 找出没有去掉访问令牌的警告；没有时返回 undefined。 */
+export function findUnremovedServeTokenWarning(
+  warnings: readonly string[],
+): string | undefined {
+  return warnings.find((warning: string) =>
+    warning.startsWith("serve token not removed:"),
+  );
+}
+
+/** 取一个项目内文件（或 `_blob/` 地址），失败时返回 null。 */
+export async function fetchExportProjectBlob(
+  fetchBlob: ((path: string) => Promise<Response>) | undefined,
+  path: string,
+): Promise<{ data: Uint8Array<ArrayBuffer>; mime: string } | null> {
+  if (!fetchBlob) return null;
+  try {
+    let value = await fetchBlob(path);
+    if (!value.ok) return null;
+    let mimeType =
+      value.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ||
+      "application/octet-stream";
+    return {
+      data: new Uint8Array(await value.arrayBuffer()),
+      mime: mimeType,
     };
+  } catch {
+    return null;
   }
-  function explainSkippedGoogleFontAssets(
-    warnings?: Dynamic,
-    skippedFonts?: Dynamic,
-  ): Dynamic {
-    if (skippedFonts.length === 0) return warnings;
-    let value: Dynamic = skippedFonts.map(
-        (input?: Dynamic): Dynamic =>
-          "asset not found: " +
-          (0, runtime.redactProjectServeAccessToken)(input),
+}
+
+/**
+ * 把导出输入包装成资源解析器：`_blob/` 地址走 `fetchBlob`，项目文件走 `read`，
+ * 图片按 base64 解码，HTML 规整脚本类型。取不到时返回 null。
+ */
+export function createDesignDocumentAssetReader(
+  document: HtmlExportInput,
+): ExportAssetResolver {
+  let values = new Set<string>(document.paths),
+    encoder = new TextEncoder();
+  return async (path: string): Promise<ExportAsset | null> => {
+    let blobPath = exportBlobPathPattern.exec(path)?.[1];
+    if (blobPath !== undefined)
+      return fetchExportProjectBlob(document.fetchBlob, blobPath);
+    if (!values.has(path)) return null;
+    let content = await document.read(path);
+    if (content === undefined) return null;
+    let mimeType = exportMimeForPath(path);
+    if (exportImageFilenamePattern.test(path))
+      try {
+        return {
+          data: decodeBinaryBase64(
+            content.replace(/^data:[^,]*,/, ""),
+          ),
+          mime: mimeType,
+        };
+      } catch {
+        return null;
+      }
+    return {
+      data: encoder.encode(
+        mimeType === "text/html"
+          ? normalizeDcScriptType(content)
+          : content,
       ),
-      callback: Dynamic = (input?: Dynamic): Dynamic =>
-        value.some(
-          (input2?: Dynamic): Dynamic =>
-            input === input2 ||
-            input.startsWith(input2 + ' \u2014 inside embedded page "'),
-        ),
-      length: Dynamic = skippedFonts.length,
-      value2: Dynamic =
-        length === 1
-          ? "1 Google Fonts file the artboards never loaded was left as a link on purpose, not inlined"
-          : String(length) +
-            " Google Fonts files the artboards never loaded were left as links on purpose, not inlined";
-    return [
-      ...warnings.filter((input?: Dynamic): Dynamic => !callback(input)),
-      value2 +
-        "; a browser opening the export online still fetches " +
-        (length === 1 ? "it" : "them"),
-    ];
-  }
-  async function produceStandaloneHtmlExport(
-    input?: Dynamic,
-    options: Dynamic = {},
-  ): Promise<Dynamic> {
-    let value: Dynamic,
-      value2: Dynamic,
-      value3: Dynamic,
-      value4: Dynamic,
-      value5: Dynamic;
-    if (input.kind === "project")
+      mime: mimeType,
+    };
+  };
+}
+
+/** 把"画板从未加载的 Google Fonts"警告去掉并汇总成一条说明。 */
+export function explainSkippedGoogleFontAssets(
+  warnings: string[],
+  skippedFonts: readonly string[],
+): string[] {
+  if (skippedFonts.length === 0) return warnings;
+  let value = skippedFonts.map(
+      (warning: string) =>
+        "asset not found: " +
+        redactProjectServeAccessToken(warning),
+    ),
+    callback = (warning: string): boolean =>
+      value.some(
+        (embeddedWarning: string) =>
+          warning === embeddedWarning ||
+          warning.startsWith(embeddedWarning + ' \u2014 inside embedded page "'),
+      ),
+    length = skippedFonts.length,
+    fontWarning =
+      length === 1
+        ? "1 Google Fonts file the artboards never loaded was left as a link on purpose, not inlined"
+        : String(length) +
+          " Google Fonts files the artboards never loaded were left as links on purpose, not inlined";
+  return [
+    ...warnings.filter((warning: string) => !callback(warning)),
+    fontWarning +
+      "; a browser opening the export online still fetches " +
+      (length === 1 ? "it" : "them"),
+  ];
+}
+
+/**
+ * 把设计打成单文件 HTML。聚焦画板时只导出它，否则导出整页概览或唯一画板。
+ * 失败时抛 `ExportHtmlError`：没有画板/读不到（`empty`）、超时（`timeout`）、
+ * 带活动访问链接（`blocked`）、超过字节上限（`too_large`）。
+ */
+export async function produceStandaloneHtmlExport(
+  exportInput: HtmlExportInput,
+  exportOptions: HtmlExportOptions = {},
+): Promise<HtmlExportResult> {
+  let value: string,
+    overviewTitle: string,
+    overviewFilename: string | undefined,
+    assetReader: ExportAssetResolver,
+    documentAssetReader: { w: number; h: number; label: string } | undefined;
+  if (exportInput.kind === "project")
+    throw new ExportHtmlError("empty", "this page has no artboard to send");
+  {
+    if (exportInput.artboards.length === 0)
       throw new ExportHtmlError("empty", "this page has no artboard to send");
-    {
-      if (input.artboards.length === 0)
-        throw new ExportHtmlError("empty", "this page has no artboard to send");
-      value4 = createDesignDocumentAssetReader(input);
-      let value13: Dynamic =
-        input.open === undefined
-          ? undefined
-          : input.artboards.find(
-              (input2?: Dynamic): Dynamic => input2.file === input.open,
-            );
-      if (input.open !== undefined && value13 === undefined)
+    assetReader = createDesignDocumentAssetReader(exportInput);
+    let openArtboard: HtmlExportArtboard | undefined =
+      exportInput.open === undefined
+        ? undefined
+        : exportInput.artboards.find(
+            (artboard: HtmlExportArtboard) => artboard.file === exportInput.open,
+          );
+    if (exportInput.open !== undefined && openArtboard === undefined)
+      throw new ExportHtmlError(
+        "empty",
+        exportInput.open + " is not on this canvas",
+      );
+    if (openArtboard !== undefined || exportInput.artboards.length === 1) {
+      let selectedArtboard = openArtboard ?? exportInput.artboards[0],
+        artboardHtml = await exportInput.read(selectedArtboard.file);
+      if (artboardHtml === undefined)
         throw new ExportHtmlError(
           "empty",
-          input.open + " is not on this canvas",
+          selectedArtboard.file + " could not be read",
         );
-      if (value13 !== undefined || input.artboards.length === 1) {
-        let value14: Dynamic = value13 ?? input.artboards[0],
-          value15: Dynamic = await input.read(value14.file);
-        if (value15 === undefined)
+      value = normalizeDcScriptType(artboardHtml);
+      overviewTitle = selectedArtboard.file;
+      openArtboard !== undefined &&
+        (overviewFilename =
+          openArtboard.title ?? exportBaseFileName(openArtboard.file));
+      exportInput.importerReady === true &&
+        (documentAssetReader = {
+          w: selectedArtboard.w,
+          h: selectedArtboard.h,
+          label:
+            selectedArtboard.title?.trim() ||
+            exportBaseFileName(selectedArtboard.file),
+        });
+    } else {
+      for (let artboard of exportInput.artboards)
+        if ((await exportInput.read(artboard.file)) === undefined)
           throw new ExportHtmlError(
             "empty",
-            value14.file + " could not be read",
+            artboard.file + " could not be read",
           );
-        value = (0, runtime.normalizeDcScriptType)(value15);
-        value2 = value14.file;
-        value13 !== undefined &&
-          (value3 =
-            value13.title ?? (0, runtime.exportBaseFileName)(value13.file));
-        input.importerReady === true &&
-          (value5 = {
-            w: value14.w,
-            h: value14.h,
-            label:
-              value14.title?.trim() ||
-              (0, runtime.exportBaseFileName)(value14.file),
-          });
-      } else {
-        for (let value14 of input.artboards as Dynamic)
-          if ((await input.read(value14.file)) === undefined)
-            throw new ExportHtmlError(
-              "empty",
-              value14.file + " could not be read",
-            );
-        value = exportedCanvasOverviewHtml(input.title, input.artboards);
-        value2 = exportedCanvasOverviewFilename;
-      }
+      value = exportedCanvasOverviewHtml(exportInput.title, exportInput);
+      overviewTitle = exportedCanvasOverviewFilename;
     }
-    let assets: Dynamic = input.assets,
-      value6: Dynamic = (0, runtime.createExportAssetResolver)(
-        value4,
-        assets,
-        options,
-      ),
-      value7: Dynamic =
-        input.kind === "canvas" &&
-        input.fontLoads !== undefined &&
-        input.fontLoads.length > 0
-          ? (0, runtime.createFontAwareExportResolver)(value6, input.fontLoads)
-          : undefined,
-      { html: value8, warnings: value9 }: Dynamic = await (0,
-      runtime.bundleStandaloneDesignHtml)(
-        value,
-        value2,
-        value7?.resolve ?? value6,
-        {},
-        value5 === undefined
-          ? {}
-          : {
-              finalizeTemplate: (
-                input2?: Dynamic,
-                options2?: Dynamic,
-              ): Dynamic =>
-                (0, runtime.prepareStaticArtboardExport)(
-                  input2,
-                  value5,
-                  options2,
-                ),
-            },
-      ),
-      value10: Dynamic = explainSkippedGoogleFontAssets(
-        value9,
-        value7?.leftOut() ?? [],
-      );
-    if (options.signal?.aborted)
-      throw new ExportHtmlError("timeout", "preparing the file took too long");
-    let value11: Dynamic = findUnremovedServeTokenWarning(value10);
-    if (value11 !== undefined)
-      throw (
-        console.warn("[design/export] " + value11),
-        new ExportHtmlError(
-          "blocked",
-          // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-          "the design contains what looks like a live access link, which cannot be sent",
-        )
-      );
-    let value12: Dynamic = new Blob([value8], {
-      type: "text/html",
-    });
-    if (value12.size > designExportRuntimeSource)
-      throw new ExportHtmlError(
-        "too_large",
-        "the single-file export is " +
-          (value12.size / 1048576).toFixed(1) +
-          // MineDesign: the limit is no longer 16 MiB (export/downloads.tsx).
-          " MiB; the most that can be sent is " +
-          (designExportRuntimeSource >> 20) +
-          " MiB",
-      );
-    return {
-      filename: standaloneExportFilename(input.title, value2, value3),
-      blob: value12,
-      bytes: value12.size,
-      warnings: value10,
-    };
   }
-  bindRuntimeValue(
-    runtime,
-    "designExportRuntimeSource",
-    () => designExportRuntimeSource,
-    (value) => {
-      designExportRuntimeSource = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "exportImageFilenamePattern",
-    () => exportImageFilenamePattern,
-    (value) => {
-      exportImageFilenamePattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "exportBlobPathPattern",
-    () => exportBlobPathPattern,
-    (value) => {
-      exportBlobPathPattern = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "ExportHtmlError",
-    () => ExportHtmlError,
-    (value) => {
-      ExportHtmlError = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "selectHtmlExportArtboards",
-    () => selectHtmlExportArtboards,
-  );
-  bindRuntimeValue(
-    runtime,
-    "exportedCanvasOverviewFilename",
-    () => exportedCanvasOverviewFilename,
-    (value) => {
-      exportedCanvasOverviewFilename = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "exportedCanvasOverviewHtml",
-    () => exportedCanvasOverviewHtml,
-  );
-  bindRuntimeValue(
-    runtime,
-    "standaloneExportFilename",
-    () => standaloneExportFilename,
-  );
-  bindRuntimeValue(
-    runtime,
-    "findUnremovedServeTokenWarning",
-    () => findUnremovedServeTokenWarning,
-  );
-  bindRuntimeValue(
-    runtime,
-    "fetchExportProjectBlob",
-    () => fetchExportProjectBlob,
-  );
-  bindRuntimeValue(
-    runtime,
-    "createDesignDocumentAssetReader",
-    () => createDesignDocumentAssetReader,
-  );
-  bindRuntimeValue(
-    runtime,
-    "explainSkippedGoogleFontAssets",
-    () => explainSkippedGoogleFontAssets,
-  );
-  bindRuntimeValue(
-    runtime,
-    "produceStandaloneHtmlExport",
-    () => produceStandaloneHtmlExport,
-  );
+  let assets = exportInput.assets,
+    assetResolver = createExportAssetResolver(
+      assetReader,
+      assets,
+      exportOptions,
+    ),
+    fontAwareResolver =
+      exportInput.kind === "canvas" &&
+      exportInput.fontLoads !== undefined &&
+      exportInput.fontLoads.length > 0
+        ? createFontAwareExportResolver(assetResolver, exportInput.fontLoads)
+        : undefined,
+    { html, warnings } = await bundleStandaloneDesignHtml(
+      value,
+      overviewTitle,
+      fontAwareResolver?.resolve ?? assetResolver,
+      {},
+      documentAssetReader === undefined
+        ? {}
+        : {
+            finalizeTemplate: (
+              template: Document,
+              resources: TemplateResource[],
+            ): void =>
+              prepareStaticArtboardExport(
+                template,
+                documentAssetReader,
+                resources,
+              ),
+          },
+    ),
+    warningsWithFonts = explainSkippedGoogleFontAssets(
+      warnings,
+      fontAwareResolver?.leftOut() ?? [],
+    );
+  if (exportOptions.signal?.aborted)
+    throw new ExportHtmlError("timeout", "preparing the file took too long");
+  let serveTokenWarning = findUnremovedServeTokenWarning(warningsWithFonts);
+  if (serveTokenWarning !== undefined)
+    throw (
+      console.warn("[design/export] " + serveTokenWarning),
+      new ExportHtmlError(
+        "blocked",
+        // MineDesign: user-facing copy calls the agent "the agent", not Claude.
+        "the design contains what looks like a live access link, which cannot be sent",
+      )
+    );
+  let blob = new Blob([html], {
+    type: "text/html",
+  });
+  if (blob.size > designExportRuntimeSource)
+    throw new ExportHtmlError(
+      "too_large",
+      "the single-file export is " +
+        (blob.size / 1048576).toFixed(1) +
+        // MineDesign: the limit is no longer 16 MiB (export/downloads.tsx).
+        " MiB; the most that can be sent is " +
+        (designExportRuntimeSource >> 20) +
+        " MiB",
+    );
+  return {
+    filename: standaloneExportFilename(exportInput.title, overviewTitle, overviewFilename),
+    blob: blob,
+    bytes: blob.size,
+    warnings: warningsWithFonts,
+  };
+}
+
+/** 从宿主下载模块取单个导出文件的字节上限（该值由其他模块的 install 提供）。 */
+export function installExportHtmlProducer(): () => void {
   return () => {
-    designExportRuntimeSource = runtime.ExportDownloadsResolvedValue;
-    exportImageFilenamePattern = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
-    exportBlobPathPattern = /(?:^|\/)(_blob\/[0-9a-f]{32})$/;
-    ExportHtmlError = class extends Error {
-      declare name: Dynamic;
-      constructor(input: Dynamic, options: Dynamic) {
-        super(options);
-        this.code = input;
-        this.name = "ExportHtmlError";
-      }
-      code: Dynamic;
-    };
-    exportedCanvasOverviewFilename = "__design-canvas__.html";
+    designExportRuntimeSource = maxExportFileBytes;
   };
 }

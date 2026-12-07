@@ -13,5 +13,11 @@ export const en = {
   "errors.invalid_origin": "This page can’t access the document. Reopen it in MineDesign.",
   "errors.ENOENT": "This file or folder can’t be found. Check its location and open it again.",
   "errors.EACCES": "This file can’t be accessed. Check its permissions and try again.",
-  "errors.conflict": "This file changed elsewhere. Keep your edits and review the latest version before saving."
+  "errors.conflict": "This file changed elsewhere. Keep your edits and review the latest version before saving.",
+  "errors.comment_target_missing": "Original target changed or was removed, so this comment can’t be restored. Add a new comment on the canvas.",
+  "errors.pick_not_document": "This isn’t MineDesign work. Choose a folder that contains canvas.json (design) or design-system.json (design system).",
+  "errors.pick_unsupported": "Browsing is available on macOS. Ask the agent to open the work instead.",
+  "errors.pick_failed": "Couldn’t open the file picker. Try again, or ask the agent to open the work.",
+  "errors.pick_expired": "This selection has ended. Click Browse to choose again.",
+  "errors.prompt_rejected": "The agent didn’t accept the message. Try sending again."
 } as const;

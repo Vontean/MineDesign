@@ -1,286 +1,254 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  bindRuntimeValue,
-  type Dynamic,
-  type RuntimeBindings,
-} from "../../runtime-types";
-export function installEditorPropertiesSection(
-  runtime: RuntimeBindings,
-): () => void {
-  var sectionControlWarningShown: Dynamic;
-  var sectionTitleWarningShown: Dynamic;
-  var reactPropertiesSection: Dynamic;
-  var jsxPropertiesSection: Dynamic;
-  function PropertySectionHeader({
-    title: title,
-    actions: actions,
-    collapsed: collapsed,
-    onToggle: onToggle,
-    subsection: subsection,
-    className: className,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic = onToggle !== undefined,
-      value2: Dynamic = (0, runtime.joinClassNames)(
-        "flex min-w-0 shrink-0 items-center gap-xs select-none",
-        runtime.PropertiesPrimitivesClassNames_3,
-        subsection
-          ? "pt-2 pb-1 text-footnote font-semibold text-secondary"
-          : "min-h-10 border-t border-alpha-2 py-2 text-body-semibold text-primary first:border-t-0",
-        className,
-      ),
-      value3: Dynamic = value ? (
-        <span
-          aria-hidden={"true"}
-          className={
-            "-my-1 flex size-control shrink-0 items-center justify-center"
-          }
-        >
-          <runtime.EditorIcon
-            name={"CaretRight"}
-            size={16}
-            className={(0, runtime.joinClassNames)(
-              "text-secondary transition-transform duration-fast",
-              !collapsed && "rotate-90",
-            )}
-          />
-        </span>
-      ) : null;
-    return value && !actions ? (
-      <h3 className={"contents"}>
-        <button
-          type={"button"}
-          aria-expanded={!collapsed}
-          onClick={onToggle}
-          className={(0, runtime.joinClassNames)(
-            value2,
-            "w-full cursor-default text-left outline-none focus-visible:outline-hidden focus-visible:shadow-focus",
-          )}
-        >
-          <span className={"min-w-0 flex-1 truncate"}>{title}</span>
-          {value3}
-        </button>
-      </h3>
-    ) : (
-      <div
-        onClick={
-          value
-            ? (event?: Dynamic): Dynamic => {
-                (0, runtime.isNestedPropertyControl)(
-                  event.currentTarget,
-                  event.target,
-                ) || onToggle();
-              }
-            : undefined
+import type * as React from "react";
+import { ComponentsCollapsibleRootTriggerPanelConfig } from "@minedesign/cds/components/collapsible";
+import { joinClassNames } from "../chrome/overlay-state";
+import { reactForPropertyRow } from "../inspector/context-part-2";
+import { EditorIcon, isNestedPropertyControl, propertyGutterClassName, secondaryIconButtonClassName, PropertyActions, type PropertyActionItem } from "./primitives";
+import * as jsxForPropertySection from "react/jsx-runtime";
+
+let sectionControlWarningShown = false;
+let sectionTitleWarningShown = false;
+
+interface PropertySectionHeaderProps {
+  title?: React.ReactNode;
+  actions?: React.ReactNode;
+  collapsed?: boolean;
+  onToggle?: () => void;
+  subsection?: boolean;
+  className?: string;
+}
+
+function PropertySectionHeader({
+  title: title,
+  actions: actions,
+  collapsed: collapsed,
+  onToggle: onToggle,
+  subsection: subsection,
+  className: className,
+}: PropertySectionHeaderProps) {
+  useUiLocale();
+  let isToggleable = onToggle !== undefined,
+    headerClassName = joinClassNames(
+      "flex min-w-0 shrink-0 items-center gap-xs select-none",
+      propertyGutterClassName,
+      subsection
+        ? "pt-2 pb-1 text-footnote font-semibold text-secondary"
+        : "min-h-10 border-t border-alpha-2 py-2 text-body-semibold text-primary first:border-t-0",
+      className,
+    ),
+    expandIcon = isToggleable ? (
+      <span
+        aria-hidden={"true"}
+        className={
+          "-my-1 flex size-control shrink-0 items-center justify-center"
         }
-        className={(0, runtime.joinClassNames)(
-          value2,
-          value && "cursor-default",
+      >
+        <EditorIcon
+          name={"CaretRight"}
+          size={16}
+          className={joinClassNames(
+            "text-secondary transition-transform duration-fast",
+            !collapsed && "rotate-90",
+          )}
+        />
+      </span>
+    ) : null;
+  return isToggleable && !actions ? (
+    <h3 className={"contents"}>
+      <button
+        type={"button"}
+        aria-expanded={!collapsed}
+        onClick={onToggle}
+        className={joinClassNames(
+          headerClassName,
+          "w-full cursor-default text-left outline-none focus-visible:outline-hidden focus-visible:shadow-focus",
         )}
       >
-        <h3 className={"contents"}>
-          {value ? (<button
-              type={"button"}
-              aria-expanded={!collapsed}
-              onClick={(input?: Dynamic): Dynamic => {
-                input.stopPropagation();
-                onToggle();
-              }}
-              className={
-                "-my-1 min-w-0 flex-1 cursor-default truncate rounded-sm py-1 text-left text-inherit outline-none focus-visible:outline-hidden focus-visible:shadow-focus"
-              }
-            >
-              {title}
-            </button>) : (<span className={"min-w-0 flex-1 truncate"}>{title}</span>)}
-        </h3>
-        {actions ? (<span
-            className={(0, runtime.joinClassNames)(
-              "-my-1 flex shrink-0 items-center gap-0.5",
-              runtime.PropertiesPrimitivesClassNames_4,
-            )}
-            onClick={
-              value
-                ? (input?: Dynamic): Dynamic => input.stopPropagation()
-                : undefined
+        <span className={"min-w-0 flex-1 truncate"}>{title}</span>
+        {expandIcon}
+      </button>
+    </h3>
+  ) : (
+    <div
+      onClick={
+        isToggleable
+          ? (event) => {
+              isNestedPropertyControl(
+                event.currentTarget,
+                event.target as Element,
+              ) || onToggle!();
+            }
+          : undefined
+      }
+      className={joinClassNames(
+        headerClassName,
+        isToggleable && "cursor-default",
+      )}
+    >
+      <h3 className={"contents"}>
+        {isToggleable ? (<button
+            type={"button"}
+            aria-expanded={!collapsed}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggle!();
+            }}
+            className={
+              "-my-1 min-w-0 flex-1 cursor-default truncate rounded-sm py-1 text-left text-inherit outline-none focus-visible:outline-hidden focus-visible:shadow-focus"
             }
           >
-            {actions}
-          </span>) : (null)}
-        {value3}
-      </div>
-    );
-  }
-  function warnConflictingSectionControl(): Dynamic {
-    sectionControlWarningShown ||
-      ((sectionControlWarningShown = true),
-      console.error(
-        "PropertySection: pass either collapsed/onToggle (controlled) or collapsible/defaultOpen (uncontrolled), not both \u2014 collapsed wins.",
-      ));
-  }
-  function warnMissingSectionTitle(): Dynamic {
-    sectionTitleWarningShown ||
-      ((sectionTitleWarningShown = true),
-      console.error(
-        "PropertySection: collapsible needs a title (the header is the toggle) \u2014 ignored on a title-less section.",
-      ));
-  }
-  function PropertySection({
-    title: title,
-    addItems: addItems,
-    addLabel: addLabel,
-    defaultAddOpen: defaultAddOpen,
-    actions: actions,
-    action: action,
-    collapsed: collapsed,
-    onToggle: onToggle,
-    collapsible = false,
-    defaultOpen = false,
-    subsection: subsection,
-    iconColumn = false,
-    children: children,
-    className: className,
-    "data-testid": dataTestid,
-  }: Dynamic): Dynamic {
-    useUiLocale();
-    let value: Dynamic =
-        runtime.reactInspectorContext_4.Children.toArray(children).length > 0,
-      [value2, value3]: Dynamic = (0, runtime.reactInspectorContext_4.useState)(
-        defaultOpen,
-      ),
-      value4: Dynamic = collapsed !== undefined;
-    value4 && collapsible && warnConflictingSectionControl();
-    collapsible && title === undefined && warnMissingSectionTitle();
-    let value5: Dynamic = !value4 && !!collapsible && title !== undefined,
-      value6: Dynamic = value4 ? collapsed : value5 ? !value2 : undefined,
-      value7: Dynamic = value5
-        ? (): Dynamic => {
-            value3((input?: Dynamic): Dynamic => !input);
-            onToggle?.();
+            {title}
+          </button>) : (<span className={"min-w-0 flex-1 truncate"}>{title}</span>)}
+      </h3>
+      {actions ? (<span
+          className={joinClassNames(
+            "-my-1 flex shrink-0 items-center gap-0.5",
+            secondaryIconButtonClassName,
+          )}
+          onClick={
+            isToggleable
+              ? (event) => event.stopPropagation()
+              : undefined
           }
-        : onToggle,
-      value8: Dynamic = value6 !== true,
-      value9: Dynamic = typeof title == "string" ? title : undefined,
-      value10: Dynamic = actions ?? action,
-      value11: Dynamic = value10 != null && value10 !== false,
-      value12: Dynamic =
-        addItems !== undefined && addItems.length > 0 ? (
-          <runtime.PropertyActions
-            section={value9}
-            aria-label={addLabel}
-            items={addItems}
-            defaultOpen={defaultAddOpen}
-          />
-        ) : null,
-      value13: Dynamic =
-        value12 !== null || value11 ? (
-          <runtime.jsxPropertiesPrimitives_2.Fragment>
-            {value12}
-            {value11 ? (value10) : (null)}
-          </runtime.jsxPropertiesPrimitives_2.Fragment>
-        ) : undefined,
-      value14: Dynamic = (0, runtime.joinClassNames)(
-        "flex min-w-0 shrink-0 flex-col",
-        !subsection && "border-alpha-2 [&:not(:first-child)]:border-t",
-        title === undefined && !subsection && "[&:not(:first-child)]:pt-2",
-        iconColumn && "[--pp-iconcol:var(--cds-h-control)]",
-        className,
-      ),
-      value15: Dynamic =
-        title !== undefined ? (
-          <PropertySectionHeader
-            title={title}
-            actions={value13}
-            collapsed={value6}
-            onToggle={value7}
-            subsection={subsection}
-          />
-        ) : null,
-      value16: Dynamic = (
-        <div data-pp-section-body={""} className={"flex min-w-0 flex-col pb-2"}>
-          {children}
-        </div>
-      );
-    return value6 !== undefined ? (
-      <runtime.ComponentsCollapsibleRootTriggerPanelConfig.Root
-        open={value8}
-        data-testid={dataTestid}
-        className={value14}
-      >
-        {value15}
-        {value ? (<runtime.ComponentsCollapsibleRootTriggerPanelConfig.Panel>
-            {value16}
-          </runtime.ComponentsCollapsibleRootTriggerPanelConfig.Panel>) : (null)}
-      </runtime.ComponentsCollapsibleRootTriggerPanelConfig.Root>
-    ) : (
-      <div data-testid={dataTestid} className={value14}>
-        {value15}
-        {value ? (value16) : (null)}
+        >
+          {actions}
+        </span>) : (null)}
+      {expandIcon}
+    </div>
+  );
+}
+function warnConflictingSectionControl() {
+  sectionControlWarningShown ||
+    ((sectionControlWarningShown = true),
+    console.error(
+      "PropertySection: pass either collapsed/onToggle (controlled) or collapsible/defaultOpen (uncontrolled), not both \u2014 collapsed wins.",
+    ));
+}
+function warnMissingSectionTitle() {
+  sectionTitleWarningShown ||
+    ((sectionTitleWarningShown = true),
+    console.error(
+      "PropertySection: collapsible needs a title (the header is the toggle) \u2014 ignored on a title-less section.",
+    ));
+}
+export interface PropertySectionProps {
+  title?: React.ReactNode;
+  addItems?: PropertyActionItem[];
+  addLabel?: string;
+  defaultAddOpen?: boolean;
+  actions?: React.ReactNode | false;
+  action?: React.ReactNode | false;
+  collapsed?: boolean;
+  onToggle?: () => void;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  subsection?: boolean;
+  iconColumn?: boolean;
+  children?: React.ReactNode;
+  className?: string;
+  "data-testid"?: string;
+}
+
+function PropertySection({
+  title: title,
+  addItems: addItems,
+  addLabel: addLabel,
+  defaultAddOpen: defaultAddOpen,
+  actions: actions,
+  action: action,
+  collapsed: collapsed,
+  onToggle: onToggle,
+  collapsible = false,
+  defaultOpen = false,
+  subsection: subsection,
+  iconColumn = false,
+  children: children,
+  className: className,
+  "data-testid": dataTestid,
+}: PropertySectionProps) {
+  useUiLocale();
+  let hasChildren =
+      reactForPropertyRow.Children.toArray(children).length > 0,
+    [isOpen, setIsOpen] = (0, reactForPropertyRow.useState)(
+      defaultOpen,
+    ),
+    isControlled = collapsed !== undefined;
+  isControlled && collapsible && warnConflictingSectionControl();
+  collapsible && title === undefined && warnMissingSectionTitle();
+  let isSelfControlled = !isControlled && !!collapsible && title !== undefined,
+    isCollapsed = isControlled ? collapsed : isSelfControlled ? !isOpen : undefined,
+    handleToggle = isSelfControlled
+      ? () => {
+          setIsOpen((wasOpen: boolean) => !wasOpen);
+          onToggle?.();
+        }
+      : onToggle,
+    isExpanded = isCollapsed !== true,
+    sectionName = typeof title == "string" ? title : undefined,
+    headerActions = actions ?? action,
+    hasHeaderActions = headerActions != null && headerActions !== false,
+    addMenu =
+      addItems !== undefined && addItems.length > 0 ? (
+        <PropertyActions
+          section={sectionName}
+          aria-label={addLabel}
+          items={addItems}
+          defaultOpen={defaultAddOpen}
+        />
+      ) : null,
+    headerTrailing =
+      addMenu !== null || hasHeaderActions ? (
+        <jsxForPropertySection.Fragment>
+          {addMenu}
+          {hasHeaderActions ? (headerActions) : (null)}
+        </jsxForPropertySection.Fragment>
+      ) : undefined,
+    sectionClassName = joinClassNames(
+      "flex min-w-0 shrink-0 flex-col",
+      !subsection && "border-alpha-2 [&:not(:first-child)]:border-t",
+      title === undefined && !subsection && "[&:not(:first-child)]:pt-2",
+      iconColumn && "[--pp-iconcol:var(--cds-h-control)]",
+      className,
+    ),
+    header =
+      title !== undefined ? (
+        <PropertySectionHeader
+          title={title}
+          actions={headerTrailing}
+          collapsed={isCollapsed}
+          onToggle={handleToggle}
+          subsection={subsection}
+        />
+      ) : null,
+    body = (
+      <div data-pp-section-body={""} className={"flex min-w-0 flex-col pb-2"}>
+        {children}
       </div>
     );
-  }
-  bindRuntimeValue(
-    runtime,
-    "PropertySectionHeader",
-    () => PropertySectionHeader,
+  return isCollapsed !== undefined ? (
+    <ComponentsCollapsibleRootTriggerPanelConfig.Root
+      open={isExpanded}
+      data-testid={dataTestid}
+      className={sectionClassName}
+    >
+      {header}
+      {hasChildren ? (<ComponentsCollapsibleRootTriggerPanelConfig.Panel>
+          {body}
+        </ComponentsCollapsibleRootTriggerPanelConfig.Panel>) : (null)}
+    </ComponentsCollapsibleRootTriggerPanelConfig.Root>
+  ) : (
+    <div data-testid={dataTestid} className={sectionClassName}>
+      {header}
+      {hasChildren ? (body) : (null)}
+    </div>
   );
-  bindRuntimeValue(
-    runtime,
-    "sectionControlWarningShown",
-    () => sectionControlWarningShown,
-    (value) => {
-      sectionControlWarningShown = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "warnConflictingSectionControl",
-    () => warnConflictingSectionControl,
-  );
-  bindRuntimeValue(
-    runtime,
-    "sectionTitleWarningShown",
-    () => sectionTitleWarningShown,
-    (value) => {
-      sectionTitleWarningShown = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "warnMissingSectionTitle",
-    () => warnMissingSectionTitle,
-  );
-  bindRuntimeValue(runtime, "PropertySection", () => PropertySection);
-  bindRuntimeValue(
-    runtime,
-    "reactPropertiesSection",
-    () => reactPropertiesSection,
-    (value) => {
-      reactPropertiesSection = value;
-    },
-  );
-  bindRuntimeValue(
-    runtime,
-    "jsxPropertiesSection",
-    () => jsxPropertiesSection,
-    (value) => {
-      jsxPropertiesSection = value;
-    },
-  );
-  return () => {
-    sectionControlWarningShown = false;
-    sectionTitleWarningShown = false;
-    reactPropertiesSection = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react)(),
-      1,
-    );
-    (0, runtime.initializeCdsIndex)();
-    (0, runtime.initializeCdsIndex)();
-    (0, runtime.initializeCdsIndex)();
-    jsxPropertiesSection = (0, runtime.toModuleNamespace)(
-      (0, runtime.load_react_jsx_runtime)(),
-      1,
-    );
-  };
 }
+export {
+  PropertySection,
+  PropertySectionHeader,
+  sectionControlWarningShown,
+  sectionTitleWarningShown,
+  warnConflictingSectionControl,
+  warnMissingSectionTitle,
+};

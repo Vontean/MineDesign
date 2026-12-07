@@ -1,144 +1,131 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { afterNextPaint, createDropGhost, isSvgFile, markDropPerformance } from "../../canvas/working-state";
+import { canDecodeRasterImage } from "../clipboard/image-validation";
+import { createElementEditId } from "../geometry/snapping";
+import { DcTplAttribute } from "../html/authoring";
+import { StyleValue } from "./file-drops";
 
-export function installEditorInsertImageTransfer(
-  runtime: RuntimeBindings,
-): () => void {
-  var InsertImageTransferLimit: Dynamic;
-  function receiveFileDrops(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    (0, runtime.markDropPerformance)("received");
-    let value: Dynamic =
-        context == null
-          ? []
-          : input.map(
-              (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-                (0, runtime.createDropGhost)({
-                  file: options,
-                  page: null,
-                  x: Math.round(context.x - 160) + options2 * 24,
-                  y: Math.round(context.y - 100) + options2 * 24,
-                  w: 320,
-                  h: 200,
-                }),
+const InsertImageTransferLimit: Dynamic = 12;
+function receiveFileDrops(
+  files?: Dynamic,
+  ghostFile?: Dynamic,
+  dropPoint?: Dynamic,
+): Dynamic {
+  markDropPerformance("received");
+  let ghosts: Dynamic =
+      dropPoint == null
+        ? []
+        : files.map(
+            (file?: string, index?: Dynamic): Dynamic =>
+              createDropGhost({
+                file: ghostFile,
+                page: null,
+                x: Math.round(dropPoint.x - 160) + index * 24,
+                y: Math.round(dropPoint.y - 100) + index * 24,
+                w: 320,
+                h: 200,
+              }),
+          ),
+    hasLanded: Dynamic = false,
+    paintReady: Dynamic =
+      ghosts.length > 0 ? afterNextPaint() : Promise.resolve();
+  return {
+    marks: files.map(
+      (file?: string, index?: Dynamic): Dynamic =>
+        createElementEditId(index),
+    ),
+    sized: files.map(
+      (file: string): Dynamic =>
+        isSvgFile(file)
+          ? Promise.resolve(false)
+          : paintReady.then(
+              (): Dynamic => canDecodeRasterImage(file),
             ),
-      flag: Dynamic = false,
-      value2: Dynamic =
-        value.length > 0 ? (0, runtime.afterNextPaint)() : Promise.resolve();
-    return {
-      marks: input.map(
-        (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-          (0, runtime.createElementEditId)(options2),
-      ),
-      sized: input.map(
-        (input2?: Dynamic): Dynamic =>
-          (0, runtime.isSvgFile)(input2)
-            ? Promise.resolve(false)
-            : value2.then(
-                (): Dynamic => (0, runtime.canDecodeRasterImage)(input2),
-              ),
-      ),
-      place: (input2?: Dynamic, options2?: Dynamic): Dynamic =>
-        value[input2]?.place(options2),
-      landed: (): Dynamic => {
-        flag = true;
-        for (let value3 of value as Dynamic) value3.landed();
-      },
-      end: (): Dynamic => {
-        for (let value3 of value.splice(0) as Dynamic) flag || value3.cancel();
-      },
-    };
-  }
-  function rememberImageInsert(items?: Dynamic, options?: Dynamic): Dynamic {
-    items.push(options);
-    items.length > InsertImageTransferLimit &&
-      items.splice(0, items.length - InsertImageTransferLimit);
-  }
-  function patchInsertedImages(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let flag: Dynamic = false;
-    for (let value of input as Dynamic)
-      if (value.name === options)
-        for (let value2 of context.elementsByAttr(
-          "src",
-          value.src,
-        ) as Dynamic) {
-          let value3: Dynamic = parseInt(
-            value2.getAttribute(runtime.DcTplAttribute) ?? "-1",
-            10,
-          );
-          if (!(value3 < 0)) {
-            for (let [value4, value5] of Object.entries(value.attrs) as Dynamic)
-              value4.startsWith(runtime.StyleValue)
-                ? context.setStyleProperty?.(
-                    value3,
-                    value4.slice(runtime.StyleValue.length),
-                    value5,
-                  )
-                : context.setAttribute(value3, value4, value5);
-            flag = true;
-          }
-        }
-    return flag;
-  }
-  function droppedImageWidth(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-  ): Dynamic {
-    let value: Dynamic = Math.round(options * 0.45),
-      value2: Dynamic = Math.round(
-        context * 0.5 * (input.width / Math.max(1, input.height)),
-      );
-    return Math.max(1, Math.min(input.width, value, value2));
-  }
-  function clampDroppedImagePosition(
-    input?: Dynamic,
-    options?: Dynamic,
-    context?: Dynamic,
-    value?: Dynamic,
-    extra?: Dynamic,
-    detail?: Dynamic,
-  ): Dynamic {
-    return {
-      left: Math.min(
-        Math.max(Math.round(input), 0),
-        Math.max(0, Math.round(extra - context)),
-      ),
-      top: Math.min(
-        Math.max(Math.round(options), 0),
-        Math.max(0, Math.round(detail - value)),
-      ),
-    };
-  }
-  bindRuntimeValue(runtime, "receiveFileDrops", () => receiveFileDrops);
-  bindRuntimeValue(
-    runtime,
-    "InsertImageTransferLimit",
-    () => InsertImageTransferLimit,
-    (value) => {
-      InsertImageTransferLimit = value;
+    ),
+    place: (index?: Dynamic, placement?: Dynamic): Dynamic =>
+      ghosts[index]?.place(placement),
+    landed: (): Dynamic => {
+      hasLanded = true;
+      for (let ghost of ghosts as Dynamic) ghost.landed();
     },
-  );
-  bindRuntimeValue(runtime, "rememberImageInsert", () => rememberImageInsert);
-  bindRuntimeValue(runtime, "patchInsertedImages", () => patchInsertedImages);
-  bindRuntimeValue(runtime, "droppedImageWidth", () => droppedImageWidth);
-  bindRuntimeValue(
-    runtime,
-    "clampDroppedImagePosition",
-    () => clampDroppedImagePosition,
-  );
-  return () => {
-    InsertImageTransferLimit = 12;
+    end: (): Dynamic => {
+      for (let ghost of ghosts.splice(0) as Dynamic) hasLanded || ghost.cancel();
+    },
   };
 }
+function rememberImageInsert(insertRecords?: Dynamic, insertRecord?: Dynamic): Dynamic {
+  insertRecords.push(insertRecord);
+  insertRecords.length > InsertImageTransferLimit &&
+    insertRecords.splice(0, insertRecords.length - InsertImageTransferLimit);
+}
+function patchInsertedImages(
+  insertedImages?: Dynamic,
+  imageName?: Dynamic,
+  documentEditor?: Dynamic,
+): Dynamic {
+  let hasPatched: Dynamic = false;
+  for (let insertedImage of insertedImages as Dynamic)
+    if (insertedImage.name === imageName)
+      for (let element of documentEditor.elementsByAttr(
+        "src",
+        insertedImage.src,
+      ) as Dynamic) {
+        let editId: Dynamic = parseInt(
+          element.getAttribute(DcTplAttribute) ?? "-1",
+          10,
+        );
+        if (!(editId < 0)) {
+          for (let [attrName, attrValue] of Object.entries(insertedImage.attrs) as Dynamic)
+            attrName.startsWith(StyleValue)
+              ? documentEditor.setStyleProperty?.(
+                  editId,
+                  attrName.slice(StyleValue.length),
+                  attrValue,
+                )
+              : documentEditor.setAttribute(editId, attrName, attrValue);
+          hasPatched = true;
+        }
+      }
+  return hasPatched;
+}
+function droppedImageWidth(
+  image?: Dynamic,
+  containerWidth?: Dynamic,
+  containerHeight?: Dynamic,
+): Dynamic {
+  let widthLimit: Dynamic = Math.round(containerWidth * 0.45),
+    heightLimitedWidth: Dynamic = Math.round(
+      containerHeight * 0.5 * (image.width / Math.max(1, image.height)),
+    );
+  return Math.max(1, Math.min(image.width, widthLimit, heightLimitedWidth));
+}
+function clampDroppedImagePosition(
+  left?: Dynamic,
+  top?: Dynamic,
+  width?: Dynamic,
+  height?: Dynamic,
+  containerWidth?: Dynamic,
+  containerHeight?: Dynamic,
+): Dynamic {
+  return {
+    left: Math.min(
+      Math.max(Math.round(left), 0),
+      Math.max(0, Math.round(containerWidth - width)),
+    ),
+    top: Math.min(
+      Math.max(Math.round(top), 0),
+      Math.max(0, Math.round(containerHeight - height)),
+    ),
+  };
+}
+export {
+  clampDroppedImagePosition,
+  droppedImageWidth,
+  InsertImageTransferLimit,
+  patchInsertedImages,
+  receiveFileDrops,
+  rememberImageInsert,
+};

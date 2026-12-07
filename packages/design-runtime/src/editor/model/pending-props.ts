@@ -1,90 +1,82 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
-  bindRuntimeValue,
   type Dynamic,
-  type RuntimeBindings,
 } from "../../runtime-types";
+import { getDcPropsJson, setDcPropsJson } from "../html/dc-props";
 
-export function installEditorModelPendingProps(
-  runtime: RuntimeBindings,
-): () => void {
-  function getPendingPropKeys(input?: Dynamic, options?: Dynamic): Dynamic {
-    let value: Dynamic = (0, runtime.getDcPropsJson)(input);
-    if (value == null) return null;
-    let value2: Dynamic;
-    try {
-      value2 = JSON.parse(value);
-    } catch {
-      return null;
-    }
-    if (value2 == null || typeof value2 != "object" || Array.isArray(value2))
-      return null;
-    let value3: Dynamic = value2;
-    for (let [value4, value5] of Object.entries(options) as Dynamic) {
-      let value6: Dynamic = value3[value4],
-        value7: Dynamic =
-          value6 && typeof value6 == "object" && !Array.isArray(value6)
-            ? value6
-            : {};
-      value3[value4] = {
-        ...value7,
-        default: value5,
-      };
-    }
-    return (0, runtime.setDcPropsJson)(input, JSON.stringify(value3));
+function getPendingPropKeys(source?: Dynamic, defaultValues?: Dynamic): Dynamic {
+  let propsJson: Dynamic = getDcPropsJson(source);
+  if (propsJson == null) return null;
+  let parsedProps: Dynamic;
+  try {
+    parsedProps = JSON.parse(propsJson);
+  } catch {
+    return null;
   }
-  function getSavedPendingProps(input?: Dynamic, options?: Dynamic): Dynamic {
-    if (options === undefined) return;
-    let value: Dynamic = (0, runtime.getDcPropsJson)(input);
-    if (value == null) return;
-    let value2: Dynamic;
-    try {
-      value2 = JSON.parse(value);
-    } catch {
-      return;
-    }
-    if (value2 == null || typeof value2 != "object" || Array.isArray(value2))
-      return;
-    let value3: Dynamic = value2,
-      state: Dynamic = {};
-    for (let value4 of Object.keys(options) as Dynamic) {
-      let value5: Dynamic = Object.hasOwn(value3, value4)
-          ? value3[value4]
-          : undefined,
-        value6: Dynamic =
-          value5 != null && typeof value5 == "object" && !Array.isArray(value5)
-            ? value5.default
-            : undefined;
-      typeof value6 == "string" && (state[value4] = value6);
-    }
-    return Object.keys(state).length > 0 ? state : undefined;
+  if (parsedProps == null || typeof parsedProps != "object" || Array.isArray(parsedProps))
+    return null;
+  let propsWithDefaults: Dynamic = parsedProps;
+  for (let [propName, defaultValue] of Object.entries(defaultValues) as Dynamic) {
+    let existingEntry: Dynamic = propsWithDefaults[propName],
+      existingEntryObject: Dynamic =
+        existingEntry && typeof existingEntry == "object" && !Array.isArray(existingEntry)
+          ? existingEntry
+          : {};
+    propsWithDefaults[propName] = {
+      ...existingEntryObject,
+      default: defaultValue,
+    };
   }
-  function clearSavedPendingProps(input?: Dynamic): Dynamic {
-    let pendingProps: Dynamic = input.pendingProps,
-      value: Dynamic = getSavedPendingProps(input.src, pendingProps);
-    if (pendingProps === undefined || value === undefined) return;
-    let value2: Dynamic = Object.fromEntries(
-        Object.entries(pendingProps).filter(
-          ([input2, input3]: Dynamic): Dynamic =>
-            !(Object.hasOwn(value, input2) && value[input2] === input3),
-        ),
-      ),
-      length: Dynamic = Object.keys(value2).length;
-    if (length === 0) {
-      input.pendingProps = undefined;
-      input.pendingPropsBase = undefined;
-      return;
-    }
-    length < Object.keys(pendingProps).length && (input.pendingProps = value2);
-    input.pendingPropsBase =
-      (0, runtime.getDcPropsJson)(input.src) ?? input.pendingPropsBase;
-  }
-  bindRuntimeValue(runtime, "getPendingPropKeys", () => getPendingPropKeys);
-  bindRuntimeValue(runtime, "getSavedPendingProps", () => getSavedPendingProps);
-  bindRuntimeValue(
-    runtime,
-    "clearSavedPendingProps",
-    () => clearSavedPendingProps,
-  );
-  return () => {};
+  return setDcPropsJson(source, JSON.stringify(propsWithDefaults));
 }
+function getSavedPendingProps(source?: Dynamic, pendingProps?: Dynamic): Dynamic {
+  if (pendingProps === undefined) return;
+  let propsJson: Dynamic = getDcPropsJson(source);
+  if (propsJson == null) return;
+  let parsedProps: Dynamic;
+  try {
+    parsedProps = JSON.parse(propsJson);
+  } catch {
+    return;
+  }
+  if (parsedProps == null || typeof parsedProps != "object" || Array.isArray(parsedProps))
+    return;
+  let propDefinitions: Dynamic = parsedProps,
+    savedDefaults: Dynamic = {};
+  for (let propName of Object.keys(pendingProps) as Dynamic) {
+    let propDefinition: Dynamic = Object.hasOwn(propDefinitions, propName)
+        ? propDefinitions[propName]
+        : undefined,
+      savedDefault: Dynamic =
+        propDefinition != null && typeof propDefinition == "object" && !Array.isArray(propDefinition)
+          ? propDefinition.default
+          : undefined;
+    typeof savedDefault == "string" && (savedDefaults[propName] = savedDefault);
+  }
+  return Object.keys(savedDefaults).length > 0 ? savedDefaults : undefined;
+}
+function clearSavedPendingProps(artboard?: Dynamic): Dynamic {
+  let pendingProps: Dynamic = artboard.pendingProps,
+    savedDefaults: Dynamic = getSavedPendingProps(artboard.src, pendingProps);
+  if (pendingProps === undefined || savedDefaults === undefined) return;
+  let remainingProps: Dynamic = Object.fromEntries(
+      Object.entries(pendingProps).filter(
+        ([propName, propValue]: Dynamic): Dynamic =>
+          !(Object.hasOwn(savedDefaults, propName) && savedDefaults[propName] === propValue),
+      ),
+    ),
+    length: Dynamic = Object.keys(remainingProps).length;
+  if (length === 0) {
+    artboard.pendingProps = undefined;
+    artboard.pendingPropsBase = undefined;
+    return;
+  }
+  length < Object.keys(pendingProps).length && (artboard.pendingProps = remainingProps);
+  artboard.pendingPropsBase =
+    getDcPropsJson(artboard.src) ?? artboard.pendingPropsBase;
+}
+export {
+  clearSavedPendingProps,
+  getPendingPropKeys,
+  getSavedPendingProps,
+};
