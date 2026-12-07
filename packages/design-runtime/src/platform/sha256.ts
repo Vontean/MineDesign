@@ -125,7 +125,7 @@ export function installPlatformSha256(): () => void {
       2428436474, 2756734187, 3204031479, 3329325298,
     ]);
     PlatformSha256TextEncoder = new TextEncoder();
-    PlatformSha256Encode = (text?: Dynamic): Dynamic =>
+    PlatformSha256Encode = (text?) =>
       PlatformSha256TextEncoder.encode(text);
   };
 }

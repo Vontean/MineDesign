@@ -3,7 +3,7 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-function getTombstoneAction(documentState?: Dynamic): Dynamic {
+function getTombstoneAction(documentState?: Dynamic) {
   return !documentState.tombstone || documentState.deadStore
     ? "nothing"
     : documentState.canWrite

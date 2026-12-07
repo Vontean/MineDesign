@@ -7,13 +7,13 @@ import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var DEFAULT_HOST_ORIGINS: Dynamic;
-var allowedFrameHostOrigins: Dynamic;
+var DEFAULT_HOST_ORIGINS: never[];
+var allowedFrameHostOrigins: string[];
 var cachedFrameHostBridge: Dynamic;
 const PanelValue = "panel";
 const PopoverValue = "popover";
 var reactPlatformFrameHostBridge: Dynamic;
-function hostSaveStatus(status?: string | undefined): Dynamic {
+function hostSaveStatus(status?: string | undefined) {
   switch (status) {
     case "loading":
       return null;
@@ -31,25 +31,25 @@ function hostSaveStatus(status?: string | undefined): Dynamic {
       return "unsaved";
   }
 }
-function getHostOrigins(hostWindow?: Dynamic): Dynamic {
+function getHostOrigins(hostWindow?: Dynamic) {
   let origins: Dynamic = hostWindow.__FRAME_PREAMBLE?.origins;
   return Array.isArray(origins)
-    ? origins.filter((origin?: Dynamic): Dynamic => typeof origin == "string")
+    ? origins.filter((origin?: Dynamic) => typeof origin == "string")
     : DEFAULT_HOST_ORIGINS;
 }
-function isAllowedHostOrigin(origin?: Dynamic, allowedOrigins?: Dynamic): Dynamic {
+function isAllowedHostOrigin(origin?: Dynamic, allowedOrigins?: Dynamic) {
   for (let allowedOrigin of allowedOrigins as Dynamic)
     if (allowedOrigin.endsWith(":*"))
       try {
-        let url: Dynamic = new URL(origin);
+        let url = new URL(origin);
         if (`${url.protocol}//${url.hostname}:*` === allowedOrigin) return true;
       } catch {}
     else if (origin === allowedOrigin) return true;
   return false;
 }
 function normalizeHostExports(formats?: Dynamic): Dynamic {
-  let normalizedFormats: Dynamic = [],
-    seenFormats: Dynamic = new Set();
+  let normalizedFormats = [],
+    seenFormats = new Set();
   for (let entry of formats as Dynamic) {
     if (
       typeof entry.format != "string" ||
@@ -58,7 +58,7 @@ function normalizeHostExports(formats?: Dynamic): Dynamic {
     )
       continue;
     seenFormats.add(entry.format);
-    let isHandoff: Dynamic = entry.handoff === true,
+    let isHandoff = entry.handoff === true,
       format: Dynamic = {
         format: entry.format,
         ...(entry.disabled === true && {
@@ -87,8 +87,8 @@ function normalizeHostExports(formats?: Dynamic): Dynamic {
   return normalizedFormats;
 }
 function normalizeHostFindCommands(commands?: Dynamic): Dynamic {
-  let normalizedCommands: Dynamic = [],
-    seenIds: Dynamic = new Set();
+  let normalizedCommands = [],
+    seenIds = new Set();
   for (let command of commands as Dynamic)
     if (
       !(
@@ -113,8 +113,8 @@ function normalizeHostFindCommands(commands?: Dynamic): Dynamic {
   return normalizedCommands;
 }
 function normalizeHostCanvasCommands(commands?: Dynamic): Dynamic {
-  let normalizedCommands: Dynamic = [],
-    seenIds: Dynamic = new Set();
+  let normalizedCommands = [],
+    seenIds = new Set();
   for (let command of commands as Dynamic)
     if (
       !(
@@ -138,10 +138,10 @@ function normalizeHostCanvasCommands(commands?: Dynamic): Dynamic {
       break;
   return normalizedCommands;
 }
-function normalizeHostSelectionPaths(paths?: Dynamic): Dynamic {
+function normalizeHostSelectionPaths(paths?: Dynamic) {
   return Array.isArray(paths) &&
     paths.length <= 8 &&
-    paths.every((path?: Dynamic): Dynamic => typeof path == "string")
+    paths.every((path?: Dynamic) => typeof path == "string")
     ? paths
     : [];
 }
@@ -149,11 +149,11 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
   let parentWindow: Dynamic = bridgeOptions.parentWindow,
     // MineDesign: trustParent (from __FRAME_PREAMBLE) trusts window.parent itself instead of an origin list.
     // The desktop parent page is file:// (opaque origin "null", which postMessage cannot target), so replies go to "*".
-    trustParent: Dynamic = bridgeOptions.trustParent === true,
+    trustParent = bridgeOptions.trustParent === true,
     replyOrigin: Dynamic = null,
-    hostShowsRows: Dynamic = false,
-    hostFeatures: Dynamic = new Set(),
-    canOpenFind: Dynamic = false,
+    hostShowsRows = false,
+    hostFeatures = new Set(),
+    canOpenFind = false,
     openFindHandler: Dynamic = null,
     saveState: Dynamic = null,
     exportFormats: Dynamic = null,
@@ -165,7 +165,7 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
     saveNowHandler: Dynamic = null,
     destinationHandler: Dynamic = null,
     exportHandler: Dynamic = null,
-    chromeListeners: Dynamic = new Set(),
+    chromeListeners = new Set(),
     showsSave: Dynamic = (): Dynamic => hostShowsRows && snapshot?.saved !== undefined,
     showsReadOnly: Dynamic = (): Dynamic =>
       hostShowsRows && hostFeatures.has("readonly") && snapshot?.saved === "readonly",
@@ -174,15 +174,15 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
       showsSave() &&
       saveNowHandler !== null &&
       snapshot?.actions?.some(
-        (action?: Dynamic): Dynamic => action.id === hostSaveActionId,
+        (action?: Dynamic) => action.id === hostSaveActionId,
       ) === true,
-    chromeStateKey: Dynamic = (): Dynamic =>
+    chromeStateKey: Dynamic = () =>
       String(showsSave()) +
       String(handlesRetry()) +
       String(showsReadOnly()) +
       String(showsClaudeTips()),
     lastChromeStateKey: Dynamic = chromeStateKey(),
-    notifyChromeListeners: Dynamic = (): Dynamic => {
+    notifyChromeListeners: Dynamic = () => {
       let nextChromeStateKey: Dynamic = chromeStateKey();
       if (nextChromeStateKey !== lastChromeStateKey) {
         lastChromeStateKey = nextChromeStateKey;
@@ -216,11 +216,11 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
       leaveWorkHolds > 0 && (state.leaveLosesWork = true);
       let exports: Dynamic =
           exportFormats?.filter(
-            (format?: Dynamic): Dynamic => format.handoff !== true,
+            (format?: Dynamic) => format.handoff !== true,
           ) ?? [],
         handoffs: Dynamic =
           exportFormats
-            ?.filter((format?: Dynamic): Dynamic => format.handoff === true)
+            ?.filter((format?: Dynamic) => format.handoff === true)
             .map(
               ({ handoff: _handoff, ...props }: Dynamic): Dynamic => props,
             ) ?? [];
@@ -231,7 +231,7 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
       foot?.ground !== undefined && (state.ground = foot.ground);
       return state;
     },
-    refreshSnapshot: Dynamic = (): Dynamic => {
+    refreshSnapshot: Dynamic = () => {
       let baseSnapshot: Dynamic = buildSnapshot(),
         snapshotWithDefaults: Dynamic = baseSnapshot ?? {
           v: 1,
@@ -247,30 +247,30 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
               ],
             }
           : baseSnapshot,
-        nextSerializedSnapshot: Dynamic = JSON.stringify(nextSnapshot);
+        nextSerializedSnapshot = JSON.stringify(nextSnapshot);
       nextSerializedSnapshot !== serializedSnapshot &&
         ((snapshot = nextSnapshot),
         (serializedSnapshot = nextSerializedSnapshot),
         replyOrigin !== null && postSnapshot(nextSnapshot, replyOrigin),
         notifyChromeListeners());
     },
-    canExport: Dynamic = (format?: Dynamic, variantId?: Dynamic): Dynamic => {
+    canExport: Dynamic = (format?: string, variantId?: Dynamic) => {
       let exportFormat: Dynamic = [
         ...(snapshot?.exports ?? []),
         ...(snapshot?.handoffs ?? []),
       ].find(
-        (entry?: Dynamic): Dynamic =>
+        (entry?: Dynamic) =>
           entry.format === format && entry.disabled !== true,
       );
       return exportFormat === undefined
         ? false
         : variantId === undefined ||
             exportFormat.variants?.some(
-              (variant?: Dynamic): Dynamic =>
+              (variant?: Dynamic) =>
                 variant.id === variantId && variant.disabled !== true,
             ) === true;
     },
-    postSnapshot: Dynamic = (snapshotToPost?: Dynamic, targetOrigin?: Dynamic): Dynamic => {
+    postSnapshot: Dynamic = (snapshotToPost?: Dynamic, targetOrigin?: Dynamic) => {
       try {
         parentWindow?.postMessage(
           {
@@ -281,7 +281,7 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
         );
       } catch {}
     },
-    handleHostMessage: Dynamic = (event?: Dynamic): Dynamic => {
+    handleHostMessage: Dynamic = (event?: Dynamic) => {
       if (
         parentWindow === null ||
         event.source !== parentWindow ||
@@ -289,8 +289,8 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
       )
         return;
       let data: Dynamic = event.data,
-        isHandshake: Dynamic = data?.__frame_chrome_poke === true,
-        isCommand: Dynamic = data?.__frame_chrome_cmd === true;
+        isHandshake = data?.__frame_chrome_poke === true,
+        isCommand = data?.__frame_chrome_cmd === true;
       if (!(!isHandshake && !isCommand)) {
         replyOrigin = trustParent ? "*" : event.origin;
         data?.rows !== false && (hostShowsRows = true);
@@ -303,13 +303,13 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
           data?.cmd === "action" &&
           data.id === hostFindActionId &&
           snapshot?.actions?.some(
-            (action?: Dynamic): Dynamic =>
+            (action?: Dynamic) =>
               action.id === hostFindActionId,
           )
         )
           try {
             openFindHandler?.();
-          } catch (error: Dynamic) {
+          } catch (error) {
             typeof reportError == "function"
               ? reportError(error)
               : console.error(error);
@@ -319,24 +319,24 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
           data?.cmd === "action" &&
           data.id === hostSaveActionId &&
           snapshot?.actions?.some(
-            (action?: Dynamic): Dynamic => action.id === hostSaveActionId,
+            (action?: Dynamic) => action.id === hostSaveActionId,
           )
         )
           try {
             saveNowHandler?.();
-          } catch (error: Dynamic) {
+          } catch (error) {
             typeof reportError == "function"
               ? reportError(error)
               : console.error(error);
           }
         if (isCommand && data?.cmd === "action" && typeof data.id == "string") {
           let destination: Dynamic = snapshot?.destinations?.find(
-            (entry?: Dynamic): Dynamic => entry.id === data.id,
+            (entry?: Dynamic) => entry.id === data.id,
           );
           if (destination !== undefined && destination.disabled !== true)
             try {
               destinationHandler?.(data.id);
-            } catch (error: Dynamic) {
+            } catch (error) {
               typeof reportError == "function"
                 ? reportError(error)
                 : console.error(error);
@@ -375,7 +375,7 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
                   ? sender
                   : undefined,
               );
-            } catch (error: Dynamic) {
+            } catch (error) {
               typeof reportError == "function"
                 ? reportError(error)
                 : console.error(error);
@@ -397,7 +397,7 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
         } catch {}
   }
   return {
-    report(status: Dynamic, canSaveNow: Dynamic = false): Dynamic {
+    report(status: Dynamic, canSaveNow = false) {
       parentWindow !== null &&
         ((saveState =
           status === null
@@ -408,21 +408,21 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
               }),
         refreshSnapshot());
     },
-    setSaveNowHandler(handler: Dynamic): Dynamic {
+    setSaveNowHandler(handler: Dynamic) {
       saveNowHandler = handler;
       notifyChromeListeners();
     },
-    setDestinations(entries: Dynamic): Dynamic {
+    setDestinations(entries: Dynamic) {
       if (parentWindow === null) return;
       let normalizedDestinations: Dynamic =
         entries === null ? [] : normalizeHostCanvasCommands(entries);
       destinations = normalizedDestinations.length === 0 ? null : normalizedDestinations;
       refreshSnapshot();
     },
-    setDestinationHandler(handler: Dynamic): Dynamic {
+    setDestinationHandler(handler: Dynamic) {
       destinationHandler = handler;
     },
-    setFoot(layout: Dynamic): Dynamic {
+    setFoot(layout: Dynamic) {
       if (parentWindow === null) return;
       let normalizedFoot: Dynamic = {};
       layout !== null &&
@@ -445,22 +445,22 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
           : normalizedFoot;
       refreshSnapshot();
     },
-    setExports(formats: Dynamic): Dynamic {
+    setExports(formats: Dynamic) {
       if (parentWindow === null) return;
       let normalizedFormats: Dynamic =
         formats === null ? [] : normalizeHostExports(formats);
       exportFormats = normalizedFormats.length === 0 ? null : normalizedFormats;
       refreshSnapshot();
     },
-    setExportHandler(handler: Dynamic): Dynamic {
+    setExportHandler(handler: Dynamic) {
       exportHandler = handler;
     },
-    setFind(enabled: Dynamic, handler: Dynamic): Dynamic {
+    setFind(enabled: Dynamic, handler: Dynamic) {
       openFindHandler = handler;
       !(parentWindow === null || canOpenFind === enabled) &&
         ((canOpenFind = enabled), refreshSnapshot());
     },
-    declineExport(requestId: Dynamic, cancelled: Dynamic = false): Dynamic {
+    declineExport(requestId: Dynamic, cancelled = false) {
       if (
         !(
           parentWindow === null ||
@@ -482,11 +482,11 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
         } catch {}
     },
     holdLeaveLosesWork(): Dynamic {
-      if (parentWindow === null) return (): Dynamic => {};
-      let released: Dynamic = false;
+      if (parentWindow === null) return () => {};
+      let released = false;
       leaveWorkHolds += 1;
       refreshSnapshot();
-      return (): Dynamic => {
+      return () => {
         released || ((released = true), (leaveWorkHolds -= 1), refreshSnapshot());
       };
     },
@@ -497,31 +497,31 @@ function createFrameHostBridge(bridgeOptions?: Dynamic): Dynamic {
     hostTakesRetry: handlesRetry,
     subscribeHostDrawsSave(listener: Dynamic): Dynamic {
       chromeListeners.add(listener);
-      return (): Dynamic => {
+      return () => {
         chromeListeners.delete(listener);
       };
     },
-    dispose(): Dynamic {
+    dispose() {
       parentWindow !== null &&
         bridgeOptions.ownWindow.removeEventListener("message", handleHostMessage);
       chromeListeners.clear();
     },
   };
 }
-function isTrustedHostOrigin(origin?: Dynamic): Dynamic {
+function isTrustedHostOrigin(origin?: Dynamic) {
   return isAllowedHostOrigin(origin, allowedFrameHostOrigins);
 }
 function postToFrameHost(
   message?: Dynamic,
-  ownWindow: Dynamic = window,
-  allowedOrigins: Dynamic = allowedFrameHostOrigins,
-): Dynamic {
+  ownWindow = window,
+  allowedOrigins = allowedFrameHostOrigins,
+) {
   if (ownWindow.parent === ownWindow) return;
-  let ancestorOrigin: Dynamic = ownWindow.location.ancestorOrigins?.[0];
+  let ancestorOrigin = ownWindow.location.ancestorOrigins?.[0];
   for (let origin of (ancestorOrigin !== undefined &&
   isAllowedHostOrigin(ancestorOrigin, allowedOrigins)
     ? [ancestorOrigin]
-    : allowedOrigins) as Dynamic)
+    : allowedOrigins))
     if (!origin.endsWith(":*"))
       try {
         ownWindow.parent.postMessage(message, origin);
@@ -529,49 +529,49 @@ function postToFrameHost(
 }
 function getFrameHostBridge(): Dynamic {
   if (cachedFrameHostBridge === null) {
-    let hasParentFrame: Dynamic =
-      typeof window == "object" && (window as Dynamic).parent !== window;
+    let hasParentFrame =
+      typeof window == "object" && (window).parent !== window;
     cachedFrameHostBridge = createFrameHostBridge({
       ownWindow: window,
-      parentWindow: hasParentFrame ? (window as Dynamic).parent : null,
+      parentWindow: hasParentFrame ? (window).parent : null,
       origins: allowedFrameHostOrigins,
       // MineDesign: set by packages/design/src/editor before the runtime starts (docs/design/canvas §5).
-      trustParent: (window as Dynamic).__FRAME_PREAMBLE?.trustParent === true,
+      trustParent: (window).__FRAME_PREAMBLE?.trustParent === true,
     });
   }
   return cachedFrameHostBridge;
 }
-function reportFrameSaveState(status?: Dynamic, canSaveNow?: Dynamic): Dynamic {
+function reportFrameSaveState(status?: string | null | undefined, canSaveNow?: boolean | undefined) {
   getFrameHostBridge().report(status, canSaveNow);
 }
 function setFrameExports(formats?: Dynamic): Dynamic {
   getFrameHostBridge().setExports(formats);
 }
-function setFrameExportHandler(handler?: Dynamic): Dynamic {
+function setFrameExportHandler(handler?: Dynamic) {
   getFrameHostBridge().setExportHandler(handler);
 }
-function declineFrameExport(requestId?: string, cancelled?: boolean | undefined): Dynamic {
+function declineFrameExport(requestId?: string, cancelled?: boolean | undefined) {
   getFrameHostBridge().declineExport(requestId, cancelled);
 }
-function useFrameSaveState(status?: string | null, onSaveNow?: (() => void) | undefined): Dynamic {
+function useFrameSaveState(status?: string | null, onSaveNow?: (() => void) | undefined) {
   let lastWasError: Dynamic = (0, React.useRef)(false),
     isRetrying: Dynamic = status === "loading" && lastWasError.current;
   status !== "loading" && (lastWasError.current = status === "error");
-  let hostStatus: Dynamic =
+  let hostStatus =
       status === null ? null : isRetrying ? "saving" : hostSaveStatus(status),
-    canSaveNow: Dynamic =
+    canSaveNow =
       onSaveNow !== undefined && (status === "error" || status === "dirty"),
     onSaveNowRef: Dynamic = (0, React.useRef)(onSaveNow);
   onSaveNowRef.current = onSaveNow;
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     reportFrameSaveState(hostStatus, canSaveNow);
   }, [hostStatus, canSaveNow]);
   (0, React.useEffect)(
-    (): Dynamic => (
+    () => (
       getFrameHostBridge().setSaveNowHandler(
         (): Dynamic => onSaveNowRef.current?.(),
       ),
-      (): Dynamic => {
+      () => {
         getFrameHostBridge().setSaveNowHandler(null);
         reportFrameSaveState(null);
       }
@@ -579,7 +579,7 @@ function useFrameSaveState(status?: string | null, onSaveNow?: (() => void) | un
     [],
   );
 }
-function useFrameFind(enabled?: Dynamic, onOpenFind?: Dynamic): Dynamic {
+function useFrameFind(enabled?: Dynamic, onOpenFind?: Dynamic) {
   let onOpenFindRef: Dynamic = (0, React.useRef)(onOpenFind);
   onOpenFindRef.current = onOpenFind;
   (0, React.useEffect)(
@@ -600,7 +600,7 @@ function useHostDrawsClaudeTips(): Dynamic {
   return (0, React.useSyncExternalStore)(
     subscribeHostChrome,
     (): Dynamic => getFrameHostBridge().hostDrawsClaudeTips(),
-    (): Dynamic => false,
+    () => false,
   );
 }
 function hostHandlesRetry(): Dynamic {
@@ -645,7 +645,7 @@ export function installPlatformFrameHostBridge(): () => void {
     // (packages/design/src/editor). A page that needs this bridge declares origins in __FRAME_PREAMBLE,
     // or trustParent: the design editor does, so MineDesign can drive whole-design export (createFrameHostBridge).
     DEFAULT_HOST_ORIGINS = [];
-    allowedFrameHostOrigins = ((): Dynamic => {
+    allowedFrameHostOrigins = (() => {
       try {
         return typeof window == "object"
           ? getHostOrigins(window)

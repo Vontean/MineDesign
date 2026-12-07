@@ -11,7 +11,7 @@ let blobCacheBytes = 0;
 const maxBlobCacheBytes = 48 * 1024 * 1024;
 var blobFetchFailures: Dynamic;
 const blobFailureCooldownMs = 3e4;
-function recordBlobCacheSize(assetUrl?: Dynamic, byteSize?: Dynamic): Dynamic {
+function recordBlobCacheSize(assetUrl?: Dynamic, byteSize?: Dynamic) {
   blobCacheSizes.set(assetUrl, byteSize);
   blobCacheBytes += byteSize;
   for (let [value, cachedSize] of blobCacheSizes as Dynamic) {
@@ -25,7 +25,7 @@ function recordBlobCacheSize(assetUrl?: Dynamic, byteSize?: Dynamic): Dynamic {
 }
 function fetchBlobAsset(
   url?: Dynamic,
-  timeoutMs: Dynamic = 8e3,
+  timeoutMs = 8e3,
   fetchOptions: Dynamic = {},
 ): Dynamic {
   let entry: Dynamic = blobFetchPromises.get(url);
@@ -40,13 +40,13 @@ function fetchBlobAsset(
   let value: Dynamic = (async (): Promise<Dynamic> => {
     if (!isBlobAssetUrl(url))
       throw new Error("not a blob ref");
-    let abortController: Dynamic =
+    let abortController =
         typeof AbortController == "function"
           ? new AbortController()
           : undefined,
-      timeoutId: Dynamic = setTimeout((): Dynamic => abortController?.abort(), timeoutMs);
+      timeoutId = setTimeout(() => abortController?.abort(), timeoutMs);
     try {
-      let response: Dynamic = await fetch(url, {
+      let response = await fetch(url, {
         credentials: "same-origin",
         signal: abortController?.signal,
       });
@@ -57,10 +57,10 @@ function fetchBlobAsset(
             status: response.status,
           },
         );
-      let blob: Dynamic = await response.blob();
+      let blob = await response.blob();
       return await new Promise(
-        (resolveDataUrl?: Dynamic, rejectDataUrl?: Dynamic): Dynamic => {
-          let reader: Dynamic = new FileReader();
+        (resolveDataUrl?: Dynamic, rejectDataUrl?: Dynamic) => {
+          let reader = new FileReader();
           reader.onload = (): Dynamic => resolveDataUrl(String(reader.result));
           reader.onerror = (): Dynamic =>
             rejectDataUrl(new Error("blob read failed"));
@@ -73,11 +73,11 @@ function fetchBlobAsset(
   })();
   blobFetchPromises.set(url, value);
   value.then(
-    (items?: Dynamic): Dynamic => {
+    (items?: Dynamic) => {
       blobObjectUrls.set(url, items);
       recordBlobCacheSize(url, items.length);
     },
-    (): Dynamic => {
+    () => {
       blobFetchPromises.delete(url);
       blobFetchFailures.set(url, Date.now());
     },

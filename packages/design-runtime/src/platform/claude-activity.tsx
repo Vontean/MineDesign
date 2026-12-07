@@ -12,10 +12,10 @@ var createClaudeActivityStoreValue: Dynamic;
 var claudeActivityStore: Dynamic;
 function createClaudeActivityStore(windows?: Dynamic): Dynamic {
   let parentWindow: Dynamic = windows.parentWindow,
-    values: Dynamic = new Set(),
+    values = new Set(),
     text: Dynamic = "unknown",
-    flag: Dynamic = false,
-    callback: Dynamic = (activityText?: Dynamic): Dynamic => {
+    flag = false,
+    callback: Dynamic = (activityText?: string) => {
       if (activityText !== text) {
         text = activityText;
         for (let value of [...values] as Dynamic)
@@ -24,7 +24,7 @@ function createClaudeActivityStore(windows?: Dynamic): Dynamic {
           } catch {}
       }
     },
-    handleMessage: Dynamic = (dataset?: Dynamic): Dynamic => {
+    handleMessage: Dynamic = (dataset?: Dynamic) => {
       if (parentWindow === null || dataset.source !== parentWindow) return;
       let data: Dynamic = dataset.data;
       typeof data != "object" ||
@@ -34,7 +34,7 @@ function createClaudeActivityStore(windows?: Dynamic): Dynamic {
           ? callback("working")
           : data.working === false && callback("idle"));
     },
-    notifySubscribers: Dynamic = (): Dynamic => {
+    notifySubscribers: Dynamic = () => {
       if (!(flag || parentWindow === null)) {
         flag = true;
         try {
@@ -53,11 +53,11 @@ function createClaudeActivityStore(windows?: Dynamic): Dynamic {
     subscribe(subscriber: Dynamic): Dynamic {
       values.add(subscriber);
       notifySubscribers();
-      return (): Dynamic => {
+      return () => {
         values.delete(subscriber);
       };
     },
-    dispose(): Dynamic {
+    dispose() {
       flag && windows.ownWindow.removeEventListener("message", handleMessage);
       flag = false;
       values.clear();
@@ -70,8 +70,8 @@ function getClaudeActivityStore(): Dynamic {
     (createClaudeActivityStoreValue = createClaudeActivityStore({
       ownWindow: window,
       parentWindow:
-        (window as Dynamic).parent !== window
-          ? (window as Dynamic).parent
+        (window).parent !== window
+          ? (window).parent
           : null,
     }));
   return createClaudeActivityStoreValue;
@@ -80,7 +80,7 @@ function useClaudeActivity(): Dynamic {
   return (0, reactPlatformClaudeActivity.useSyncExternalStore)(
     claudeActivityStore.subscribe,
     claudeActivityStore.get,
-    (): Dynamic => "unknown",
+    () => "unknown",
   );
 }
 export {

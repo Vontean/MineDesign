@@ -18,7 +18,7 @@ function getFeatureFlags(): Dynamic {
     ? candidate
     : undefined;
 }
-function matchesFeatureFlagType(flagValue?: Dynamic, fallbackValue?: Dynamic): Dynamic {
+function matchesFeatureFlagType(flagValue?: Dynamic, fallbackValue?: Dynamic) {
   return fallbackValue === null
     ? true
     : Array.isArray(fallbackValue)
@@ -43,7 +43,7 @@ async function awaitFeatureFlag(
     return fallbackValue;
   }
 }
-function getFeatureFlag(flagKey?: Dynamic, fallbackValue?: Dynamic): Dynamic {
+function getFeatureFlag(flagKey?: Dynamic, fallbackValue?: boolean): Dynamic {
   try {
     let flagValue: Dynamic = getFeatureFlags()?.get(flagKey, fallbackValue);
     return flagValue !== undefined && matchesFeatureFlagType(flagValue, fallbackValue)
@@ -56,16 +56,16 @@ function getFeatureFlag(flagKey?: Dynamic, fallbackValue?: Dynamic): Dynamic {
 function artboardsAtAddressEnabled(): Dynamic {
   return getFeatureFlag(DesignArtboardsAtAddressValue, false);
 }
-function subscribeArtboardsAtAddressFlag(listener?: Dynamic): Dynamic {
+function subscribeArtboardsAtAddressFlag(listener?: () => void): Dynamic {
   return artboardAddressFlagResolved || artboardsAtAddressEnabled()
-    ? (): Dynamic => {}
+    ? () => {}
     : (PlatformFeatureFlagsSubscribers.add(listener),
       (PlatformFeatureFlagsThenValue ??= awaitFeatureFlag(
         DesignArtboardsAtAddressValue,
         false,
       ).then((isEnabled?: Dynamic): Dynamic => {
         artboardAddressFlagResolved = true;
-        let listeners: Dynamic = [...PlatformFeatureFlagsSubscribers];
+        let listeners = [...PlatformFeatureFlagsSubscribers];
         PlatformFeatureFlagsSubscribers.clear();
         if (isEnabled)
           for (let notify of listeners as Dynamic)
@@ -74,7 +74,7 @@ function subscribeArtboardsAtAddressFlag(listener?: Dynamic): Dynamic {
             } catch {}
         return isEnabled;
       })),
-      (): Dynamic => {
+      () => {
         PlatformFeatureFlagsSubscribers.delete(listener);
       });
 }

@@ -5,15 +5,15 @@ import {
 
 var defaultIdleTimers: Dynamic;
 var idleTaskScheduler: Dynamic;
-function scheduleMessageChannelTask(run?: Dynamic): Dynamic {
-  let channel: Dynamic = new MessageChannel(),
-    active: Dynamic = true;
-  channel.port1.onmessage = (): Dynamic => {
+function scheduleMessageChannelTask(run?: Dynamic) {
+  let channel = new MessageChannel(),
+    active = true;
+  channel.port1.onmessage = () => {
     channel.port1.close();
     active && run();
   };
   channel.port2.postMessage(null);
-  return (): Dynamic => {
+  return () => {
     active = false;
     channel.port1.close();
   };
@@ -28,25 +28,25 @@ export function installPlatformIdleScheduler(): () => void {
     defaultIdleTimers =
       {
         requestIdleCallback:
-          typeof (globalThis as Dynamic).requestIdleCallback == "function"
-            ? (run?: Dynamic, idleOptions?: Dynamic): Dynamic =>
-                (globalThis as Dynamic).requestIdleCallback(run, idleOptions)
+          typeof (globalThis).requestIdleCallback == "function"
+            ? (run?: Dynamic, idleOptions?: Dynamic) =>
+                (globalThis).requestIdleCallback(run, idleOptions)
             : undefined,
-        cancelIdleCallback: (idleCallbackId?: Dynamic): Dynamic =>
-          (globalThis as Dynamic).cancelIdleCallback?.(idleCallbackId),
+        cancelIdleCallback: (idleCallbackId?: Dynamic) =>
+          (globalThis).cancelIdleCallback?.(idleCallbackId),
         immediate:
           typeof MessageChannel == "function"
             ? scheduleMessageChannelTask
             : undefined,
-        setTimeout: (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
-          (globalThis as Dynamic).setTimeout(run, delayMs),
-        clearTimeout: (timeoutId?: Dynamic): Dynamic =>
-          (globalThis as Dynamic).clearTimeout(timeoutId),
+        setTimeout: (run?: Dynamic, delayMs?: Dynamic) =>
+          (globalThis).setTimeout(run, delayMs),
+        clearTimeout: (timeoutId?: Dynamic) =>
+          (globalThis).clearTimeout(timeoutId),
       };
     idleTaskScheduler = class IdleTaskScheduler {
       constructor(
         work: Dynamic,
-        timeoutMs: Dynamic = 1e3,
+        timeoutMs = 1e3,
         timers: Dynamic = defaultIdleTimers,
       ) {
         this.work = work;
@@ -61,39 +61,39 @@ export function installPlatformIdleScheduler(): () => void {
       get pending(): Dynamic {
         return this.items;
       }
-      add(items: Dynamic, queueOptions: Dynamic): Dynamic {
-        let uniqueItems: Dynamic = [...new Set(items)];
+      add(items: Dynamic, queueOptions: Dynamic) {
+        let uniqueItems = [...new Set(items)];
         this.items = queueOptions?.front
           ? [
               ...uniqueItems,
               ...this.items.filter(
-                (item?: Dynamic): Dynamic => !uniqueItems.includes(item),
+                (item?: Dynamic) => !uniqueItems.includes(item),
               ),
             ]
           : [
               ...this.items,
               ...uniqueItems.filter(
-                (item?: Dynamic): Dynamic => !this.items.includes(item),
+                (item?) => !this.items.includes(item),
               ),
             ];
         (this.schedule as Dynamic)();
       }
-      retain(shouldKeep: Dynamic): Dynamic {
+      retain(shouldKeep: Dynamic) {
         this.items = this.items.filter(shouldKeep);
       }
-      dispose(): Dynamic {
+      dispose() {
         this.cancel?.();
         this.cancel = null;
         this.items = [];
       }
       static MIN_SLICE_MS: Dynamic = 10;
-      schedule(previousDeadline: Dynamic): Dynamic {
+      schedule(previousDeadline: Dynamic) {
         if (this.cancel !== null || this.items.length === 0) return;
         let idleSliceEnded: Dynamic = (deadline?: Dynamic): Dynamic =>
             deadline.didTimeout || deadline.timeRemaining() <= IdleTaskScheduler.MIN_SLICE_MS,
           runNextItem: Dynamic = (
             deadline?: Dynamic,
-            respectDeadline: Dynamic = false,
+            respectDeadline = false,
           ): Dynamic => {
             this.cancel = null;
             if (respectDeadline && deadline !== undefined && idleSliceEnded(deadline))

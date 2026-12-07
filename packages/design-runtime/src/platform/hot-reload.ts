@@ -9,13 +9,13 @@ const isHotReloadCodeFile = (filePath?: Dynamic): Dynamic =>
   filePath === "SKILL.md" ||
   filePath.startsWith("artifact-type/");
 var hotReloadControllers: Dynamic;
-var applicationBootTime: Dynamic;
-var isEmbeddedApplication: Dynamic;
+var applicationBootTime: number;
+var isEmbeddedApplication: boolean;
 var hotReloadController: Dynamic;
 function getHotReloadCapability(): Dynamic {
   try {
     // MineDesign: the host is globalThis.designHost (packages/design/src/editor/design-host.ts), not globalThis.claude.
-    let capability: Dynamic = (globalThis as Dynamic).designHost?.hot;
+    let capability = (globalThis).designHost?.hot;
     return (typeof capability == "object" || typeof capability == "function") &&
       capability !== null
       ? capability
@@ -31,12 +31,12 @@ function createDisabledHotReloadController(): Dynamic {
     restarted: false,
     carried: undefined,
     events: [],
-    owed: (): Dynamic => {},
-    takeOwed: (): Dynamic => {},
-    attach(): Dynamic {},
-    release(): Dynamic {},
-    detach(): Dynamic {},
-    armReady(): Dynamic {},
+    owed: () => {},
+    takeOwed: () => {},
+    attach() {},
+    release() {},
+    detach() {},
+    armReady() {},
   };
 }
 function getHotReloadController(hot?: Dynamic): Dynamic {
@@ -57,7 +57,7 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
   let existingController: Dynamic = hotReloadControllers.get(capability);
   if (existingController !== undefined && existingController.live()) return existingController;
   let isCodePath: Dynamic = reloadOptions.isCode ?? isHotReloadCodeFile,
-    now: Dynamic = reloadOptions.now ?? ((): Dynamic => Date.now()),
+    now: Dynamic = reloadOptions.now ?? (() => Date.now()),
     scheduleTimeout: Dynamic = (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
       reloadOptions.timers !== undefined
         ? reloadOptions.timers.setTimeout(run, delayMs)
@@ -98,7 +98,7 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
         }
       : {}),
   });
-  function finishRevealWhenReady(): Dynamic {
+  function finishRevealWhenReady() {
     let finishReveal: Dynamic = finishPendingReveal;
     finishReveal !== undefined &&
       (hooks.reveal !== undefined
@@ -114,14 +114,14 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
     reason?: string,
     previousVersion?: Dynamic,
     nextVersion?: Dynamic,
-  ): Dynamic {
+  ) {
     owedUpdate = {
       reason: reason,
       from: owedUpdate?.from ?? previousVersion,
       to: nextVersion,
       at: now(),
     };
-    let explanation: Dynamic =
+    let explanation =
       reason === "code"
         ? "a changed path is the page\u2019s own code"
         : "required is " + String(update.required);
@@ -144,7 +144,7 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
     }
     return "deferred";
   }
-  capability.accept((update?: Dynamic): Dynamic => {
+  capability.accept((update?: Dynamic) => {
     if (detached) {
       if (typeof update.restart == "function") {
         try {
@@ -157,7 +157,7 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
     if (released) return;
     let previousVersion: Dynamic = readVersion(update.from),
       nextVersion: Dynamic = readVersion(update.to),
-      restartReason: Dynamic =
+      restartReason =
         update.required !== "none"
           ? "required"
           : update.changed !== null &&
@@ -216,12 +216,12 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
     });
     return "applied";
   });
-  let readyArmed: Dynamic = false;
+  let readyArmed = false;
   function registerReadyHandler(): Dynamic {
     if (!(readyArmed || typeof capability?.ready != "function")) {
       readyArmed = true;
       try {
-        capability.ready((restartState?: Dynamic): Dynamic => {
+        capability.ready((restartState?: Dynamic) => {
           carriedState = restartState;
           restarted = true;
           if (hooks.restore !== undefined && !restored) {
@@ -231,7 +231,7 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
             } catch {}
           }
           let revealStartedAt: Dynamic = now();
-          return new Promise((resolve?: Dynamic): Dynamic => {
+          return new Promise((resolve?: Dynamic) => {
             let finishReveal: Dynamic = (timedOut?: Dynamic): Dynamic => {
                 finishPendingReveal === finishReveal &&
                   ((finishPendingReveal = undefined),
@@ -283,7 +283,7 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
       owedUpdate = undefined;
       return update;
     },
-    attach(nextHooks: Dynamic): Dynamic {
+    attach(nextHooks: Dynamic) {
       registerReadyHandler();
       nextHooks.snapshot !== undefined && (hooks.snapshot = nextHooks.snapshot);
       nextHooks.restore !== undefined && (hooks.restore = nextHooks.restore);
@@ -305,11 +305,11 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
       }
       finishRevealWhenReady();
     },
-    release(): Dynamic {
+    release() {
       released = true;
       finishRevealWhenReady();
     },
-    detach(): Dynamic {
+    detach() {
       if (detached) return;
       released = true;
       detached = true;
@@ -327,10 +327,10 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
         } catch {}
       }
     },
-    armReady(): Dynamic {
+    armReady() {
       detached || registerReadyHandler();
     },
-    live: (): Dynamic => !released && !detached,
+    live: () => !released && !detached,
   };
   hotReloadControllers.set(capability, controller);
   return controller;
@@ -353,7 +353,7 @@ export function installPlatformHotReload(): () => void {
       typeof performance !== "undefined" ? performance.now() : 0;
     isEmbeddedApplication =
       typeof window !== "undefined" &&
-      (window as Dynamic).__appifactEmbed !== undefined;
+      (window).__appifactEmbed !== undefined;
     hotReloadController = createHotReloadController({
       embedded: isEmbeddedApplication,
     });

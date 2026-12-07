@@ -48,15 +48,15 @@ const PERMANENT_PUBLISH_ERROR_CODES = new Set([
   "index_newer_build",
   "index_damaged",
 ]);
-const isIndexPublishFailure = (errorCode?: string): Dynamic =>
+const isIndexPublishFailure = (errorCode?: string) =>
   errorCode === "index_newer_build" || errorCode === "index_damaged";
 function createPublishTimers(): Dynamic {
   return {
-    setTimeout: (run?: Dynamic, delayMs?: number | undefined): Dynamic =>
+    setTimeout: (run?: Dynamic, delayMs?: number | undefined) =>
       setTimeout(run, delayMs),
-    clearTimeout: (timer?: ReturnType<typeof setTimeout>): Dynamic => clearTimeout(timer),
-    now: (): Dynamic => Date.now(),
-    random: (): Dynamic => Math.random(),
+    clearTimeout: (timer?: ReturnType<typeof setTimeout>) => clearTimeout(timer),
+    now: () => Date.now(),
+    random: () => Math.random(),
   };
 }
 function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
@@ -73,21 +73,21 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     inFlightEdits: Dynamic = new Map(),
     conflictHistory: Dynamic = new Map(),
     surfacedConflictsAt: Dynamic = new Map(),
-    conflictLimitedPaths: Dynamic = new Set(),
-    withdrawnPaths: Dynamic = new Set(),
+    conflictLimitedPaths = new Set(),
+    withdrawnPaths = new Set(),
     remoteHashes: Dynamic = new Map(),
     unsendableReasons: Dynamic = new Map(),
     unsendableEdits: Dynamic = new Map(),
-    unsendableStashed: Dynamic = false,
+    unsendableStashed = false,
     ownPublishedHashes: Dynamic = new Map(),
-    ownChangedPaths: Dynamic = new Set(),
+    ownChangedPaths = new Set(),
     remoteVersion: Dynamic,
-    hasAdoptedKnownVersion: Dynamic = (): Dynamic =>
+    hasAdoptedKnownVersion = () =>
       remoteVersion === originalPort.version().version ||
       originalPort.version().version === lastPublishedVersion,
     lastPublishedVersion: Dynamic,
-    ownPublishedVersions: Dynamic = new Set(),
-    metrics: Dynamic = {
+    ownPublishedVersions = new Set(),
+    metrics = {
       publishes: 0,
       pathsSent: 0,
       conflicts: 0,
@@ -97,19 +97,19 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       lastPublishMs: 0,
       surfaced: 0,
     },
-    editGeneration: Dynamic = 0,
-    inFlight: Dynamic = false,
-    flushRequested: Dynamic = false,
-    disposed: Dynamic = false,
+    editGeneration = 0,
+    inFlight = false,
+    flushRequested = false,
+    disposed = false,
     lastError: Dynamic,
     backoffUntil: Dynamic,
-    backoffMs: Dynamic = FILE_PUBLISH_INITIAL_BACKOFF_MS,
+    backoffMs = FILE_PUBLISH_INITIAL_BACKOFF_MS,
     flushTimer: Dynamic,
-    lastPublishAt: Dynamic = -1 / 0,
+    lastPublishAt = -1 / 0,
     idleWaiters: Dynamic = [],
-    retriedWithoutRemoteUpdate: Dynamic = false,
-    retryWhenRemoteChanges: Dynamic = false,
-    remoteChangeCount: Dynamic = 0,
+    retriedWithoutRemoteUpdate = false,
+    retryWhenRemoteChanges = false,
+    remoteChangeCount = 0,
     retryWindow: Dynamic,
     retryBudgetMs: Dynamic =
       publisherOptions.retryBudgetMs ?? FILE_PUBLISH_RETRY_BUDGET_MS,
@@ -118,33 +118,33 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     retryTimer: Dynamic,
     stuckRetryMs: Dynamic =
       publisherOptions.stuckRetryMs ?? FILE_PUBLISH_STUCK_RETRY_MS,
-    stashDirty: Dynamic = false,
-    stashOffered: Dynamic = false,
-    retryNotBefore: Dynamic = 0,
-    hasServerRetryDelay: Dynamic = false,
+    stashDirty = false,
+    stashOffered = false,
+    retryNotBefore = 0,
+    hasServerRetryDelay = false,
     firstDirtyAt: Dynamic,
     maxWaitTimer: Dynamic,
-    bypassPacing: Dynamic = false,
+    bypassPacing = false,
     indexNeedsRebase: Dynamic = false,
-    lastDamagedIndexAt: Dynamic = -1 / 0,
-    interruptWait: Dynamic,
-    waitIsInterruptible: Dynamic = false,
+    lastDamagedIndexAt = -1 / 0,
+    interruptWait: (() => void) | undefined,
+    waitIsInterruptible = false,
     random: Dynamic = (): Dynamic => timers.random?.() ?? Math.random(),
-    jitterDelay: Dynamic = (baseDelayMs?: Dynamic): Dynamic =>
+    jitterDelay: Dynamic = (baseDelayMs?: Dynamic) =>
       Math.round(baseDelayMs / 2 + random() * (baseDelayMs / 2)),
     getRetryBudget: Dynamic = (): Dynamic =>
       publisherOptions.retryBudgetMs ?? FILE_PUBLISH_RETRY_BUDGET_MS;
   function interruptibleDelay(
     delayMs?: number,
-    canInterrupt: Dynamic = false,
-  ): Dynamic {
-    return new Promise((resolve?: Dynamic): Dynamic => {
-      let delayTimer: Dynamic = timers.setTimeout((): Dynamic => {
+    canInterrupt = false,
+  ) {
+    return new Promise((resolve?: Dynamic) => {
+      let delayTimer: Dynamic = timers.setTimeout(() => {
         interruptWait = undefined;
         resolve(false);
       }, delayMs);
       waitIsInterruptible = canInterrupt;
-      interruptWait = (): Dynamic => {
+      interruptWait = () => {
         timers.clearTimeout(delayTimer);
         interruptWait = undefined;
         resolve(true);
@@ -193,7 +193,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
           }
         : {}),
     }),
-    notifyState: Dynamic = (): Dynamic => {
+    notifyState = () => {
       try {
         publisherOptions.onState?.(getSyncState());
       } catch {}
@@ -207,28 +207,28 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
         for (let resolveIdle of waiters as Dynamic) resolveIdle();
       }
     },
-    isStoppedByError: Dynamic = (): Dynamic =>
+    isStoppedByError = () =>
       lastError !== undefined &&
       backoffUntil === undefined &&
       !flushRequested,
     isOwnPublishedHash: Dynamic = (change?: Dynamic): Dynamic =>
       ownPublishedHashes.has(change.path) &&
       ownPublishedHashes.get(change.path) === change.sha256,
-    lastRemoteActivityAt: Dynamic = -1 / 0,
+    lastRemoteActivityAt = -1 / 0,
     peers: Dynamic = publisherOptions.peers ?? roomPeersStore,
     hasOtherTabs: Dynamic = (): Dynamic =>
-      peers.getSnapshot().some((peer?: Dynamic): Dynamic => !peer.sameTab),
-    hasRecentRemoteActivity: Dynamic = (): Dynamic =>
+      peers.getSnapshot().some((peer?: Dynamic) => !peer.sameTab),
+    hasRecentRemoteActivity = () =>
       timers.now() - lastRemoteActivityAt < FILE_PUBLISH_PACING.recentMs,
-    isSoloPaced: Dynamic = (): Dynamic =>
+    isSoloPaced = () =>
       publisherOptions.paced === true && !hasOtherTabs() && !hasRecentRemoteActivity(),
-    getPacing: Dynamic = (): Dynamic =>
+    getPacing = () =>
       publisherOptions.paced !== true
         ? undefined
         : isSoloPaced()
           ? FILE_PUBLISH_PACING.solo
           : FILE_PUBLISH_PACING.shared;
-  function switchToSharedPacing(): Dynamic {
+  function switchToSharedPacing() {
     if (!disposed) {
       scheduleMaxWait();
       flushTimer !== undefined &&
@@ -239,8 +239,8 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       } catch {}
     }
   }
-  function noteRemoteActivity(): Dynamic {
-    let wasSoloPaced: Dynamic = isSoloPaced();
+  function noteRemoteActivity() {
+    let wasSoloPaced = isSoloPaced();
     lastRemoteActivityAt = timers.now();
     wasSoloPaced && switchToSharedPacing();
   }
@@ -248,21 +248,21 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     unsubscribePeers: Dynamic =
       publisherOptions.paced !== true
         ? undefined
-        : peers.subscribe((): Dynamic => {
+        : peers.subscribe(() => {
             let hasPeers: Dynamic = hasOtherTabs(),
               peerJoined: Dynamic = hasPeers && !previouslyHadOtherTabs;
             previouslyHadOtherTabs = hasPeers;
             peerJoined && !hasRecentRemoteActivity() && switchToSharedPacing();
           });
-  function scheduleMaxWait(): Dynamic {
+  function scheduleMaxWait() {
     maxWaitTimer !== undefined &&
       (timers.clearTimeout(maxWaitTimer), (maxWaitTimer = undefined));
-    let pacing: Dynamic = getPacing();
+    let pacing = getPacing();
     pacing === undefined ||
       firstDirtyAt === undefined ||
       disposed ||
       (maxWaitTimer = timers.setTimeout(
-        (): Dynamic => {
+        () => {
           maxWaitTimer = undefined;
           if (dirtyEdits.size === 0) {
             firstDirtyAt = undefined;
@@ -275,9 +275,9 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       ));
   }
   let unsubscribeRemoteChange: Dynamic = originalPort.onRemoteChange(
-    (update?: Dynamic): Dynamic => handleRemoteChange(update),
+    (update?: Dynamic) => handleRemoteChange(update),
   );
-  function handleRemoteChange(update?: Dynamic): Dynamic {
+  function handleRemoteChange(update?: Dynamic) {
     remoteChangeCount += 1;
     let isOwnChange: Dynamic = (change?: Dynamic): Dynamic =>
         isOwnPublishedHash(change) ||
@@ -285,7 +285,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
           change.sha256 !== null &&
           ownPublishedVersions.has(update.to.version)),
       hasForeignChange: Dynamic = update.changed.some(
-        (change?: Dynamic): Dynamic => !isOwnChange(change),
+        (change?: Dynamic) => !isOwnChange(change),
       );
     for (let change of update.changed as Dynamic) {
       remoteHashes.set(change.path, change.sha256);
@@ -300,16 +300,16 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
         isIndexPublishFailure(stuckState?.code) &&
         indexPath !== undefined &&
         update.changed.some(
-          (change?: Dynamic): Dynamic => change.path === indexPath,
+          (change?: Dynamic) => change.path === indexPath,
         ),
-      indexRetryDelayMs: Dynamic =
+      indexRetryDelayMs =
         indexChangedAfterFailure && !retryWhenRemoteChanges
           ? DAMAGED_INDEX_RETRY_DELAY_MS - (timers.now() - lastDamagedIndexAt)
           : 0;
     if (indexRetryDelayMs > 0) {
       retryTimer === undefined &&
         !disposed &&
-        (retryTimer = timers.setTimeout((): Dynamic => {
+        (retryTimer = timers.setTimeout(() => {
           retryTimer = undefined;
           retryStuck(getRetryBudget());
         }, indexRetryDelayMs));
@@ -321,14 +321,14 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       retryStuck(getRetryBudget());
   }
   indexState?.bind?.(
-    (filePath?: Dynamic, readValue?: Dynamic, baseSha?: Dynamic): Dynamic =>
+    (filePath?: Dynamic, readValue?: Dynamic, baseSha?: Dynamic) =>
       markDirty(filePath, readValue, baseSha),
   );
-  function recordConflict(filePath?: Dynamic): Dynamic {
+  function recordConflict(filePath?: Dynamic) {
     let now: Dynamic = timers.now();
     conflictHistory.set(filePath, [
       ...(conflictHistory.get(filePath) ?? []).filter(
-        (timestamp?: Dynamic): Dynamic =>
+        (timestamp?: Dynamic) =>
           now - timestamp < FILE_CONFLICT_HISTORY_WINDOW_MS,
       ),
       now,
@@ -338,7 +338,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     filePath?: Dynamic,
     readValue?: Dynamic,
     baseSha?: Dynamic,
-  ): Dynamic {
+  ) {
     if (disposed) return;
     let entry: Dynamic = dirtyEdits.get(filePath);
     editGeneration += 1;
@@ -380,7 +380,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     scheduleCrashStash();
     notifyState();
   }
-  function flushNow(): Dynamic {
+  function flushNow() {
     if (!(disposed && dirtyEdits.size === 0) && dirtyEdits.size !== 0) {
       if (stuckState !== undefined) {
         inFlight ? (flushRequested = true) : retryStuck(getRetryBudget());
@@ -390,12 +390,12 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       schedulePublish();
     }
   }
-  function retryStuck(budgetMs?: Dynamic, ignoreLocalCooldown: Dynamic = false): Dynamic {
+  function retryStuck(budgetMs?: Dynamic, ignoreLocalCooldown = false) {
     if (disposed || inFlight) return;
-    let remainingDelayMs: Dynamic = retryNotBefore - timers.now();
+    let remainingDelayMs = retryNotBefore - timers.now();
     if (remainingDelayMs > 0 && (hasServerRetryDelay || !ignoreLocalCooldown)) {
       retryTimer === undefined &&
-        (retryTimer = timers.setTimeout((): Dynamic => {
+        (retryTimer = timers.setTimeout(() => {
           retryTimer = undefined;
           retryStuck(budgetMs);
         }, remainingDelayMs));
@@ -417,7 +417,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     flushRequested = true;
     schedulePublish();
   }
-  function schedulePublish(): Dynamic {
+  function schedulePublish() {
     if (inFlight || !flushRequested) return;
     if (flushTimer !== undefined) {
       scheduleCrashStash(0);
@@ -428,11 +428,11 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       notifyState();
       return;
     }
-    let remainingGapMs: Dynamic =
+    let remainingGapMs =
       Math.max(publisherOptions.minGapMs ?? 0, bypassPacing ? 0 : (getPacing()?.gapMs ?? 0)) -
       (timers.now() - lastPublishAt);
     if (remainingGapMs > 0) {
-      flushTimer = timers.setTimeout((): Dynamic => {
+      flushTimer = timers.setTimeout(() => {
         flushTimer = undefined;
         schedulePublish();
       }, remainingGapMs);
@@ -443,7 +443,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     bypassPacing = false;
     publishBatch();
   }
-  function rebaseDirtyEdits(): Dynamic {
+  function rebaseDirtyEdits() {
     conflictLimitedPaths.clear();
     for (let [filePath, edit] of [...dirtyEdits] as Dynamic) {
       if (isIndexPath(filePath)) continue;
@@ -469,7 +469,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       let now: Dynamic = timers.now();
       if (
         (conflictHistory.get(filePath) ?? []).filter(
-          (timestamp?: Dynamic): Dynamic =>
+          (timestamp?: Dynamic) =>
             now - timestamp < FILE_CONFLICT_HISTORY_WINDOW_MS,
         ).length >= MAX_FILE_CONFLICTS_PER_WINDOW
       ) {
@@ -477,7 +477,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
         continue;
       }
       let localFile: Dynamic,
-        cannotReadLocalFile: Dynamic = false;
+        cannotReadLocalFile = false;
       try {
         localFile = edit.value();
       } catch {
@@ -523,7 +523,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
   async function publishBatch(): Promise<Dynamic> {
     inFlight = true;
     lastPublishAt = timers.now();
-    let remoteChangesAtStart: Dynamic = remoteChangeCount;
+    let remoteChangesAtStart = remoteChangeCount;
     rebaseDirtyEdits();
     if (indexState && indexPath !== undefined && dirtyEdits.has(indexPath)) {
       let liveIndexSha: Dynamic = currentLiveHash(indexPath),
@@ -613,7 +613,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
         return;
       }
       return [...dirtyEdits.keys()].every(
-        (filePath?: Dynamic): Dynamic => conflictLimitedPaths.has(filePath),
+        (filePath?: Dynamic) => conflictLimitedPaths.has(filePath),
       )
         ? surfaceStuckState(
             "conflict",
@@ -634,7 +634,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
         ifMatch: Dynamic = Object.fromEntries(
           Object.keys(batch)
             .filter(
-              (filePath?: Dynamic): Dynamic =>
+              (filePath?: Dynamic) =>
                 !(
                   ownChangedPaths.has(filePath) &&
                   baseShas[filePath] === ownPublishedHashes.get(filePath)
@@ -671,10 +671,10 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
           change.path in batch ||
             (remoteHashes.set(change.path, change.sha256),
             ownChangedPaths.delete(change.path));
-      let allPreconditionsChecked: Dynamic =
+      let allPreconditionsChecked =
         result.preconditionsChecked === true &&
         Object.keys(batch).every(
-          (filePath?: Dynamic): Dynamic => Object.hasOwn(ifMatch, filePath),
+          (filePath?: Dynamic) => Object.hasOwn(ifMatch, filePath),
         );
       result.unchanged === true ||
         (allPreconditionsChecked && result.changed === undefined) ||
@@ -689,7 +689,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       metrics.lastPublishMs = timers.now() - publishStartedAt;
       let publishedShas: Dynamic =
         result.shas ?? (await hashFileMap(batch));
-      for (let [filePath, file] of Object.entries(batch) as Dynamic) {
+      for (let [filePath, file] of Object.entries(batch)) {
         let sha: Dynamic =
           file === null ? null : (publishedShas[filePath] ?? null);
         metrics.bytesSent += getRawFileBytes(file);
@@ -720,12 +720,12 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       }
     }
     if (failure === undefined) {
-      let hasConflictLimitedEdits: Dynamic = [...conflictLimitedPaths].some(
-        (filePath?: Dynamic): Dynamic => dirtyEdits.has(filePath),
+      let hasConflictLimitedEdits = [...conflictLimitedPaths].some(
+        (filePath?): Dynamic => dirtyEdits.has(filePath),
       );
       resetRetryState(!hasConflictLimitedEdits, !hasConflictLimitedEdits);
-      let hasOtherDirtyEdits: Dynamic = [...dirtyEdits.keys()].some(
-        (filePath?: Dynamic): Dynamic => !conflictLimitedPaths.has(filePath),
+      let hasOtherDirtyEdits = [...dirtyEdits.keys()].some(
+        (filePath?: Dynamic) => !conflictLimitedPaths.has(filePath),
       );
       hasConflictLimitedEdits &&
         surfaceStuckState(
@@ -740,9 +740,9 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     await handlePublishFailure(failure, remoteChangesAtStart);
   }
   function resetRetryState(
-    scheduleNextPublish: Dynamic = true,
-    notify: Dynamic = true,
-  ): Dynamic {
+    scheduleNextPublish = true,
+    notify = true,
+  ) {
     retriedWithoutRemoteUpdate = false;
     retryWhenRemoteChanges = false;
     lastError = undefined;
@@ -766,7 +766,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
   }
   async function handlePublishFailure(
     failure?: Dynamic,
-    remoteChangesAtStart?: Dynamic,
+    remoteChangesAtStart?: number,
   ): Promise<Dynamic> {
     lastError = failure.code;
     if (failure.code === "conflict") {
@@ -798,7 +798,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
             ? true
             : await waitForRemoteUpdate();
         for (
-          let adoptionWaits: Dynamic = 0;
+          let adoptionWaits = 0;
           remoteUpdateArrived &&
           ownChangedPaths.size > 0 &&
           !hasAdoptedKnownVersion() &&
@@ -816,7 +816,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
         if (remoteUpdateArrived && !hashesRefreshed && remoteChangeCount === remoteChangesAtStart) {
           if (timers.now() - retry.since >= retry.budgetMs)
             return surfaceStuckState("conflict", false);
-          let delayMs: Dynamic = Math.min(
+          let delayMs = Math.min(
             jitterDelay(FILE_PUBLISH_RETRY_JITTER_MS * 2),
             Math.max(1, retry.budgetMs - (timers.now() - retry.since)),
           );
@@ -850,7 +850,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     if (failure.code === "rate_limited") {
       metrics.rateLimited += 1;
       let retry: Dynamic = beginRetryAttempt(),
-        serverDelayMs: Dynamic =
+        serverDelayMs =
           failure.retryAfterMs !== undefined &&
           Number.isFinite(failure.retryAfterMs) &&
           failure.retryAfterMs >= 0
@@ -859,15 +859,15 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
                 FILE_PUBLISH_RECOVERY_LIMIT_MS,
               )
             : undefined,
-        retryDelayMs: Dynamic = serverDelayMs ?? backoffMs;
+        retryDelayMs = serverDelayMs ?? backoffMs;
       backoffMs = Math.min(FILE_PUBLISH_MAX_BACKOFF_MS, backoffMs * 2);
       retryNotBefore = timers.now() + retryDelayMs;
       hasServerRetryDelay = serverDelayMs !== undefined;
       backoffUntil = retryNotBefore;
       notifyState();
-      let remainingBudgetMs: Dynamic =
+      let remainingBudgetMs =
           retry.budgetMs - (timers.now() - retry.since),
-        wasInterrupted: Dynamic = await interruptibleDelay(
+        wasInterrupted = await interruptibleDelay(
           Math.max(0, Math.min(retryDelayMs, remainingBudgetMs)),
           hasServerRetryDelay,
         );
@@ -906,7 +906,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     canRetryWithoutRemoteChange?: boolean,
   ): Promise<Dynamic> {
     let retry: Dynamic = retryWindow,
-      elapsedMs: Dynamic = timers.now() - retry.since;
+      elapsedMs = timers.now() - retry.since;
     if (elapsedMs >= retry.budgetMs)
       return surfaceStuckState(errorCode, !canRetryWithoutRemoteChange);
     let refusals: Dynamic = retry.refusals,
@@ -947,11 +947,11 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     waitForRemoteChange?: boolean,
     delayOverrideMs?: number | undefined,
     filePath?: Dynamic,
-    nextRetryBudgetMs: Dynamic = 0,
-  ): Dynamic {
+    nextRetryBudgetMs = 0,
+  ) {
     let now: Dynamic = timers.now();
     lastError = errorCode;
-    let conflictRetriesExhausted: Dynamic =
+    let conflictRetriesExhausted =
       errorCode === "conflict" &&
       (conflictWindow?.attempts ?? 0) >= FILE_PUBLISH_MAX_RETRIES;
     retryWhenRemoteChanges = waitForRemoteChange || conflictRetriesExhausted;
@@ -959,7 +959,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     flushRequested = false;
     inFlight = false;
     retryWindow = undefined;
-    let retryable: Dynamic = !PERMANENT_PUBLISH_ERROR_CODES.has(errorCode),
+    let retryable = !PERMANENT_PUBLISH_ERROR_CODES.has(errorCode),
       nextRetryAt: Dynamic,
       configuredRetryMs: Dynamic = publisherOptions.stuckRetryMs ?? FILE_PUBLISH_STUCK_RETRY_MS;
     if (
@@ -976,7 +976,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
         ));
       nextRetryAt = now + delayMs;
       retryTimer !== undefined && timers.clearTimeout(retryTimer);
-      retryTimer = timers.setTimeout((): Dynamic => {
+      retryTimer = timers.setTimeout(() => {
         retryTimer = undefined;
         retryStuck(nextRetryBudgetMs);
       }, delayMs);
@@ -1003,23 +1003,23 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     writeCrashStash();
     notifyState();
   }
-  let stashGeneration: Dynamic = 0,
-    pendingStashWork: Dynamic = Promise.resolve();
-  function serializeStashWork(run?: Dynamic): Dynamic {
-    let work: Dynamic = pendingStashWork.then(run);
-    pendingStashWork = work.catch((): Dynamic => {});
+  let stashGeneration = 0,
+    pendingStashWork = Promise.resolve();
+  function serializeStashWork(run?: Dynamic) {
+    let work = pendingStashWork.then(run);
+    pendingStashWork = work.catch(() => {});
     return work;
   }
-  let writingStash: Dynamic = false,
-    stashWriteRequested: Dynamic = false;
-  function writeCrashStash(): Dynamic {
+  let writingStash = false,
+    stashWriteRequested = false;
+  function writeCrashStash() {
     if (publisherOptions.stash === undefined || stashHandedOff) return;
     if (writingStash) {
       stashWriteRequested = true;
       return;
     }
-    let stashEntries: Dynamic = [],
-      capturedAllEdits: Dynamic = true,
+    let stashEntries = [],
+      capturedAllEdits = true,
       pendingEdits: Dynamic = [...dirtyEdits].map(
         ([filePath, edit]: Dynamic): Dynamic => [
           filePath,
@@ -1067,15 +1067,15 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     }
     stashDirty = true;
     writingStash = true;
-    let generation: Dynamic = ++stashGeneration,
+    let generation = ++stashGeneration,
       stash: Dynamic = publisherOptions.stash,
       version: Dynamic = originalPort.version().version;
     serializeStashWork((): Dynamic => stash.put(stashEntries, version))
-      .finally((): Dynamic => {
+      .finally(() => {
         writingStash = false;
         stashWriteRequested && ((stashWriteRequested = false), writeCrashStash());
       })
-      .then((saved?: Dynamic): Dynamic => {
+      .then((saved?: Dynamic) => {
         generation !== stashGeneration ||
           disposed ||
           (stuckState === undefined && unsendableEdits.size === 0) ||
@@ -1088,7 +1088,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
           notifyState());
       });
   }
-  function clearSettledStash(): Dynamic {
+  function clearSettledStash() {
     if (!stashDirty) return;
     if (
       dirtyEdits.size > 0 ||
@@ -1100,7 +1100,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     }
     stashDirty = false;
     let stash: Dynamic = publisherOptions.stash,
-      hadOfferedStash: Dynamic = stashOffered;
+      hadOfferedStash = stashOffered;
     stashOffered = false;
     stash !== undefined &&
       serializeStashWork(async (): Promise<Dynamic> => {
@@ -1108,16 +1108,16 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
         hadOfferedStash && (await stash.clearOffered());
       });
   }
-  let stashHandedOff: Dynamic = false,
+  let stashHandedOff = false,
     handoffTimeout: Dynamic,
     stashTimer: Dynamic;
-  function scheduleCrashStash(delayMs: Dynamic = 1e3): Dynamic {
+  function scheduleCrashStash(delayMs = 1e3) {
     if (!(publisherOptions.stash === undefined || disposed)) {
       if (stashTimer !== undefined) {
         if (delayMs > 0) return;
         timers.clearTimeout(stashTimer);
       }
-      stashTimer = timers.setTimeout((): Dynamic => {
+      stashTimer = timers.setTimeout(() => {
         stashTimer = undefined;
         !disposed &&
           (dirtyEdits.size > 0 ||
@@ -1127,16 +1127,16 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       }, delayMs);
     }
   }
-  function clearStuckIfClean(): Dynamic {
+  function clearStuckIfClean() {
     dirtyEdits.size > 0 ||
       stuckState === undefined ||
       inFlight ||
       resetRetryState();
   }
-  function waitForRemoteUpdate(): Dynamic {
-    return new Promise((resolve?: Dynamic): Dynamic => {
-      let finished: Dynamic = false,
-        finish: Dynamic = (receivedUpdate?: Dynamic): Dynamic => {
+  function waitForRemoteUpdate() {
+    return new Promise((resolve?: Dynamic) => {
+      let finished = false,
+        finish = (receivedUpdate?: boolean) => {
           finished ||
             ((finished = true),
             unsubscribe(),
@@ -1144,10 +1144,10 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
             resolve(receivedUpdate));
         },
         unsubscribe: Dynamic = originalPort.onRemoteChange(
-          (): Dynamic => finish(true),
+          () => finish(true),
         ),
         updateTimeout: Dynamic = timers.setTimeout(
-          (): Dynamic => finish(false),
+          () => finish(false),
           FILE_REMOTE_UPDATE_WAIT_MS,
         );
     });
@@ -1162,7 +1162,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       );
       if (isNarrowedFileContext(listedFiles, originalPort))
         return false;
-      let listedShas: Dynamic = new Map(
+      let listedShas = new Map(
         listedFiles.map((file?: Dynamic): Dynamic => [file.path, file.sha256]),
       );
       for (let filePath of dirtyEdits.keys() as Dynamic)
@@ -1213,7 +1213,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       return "unread";
     }
   }
-  function requestImmediatePublish(): Dynamic {
+  function requestImmediatePublish() {
     if (dirtyEdits.size !== 0) {
       if (stuckState !== undefined) {
         retryStuck(getRetryBudget());
@@ -1226,7 +1226,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       schedulePublish();
     }
   }
-  function waitUntilIdle(): Dynamic {
+  function waitUntilIdle() {
     dirtyEdits.size > 0 &&
       !inFlight &&
       !isStoppedByError() &&
@@ -1235,7 +1235,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       flushTimer === undefined &&
       (dirtyEdits.size === 0 || isStoppedByError())
       ? Promise.resolve()
-      : new Promise((resolve?: Dynamic): Dynamic => idleWaiters.push(resolve));
+      : new Promise((resolve?): Dynamic => idleWaiters.push(resolve));
   }
   return {
     markDirty: markDirty,
@@ -1265,7 +1265,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
     state: getSyncState,
     conflicted: (): Dynamic => inFlightEdits,
     unsendable: (): Dynamic => unsendableReasons,
-    resolveConflict(filePath: Dynamic, resolution: Dynamic): Dynamic {
+    resolveConflict(filePath: Dynamic, resolution: Dynamic) {
       let entry: Dynamic = inFlightEdits.get(filePath);
       entry !== undefined &&
         ((resolution === "mine" && entry.unreadable === true) ||
@@ -1274,14 +1274,14 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
             ? markDirty(filePath, (): Dynamic => entry.mine, entry.theirsSha)
             : clearSettledStash()));
     },
-    pending: (): Dynamic =>
+    pending: () =>
       dirtyEdits.size > 0 ||
       inFlight ||
       inFlightEdits.size > 0 ||
       unsendableReasons.size > 0,
     isOwnEcho: isOwnPublishedHash,
     solo: isSoloPaced,
-    withdraw(filePath: Dynamic): Dynamic {
+    withdraw(filePath: Dynamic) {
       let removedDirtyEdit: Dynamic = dirtyEdits.delete(filePath),
         removedConflict: Dynamic = inFlightEdits.delete(filePath),
         removedUnsendableEdit: Dynamic = unsendableReasons.delete(filePath);
@@ -1292,8 +1292,8 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       clearStuckIfClean();
       clearSettledStash();
     },
-    withdrawn: (): Dynamic => withdrawnPaths,
-    retryNow(): Dynamic {
+    withdrawn: () => withdrawnPaths,
+    retryNow() {
       if (!(disposed || dirtyEdits.size === 0)) {
         conflictHistory.clear();
         if (interruptWait !== undefined) {
@@ -1304,18 +1304,18 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
       }
     },
     flushNow: requestImmediatePublish,
-    stashRestored(): Dynamic {
+    stashRestored() {
       publisherOptions.stash !== undefined &&
         ((stashDirty = true), (stashOffered = true));
     },
-    stashHandedOff(): Dynamic {
+    stashHandedOff() {
       if (
         publisherOptions.stash === undefined ||
         ((stashHandedOff = true),
         stashTimer !== undefined &&
           (timers.clearTimeout(stashTimer), (stashTimer = undefined)),
         handoffTimeout !== undefined && timers.clearTimeout(handoffTimeout),
-        (handoffTimeout = timers.setTimeout((): Dynamic => {
+        (handoffTimeout = timers.setTimeout(() => {
           handoffTimeout = undefined;
           !(!stashHandedOff || disposed) &&
             ((stashHandedOff = false),
@@ -1329,7 +1329,7 @@ function createFilesPublisher(publisherOptions?: Dynamic): Dynamic {
         return;
       stashDirty = false;
       let stash: Dynamic = publisherOptions.stash,
-        hadOfferedStash: Dynamic = stashOffered;
+        hadOfferedStash = stashOffered;
       stashOffered = false;
       serializeStashWork(async (): Promise<Dynamic> => {
         await stash.clear();

@@ -10,9 +10,9 @@ import { initializeOnce, toModuleNamespace } from "../module-helpers";
 import { initializePlatformTheme, useDocumentTheme } from "./theme";
 
 var jsxPlatformCdsIsland: Dynamic;
-var cdsIslandClassName: Dynamic;
+var cdsIslandClassName: string;
 var initializePlatformCdsIsland: Dynamic;
-function CdsIsland({ className: className, ...props }: Dynamic): Dynamic {
+function CdsIsland({ className: className, ...props }: Dynamic) {
   useUiLocale();
   let { resolved: value }: Dynamic = useDocumentTheme();
   return (
@@ -33,7 +33,7 @@ export {
 };
 export function installPlatformCdsIsland(): () => void {
   return () => {
-    initializePlatformCdsIsland = initializeOnce((): Dynamic => {
+    initializePlatformCdsIsland = initializeOnce(() => {
       "use strict";
 
       initializeCdsIndex();

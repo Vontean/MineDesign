@@ -3,45 +3,45 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-const DATA_URL_ENCODING_QUALITIES: Dynamic = [0.8, 0.65, 0.5, 0.35, 0.25];
-const IMAGE_RESIZE_STEP: Dynamic = 0.7;
+const DATA_URL_ENCODING_QUALITIES = [0.8, 0.65, 0.5, 0.35, 0.25];
+const IMAGE_RESIZE_STEP = 0.7;
 const MIN_DOWNSAMPLE_EDGE: Dynamic = 64;
-const BLOB_ENCODING_QUALITIES: Dynamic = [0.85, 0.75, 0.65, 0.5];
-function isSvgMimeType(mimeType?: Dynamic): Dynamic {
+const BLOB_ENCODING_QUALITIES = [0.85, 0.75, 0.65, 0.5];
+function isSvgMimeType(mimeType?: Dynamic) {
   return (mimeType.split(";")[0] ?? "").trim().toLowerCase() === "image/svg+xml";
 }
 async function rasterizeSvg(
   blob?: Dynamic,
   maxEdge?: Dynamic,
 ): Promise<Dynamic> {
-  let objectUrl: Dynamic = URL.createObjectURL(blob);
+  let objectUrl = URL.createObjectURL(blob);
   try {
-    let image: Dynamic = new Image();
-    await new Promise((resolve?: Dynamic, reject?: Dynamic): Dynamic => {
-      let decodeTimeout: Dynamic = setTimeout(
+    let image = new Image();
+    await new Promise((resolve?: Dynamic, reject?: Dynamic) => {
+      let decodeTimeout = setTimeout(
         (): Dynamic => reject(new Error("timed out reading the SVG")),
         2e4,
       );
-      image.onload = (): Dynamic => {
+      image.onload = () => {
         clearTimeout(decodeTimeout);
         resolve();
       };
-      image.onerror = (): Dynamic => {
+      image.onerror = () => {
         clearTimeout(decodeTimeout);
         reject(new Error("the SVG could not be decoded as an image"));
       };
       image.src = objectUrl;
     });
-    let hasIntrinsicSize: Dynamic = image.naturalWidth > 0 && image.naturalHeight > 0,
+    let hasIntrinsicSize = image.naturalWidth > 0 && image.naturalHeight > 0,
       naturalWidth: Dynamic = hasIntrinsicSize ? image.naturalWidth : maxEdge,
       naturalHeight: Dynamic = hasIntrinsicSize ? image.naturalHeight : maxEdge,
-      scale: Dynamic = maxEdge / Math.max(naturalWidth, naturalHeight),
-      width: Dynamic = Math.max(1, Math.round(naturalWidth * scale)),
-      height: Dynamic = Math.max(1, Math.round(naturalHeight * scale)),
-      canvas: Dynamic = (document as Dynamic).createElement("canvas");
+      scale = maxEdge / Math.max(naturalWidth, naturalHeight),
+      width = Math.max(1, Math.round(naturalWidth * scale)),
+      height = Math.max(1, Math.round(naturalHeight * scale)),
+      canvas = (document).createElement("canvas");
     canvas.width = width;
     canvas.height = height;
-    let drawingContext: Dynamic = canvas.getContext("2d");
+    let drawingContext = canvas.getContext("2d");
     if (drawingContext === null) throw new Error("no 2d canvas in this host");
     drawingContext.drawImage(image, 0, 0, width, height);
     try {
@@ -67,22 +67,22 @@ async function decodeImageBlob(
 function encodeDownsampledImage(
   image?: Dynamic,
   maxEdge?: Dynamic,
-  quality?: Dynamic,
+  quality?: number,
   mimeType?: string,
-): Dynamic {
-  let scale: Dynamic = Math.min(
+) {
+  let scale = Math.min(
       1,
       maxEdge / Math.max(image.width, image.height),
     ),
-    width: Dynamic = Math.max(1, Math.round(image.width * scale)),
-    height: Dynamic = Math.max(1, Math.round(image.height * scale)),
-    canvas: Dynamic = (document as Dynamic).createElement("canvas");
+    width = Math.max(1, Math.round(image.width * scale)),
+    height = Math.max(1, Math.round(image.height * scale)),
+    canvas = (document).createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  let drawingContext: Dynamic = canvas.getContext("2d");
+  let drawingContext = canvas.getContext("2d");
   if (!drawingContext) return;
   drawingContext.drawImage(image, 0, 0, width, height);
-  let dataUrl: Dynamic = canvas.toDataURL(mimeType, quality);
+  let dataUrl = canvas.toDataURL(mimeType, quality);
   return dataUrl.startsWith("data:" + mimeType) ? dataUrl : undefined;
 }
 async function downsampleImageToDataUrl(
@@ -96,14 +96,14 @@ async function downsampleImageToDataUrl(
       Math.max(MIN_DOWNSAMPLE_EDGE, maxEdge),
     );
   try {
-    let edge: Dynamic = Math.max(
+    let edge = Math.max(
         MIN_DOWNSAMPLE_EDGE,
         Math.min(maxEdge, Math.max(image.width, image.height)),
       ),
       smallestDataUrl: Dynamic;
     for (; edge >= MIN_DOWNSAMPLE_EDGE; ) {
-      for (let quality of DATA_URL_ENCODING_QUALITIES as Dynamic) {
-        let dataUrl: Dynamic =
+      for (let quality of DATA_URL_ENCODING_QUALITIES) {
+        let dataUrl =
           encodeDownsampledImage(image, edge, quality, "image/webp") ??
           encodeDownsampledImage(image, edge, quality, "image/jpeg");
         if (dataUrl && dataUrl.length <= maxBytes) return dataUrl;
@@ -129,20 +129,20 @@ async function encodeDownsampledBlob(
   quality?: Dynamic,
   mimeType?: string,
 ): Promise<Dynamic> {
-  let scale: Dynamic = Math.min(
+  let scale = Math.min(
       1,
       maxEdge / Math.max(image.width, image.height),
     ),
-    width: Dynamic = Math.max(1, Math.round(image.width * scale)),
-    height: Dynamic = Math.max(1, Math.round(image.height * scale)),
-    canvas: Dynamic = (document as Dynamic).createElement("canvas");
+    width = Math.max(1, Math.round(image.width * scale)),
+    height = Math.max(1, Math.round(image.height * scale)),
+    canvas: Dynamic = (document).createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   let drawingContext: Dynamic = canvas.getContext("2d");
   if (!drawingContext) return;
   drawingContext.drawImage(image, 0, 0, width, height);
   let encodedBlob: Dynamic = await new Promise(
-    (resolve?: Dynamic): Dynamic => canvas.toBlob(resolve, mimeType, quality),
+    (resolve?): Dynamic => canvas.toBlob(resolve, mimeType, quality),
   );
   return encodedBlob !== null && encodedBlob.type === mimeType ? encodedBlob : undefined;
 }
@@ -154,12 +154,12 @@ async function downsampleImageBlob(
     maxBytes: Dynamic = resizeOptions.maxBytes ?? 1.5 * 1024 * 1024,
     image: Dynamic = await decodeImageBlob(blob, maxEdge);
   try {
-    let edge: Dynamic = Math.max(
+    let edge = Math.max(
       MIN_DOWNSAMPLE_EDGE,
       Math.min(maxEdge, Math.max(image.width, image.height)),
     );
     for (; edge >= MIN_DOWNSAMPLE_EDGE; ) {
-      for (let quality of BLOB_ENCODING_QUALITIES as Dynamic) {
+      for (let quality of BLOB_ENCODING_QUALITIES) {
         let encodedBlob: Dynamic =
           (await encodeDownsampledBlob(
             image,

@@ -69,13 +69,13 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
   const heldRemoteFiles: Dynamic = new Set();
   const overwrittenEdits: Dynamic = new Map();
   const boardClashes: Dynamic = new Map();
-  const resolvingClashes: Dynamic = new Set();
+  const resolvingClashes = new Set();
   const pendingReadVersions: Dynamic = new Map();
 
   async function applyClashResolution(
     conflict?: Dynamic,
-    silent: Dynamic = false,
-    mayApply?: Dynamic,
+    silent = false,
+    mayApply?: (() => boolean) | undefined,
   ): Promise<Dynamic> {
     let relativePath: Dynamic = fromProjectContentPath(
       conflict.path,
@@ -130,42 +130,42 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
       (context.savedFiles[relativePath] !== undefined &&
         context.state.content.files[relativePath] !== undefined &&
         context.state.content.files[relativePath] !== context.savedFiles[relativePath]),
-    isNewLocalFile: Dynamic = (relativePath?: Dynamic): Dynamic =>
+    isNewLocalFile: Dynamic = (relativePath?: Dynamic) =>
       context.state.content.files[relativePath] !== undefined &&
       context.savedFiles[relativePath] === undefined &&
       !liveHashes.has(toProjectContentPath(relativePath)),
-    isPathTaken: Dynamic = (relativePath?: Dynamic): Dynamic =>
+    isPathTaken: Dynamic = (relativePath?: Dynamic) =>
       relativePath in context.state.content.files ||
       fileDirtyVersions.has(relativePath) ||
       liveHashes.has(toProjectContentPath(relativePath)) ||
       (publishedHashes.get(toProjectContentPath(relativePath)) ??
         null) !== null;
   // MineDesign：作品文件名只允许 [A-Za-z0-9_.-]（design-files 的 isCanvasFile），副本名用连字符而不是空格
-  function nextDuplicateFilename(fileName?: Dynamic): Dynamic {
+  function nextDuplicateFilename(fileName?: Dynamic) {
     let stem: Dynamic = fileName.replace(/\.dc\.html$/, ""),
-      numberedStem: Dynamic = /^(.*)-(\d+)$/.exec(stem),
+      numberedStem = /^(.*)-(\d+)$/.exec(stem),
       baseStem: Dynamic = numberedStem ? numberedStem[1] : stem;
     for (
-      let copyNumber: Dynamic = numberedStem ? Number(numberedStem[2]) + 1 : 2;
+      let copyNumber = numberedStem ? Number(numberedStem[2]) + 1 : 2;
       ;
       copyNumber++
     ) {
-      let candidate: Dynamic = baseStem + "-" + String(copyNumber) + ".dc.html";
+      let candidate = baseStem + "-" + String(copyNumber) + ".dc.html";
       if (!isPathTaken(candidate)) return candidate;
     }
   }
   let heldRemoteTimer: Dynamic;
-  function scheduleHeldRemoteCheck(): Dynamic {
+  function scheduleHeldRemoteCheck() {
     heldRemoteTimer !== undefined ||
       context.disposed ||
-      (heldRemoteTimer = timers.setTimeout((): Dynamic => {
+      (heldRemoteTimer = timers.setTimeout(() => {
         heldRemoteTimer = undefined;
         for (let relativePath of [...heldRemoteFiles] as Dynamic)
           context.shouldHoldRemoteFile(relativePath) || releaseHeldFile(relativePath);
         heldRemoteFiles.size > 0 && scheduleHeldRemoteCheck();
       }, documentOptions.heldCheckMs ?? 400));
   }
-  function releaseHeldFile(relativePath?: Dynamic): Dynamic {
+  function releaseHeldFile(relativePath?: Dynamic) {
     heldRemoteFiles.delete(relativePath);
     let absolutePath: Dynamic = toProjectContentPath(relativePath);
     hasLocalBoardChanges(relativePath)
@@ -264,7 +264,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
       }
       resolvingClashes.add(relativePath);
       try {
-        let wasHeldAgain: Dynamic = false;
+        let wasHeldAgain = false;
         if (
           (await applyClashResolution(
             {
@@ -274,7 +274,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
               theirsSha: remoteSha,
             },
             false,
-            (): Dynamic => (
+            () => (
               (wasHeldAgain = context.shouldHoldRemoteFile(relativePath)),
               wasHeldAgain
                 ? false
@@ -306,7 +306,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
         }
         readRetry.tries += 1;
         readRetry.timer = timers.setTimeout(
-          (): Dynamic => {
+          () => {
             readRetry.timer = undefined;
             context.disposed || releaseHeldFile(relativePath);
           },
@@ -448,12 +448,12 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
         );
         return;
       }
-      let renamedBoardPath: Dynamic = nextDuplicateFilename(boardPath);
+      let renamedBoardPath = nextDuplicateFilename(boardPath);
       knownArtboardFiles.add(renamedBoardPath);
-      let boardMetadata: Dynamic = cloneIndexValue(
+      let boardMetadata = cloneIndexValue(
         context.indexState.get().boards[boardPath],
       );
-      context.indexState.update((index?: Dynamic): Dynamic => {
+      context.indexState.update((index?: Dynamic) => {
         index.boards[renamedBoardPath] = boardMetadata ?? {
           x: 0,
           y: 0,
@@ -520,7 +520,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
       notice(context.describeSamePropertyConflict(boardPath, merge.overlaps));
     let isOverlappingChange: Dynamic = (appliedChange?: Dynamic): Dynamic =>
       merge.overlaps.some(
-        (overlap?: Dynamic): Dynamic =>
+        (overlap?: Dynamic) =>
           overlap.tid === appliedChange.tid &&
           overlap.kind === appliedChange.kind &&
           overlap.name === appliedChange.name,
@@ -528,16 +528,16 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
     return merge.regions.template === "mine" ||
       merge.regions.script === "mine" ||
       merge.regions.outer === "mine" ||
-      merge.applied.some((change?: Dynamic): Dynamic => !isOverlappingChange(change))
+      merge.applied.some((change?: Dynamic) => !isOverlappingChange(change))
       ? entry
       : undefined;
   }
-  function offerOverwrittenEditNotice(edit?: Dynamic): Dynamic {
+  function offerOverwrittenEditNotice(edit?: Dynamic) {
     documentOptions.debug?.event("save-dropped", {
       file: edit.file,
     });
-    let handled: Dynamic = false,
-      putBack: Dynamic = (): Dynamic => {
+    let handled = false,
+      putBack = () => {
         if (handled || context.disposed) return;
         handled = true;
         let currentContent: Dynamic = context.state.content.files[edit.file];
@@ -585,24 +585,24 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
   function createMyCopy(
     boardPath?: Dynamic,
     boardContent?: Dynamic,
-    useNumberedCopy: Dynamic = false,
-  ): Dynamic {
+    useNumberedCopy = false,
+  ) {
     let files: Dynamic = context.state.content.files,
       boardStem: Dynamic = boardPath.replace(/\.dc\.html$/, ""),
-      preferredCopyPath: Dynamic = boardStem + "-my-copy.dc.html",
-      copyPath: Dynamic = useNumberedCopy
+      preferredCopyPath = boardStem + "-my-copy.dc.html",
+      copyPath = useNumberedCopy
         ? nextDuplicateFilename(boardPath)
         : isPathTaken(preferredCopyPath)
           ? nextDuplicateFilename(preferredCopyPath)
           : preferredCopyPath,
-      manifest: Dynamic = parseCanvasMetadata(
+      manifest = parseCanvasMetadata(
         files[canvasMetadataFile],
         files,
       ),
-      sourceBoard: Dynamic = manifest.artboards.find(
-        (board?: Dynamic): Dynamic => board.file === boardPath,
+      sourceBoard = manifest.artboards.find(
+        (board?: Dynamic) => board.file === boardPath,
       ),
-      nextManifest: Dynamic = {
+      nextManifest = {
         ...manifest,
         artboards: [
           ...manifest.artboards,
@@ -618,7 +618,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
             x: Math.max(
               (sourceBoard?.x ?? 0) + (sourceBoard?.w ?? 1280),
               ...manifest.artboards
-                .filter((board?: Dynamic): Dynamic => board.page === sourceBoard?.page)
+                .filter((board?: Dynamic) => board.page === sourceBoard?.page)
                 .map((board?: Dynamic): Dynamic => board.x + board.w),
             ) + 80,
             ...(useNumberedCopy
@@ -656,7 +656,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
     remoteContent?: string | undefined,
     reason?: string,
     merged?: { mine: string; theirs: string },
-  ): Dynamic {
+  ) {
     let localContent: Dynamic = context.state.content.files[relativePath];
     if (documentOptions.onBoardClash === undefined || localContent === undefined) {
       applyClashResolution({
@@ -670,15 +670,15 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
     boardClashes.set(relativePath, {
       theirsSha: remoteSha,
     });
-    let resolved: Dynamic = false,
+    let resolved = false,
       resolvedRemoteSha: Dynamic = remoteSha,
       latestRemoteSha: Dynamic = (): Dynamic =>
         publishedHashes.has(absolutePath)
           ? (publishedHashes.get(absolutePath) ?? null)
           : resolvedRemoteSha,
       onResolution: Dynamic =
-        (choice?: Dynamic, resolveChoice?: Dynamic): Dynamic =>
-        (): Dynamic => {
+        (choice?: string, resolveChoice?: Dynamic) =>
+        () => {
           if (resolved || context.disposed) return;
           resolved = true;
           let entry: Dynamic = boardClashes.get(relativePath);
@@ -691,12 +691,12 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
           });
           Promise.resolve(
             resolveChoice(context.state.content.files[relativePath] ?? localContent),
-          ).finally((): Dynamic => {
+          ).finally(() => {
             resolvingClashes.delete(relativePath);
             context.scheduleLocalSave();
           });
         },
-      takeTheirs: Dynamic = (): Dynamic => (
+      takeTheirs = () => (
         // 与 first 规则一致：撤回待发的本地版本，编辑历史改以对方版本为基线
         context.publisher.withdraw(absolutePath),
         documentOptions.boardMerge.rebaseHistory(relativePath),
@@ -708,15 +708,15 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
             theirsSha: latestRemoteSha(),
           },
           true,
-        ).then((): Dynamic => {}));
+        ).then(() => {}));
     // 同一处冲突时两种选择都应用合并结果；对方在此期间又改过就退回整份替换
-    let adoptMerged: Dynamic = (content: string): boolean => {
+    let adoptMerged = (content: string): boolean => {
       let latestSha: Dynamic = latestRemoteSha();
       if (merged === undefined || latestSha !== remoteSha || remoteContent === undefined) return false;
       adoptMergedBoard(relativePath, absolutePath, latestSha, remoteContent, content);
       return true;
     };
-    function keepMine(): Dynamic {
+    function keepMine() {
       if (adoptMerged(merged?.mine ?? "")) return;
       let latestSha: Dynamic = latestRemoteSha();
       latestSha === null
@@ -736,12 +736,12 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
         get deleted(): Dynamic {
           return latestRemoteSha() === null;
         },
-        takeTheirs: onResolution("take theirs", (): Dynamic =>
+        takeTheirs: onResolution("take theirs", () =>
           adoptMerged(merged?.theirs ?? "") ? undefined : takeTheirs()),
         keepMine: onResolution("keep mine", keepMine),
         keepMineAsCopy: onResolution("keep mine as a copy", keepMineAsCopy),
       },
-      showOffer: Dynamic = (): Dynamic => {
+      showOffer = () => {
         try {
           documentOptions.onBoardClash?.(offer);
         } catch {}

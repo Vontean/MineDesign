@@ -3,16 +3,16 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-const projectMetadataPaths: Dynamic = {
+const projectMetadataPaths = {
   design: "project/canvas.json",
   slides: "project/deck.json",
   designSystem: "project/design-system.json",
 };
-const legacyMetadataPaths: Dynamic = {
+const legacyMetadataPaths = {
   designSystem: "design-system.json",
 };
-const projectPathPrefix: Dynamic = "project/";
-const migrationMetadataPath: Dynamic = "project/migration.json";
+const projectPathPrefix = "project/";
+const migrationMetadataPath = "project/migration.json";
 const projectReservedPaths: Dynamic = {
   design: ["canvas.json", "migration.json"],
   slides: ["deck.json", "migration.json", "store-meta.json"],
@@ -30,8 +30,8 @@ const isReservedProjectPath: Dynamic = (projectType?: Dynamic, path?: Dynamic): 
   projectReservedPaths[projectType].includes(
     path.slice(projectPathPrefix.length),
   );
-const toProjectContentPath: Dynamic = (relativePath?: Dynamic, projectType?: Dynamic): Dynamic => {
-  let absolutePath: Dynamic = projectPathPrefix + relativePath;
+const toProjectContentPath: Dynamic = (relativePath?: Dynamic, projectType?: Dynamic) => {
+  let absolutePath = projectPathPrefix + relativePath;
   if (projectType !== undefined && isReservedProjectPath(projectType, absolutePath))
     throw new Error(
       "not a content path: " +
@@ -44,12 +44,12 @@ const isApplicationCodeFile: Dynamic = (path?: Dynamic): Dynamic =>
   path === "index.html" ||
   path === "SKILL.md" ||
   path.startsWith("artifact-type/");
-const fromProjectContentPath: Dynamic = (absolutePath?: Dynamic, projectType?: Dynamic): Dynamic =>
+const fromProjectContentPath: Dynamic = (absolutePath?: Dynamic, projectType?: string): Dynamic =>
   !absolutePath.startsWith(projectPathPrefix) ||
   (projectType !== undefined && isReservedProjectPath(projectType, absolutePath))
     ? undefined
     : absolutePath.slice(projectPathPrefix.length);
-const isProjectMetadataFile: Dynamic = (path?: Dynamic): Dynamic =>
+const isProjectMetadataFile: Dynamic = (path?: Dynamic) =>
   path === projectMetadataPaths.design ||
   path === projectMetadataPaths.slides ||
   path === projectMetadataPaths.designSystem ||

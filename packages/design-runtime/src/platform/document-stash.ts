@@ -4,25 +4,25 @@ import {
 } from "../runtime-types";
 import { normalizeArtifactPath } from "./edit-count";
 
-const readOnlyDocumentMessage: Dynamic =
+const readOnlyDocumentMessage =
   "You can view this artifact but not edit it. Saving needs write access from an owner.";
-const documentStashStoragePrefix: Dynamic = "appifact-stash/";
-const readOnlyStashStoragePrefix: Dynamic = "appifact-ro/";
-function getDocumentStashKey(artifactPath?: string): Dynamic {
+const documentStashStoragePrefix = "appifact-stash/";
+const readOnlyStashStoragePrefix = "appifact-ro/";
+function getDocumentStashKey(artifactPath?: string) {
   return (
     documentStashStoragePrefix + normalizeArtifactPath(artifactPath)
   );
 }
 function createSessionStorageAdapter(storageKey?: Dynamic): Dynamic {
   return {
-    read(): Dynamic {
+    read() {
       try {
         return sessionStorage.getItem(storageKey);
       } catch {
         return null;
       }
     },
-    write(serializedStash: Dynamic): Dynamic {
+    write(serializedStash: Dynamic) {
       try {
         sessionStorage.setItem(storageKey, serializedStash);
         return true;
@@ -30,7 +30,7 @@ function createSessionStorageAdapter(storageKey?: Dynamic): Dynamic {
         return false;
       }
     },
-    clear(): Dynamic {
+    clear() {
       try {
         sessionStorage.removeItem(storageKey);
       } catch {}
@@ -47,9 +47,9 @@ function readReadOnlyStash(): Dynamic {
 function createReadOnlyStash(): Dynamic {
   return typeof location === "undefined"
     ? {
-        read: (): Dynamic => null,
-        write: (): Dynamic => false,
-        clear: (): Dynamic => {},
+        read: () => null,
+        write: () => false,
+        clear: () => {},
       }
     : createSessionStorageAdapter(
         readOnlyStashStoragePrefix +
@@ -58,10 +58,10 @@ function createReadOnlyStash(): Dynamic {
           ),
       );
 }
-function hashDocumentState(serializedState?: Dynamic): Dynamic {
-  let lowHash: Dynamic = 3735928559,
-    highHash: Dynamic = 1103547991;
-  for (let index: Dynamic = 0; index < serializedState.length; index++) {
+function hashDocumentState(serializedState?: Dynamic) {
+  let lowHash = 3735928559,
+    highHash = 1103547991;
+  for (let index = 0; index < serializedState.length; index++) {
     let characterCode: Dynamic = serializedState.charCodeAt(index);
     lowHash = Math.imul(lowHash ^ characterCode, 2654435761);
     highHash = Math.imul(highHash ^ characterCode, 1597334677);

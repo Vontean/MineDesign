@@ -66,11 +66,11 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
     });
   let pageParts: Dynamic =
       storeOptions.pageParts ??
-      readCompiledPageParts((globalThis as Dynamic).document),
+      readCompiledPageParts((globalThis).document),
     embeddedState: Dynamic =
       storeOptions.embeddedState !== undefined
         ? storeOptions.embeddedState
-        : readEmbeddedDocument((globalThis as Dynamic).document),
+        : readEmbeddedDocument((globalThis).document),
     documentStash: Dynamic = storeOptions.stash ?? createDocumentStash(),
     readOnlyStash: Dynamic = storeOptions.roFlag ?? createReadOnlyStash(),
     canPublish: Dynamic =
@@ -81,16 +81,16 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
     ),
     currentState: Dynamic = baseState,
     pendingCommentOperations: Dynamic = [],
-    isDirty: Dynamic = false,
-    restoreCount: Dynamic = 0,
-    isSaving: Dynamic = false,
+    isDirty = false,
+    restoreCount = 0,
+    isSaving = false,
     saveErrorMessage: Dynamic,
     saveErrorCode: Dynamic,
-    didSaveForReload: Dynamic = false,
-    isReloading: Dynamic = false,
+    didSaveForReload = false,
+    isReloading = false,
     contentHold: Dynamic = storeOptions.contentHold?.(embeddedState?.content),
-    isReadOnly: Dynamic = contentHold !== undefined || !canPublish,
-    didBootReadOnly: Dynamic = false,
+    isReadOnly = contentHold !== undefined || !canPublish,
+    didBootReadOnly = false,
     readOnlyMessage: Dynamic =
       contentHold ??
       (canPublish
@@ -103,11 +103,11 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
       stashedReadOnlyMessage.length > 0 &&
       ((isReadOnly = true), (readOnlyMessage = stashedReadOnlyMessage));
   }
-  let isPublishingComments: Dynamic = false,
-    commentErrorMessage: Dynamic,
-    unusedFlag: Dynamic = false,
-    documentListeners: Dynamic = new Set(),
-    saveListeners: Dynamic = new Set();
+  let isPublishingComments = false,
+    commentErrorMessage: string | undefined,
+    unusedFlag = false,
+    documentListeners = new Set(),
+    saveListeners = new Set();
   function readSaveState(): Dynamic {
     if (isReadOnly)
       return didBootReadOnly
@@ -171,21 +171,21 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
               pending: 0,
             };
   }
-  let shouldNotifyNewListener: Dynamic = false;
-  function notifyNewListeners(): Dynamic {
+  let shouldNotifyNewListener = false;
+  function notifyNewListeners() {
     shouldNotifyNewListener && ((shouldNotifyNewListener = false), queueMicrotask((): Dynamic => notifyDocumentChanged()));
   }
-  function notifyDocumentChanged(change?: Dynamic): Dynamic {
+  function notifyDocumentChanged(change?: { remote: boolean; } | undefined) {
     documentListeners.size === 0 && (shouldNotifyNewListener = true);
     for (let listener of documentListeners as Dynamic) listener(change);
     notifySaveStateChanged();
   }
-  function notifySaveStateChanged(): Dynamic {
+  function notifySaveStateChanged() {
     saveListeners.size === 0 && (shouldNotifyNewListener = true);
     let saveState: Dynamic = readSaveState();
     for (let listener of saveListeners as Dynamic) listener(saveState);
   }
-  let didWriteStash: Dynamic = true,
+  let didWriteStash = true,
     stashOffer: Dynamic,
     expectedEmbeddedHash: Dynamic;
   function writeStash(): Dynamic {
@@ -226,11 +226,11 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
           parseCommentOperations(stashedDocument.ops),
         );
       if (effectiveCommentOperations.length === 0 && stashedDocument.ops === undefined) {
-        let existingCommentIds: Dynamic = new Set(
+        let existingCommentIds = new Set(
           baseState.comments.map((comment?: Dynamic): Dynamic => comment.id),
         );
         effectiveCommentOperations = stashedState.comments
-          .filter((comment?: Dynamic): Dynamic => !existingCommentIds.has(comment.id))
+          .filter((comment?: Dynamic) => !existingCommentIds.has(comment.id))
           .map(
             (comment?: Dynamic): Dynamic => ({
               op: "add",
@@ -238,7 +238,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
             }),
           );
       }
-      let matchesEmbeddedState: Dynamic =
+      let matchesEmbeddedState =
         JSON.stringify({
           t: stashedState.title,
           c: serializeStashedContent(stashedState),
@@ -277,7 +277,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
             });
     }
   }
-  function setPublishReadOnly(publishError?: Dynamic): Dynamic {
+  function setPublishReadOnly(publishError?: Dynamic) {
     isReadOnly = true;
     readOnlyMessage =
       publishError.code === "not_writer"
@@ -295,7 +295,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
       publishError.code === "capability_removed") &&
       readOnlyStash.write(readOnlyMessage);
   }
-  function applyLocalEdit(nextState?: Dynamic, isAutomatic: Dynamic = false): Dynamic {
+  function applyLocalEdit(nextState?: Dynamic, isAutomatic = false) {
     currentState = nextState;
     isDirty = true;
     didSaveForReload = false;
@@ -305,7 +305,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
     writeStash();
     notifyDocumentChanged();
   }
-  function refreshLocalComments(): Dynamic {
+  function refreshLocalComments() {
     currentState = {
       ...currentState,
       comments: applyCommentOperations(baseState.comments, pendingCommentOperations),
@@ -339,16 +339,16 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
       publishOptions,
     );
   }
-  let publishQueue: Dynamic = Promise.resolve();
+  let publishQueue = Promise.resolve();
   function enqueuePublish(operation?: Dynamic): Dynamic {
     let queuedPublish: Dynamic = publishQueue.then(operation, operation);
     publishQueue = queuedPublish.then(
-      (): Dynamic => {},
-      (): Dynamic => {},
+      () => {},
+      () => {},
     );
     return queuedPublish;
   }
-  function publishComments(): Dynamic {
+  function publishComments() {
     if (
       isReadOnly ||
       isPublishingComments ||
@@ -359,7 +359,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
     isPublishingComments = true;
     commentErrorMessage = undefined;
     notifyDocumentChanged();
-    let didPublishConflict: Dynamic = false;
+    let didPublishConflict = false;
     enqueuePublish(async (): Promise<Dynamic> => {
       try {
         let commentOperations: Dynamic = filterEffectiveCommentOperations(
@@ -378,9 +378,9 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
         if (
           JSON.stringify(state.comments) === JSON.stringify(baseState.comments)
         ) {
-          let appliedOperations: Dynamic = new Set(commentOperations);
+          let appliedOperations = new Set(commentOperations);
           pendingCommentOperations = pendingCommentOperations.filter(
-            (operation?: Dynamic): Dynamic => !appliedOperations.has(operation),
+            (operation?: Dynamic) => !appliedOperations.has(operation),
           );
           currentState = {
             ...currentState,
@@ -420,14 +420,14 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
         }
         try {
           await publishPage(compiledPage);
-        } catch (firstPublishError: Dynamic) {
+        } catch (firstPublishError) {
           if (
             normalizePublishError(firstPublishError).code !==
             "upstream_error"
           )
             throw firstPublishError;
           await new Promise(
-            (resolve?: Dynamic): Dynamic =>
+            (resolve?: Dynamic) =>
               setTimeout(resolve, 400 + Math.random() * 1200),
           );
           await publishPage(compiledPage);
@@ -445,7 +445,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
           ),
         };
         writeStash();
-      } catch (publishError: Dynamic) {
+      } catch (publishError) {
         expectedEmbeddedHash = undefined;
         let publishFailure: Dynamic = normalizePublishError(publishError);
         publishFailure.code === "conflict"
@@ -456,7 +456,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
               ? ((commentErrorMessage =
                   "Commenting too frequently \u2014 will retry in a moment."),
                 setTimeout(
-                  (): Dynamic => {
+                  () => {
                     commentErrorMessage = undefined;
                     publishComments();
                   },
@@ -501,7 +501,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
             storeOptions.publishesPage === false && storeOptions.publish !== undefined
               ? ""
               : compilePage(state),
-          length: Dynamic = new TextEncoder().encode(compiledPage).length;
+          length = new TextEncoder().encode(compiledPage).length;
         if (length > maxCompiledDocumentBytes) {
           saveErrorMessage =
             "The document is " +
@@ -519,14 +519,14 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
           publishResult: Dynamic;
         try {
           publishResult = await publishPage(compiledPage, publishOptions);
-        } catch (firstPublishError: Dynamic) {
+        } catch (firstPublishError) {
           if (
             normalizePublishError(firstPublishError).code !==
             "upstream_error"
           )
             throw firstPublishError;
           await new Promise(
-            (resolve?: Dynamic): Dynamic =>
+            (resolve?: Dynamic) =>
               setTimeout(resolve, 400 + Math.random() * 1200),
           );
           publishResult = await publishPage(compiledPage, publishOptions);
@@ -554,7 +554,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
             publishResult?.reloads !== false &&
             (saveErrorMessage =
               "Saved \u2014 but you kept typing during the save, and those newer changes could NOT be kept locally (this document is too large to stash). Copy anything important now: the page is about to reload to the version without them.");
-      } catch (publishError: Dynamic) {
+      } catch (publishError) {
         let publishFailure: Dynamic = normalizePublishError(publishError);
         saveErrorCode = publishFailure.code;
         publishFailure.code === "conflict"
@@ -591,13 +591,13 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
       }
     });
   }
-  let shouldProbePublishCapability: Dynamic =
+  let shouldProbePublishCapability =
       storeOptions.canPublish === undefined &&
       (storeOptions.publish === undefined || storeOptions.publishWrapsFrame === true),
     publishCapabilityProbe: Dynamic =
       !isReadOnly && shouldProbePublishCapability && !hasCachedPublishCapability()
         ? getPublishCapability().then(
-            (publishCapability?: Dynamic): Dynamic => {
+            (publishCapability?: Dynamic) => {
               publishCapability !== null ||
                 isReadOnly ||
                 ((isReadOnly = true),
@@ -620,7 +620,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
                 getAssetsCapability(),
               ]),
       )
-      .then((capabilityChecks?: Dynamic): Dynamic => {
+      .then((capabilityChecks?: Dynamic) => {
         capabilityChecks === null ||
           capabilityChecks[0] !== false ||
           capabilityChecks[1] !== null ||
@@ -632,7 +632,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
       });
   isReadOnly || queueMicrotask((): Dynamic => publishComments());
   return {
-    saveMode: (): Dynamic => "manual",
+    saveMode: () => "manual",
     state: (): Dynamic => currentState,
     content: (): Dynamic => currentState.content,
     title: (): Dynamic => currentState.title,
@@ -641,14 +641,14 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
     readOnly: (): Dynamic => isReadOnly,
     saveState: readSaveState,
     commentSync: readCommentSync,
-    setContent(nextContent: Dynamic): Dynamic {
+    setContent(nextContent: Dynamic) {
       nextContent !== currentState.content &&
         applyLocalEdit({
           ...currentState,
           content: nextContent,
         });
     },
-    updateContent(updateContent: Dynamic, updateOptions: Dynamic): Dynamic {
+    updateContent(updateContent: Dynamic, updateOptions: Dynamic) {
       let nextContent: Dynamic = updateContent(currentState.content);
       nextContent !== currentState.content &&
         applyLocalEdit(
@@ -659,7 +659,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
           updateOptions?.auto === true,
         );
     },
-    adoptRemote(reconcileContent: Dynamic): Dynamic {
+    adoptRemote(reconcileContent: Dynamic) {
       let reconciled: Dynamic = reconcileContent(baseState.content, currentState.content);
       (reconciled.base === baseState.content &&
         reconciled.current === currentState.content) ||
@@ -680,7 +680,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
           remote: true,
         }));
     },
-    setTitle(requestedTitle: Dynamic): Dynamic {
+    setTitle(requestedTitle: Dynamic) {
       let nextTitle: Dynamic = normalizeNewDocumentTitle(requestedTitle);
       nextTitle.length === 0 ||
         nextTitle === currentState.title ||
@@ -711,17 +711,17 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
         return comment;
       }
     },
-    removeComment(commentId: Dynamic): Dynamic {
+    removeComment(commentId: Dynamic) {
       (!pendingCommentOperations.some(
-        (operation?: Dynamic): Dynamic =>
+        (operation?: Dynamic) =>
           operation.op === "add" && operation.comment.id === commentId,
       ) &&
         !baseState.comments.some(
-          (comment?: Dynamic): Dynamic => comment.id === commentId,
+          (comment?: Dynamic) => comment.id === commentId,
         )) ||
         ((pendingCommentOperations = [
           ...pendingCommentOperations.filter(
-            (operation?: Dynamic): Dynamic =>
+            (operation?: Dynamic) =>
               !(operation.op === "add" && operation.comment.id === commentId),
           ),
           {
@@ -733,7 +733,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
         publishComments());
     },
     pendingCommentIds(): Dynamic {
-      let pendingIds: Dynamic = new Set();
+      let pendingIds = new Set();
       for (let operation of filterEffectiveCommentOperations(
         baseState.comments,
         pendingCommentOperations,
@@ -741,10 +741,10 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
         operation.op === "add" && pendingIds.add(operation.comment.id);
       return pendingIds;
     },
-    retryCommentPublish(): Dynamic {
+    retryCommentPublish() {
       commentErrorMessage !== undefined && ((commentErrorMessage = undefined), publishComments());
     },
-    documentBytes(): Dynamic {
+    documentBytes() {
       return new TextEncoder().encode(compilePage(currentState)).length;
     },
     save: saveDocument,
@@ -770,7 +770,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
       });
       return {
         get label() { return uiMessage("canvas.documentStore.restoreUnsavedChanges"); },
-        do(): Dynamic {
+        do() {
           stashOffer = undefined;
           applyLocalEdit({
             title: recoveredStash.state.title,
@@ -781,7 +781,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
             ),
           });
         },
-        undo(): Dynamic {
+        undo() {
           stashOffer = recoveredStash;
           applyLocalEdit(
             {
@@ -799,7 +799,7 @@ function createDocumentStore(storeOptions?: Dynamic): Dynamic {
       };
     },
     restoreCount: (): Dynamic => restoreCount,
-    discardStash(): Dynamic {
+    discardStash() {
       stashOffer &&
         ((stashOffer = undefined),
         pendingCommentOperations.length === 0 ? documentStash.clear() : writeStash(),

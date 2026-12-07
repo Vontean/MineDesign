@@ -4,17 +4,17 @@ import {
 } from "../runtime-types";
 import { isFullProjectPath, isProjectTextFilePath } from "./file-content";
 
-const instanceScope: Dynamic = "instance";
-const maxProjectTextFiles: Dynamic = 1024;
-const maxReferencedFileBytes: Dynamic = 20 * 1024 * 1024;
-const maxTotalReferencedBytes: Dynamic = 256 * 1024 * 1024;
-const maxDeclarationFiles: Dynamic = 8;
-const publishedFileIndexPath: Dynamic = "_files.json";
+const instanceScope = "instance";
+const maxProjectTextFiles = 1024;
+const maxReferencedFileBytes = 20 * 1024 * 1024;
+const maxTotalReferencedBytes = 256 * 1024 * 1024;
+const maxDeclarationFiles = 8;
+const publishedFileIndexPath = "_files.json";
 function parseFileReferences(indexDocument?: Dynamic): Dynamic {
   let indexFiles: Dynamic = indexDocument?.files;
   if (!Array.isArray(indexFiles)) return [];
   let fileReferences: Dynamic = [],
-    droppedCount: Dynamic = 0;
+    droppedCount = 0;
   for (let indexEntry of indexFiles as Dynamic) {
     let fileReference: Dynamic = indexEntry;
     if (
@@ -25,7 +25,7 @@ function parseFileReferences(indexDocument?: Dynamic): Dynamic {
       !isFullProjectPath(fileReference.file) ||
       (typeof fileReference.bytes == "number" &&
         fileReference.bytes > maxReferencedFileBytes) ||
-      fileReferences.some((existingReference?: Dynamic): Dynamic => existingReference.path === fileReference.path)
+      fileReferences.some((existingReference?: Dynamic) => existingReference.path === fileReference.path)
     ) {
       droppedCount++;
       continue;
@@ -76,16 +76,16 @@ async function fetchPublishedFileIndex(fetchFile?: Dynamic): Promise<Dynamic> {
 async function loadReferencedFiles(
   references?: Dynamic,
   fetchFile?: Dynamic,
-  alreadyLoadedBytes: Dynamic = 0,
+  alreadyLoadedBytes = 0,
 ): Promise<Dynamic> {
   let loadedFiles: Dynamic = {},
     downloadsByUrl: Dynamic = new Map(),
     failedReferences: Dynamic = [],
-    loadedBytes: Dynamic = alreadyLoadedBytes,
-    budgetSkippedCount: Dynamic = 0,
-    nextReferenceIndex: Dynamic = 0,
+    loadedBytes = alreadyLoadedBytes,
+    budgetSkippedCount = 0,
+    nextReferenceIndex = 0,
     loadReference: Dynamic = async (reference?: Dynamic): Promise<Dynamic> => {
-      let remainingBudget: Dynamic = (): Dynamic =>
+      let remainingBudget = () =>
         maxTotalReferencedBytes - loadedBytes;
       if ((reference.bytes ?? 0) > remainingBudget()) return void budgetSkippedCount++;
       let download: Dynamic = downloadsByUrl.get(reference.file);
@@ -97,7 +97,7 @@ async function loadReferencedFiles(
               : reference.file.split("/").map(encodeURIComponent).join("/"),
           );
           if (!response.ok) throw new Error("HTTP " + String(response.status));
-          let headerBytes: Dynamic = Number(
+          let headerBytes = Number(
             response.headers?.get?.("content-length") ?? NaN,
           );
           if (
@@ -109,7 +109,7 @@ async function loadReferencedFiles(
           if (receivedBytes.byteLength > maxReferencedFileBytes)
             throw new Error("over 20 MiB");
           return receivedBytes;
-        })().catch((downloadError?: Dynamic): Dynamic => {
+        })().catch((downloadError?: Dynamic) => {
           console.warn(
             "design (instance files): skipping a listed file \u2014 " +
               (downloadError instanceof Error ? downloadError.message : String(downloadError)),

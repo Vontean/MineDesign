@@ -11,20 +11,20 @@ const PlatformSaveEventsHandler = (event?: Dynamic): Dynamic => {
     } catch {}
 };
 let saveReporterActive = false;
-const isSaveReporterActive = (): Dynamic => saveReporterActive;
-function subscribeSaveEvents(listener?: Dynamic): Dynamic {
+const isSaveReporterActive = () => saveReporterActive;
+function subscribeSaveEvents(listener?: Dynamic) {
   PlatformSaveEventsSubscribers.add(listener);
-  return (): Dynamic => {
+  return () => {
     PlatformSaveEventsSubscribers.delete(listener);
   };
 }
 function createSaveEventReporter(debugReporter?: Dynamic): Dynamic {
   let entries: Dynamic = new Map(),
-    count: Dynamic = 1;
+    count = 1;
   saveReporterActive = true;
   return {
-    saveStart(paths: Dynamic, bytes: Dynamic): Dynamic {
-      let value: Dynamic = count++;
+    saveStart(paths: Dynamic, bytes: Dynamic) {
+      let value = count++;
       entries.set(value, {
         n: debugReporter.saveStart(paths, bytes),
         paths: [...paths],
@@ -36,7 +36,7 @@ function createSaveEventReporter(debugReporter?: Dynamic): Dynamic {
       });
       return value;
     },
-    saveEnd(saveId: Dynamic, result: Dynamic): Dynamic {
+    saveEnd(saveId: Dynamic, result: Dynamic) {
       let entry: Dynamic = entries.get(saveId);
       entries.delete(saveId);
       debugReporter.saveEnd(entry?.n ?? saveId, result);
@@ -59,7 +59,7 @@ function createSaveEventReporter(debugReporter?: Dynamic): Dynamic {
             },
       );
     },
-    event(eventName: Dynamic, data: Dynamic): Dynamic {
+    event(eventName: Dynamic, data: Dynamic) {
       debugReporter.event(eventName, data);
       PlatformSaveEventsHandler({
         type: "event",

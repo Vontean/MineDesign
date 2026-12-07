@@ -6,7 +6,7 @@ import {
 import { maxDocumentComments, parseDocumentComments, truncateUtf16Safely } from "./comments";
 import { recordEdit } from "./edit-count";
 
-const PlatformDatabaseDocumentStoreConstant: Dynamic = 200;
+const PlatformDatabaseDocumentStoreConstant = 200;
 function normalizeDocumentTitle(items?: Dynamic): Dynamic {
   return typeof items == "string" && items.length > 0
     ? truncateUtf16Safely(
@@ -36,17 +36,17 @@ function createDatabaseDocumentStore(storeOptions?: Dynamic): Dynamic {
       content: parseContentWithFallback(storeOptions.snapshot.content),
       comments: parseDocumentComments(storeOptions.snapshot.comments),
     },
-    isReadOnly: Dynamic = databaseRuntime.saving.status === "readonly",
+    isReadOnly = databaseRuntime.saving.status === "readonly",
     contentHoldReason: Dynamic = storeOptions.contentHold?.(storeOptions.snapshot.content),
     saveErrorMessage: Dynamic =
       databaseRuntime.saving.status === "error"
         ? (databaseRuntime.saving.lastError?.message ??
           "Autosave failed \u2014 retrying.")
         : undefined,
-    isSaving: Dynamic = databaseRuntime.saving.status === "saving",
-    pendingCommentIds: Dynamic = new Set(),
-    documentListeners: Dynamic = new Set(),
-    saveStateListeners: Dynamic = new Set();
+    isSaving = databaseRuntime.saving.status === "saving",
+    pendingCommentIds = new Set(),
+    documentListeners = new Set(),
+    saveStateListeners = new Set();
   function getSaveState(): Dynamic {
     return contentHoldReason !== undefined
       ? {
@@ -71,12 +71,12 @@ function createDatabaseDocumentStore(storeOptions?: Dynamic): Dynamic {
                 status: "ready",
               };
   }
-  function notifyListeners(): Dynamic {
+  function notifyListeners() {
     for (let listener of [...documentListeners] as Dynamic) listener();
     let saveState: Dynamic = getSaveState();
     for (let listener of [...saveStateListeners] as Dynamic) listener(saveState);
   }
-  databaseRuntime.saving.onStatus((status?: Dynamic, saveError?: Dynamic): Dynamic => {
+  databaseRuntime.saving.onStatus((status?: Dynamic, saveError?: Dynamic) => {
     isSaving = status === "saving";
     status === "readonly" && (isReadOnly = true);
     status === "error"
@@ -85,8 +85,8 @@ function createDatabaseDocumentStore(storeOptions?: Dynamic): Dynamic {
     status === "idle" && pendingCommentIds.clear();
     notifyListeners();
   });
-  databaseRuntime.doc.observe("", (changes?: Dynamic): Dynamic => {
-    let didChange: Dynamic = false;
+  databaseRuntime.doc.observe("", (changes?: Dynamic) => {
+    let didChange = false;
     for (let change of changes as Dynamic)
       change.origin !== "local" &&
         (change.key === "title"
@@ -107,16 +107,16 @@ function createDatabaseDocumentStore(storeOptions?: Dynamic): Dynamic {
     storeOptions.serializeContent !== undefined
       ? storeOptions.serializeContent(content, documentState.title)
       : content;
-  function saveField(key?: string, fieldValue?: Dynamic): Dynamic {
-    databaseRuntime.doc.set(key, fieldValue).catch((): Dynamic => {
+  function saveField(key?: string, fieldValue?: Dynamic) {
+    databaseRuntime.doc.set(key, fieldValue).catch(() => {
       saveErrorMessage = "Autosave failed \u2014 the change may not be stored.";
       notifyListeners();
     });
   }
   return {
-    saveMode: (): Dynamic => "auto",
+    saveMode: () => "auto",
     title: (): Dynamic => documentState.title,
-    setTitle: (nextTitle?: Dynamic): Dynamic => {
+    setTitle: (nextTitle?: Dynamic) => {
       if (contentHoldReason !== undefined) return;
       let normalizedTitle: Dynamic = normalizeNewDocumentTitle(nextTitle);
       normalizedTitle.length === 0 ||
@@ -129,7 +129,7 @@ function createDatabaseDocumentStore(storeOptions?: Dynamic): Dynamic {
         notifyListeners());
     },
     content: (): Dynamic => documentState.content,
-    setContent: (nextContent?: Dynamic): Dynamic => {
+    setContent: (nextContent?: Dynamic) => {
       contentHoldReason !== undefined ||
         nextContent === documentState.content ||
         ((documentState.content = nextContent),
@@ -137,7 +137,7 @@ function createDatabaseDocumentStore(storeOptions?: Dynamic): Dynamic {
         recordEdit(),
         notifyListeners());
     },
-    updateContent: (updateContent?: Dynamic, updateOptions?: Dynamic): Dynamic => {
+    updateContent: (updateContent?: Dynamic, updateOptions?: Dynamic) => {
       if (contentHoldReason !== undefined) return;
       let nextContent: Dynamic = updateContent(documentState.content);
       nextContent !== documentState.content &&
@@ -165,9 +165,9 @@ function createDatabaseDocumentStore(storeOptions?: Dynamic): Dynamic {
         return comment;
       }
     },
-    removeComment: (commentId?: Dynamic): Dynamic => {
+    removeComment: (commentId?: Dynamic) => {
       let remainingComments: Dynamic = documentState.comments.filter(
-        (comment?: Dynamic): Dynamic => comment.id !== commentId,
+        (comment?: Dynamic) => comment.id !== commentId,
       );
       remainingComments.length !== documentState.comments.length &&
         ((documentState.comments = remainingComments),
@@ -199,23 +199,23 @@ function createDatabaseDocumentStore(storeOptions?: Dynamic): Dynamic {
                 pending: 0,
               };
     },
-    pendingCommentIds: (): Dynamic => new Set(pendingCommentIds),
-    retryCommentPublish: (): Dynamic => {
-      databaseRuntime.saving.save().catch((): Dynamic => {});
+    pendingCommentIds: () => new Set(pendingCommentIds),
+    retryCommentPublish: () => {
+      databaseRuntime.saving.save().catch(() => {});
     },
-    dirty: (): Dynamic => false,
+    dirty: () => false,
     readOnly: (): Dynamic => isReadOnly || contentHoldReason !== undefined,
     saveState: getSaveState,
-    documentBytes: (): Dynamic =>
+    documentBytes: () =>
       new TextEncoder().encode(JSON.stringify(documentState)).length,
     save: async (): Promise<Dynamic> => {
       isReadOnly ||
-        (await databaseRuntime.saving.save().catch((): Dynamic => {}), notifyListeners());
+        (await databaseRuntime.saving.save().catch(() => {}), notifyListeners());
     },
-    stashOffer: (): Dynamic => {},
-    restoreStash: (): Dynamic => {},
-    discardStash: (): Dynamic => {},
-    restoreCount: (): Dynamic => 0,
+    stashOffer: () => {},
+    restoreStash: () => {},
+    discardStash: () => {},
+    restoreCount: () => 0,
     subscribe: (listener?: Dynamic): Dynamic => (
       documentListeners.add(listener),
       (): Dynamic => documentListeners.delete(listener)

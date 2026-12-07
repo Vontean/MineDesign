@@ -35,7 +35,7 @@ async function convertDatabaseDesignToFiles(
         did: "nothing",
         why: "list-unread",
       };
-    let publishedPaths: Dynamic = Object.keys(conversionOptions.listing ?? {}).filter(
+    let publishedPaths = Object.keys(conversionOptions.listing ?? {}).filter(
       (path?: Dynamic): Dynamic =>
         path.startsWith(projectPathPrefix),
     );
@@ -46,8 +46,8 @@ async function convertDatabaseDesignToFiles(
       };
     let initialReadLimitMs: Dynamic =
         conversionOptions.firstReadLimitMs ?? DESIGN_CONVERSION_TIMEOUT_MS,
-      readDeadline: Dynamic = new Promise(
-        (_resolve?: Dynamic, reject?: Dynamic): Dynamic => {
+      readDeadline = new Promise(
+        (_resolve?, reject?: Dynamic) => {
           initialReadTimer = setTimeout(
             (): Dynamic =>
               reject(
@@ -96,7 +96,7 @@ async function convertDatabaseDesignToFiles(
     for (let metadataPath of [
       DESIGN_SYSTEM_DOCUMENT_PATH,
       designSourceDocumentPath,
-    ] as Dynamic) {
+    ]) {
       let entry: Dynamic = await databaseStore.get(metadataPath);
       entry !== null && entriesByPath.set(entry.path, entry);
     }
@@ -104,7 +104,7 @@ async function convertDatabaseDesignToFiles(
       BoardsValue,
       FilesValue,
       NotesValue,
-    ] as Dynamic) {
+    ]) {
       let collectionEntries: Dynamic = await databaseStore.list(collectionPath);
       if (collectionEntries.length >= MAX_SNAPSHOT_COLLECTION_DOCS)
         return noDesignConversion(
@@ -122,7 +122,7 @@ async function convertDatabaseDesignToFiles(
     for (let orderedBoardName of (Array.isArray(metadataEntry.data.boardOrder)
       ? metadataEntry.data.boardOrder
       : []) as Dynamic) {
-      let boardEntryPath: Dynamic =
+      let boardEntryPath =
         typeof orderedBoardName == "string"
           ? BoardsValue +
             "/" +
@@ -147,8 +147,8 @@ async function convertDatabaseDesignToFiles(
         did: "nothing",
         why: "store-empty",
       };
-    let unmatchedArtboard: Dynamic = publishedPaths.find(
-      (path?: Dynamic): Dynamic =>
+    let unmatchedArtboard = publishedPaths.find(
+      (path?): Dynamic =>
         isArtboardFile(path) && !convertedTree.files.has(path),
     );
     if (unmatchedArtboard !== undefined)
@@ -170,17 +170,17 @@ async function convertDatabaseDesignToFiles(
     let filePort: Dynamic = conversionOptions.port(),
       unpublishedFiles: Dynamic = Object.fromEntries(
         [...convertedTree.files].filter(
-          ([path]: Dynamic): Dynamic => !publishedPaths.includes(path),
+          ([path]: Dynamic) => !publishedPaths.includes(path),
         ),
       ),
-      publishedFileCount: Dynamic = 0;
+      publishedFileCount = 0;
     for (let batch of splitPublishBatches(
       unpublishedFiles,
-      (): Dynamic => false,
+      () => false,
     ) as Dynamic) {
-      let batchEntries: Dynamic = Object.entries(batch);
+      let batchEntries = Object.entries(batch);
       for (
-        let attemptIndex: Dynamic = 0;
+        let attemptIndex = 0;
         attemptIndex < 2 && batchEntries.length > 0;
         attemptIndex += 1
       ) {
@@ -188,7 +188,7 @@ async function convertDatabaseDesignToFiles(
           Object.fromEntries(batchEntries),
           {
             ifMatch: Object.fromEntries(
-              batchEntries.map(([path]: Dynamic): Dynamic => [path, null]),
+              batchEntries.map(([path]) => [path, null]),
             ),
           },
         );
@@ -201,7 +201,7 @@ async function convertDatabaseDesignToFiles(
           publishedFileCount += batchEntries.length;
           break;
         }
-        let conflictPaths: Dynamic = new Set(
+        let conflictPaths = new Set(
           (publishResult.paths ?? []).map((conflict?: Dynamic): Dynamic => conflict.path),
         );
         if (publishResult.code !== "conflict" || conflictPaths.size === 0 || attemptIndex === 1)
@@ -210,7 +210,7 @@ async function convertDatabaseDesignToFiles(
             !NONCOPYABLE_PUBLISH_ERRORS.has(publishResult.code),
           );
         batchEntries = batchEntries.filter(
-          ([path]: Dynamic): Dynamic => !conflictPaths.has(path),
+          ([path]) => !conflictPaths.has(path),
         );
       }
     }

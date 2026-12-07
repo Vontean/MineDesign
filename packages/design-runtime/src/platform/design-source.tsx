@@ -6,19 +6,19 @@ import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
 var reactPlatformDesignSource: Dynamic;
-var defaultTrustedOrigins: Dynamic;
-var getTrustedHostOriginsValue: Dynamic;
+var defaultTrustedOrigins: never[];
+var getTrustedHostOriginsValue: string[];
 var designSource: Dynamic;
 var sourceFile: Dynamic;
 const sourceListeners = new Set();
 function getTrustedHostOrigins(
-  frameWindow: Dynamic = typeof window == "object" ? window : undefined,
-): Dynamic {
+  frameWindow = typeof window == "object" ? window : undefined,
+) {
   try {
     let preambleOrigins: Dynamic = frameWindow?.__FRAME_PREAMBLE?.origins;
     if (Array.isArray(preambleOrigins))
       return preambleOrigins.filter(
-        (origin?: Dynamic): Dynamic => typeof origin == "string",
+        (origin?: Dynamic) => typeof origin == "string",
       );
   } catch {}
   return defaultTrustedOrigins;
@@ -38,16 +38,16 @@ function setDesignSource(nextSource?: Dynamic): Dynamic {
     for (let notify of sourceListeners as Dynamic) notify();
   }
 }
-function updateDesignSourceFile(nextSourceFile?: Dynamic): Dynamic {
+function updateDesignSourceFile(nextSourceFile?: Dynamic) {
   nextSourceFile !== sourceFile &&
     ((sourceFile = nextSourceFile), setDesignSource(null));
 }
 function getDesignSource(): Dynamic {
   return designSource;
 }
-function subscribeDesignSource(listener?: Dynamic): Dynamic {
+function subscribeDesignSource(listener?: Dynamic) {
   sourceListeners.add(listener);
-  return (): Dynamic => {
+  return () => {
     sourceListeners.delete(listener);
   };
 }

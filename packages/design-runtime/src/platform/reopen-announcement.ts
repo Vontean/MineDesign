@@ -3,7 +3,7 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-const AppifactReopenedKey: Dynamic = "appifact-reopened";
+const AppifactReopenedKey = "appifact-reopened";
 function scheduleTypingAwareAnnouncement(announcement?: Dynamic): Dynamic {
   let timers: Dynamic = announcement.timers,
     leadMs: Dynamic = announcement.leadMs ?? 2500,
@@ -12,22 +12,22 @@ function scheduleTypingAwareAnnouncement(announcement?: Dynamic): Dynamic {
   try {
     announcement.say(announcement.message);
   } catch {}
-  let isTyping: Dynamic = (): Dynamic => {
+  let isTyping = () => {
       try {
         return announcement.isTyping?.() === true;
       } catch {
         return false;
       }
     },
-    hasUnsentEdits: Dynamic = (): Dynamic => {
+    hasUnsentEdits = () => {
       try {
         return announcement.hasUnsentEdits?.() === true;
       } catch {
         return false;
       }
     };
-  return new Promise((resolve?: Dynamic): Dynamic => {
-    let reopen: Dynamic = (): Dynamic => {
+  return new Promise((resolve?: Dynamic) => {
+    let reopen = () => {
         if (announcement.note !== undefined)
           try {
             announcement.note.store?.setItem(
@@ -49,8 +49,8 @@ function scheduleTypingAwareAnnouncement(announcement?: Dynamic): Dynamic {
           resolve();
         }
       },
-      checkReopen: Dynamic = (): Dynamic => {
-        let elapsedMs: Dynamic = timers.now() - announcedAt;
+      checkReopen = () => {
+        let elapsedMs = timers.now() - announcedAt;
         if (
           elapsedMs >= leadMs &&
           !hasUnsentEdits() &&
@@ -100,7 +100,7 @@ function consumeReopenMessage(storage?: Dynamic, now?: Dynamic): Dynamic {
     }
   }
 }
-function announceReopenedArtifact(announcement?: Dynamic): Dynamic {
+function announceReopenedArtifact(announcement?: Dynamic) {
   let value: Dynamic = consumeReopenMessage(announcement.store, announcement.now);
   if (value === undefined) return false;
   try {

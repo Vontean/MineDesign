@@ -4,8 +4,8 @@ import {
 } from "../runtime-types";
 import { isNarrowedFileContext } from "./file-content";
 
-const PlatformAccessRetryItems: Dynamic = [50, 100, 200, 400, 800];
-function isRetryableAccessFailure(error?: Dynamic): Dynamic {
+const PlatformAccessRetryItems = [50, 100, 200, 400, 800];
+function isRetryableAccessFailure(error?: Dynamic) {
   let value: Dynamic = error?.status;
   return value === 401 || value === 403 || value === 404;
 }
@@ -32,20 +32,20 @@ async function retryAccessFailure(
   operation?: Dynamic,
   retryOptions?: Dynamic,
   onRetry?: Dynamic,
-  items: Dynamic = PlatformAccessRetryItems,
+  items = PlatformAccessRetryItems,
 ): Promise<Dynamic> {
   let value: Dynamic = retryOptions ?? {
-    setTimeout: (resolve?: Dynamic, delay?: number | undefined): Dynamic =>
+    setTimeout: (resolve?: Dynamic, delay?: number | undefined) =>
       setTimeout(resolve, delay),
   };
-  for (let index: Dynamic = 0; ; index++)
+  for (let index = 0; ; index++)
     try {
       return await operation();
-    } catch (error: Dynamic) {
+    } catch (error) {
       if (index >= items.length || !isRetryableAccessFailure(error))
         throw error;
       onRetry?.(index + 1, error);
-      await new Promise((resolveAttempt?: Dynamic): Dynamic => {
+      await new Promise((resolveAttempt?) => {
         value.setTimeout(resolveAttempt, items[index]);
       });
     }

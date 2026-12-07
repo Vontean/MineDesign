@@ -4,7 +4,7 @@ import {
 } from "../runtime-types";
 import { awaitHostCapability, hasCapabilityMethod, resolveHostCapability } from "./host-capabilities";
 
-const PlatformUserCapabilitiesHandler: Dynamic = (items?: Dynamic): Dynamic =>
+const PlatformUserCapabilitiesHandler: Dynamic = (items?: Dynamic) =>
   typeof items == "string" && items.length > 0;
 async function getUserCapabilityMethod(methodName?: Dynamic): Promise<Dynamic> {
   let value: Dynamic = await resolveHostCapability(
@@ -56,7 +56,7 @@ async function getUserProfiles(items?: Dynamic): Promise<Dynamic> {
         ? await getUserCapabilityMethod("profiles")
         : undefined;
   if (!value) return entries;
-  let callback: Dynamic = (candidate?: Dynamic): Dynamic =>
+  let callback: Dynamic = (candidate?: Dynamic) =>
     typeof candidate == "string" ? candidate : "";
   try {
     let profiles: Dynamic = await value(items);
@@ -87,20 +87,20 @@ async function getUserNames(userIds?: Dynamic): Promise<Dynamic> {
   return entries;
 }
 async function awaitCurrentUserCanEdit(): Promise<Dynamic> {
-  let value: Dynamic = await awaitHostCapability(
+  let value = await awaitHostCapability(
     "user",
     hasCapabilityMethod("canEdit"),
   );
   if (value === null) return null;
   try {
-    let canEdit: Dynamic = await value.canEdit.call(value);
+    let canEdit = await value.canEdit.call(value);
     return canEdit === true ? true : canEdit === false ? false : null;
   } catch {
     return null;
   }
 }
 async function getCurrentUserProfile(): Promise<Dynamic> {
-  let value: Dynamic = await resolveHostCapability(
+  let value = await resolveHostCapability(
     "user",
     hasCapabilityMethod("me"),
   );

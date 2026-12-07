@@ -15,7 +15,7 @@ const PUBLISH_ACCESS_ERROR_CODES = new Set([
 ]);
 var PUBLISH_ERROR_CODE_ALIASES: Dynamic;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
-const normalizeSha256 = (candidate?: string | null): Dynamic =>
+const normalizeSha256 = (candidate?: string | null) =>
   candidate === null
     ? null
     : typeof candidate == "string" && SHA256_PATTERN.test(candidate)
@@ -23,7 +23,7 @@ const normalizeSha256 = (candidate?: string | null): Dynamic =>
       : undefined;
 const VERSIONED_ARTIFACT_PATH_PATTERN = /\/_f\/([^/]+)\//;
 const FILE_PORT_REQUEST_TIMEOUT_MS = 1e4;
-var filePortTextDecoder: Dynamic;
+var filePortTextDecoder: TextDecoder;
 async function resolvePublishCapability(): Promise<Dynamic> {
   return (
     (await resolveHostCapability(
@@ -35,9 +35,9 @@ async function resolvePublishCapability(): Promise<Dynamic> {
 }
 function parsePublishedFileHashes(rawHashes?: Dynamic): Dynamic {
   if (!Array.isArray(rawHashes)) return;
-  let entries: Dynamic = [];
+  let entries = [];
   for (let fileHash of rawHashes as Dynamic) {
-    let fileSha: Dynamic = normalizeSha256(fileHash?.sha256);
+    let fileSha = normalizeSha256(fileHash?.sha256);
     if (typeof fileHash?.path != "string" || fileSha === undefined) return;
     entries.push({
       path: fileHash.path,
@@ -48,13 +48,13 @@ function parsePublishedFileHashes(rawHashes?: Dynamic): Dynamic {
 }
 function parsePublishConflictHashes(rawConflicts?: Dynamic): Dynamic {
   if (!Array.isArray(rawConflicts)) return;
-  let entries: Dynamic = [];
+  let entries = [];
   for (let conflict of rawConflicts as Dynamic) {
-    let liveSha: Dynamic = normalizeSha256(
+    let liveSha = normalizeSha256(
       "actual" in (conflict ?? {}) ? conflict.actual : conflict?.liveSha,
     );
     if (typeof conflict?.path != "string" || liveSha === undefined) return;
-    let expectedSha: Dynamic = normalizeSha256(conflict.expected);
+    let expectedSha = normalizeSha256(conflict.expected);
     entries.push({
       path: conflict.path,
       liveSha: liveSha,

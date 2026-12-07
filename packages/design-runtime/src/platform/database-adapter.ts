@@ -4,8 +4,8 @@ import {
 } from "../runtime-types";
 import { requestHostCapability } from "./host-capabilities";
 
-const MAX_DATABASE_COLLECTION_DOCS: Dynamic = 1e3;
-const KNOWN_DATABASE_ERROR_CODES: Dynamic = [
+const MAX_DATABASE_COLLECTION_DOCS = 1e3;
+const KNOWN_DATABASE_ERROR_CODES = [
   "invalid_argument",
   "resource_exhausted",
   "quota_exceeded",
@@ -16,7 +16,7 @@ const KNOWN_DATABASE_ERROR_CODES: Dynamic = [
   "capability_removed",
   "transform_error",
 ];
-const DATABASE_ACCESS_DENIED_CODES: Dynamic = [
+const DATABASE_ACCESS_DENIED_CODES = [
   "revoked",
   "not_granted",
   "capability_disabled",
@@ -47,7 +47,7 @@ function normalizeDatabaseError(error?: Dynamic): Dynamic {
     message: message,
   };
 }
-function isDatabaseCapability(capability?: Dynamic): Dynamic {
+function isDatabaseCapability(capability?: Dynamic) {
   return (
     typeof capability == "object" &&
     capability !== null &&
@@ -57,10 +57,10 @@ function isDatabaseCapability(capability?: Dynamic): Dynamic {
 }
 async function resolveDatabaseCapability(): Promise<Dynamic> {
   // MineDesign: the host is globalThis.designHost (packages/design/src/editor/design-host.ts), not globalThis.claude.
-  let designHost: Dynamic = (globalThis as Dynamic).designHost;
+  let designHost: Dynamic = (globalThis).designHost;
   try {
     if (typeof designHost?.use == "function") {
-      let capability: Dynamic = await requestHostCapability("db");
+      let capability = await requestHostCapability("db");
       return isDatabaseCapability(capability) ? capability : null;
     }
   } catch {
@@ -70,18 +70,18 @@ async function resolveDatabaseCapability(): Promise<Dynamic> {
 }
 function createRealtimeDatabaseAdapter(database?: Dynamic): Dynamic {
   return {
-    subscribe(collectionPath: Dynamic, onChanges: Dynamic, onError: Dynamic): Dynamic {
-      let isFirstSnapshot: Dynamic = true,
+    subscribe(collectionPath: Dynamic, onChanges: Dynamic, onError: Dynamic) {
+      let isFirstSnapshot = true,
         unsubscribe: Dynamic;
       try {
         unsubscribe = database
           .collection(collectionPath)
           .limit(MAX_DATABASE_COLLECTION_DOCS)
           .onSnapshot(
-            (snapshot?: Dynamic): Dynamic => {
-              let changes: Dynamic = [];
+            (snapshot?: Dynamic) => {
+              let changes = [];
               for (let documentChange of snapshot.docChanges() as Dynamic) {
-                let documentPath: Dynamic = collectionPath + "/" + documentChange.doc.id;
+                let documentPath = collectionPath + "/" + documentChange.doc.id;
                 documentChange.type === "removed"
                   ? changes.push({
                       type: "removed",
@@ -93,7 +93,7 @@ function createRealtimeDatabaseAdapter(database?: Dynamic): Dynamic {
                       data: documentChange.doc.data() ?? {},
                     });
               }
-              let isInitialSnapshot: Dynamic = isFirstSnapshot;
+              let isInitialSnapshot = isFirstSnapshot;
               isFirstSnapshot = false;
               onChanges(changes, {
                 initial: isInitialSnapshot,
@@ -104,12 +104,12 @@ function createRealtimeDatabaseAdapter(database?: Dynamic): Dynamic {
             (snapshotError?: Dynamic): Dynamic =>
               onError(normalizeDatabaseError(snapshotError)),
           );
-      } catch (subscriptionError: Dynamic) {
+      } catch (subscriptionError) {
         queueMicrotask(
           (): Dynamic => onError(normalizeDatabaseError(subscriptionError)),
         );
       }
-      return (): Dynamic => {
+      return () => {
         try {
           unsubscribe?.();
         } catch {}
@@ -120,7 +120,7 @@ function createRealtimeDatabaseAdapter(database?: Dynamic): Dynamic {
         await database.doc(documentPath).set({
           ...documentFields,
         });
-      } catch (writeError: Dynamic) {
+      } catch (writeError) {
         throw normalizeDatabaseError(writeError);
       }
     },
@@ -129,14 +129,14 @@ function createRealtimeDatabaseAdapter(database?: Dynamic): Dynamic {
         await database.doc(documentPath).update({
           ...fieldUpdates,
         });
-      } catch (updateError: Dynamic) {
+      } catch (updateError) {
         throw normalizeDatabaseError(updateError);
       }
     },
     async del(documentPath: Dynamic): Promise<Dynamic> {
       try {
         await database.doc(documentPath).delete();
-      } catch (deletionError: Dynamic) {
+      } catch (deletionError) {
         throw normalizeDatabaseError(deletionError);
       }
     },

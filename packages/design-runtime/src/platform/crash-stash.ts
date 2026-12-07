@@ -4,16 +4,16 @@ import {
 } from "../runtime-types";
 import { getCurrentUserId } from "./user-capabilities";
 
-const CRASH_STASH_TTL_MS: Dynamic = 4320 * 60 * 1e3;
+const CRASH_STASH_TTL_MS = 4320 * 60 * 1e3;
 const CRASH_STASH_RETENTION_LABEL: Dynamic = "3 days";
-const MAX_CRASH_STASH_EDITS_PER_ENTRY: Dynamic = 64;
-const MAX_CRASH_STASH_ENTRY_CHARS: Dynamic = 1e6;
-const MAX_CRASH_STASH_CHARS: Dynamic = 2e6;
+const MAX_CRASH_STASH_EDITS_PER_ENTRY = 64;
+const MAX_CRASH_STASH_ENTRY_CHARS = 1e6;
+const MAX_CRASH_STASH_CHARS = 2e6;
 const crashStashKey: Dynamic = (
   artifactId?: Dynamic,
-  viewerId?: Dynamic,
+  viewerId?: string | undefined,
   tabId?: Dynamic,
-): Dynamic => [artifactId, viewerId, tabId].join("\0");
+) => [artifactId, viewerId, tabId].join("\0");
 const crashStashEditSize: Dynamic = (edit?: Dynamic): Dynamic =>
   edit.path.length + (edit.text?.length ?? 0);
 const baseArtifactIdentity: Dynamic = (artifactId?: Dynamic): Dynamic => artifactId.split("#")[0];
@@ -27,23 +27,23 @@ const isCrashStashEntry: Dynamic = (entry?: Dynamic): Dynamic =>
   entry.chars >= 0 &&
   Array.isArray(entry.edits) &&
   entry.edits.every(
-    (edit?: Dynamic): Dynamic =>
+    (edit?: Dynamic) =>
       typeof edit?.path == "string" &&
       (typeof edit.text == "string" || edit.text === null) &&
       (typeof edit.base == "string" || edit.base === null),
   );
-const CRASH_STASH_DATABASE: Dynamic = "appifact-crash-stash";
-const CRASH_STASH_STORE: Dynamic = "entries";
-const ARTIFACT_VERSION_PATH_PATTERN: Dynamic = /(^|\/)_f\/[^/]+\//;
-const CRASH_STASH_LOCK_PREFIX: Dynamic = "appifact-stash-tab:";
-const getNavigatorLocks: Dynamic = (): Dynamic => {
+const CRASH_STASH_DATABASE = "appifact-crash-stash";
+const CRASH_STASH_STORE = "entries";
+const ARTIFACT_VERSION_PATH_PATTERN = /(^|\/)_f\/[^/]+\//;
+const CRASH_STASH_LOCK_PREFIX = "appifact-stash-tab:";
+const getNavigatorLocks = () => {
   try {
-    return (globalThis as Dynamic).navigator?.locks;
+    return (globalThis).navigator?.locks;
   } catch {
     return;
   }
 };
-function extractPortFileText(portFile?: Dynamic): Dynamic {
+function extractPortFileText(portFile?: Dynamic) {
   if (portFile === null) return "";
   let content: Dynamic =
     typeof portFile == "object" &&
@@ -63,7 +63,7 @@ function createCrashStash(
   let key: Dynamic = crashStashKey(artifactId, viewerId, tabId),
     pending: Dynamic = [],
     attempt: Dynamic = async (
-      fallback?: Dynamic,
+      fallback?: boolean | undefined,
       operation?: Dynamic,
     ): Promise<Dynamic> => {
       try {
@@ -72,11 +72,11 @@ function createCrashStash(
         return fallback;
       }
     },
-    isSameArtifact: Dynamic = (storedEntry?: Dynamic): Dynamic =>
+    isSameArtifact: Dynamic = (storedEntry?: Dynamic) =>
       baseArtifactIdentity(storedEntry.artifactId) ===
       baseArtifactIdentity(artifactId),
     pruneExpiredEntries: Dynamic = async (): Promise<Dynamic> => {
-      let unexpiredEntries: Dynamic = [];
+      let unexpiredEntries = [];
       for (let storedEntry of (await store.all()) as Dynamic) {
         if (
           !isCrashStashEntry(storedEntry) ||
@@ -90,8 +90,8 @@ function createCrashStash(
       return unexpiredEntries;
     },
     getOtherActiveTabs: Dynamic = async (): Promise<Dynamic> => {
-      let activeTabIds: Dynamic = new Set(
-        await getActiveTabs().catch((): Dynamic => new Set()),
+      let activeTabIds = new Set(
+        await getActiveTabs().catch(() => new Set()),
       );
       activeTabIds.delete(tabId);
       return activeTabIds;
@@ -104,8 +104,8 @@ function createCrashStash(
           await store.delete(key);
           return true;
         }
-        let retainedEdits: Dynamic = [],
-          retainedChars: Dynamic = 0;
+        let retainedEdits = [],
+          retainedChars = 0;
         for (let edit of edits as Dynamic)
           retainedEdits.length >= MAX_CRASH_STASH_EDITS_PER_ENTRY ||
             retainedChars + crashStashEditSize(edit) >
@@ -119,7 +119,7 @@ function createCrashStash(
         let unexpiredEntries: Dynamic = await pruneExpiredEntries(),
           otherActiveTabs: Dynamic = await getOtherActiveTabs(),
           otherEntries: Dynamic = unexpiredEntries.filter(
-            (entry?: Dynamic): Dynamic => entry.key !== key,
+            (entry?: Dynamic) => entry.key !== key,
           ),
           totalChars: Dynamic =
             retainedChars +
@@ -129,9 +129,9 @@ function createCrashStash(
               0,
             );
         for (let evictableEntry of otherEntries
-          .filter((entry?: Dynamic): Dynamic => !otherActiveTabs.has(entry.tabId))
+          .filter((entry?: Dynamic) => !otherActiveTabs.has(entry.tabId))
           .sort(
-            (earlierEntry?: Dynamic, laterEntry?: Dynamic): Dynamic =>
+            (earlierEntry?: Dynamic, laterEntry?: Dynamic) =>
               earlierEntry.at - laterEntry.at,
           ) as Dynamic) {
           if (totalChars <= MAX_CRASH_STASH_CHARS) break;
@@ -140,7 +140,7 @@ function createCrashStash(
         }
         if (totalChars > MAX_CRASH_STASH_CHARS) return false;
         let createdAt: Dynamic =
-          unexpiredEntries.find((entry?: Dynamic): Dynamic => entry.key === key)
+          unexpiredEntries.find((entry?: Dynamic) => entry.key === key)
             ?.createdAt ?? now();
         await store.put({
           key: key,
@@ -161,13 +161,13 @@ function createCrashStash(
         let otherActiveTabs: Dynamic = await getOtherActiveTabs(),
           recoverableEntries: Dynamic = (await pruneExpiredEntries())
             .filter(
-              (entry?: Dynamic): Dynamic =>
+              (entry?: Dynamic) =>
                 entry.artifactId === artifactId &&
                 entry.viewerId === viewerId &&
                 !otherActiveTabs.has(entry.tabId),
             )
             .sort(
-              (earlierEntry?: Dynamic, laterEntry?: Dynamic): Dynamic =>
+              (earlierEntry?: Dynamic, laterEntry?: Dynamic) =>
                 earlierEntry.at - laterEntry.at,
             );
         pending = recoverableEntries.map(
@@ -197,7 +197,7 @@ function createCrashStash(
       attempt(undefined, async (): Promise<Dynamic> => {
         let offeredEntries: Dynamic = pending;
         pending = [];
-        let entries: Dynamic = new Map(
+        let entries = new Map(
           (await store.all()).map(
             (entry?: Dynamic): Dynamic => [entry.key, entry.at],
           ),
@@ -223,8 +223,8 @@ function createCrashStash(
       }),
   };
 }
-function awaitIndexedDbRequest(request?: Dynamic): Dynamic {
-  return new Promise((resolve?: Dynamic, reject?: Dynamic): Dynamic => {
+function awaitIndexedDbRequest(request?: Dynamic) {
+  return new Promise((resolve?: Dynamic, reject?: Dynamic) => {
     request.onsuccess = (): Dynamic => resolve(request.result);
     request.onerror = (): Dynamic =>
       reject(request.error ?? new Error("indexedDB request failed"));
@@ -234,9 +234,9 @@ function createIndexedDbStashStore(indexedDb?: Dynamic): Dynamic {
   let databasePromise: Dynamic,
     openDatabase: Dynamic = (): Dynamic => (
       (databasePromise ??= new Promise(
-        (resolve?: Dynamic, reject?: Dynamic): Dynamic => {
+        (resolve?: Dynamic, reject?: Dynamic) => {
           let openRequest: Dynamic = indexedDb.open(CRASH_STASH_DATABASE, 1);
-          openRequest.onupgradeneeded = (): Dynamic => {
+          openRequest.onupgradeneeded = () => {
             openRequest.result.createObjectStore(CRASH_STASH_STORE, {
               keyPath: "key",
             });
@@ -248,7 +248,7 @@ function createIndexedDbStashStore(indexedDb?: Dynamic): Dynamic {
             reject(new Error("indexedDB open blocked"));
         },
       )),
-      databasePromise.catch((): Dynamic => {
+      databasePromise.catch(() => {
         databasePromise = undefined;
       }),
       databasePromise
@@ -258,8 +258,8 @@ function createIndexedDbStashStore(indexedDb?: Dynamic): Dynamic {
           CRASH_STASH_STORE,
           "readwrite",
         ),
-        transactionComplete: Dynamic = new Promise(
-          (resolve?: Dynamic, reject?: Dynamic): Dynamic => {
+        transactionComplete = new Promise(
+          (resolve?: Dynamic, reject?: Dynamic) => {
             transaction.oncomplete = (): Dynamic => resolve();
             transaction.onerror = (): Dynamic =>
               reject(
@@ -291,23 +291,23 @@ function createIndexedDbStashStore(indexedDb?: Dynamic): Dynamic {
   };
 }
 function artifactPathIdentity(
-  pageLocation: Dynamic = (globalThis as Dynamic).location,
-): Dynamic {
+  pageLocation = (globalThis).location,
+) {
   return (pageLocation?.pathname ?? "").replace(
     ARTIFACT_VERSION_PATH_PATTERN,
     "$1",
   );
 }
 function trackActiveStashTabs(tabId?: Dynamic): Dynamic {
-  let locks: Dynamic = getNavigatorLocks();
+  let locks = getNavigatorLocks();
   return locks === undefined
-    ? (): Dynamic => Promise.resolve(new Set())
+    ? () => Promise.resolve(new Set())
     : (locks
         .request(
           CRASH_STASH_LOCK_PREFIX + tabId,
-          (): Dynamic => new Promise((): Dynamic => {}),
+          () => new Promise(() => {}),
         )
-        .catch((): Dynamic => {}),
+        .catch(() => {}),
       async (): Promise<Dynamic> =>
         new Set(
           ((await locks.query()).held ?? [])
@@ -325,7 +325,7 @@ function trackActiveStashTabs(tabId?: Dynamic): Dynamic {
 function createBrowserCrashStash(stashOptions?: Dynamic): Dynamic {
   let indexedDb: Dynamic;
   try {
-    indexedDb = stashOptions.indexedDB ?? (globalThis as Dynamic).indexedDB;
+    indexedDb = stashOptions.indexedDB ?? (globalThis).indexedDB;
   } catch {
     indexedDb = undefined;
   }
@@ -342,7 +342,7 @@ function createBrowserCrashStash(stashOptions?: Dynamic): Dynamic {
   );
 }
 async function restoreBrowserCrashStash(
-  suffix: Dynamic = "",
+  suffix = "",
 ): Promise<Dynamic> {
   let viewerId: Dynamic = (await getCurrentUserId()) ?? "",
     stash: Dynamic = createBrowserCrashStash({

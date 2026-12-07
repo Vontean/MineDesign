@@ -4,7 +4,7 @@ import {
 } from "../runtime-types";
 import { PlatformMigrationStateAlias } from "./migration-state";
 
-const PlatformMigrationInputTest = (key?: string): Dynamic =>
+const PlatformMigrationInputTest = (key?: string) =>
   key === "Escape" || key === "Tab" || /^F\d{1,2}$/.test(key ?? "");
 const PlatformMigrationInputKeydownKeypressKeyupValues = [
   "keydown",
@@ -21,7 +21,7 @@ const PlatformMigrationInputKeydownKeypressKeyupValues = [
   "touchstart",
 ];
 let PlatformMigrationInputConstant = 0;
-const PlatformMigrationInputStartsWith = (event?: Dynamic): Dynamic => {
+const PlatformMigrationInputStartsWith = (event?: Dynamic) => {
   PlatformMigrationInputConstant !== 0 &&
     ((event.type.startsWith("key") &&
       PlatformMigrationInputTest(event.key)) ||
@@ -31,13 +31,13 @@ const PlatformMigrationInputStartsWith = (event?: Dynamic): Dynamic => {
 var PlatformMigrationInputCurrentState: Dynamic;
 const CouldnTOpenTheCurrentVersionOfMessage = "Couldn\u2019t open the current version of this canvas. Reload to try again.";
 const CouldnTLoadThisCanvasReloadToMessage = "Couldn\u2019t load this canvas. Reload to try again.";
-var PlatformMigrationInputAlias: Dynamic;
+var PlatformMigrationInputAlias: string | undefined;
 const PlatformMigrationInputSubscribers = new Set();
-const getCanvasLoadFailure = (): Dynamic => PlatformMigrationInputAlias;
+const getCanvasLoadFailure = () => PlatformMigrationInputAlias;
 function installMigrationInputBlocker(
-  targetWindow: Dynamic = typeof window === "undefined" ? undefined : window,
-): Dynamic {
-  for (let eventName of PlatformMigrationInputKeydownKeypressKeyupValues as Dynamic)
+  targetWindow = typeof window === "undefined" ? undefined : window,
+) {
+  for (let eventName of PlatformMigrationInputKeydownKeypressKeyupValues)
     targetWindow?.addEventListener(eventName, PlatformMigrationInputStartsWith, {
       capture: true,
     });
@@ -47,7 +47,7 @@ function clearMigrationInputBlocker(): Dynamic {
   PlatformMigrationInputCurrentState?.removeAttribute("inert");
   PlatformMigrationInputCurrentState?.removeAttribute("aria-busy");
 }
-function isMovedToFiles(): Dynamic {
+function isMovedToFiles() {
   return PlatformMigrationStateAlias;
 }
 function setCanvasLoadFailure(failure?: string): Dynamic {
@@ -59,9 +59,9 @@ function setCanvasLoadFailure(failure?: string): Dynamic {
       } catch {}
   }
 }
-function subscribeCanvasLoadFailure(listener?: Dynamic): Dynamic {
+function subscribeCanvasLoadFailure(listener?: Dynamic) {
   PlatformMigrationInputSubscribers.add(listener);
-  return (): Dynamic => {
+  return () => {
     PlatformMigrationInputSubscribers.delete(listener);
   };
 }

@@ -3,10 +3,10 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-const frameCaptureAttribute: Dynamic = "data-frame-capture";
+const frameCaptureAttribute = "data-frame-capture";
 const forceRefreshEventName: Dynamic = "appifact:force-refresh";
 const remoteFilesEventName: Dynamic = "appifact:remote-files";
-function isFrameCaptureDocument(targetDocument: Dynamic = document): Dynamic {
+function isFrameCaptureDocument(targetDocument = document) {
   return targetDocument.documentElement.hasAttribute(frameCaptureAttribute);
 }
 export {

@@ -5,16 +5,16 @@ import {
 import { emulatorBuildMetaName } from "./document-compilation";
 
 var PlatformEmulatorResolvedValue: Dynamic;
-function emulatorHostMetaName(): Dynamic {
+function emulatorHostMetaName() {
   return ["appifact", "emulator", "host"].join("-");
 }
 function isEmulator(): Dynamic {
   PlatformEmulatorResolvedValue ??=
     typeof document !== "undefined" &&
-    ((document as Dynamic).querySelector(
+    ((document).querySelector(
       'meta[name="' + emulatorBuildMetaName() + '"]',
     ) !== null ||
-      (document as Dynamic).querySelector(
+      (document).querySelector(
         'meta[name="' + emulatorHostMetaName() + '"]',
       ) !== null);
   return PlatformEmulatorResolvedValue;

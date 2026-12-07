@@ -10,10 +10,10 @@ import { sha256 } from "./sha256";
 const MAX_PUBLISH_BUNDLE_BYTES = 15 * 1024 * 1024;
 const PUBLISH_BUNDLE_EXPIRY_MS = 5 * 6e4;
 const MAX_SNAPSHOT_COLLECTION_DOCS = 1e3;
-var readPortVersion: Dynamic;
+var readPortVersion: string;
 const SNAPSHOT_MAX_CACHE_RETRIES = 5;
 const SNAPSHOT_CACHE_RETRY_DELAY_MS = 400;
-function hashCanonicalIndex(index?: Dynamic): Dynamic {
+function hashCanonicalIndex(index?: Dynamic) {
   return sha256(
     stringifyCanonicalIndex(index === undefined ? null : index),
   );
@@ -22,7 +22,7 @@ function parsePublishedIndexMetadata(text?: Dynamic): Dynamic {
   if (text === null) return null;
   try {
     let value: Dynamic = JSON.parse(text),
-      callback: Dynamic = (candidate?: Dynamic): Dynamic =>
+      callback: Dynamic = (candidate?: Dynamic) =>
         typeof candidate == "object" && candidate !== null && !Array.isArray(candidate);
     return value !== null &&
       (value.v === 1 || value.v === 2) &&
@@ -35,7 +35,7 @@ function parsePublishedIndexMetadata(text?: Dynamic): Dynamic {
   }
 }
 async function readServerSnapshot(readSnapshot?: Dynamic): Promise<Dynamic> {
-  for (let index: Dynamic = 0; ; index++) {
+  for (let index = 0; ; index++) {
     let value: Dynamic = await readSnapshot();
     if (
       value.metadata?.fromCache !== true &&
@@ -49,7 +49,7 @@ async function readServerSnapshot(readSnapshot?: Dynamic): Promise<Dynamic> {
           code: "not_authoritative",
         },
       );
-    await new Promise((resolve?: Dynamic): Dynamic => {
+    await new Promise((resolve?: Dynamic) => {
       setTimeout(resolve, SNAPSHOT_CACHE_RETRY_DELAY_MS);
     });
   }
@@ -64,7 +64,7 @@ function createSnapshotDatabaseAdapter(database?: Dynamic): Dynamic {
               .limit(MAX_SNAPSHOT_COLLECTION_DOCS)
               .get(),
         ),
-        items: Dynamic = [];
+        items = [];
       for (let doc of value.docs as Dynamic)
         doc.exists &&
           items.push({
@@ -111,15 +111,15 @@ function createSnapshotDatabaseAdapter(database?: Dynamic): Dynamic {
           : {}),
       };
     },
-    watch(collectionPath: Dynamic, onChange: Dynamic): Dynamic {
-      let flag: Dynamic = true,
+    watch(collectionPath: Dynamic, onChange: Dynamic) {
+      let flag = true,
         value: Dynamic,
         callback: Dynamic = (snapshot?: Dynamic): Dynamic => {
           try {
             return snapshot
               .docChanges?.()
               .map(
-                (change?: Dynamic): Dynamic => collectionPath + "/" + change.doc.id,
+                (change?: Dynamic) => collectionPath + "/" + change.doc.id,
               );
           } catch {
             return;
@@ -130,15 +130,15 @@ function createSnapshotDatabaseAdapter(database?: Dynamic): Dynamic {
           .collection(collectionPath)
           .limit(MAX_SNAPSHOT_COLLECTION_DOCS)
           .onSnapshot(
-            (snapshot?: Dynamic): Dynamic => {
+            (snapshot?: Dynamic) => {
               flag ? (flag = false) : onChange(callback(snapshot));
             },
-            (): Dynamic => {},
+            () => {},
           );
       } catch {
         value = undefined;
       }
-      return (): Dynamic => {
+      return () => {
         try {
           value?.();
         } catch {}

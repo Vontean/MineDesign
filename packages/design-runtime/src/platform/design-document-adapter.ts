@@ -20,7 +20,7 @@ const isLoadingArtboardHtml = (html?: Dynamic): Dynamic =>
 const DoctypeHtmlHtmlDataDcBoardLoadingBodyStyleMarginDisplayGridMessage = '<!doctype html><html data-dc-board-loading><body style="margin:0;display:grid;place-items:center;height:100vh;font:14px system-ui;color:#888">Loading this artboard\u2026</body></html>';
 var isSafeProjectPathAlias: Dynamic;
 let PlatformDesignDocumentAdapterAlias = 0;
-const PlatformDesignDocumentAdapterHandler = (bytes?: Dynamic): Dynamic =>
+const PlatformDesignDocumentAdapterHandler = (bytes?: Dynamic) =>
   String(Math.round(bytes / 1024));
 var designDocumentStorageAdapter: Dynamic;
 function shouldStoreArtboardByReference(
@@ -37,10 +37,10 @@ function shouldStoreArtboardByReference(
     ) > maxInlineArtboardBytes
   );
 }
-function shallowDocumentEqual(left?: Dynamic, right?: Dynamic): Dynamic {
-  let keys: Dynamic = Object.keys(left);
+function shallowDocumentEqual(left?: Dynamic, right?: Dynamic) {
+  let keys = Object.keys(left);
   if (keys.length !== Object.keys(right).length) return false;
-  for (let key of keys as Dynamic)
+  for (let key of keys)
     if (
       !(key in right) ||
       (left[key] !== right[key] &&
@@ -52,9 +52,9 @@ function shallowDocumentEqual(left?: Dynamic, right?: Dynamic): Dynamic {
 function setUnchangedDocumentValue(
   nextEntries?: Dynamic,
   previousEntries?: Dynamic,
-  documentPath?: Dynamic,
+  documentPath?: string,
   nextValue?: Dynamic,
-): Dynamic {
+) {
   let previousValue: Dynamic = previousEntries?.get(documentPath);
   nextEntries.set(
     documentPath,
@@ -69,7 +69,7 @@ function decomposeDesignDocument(
   carriedMetadata?: Dynamic,
 ): Dynamic {
   let files: Dynamic = document.content.files,
-    manifest: Dynamic = parseCanvasMetadata(
+    manifest = parseCanvasMetadata(
       files[canvasMetadataFile],
       files,
     ),
@@ -85,7 +85,7 @@ function decomposeDesignDocument(
       ? boardOrder.push(danglingBoard.path)
       : boardOrder.splice(predecessorIndex + 1, 0, danglingBoard.path);
   }
-  for (let artboard of manifest.artboards as Dynamic) {
+  for (let artboard of manifest.artboards) {
     let html: Dynamic = files[artboard.file] ?? "",
       existingReference: Dynamic = getArtboardHtmlReference(artboard.file),
       boardDocument: Dynamic = artboardDocument(artboard, html);
@@ -142,14 +142,14 @@ function decomposeDesignDocument(
       boardDocument,
     );
   }
-  for (let annotation of (manifest.annotations ?? []) as Dynamic)
+  for (let annotation of (manifest.annotations ?? []))
     setUnchangedDocumentValue(
       documentEntries,
       previousEntries,
       NotesValue + "/" + annotation.id,
       annotationDocument(annotation),
     );
-  for (let filePath of Object.keys(files) as Dynamic)
+  for (let filePath of Object.keys(files))
     filePath === canvasMetadataFile ||
       isArtboardFile(filePath) ||
       setUnchangedDocumentValue(
@@ -183,7 +183,7 @@ function decomposeDesignDocument(
   );
   return documentEntries;
 }
-function asString(candidate?: Dynamic): Dynamic {
+function asString(candidate?: Dynamic) {
   return typeof candidate == "string" ? candidate : undefined;
 }
 function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dynamic): Dynamic {
@@ -202,15 +202,15 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
     htmlReferences: Dynamic = new Map(),
     inlineFiles: Dynamic = new Map(),
     externalReferences: Dynamic = new Map(),
-    usedStoreSegments: Dynamic = new Set(),
-    invalidDocumentCount: Dynamic = 0;
+    usedStoreSegments = new Set(),
+    invalidDocumentCount = 0;
   for (let [documentPath, documentValue] of documentEntries as Dynamic) {
     let firstSlash: Dynamic = documentPath.indexOf("/"),
       collection: Dynamic = firstSlash < 0 ? "" : documentPath.slice(0, firstSlash);
     if (!(documentPath.indexOf("/", firstSlash + 1) >= 0)) {
       if (collection === BoardsValue) {
         let filePath: Dynamic = documentValue.path,
-          html: Dynamic = asString(documentValue.html);
+          html = asString(documentValue.html);
         if (
           !isSafeProjectPathAlias(filePath) ||
           !isArtboardFile(filePath) ||
@@ -220,12 +220,12 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
           invalidDocumentCount++;
           continue;
         }
-        let htmlRef: Dynamic = asString(documentValue.htmlRef);
+        let htmlRef = asString(documentValue.htmlRef);
         if (html === undefined && htmlRef === undefined) continue;
         let artboardSpec: Dynamic = {
           file: filePath,
         };
-        for (let property of PlatformFileContentXYWValues as Dynamic)
+        for (let property of PlatformFileContentXYWValues)
           documentValue[property] !== undefined &&
             (artboardSpec[property] = documentValue[property]);
         if (htmlRef !== undefined && isBlobAssetUrl(htmlRef)) {
@@ -250,8 +250,8 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
       } else if (collection === FilesValue) {
         usedStoreSegments.add(basename(documentPath));
         let filePath: Dynamic = documentValue.path,
-          fileContent: Dynamic = asString(documentValue.data),
-          dataRef: Dynamic = asString(documentValue.dataRef),
+          fileContent = asString(documentValue.data),
+          dataRef = asString(documentValue.dataRef),
           isReferenceableText: Dynamic =
             (isProjectTextFilePath(filePath) &&
               /\.(css|m?js)$/i.test(filePath)) ||
@@ -300,16 +300,16 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
       ));
   let storedBoardOrder: Dynamic = Array.isArray(designMetadata?.boardOrder)
       ? designMetadata.boardOrder.filter(
-          (filePath?: Dynamic): Dynamic => typeof filePath == "string",
+          (filePath?: Dynamic) => typeof filePath == "string",
         )
       : [],
     danglingBoards: Dynamic = [],
-    danglingDocumentPaths: Dynamic = [],
+    danglingDocumentPaths = [],
     availableBoardPaths: Dynamic = [],
     previousBoardPath: Dynamic = null;
   for (let filePath of storedBoardOrder as Dynamic)
     availableBoardPaths.includes(filePath) ||
-      danglingBoards.some((danglingBoard?: Dynamic): Dynamic => danglingBoard.path === filePath) ||
+      danglingBoards.some((danglingBoard?: Dynamic) => danglingBoard.path === filePath) ||
       (boardsByPath.has(filePath)
         ? availableBoardPaths.push(filePath)
         : (danglingBoards.push({
@@ -330,11 +330,11 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
   for (let filePath of availableBoardPaths as Dynamic)
     files[filePath] = boardsByPath.get(filePath).html;
   for (let [filePath, fileContent] of [...inlineFiles].sort(
-    ([earlierPath]: Dynamic, [laterPath]: Dynamic): Dynamic =>
+    ([earlierPath]: Dynamic, [laterPath]: Dynamic) =>
       earlierPath < laterPath ? -1 : earlierPath > laterPath ? 1 : 0,
   ) as Dynamic)
     files[filePath] = fileContent;
-  let annotations: Dynamic = [];
+  let annotations = [];
   for (let [documentPath, noteRecord] of documentEntries as Dynamic) {
     if (
       !documentPath.startsWith(NotesValue + "/") ||
@@ -343,7 +343,7 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
       typeof noteRecord.y != "number"
     )
       continue;
-    let hasNumericFields: Dynamic = (firstField?: Dynamic, secondField?: Dynamic): Dynamic =>
+    let hasNumericFields: Dynamic = (firstField?: Dynamic, secondField?: Dynamic) =>
       typeof noteRecord[firstField] == "number" &&
       typeof noteRecord[secondField] == "number";
     (noteRecord.kind === "rect" || noteRecord.kind === "oval"
@@ -360,7 +360,7 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
         id: basename(documentPath),
       });
   }
-  let serializedManifest: Dynamic = JSON.stringify({
+  let serializedManifest = JSON.stringify({
     artboards: availableBoardPaths.map(
       (filePath?: Dynamic): Dynamic => boardsByPath.get(filePath).spec,
     ),
@@ -390,10 +390,10 @@ function composeDesignDocument(documentEntries?: Dynamic, _composeOptions?: Dyna
     (files[canvasMetadataFile] = serializeCanvasMetadata(
       parseCanvasMetadata(serializedManifest, files),
     ));
-  let storedCover: Dynamic = asString(designMetadata?.cover),
-    danglingCover: Dynamic =
+  let storedCover = asString(designMetadata?.cover),
+    danglingCover =
       storedCover !== undefined &&
-      danglingBoards.some((danglingBoard?: Dynamic): Dynamic => danglingBoard.path === storedCover)
+      danglingBoards.some((danglingBoard?: Dynamic) => danglingBoard.path === storedCover)
         ? storedCover
         : undefined;
   return {
@@ -417,18 +417,18 @@ function describeDesignPublishRefusal(
   documentPath?: Dynamic,
   documentValue?: Dynamic,
   collectionBytes?: Dynamic,
-): Dynamic {
+) {
   let collection: Dynamic = documentPath.slice(0, documentPath.indexOf("/")),
-    documentBytes: Dynamic = serializedDocumentBytes(documentValue);
+    documentBytes = serializedDocumentBytes(documentValue);
   if (
     collection === BoardsValue &&
     documentBytes > maxSyncedArtboardBytes
   ) {
-    let artboardPath: Dynamic =
+    let artboardPath =
         asString(documentValue.path) ?? basename(documentPath),
-      artboardTitle: Dynamic =
+      artboardTitle =
         asString(documentValue.title) ?? artboardPath.replace(/\.dc\.html$/, ""),
-      html: Dynamic = asString(documentValue.html) ?? "";
+      html = asString(documentValue.html) ?? "";
     return html !== "" && isKnownHtmlReference(html)
       ? "Artboard \u201C" +
           artboardTitle +

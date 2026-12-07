@@ -1,7 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type { Dynamic } from '../runtime-types';
 
-export function formatSyncTime(timestamp?: Dynamic): Dynamic {
+export function formatSyncTime(timestamp?: Dynamic) {
   try {
     return new Date(timestamp).toLocaleTimeString([], {
       hour: 'numeric',
@@ -12,7 +12,7 @@ export function formatSyncTime(timestamp?: Dynamic): Dynamic {
   }
 }
 
-export function pluralizeSyncCount(count?: string | number, noun?: string): Dynamic {
+export function pluralizeSyncCount(count?: string | number, noun?: string) {
   return count + ' ' + noun + (count === 1 ? '' : 's');
 }
 

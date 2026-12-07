@@ -5,7 +5,7 @@ import { toModuleNamespace } from "../module-helpers";
 export const hostSaveActionId = "save_now";
 export const hostFindActionId = "open_find";
 export const exportFormatPattern = /^[a-z0-9]{1,8}$/;
-export const normalizeExportWindowMs = (durationMs?: Dynamic): Dynamic =>
+export const normalizeExportWindowMs = (durationMs?: Dynamic) =>
   typeof durationMs == "number" &&
   Number.isSafeInteger(durationMs) &&
   durationMs > 5e3 &&

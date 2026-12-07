@@ -8,13 +8,13 @@ const documentDataElementId = "appifact-doc";
 const documentAppElementId = "appifact-app";
 const documentStyleElementId = "appifact-style";
 const documentModeElementId = "appifact-mode";
-var emulatorShimMetaName: Dynamic;
+var emulatorShimMetaName: string;
 const capabilityMetaName = "appifact-capabilities";
 const defaultCapabilitiesJson = '{"self":{}}';
 const maxCompiledDocumentBytes = 16 * 1024 * 1024;
 const deferThumbnailAttribute = "data-thumb-defer";
 const DbValue = "db";
-function emulatorBuildMetaName(): Dynamic {
+function emulatorBuildMetaName() {
   return ["appifact", "emulator", "build"].join("-");
 }
 function escapeHtmlAttribute(attribute?: Dynamic): Dynamic {
@@ -28,10 +28,10 @@ function escapeHtmlComment(comment?: Dynamic): Dynamic {
     .replaceAll("-->", "--\u200B>")
     .replaceAll("--!>", "--\u200B!>");
 }
-function safeInlineJson(jsonValue?: Dynamic): Dynamic {
+function safeInlineJson(jsonValue?: Dynamic) {
   return JSON.stringify(jsonValue).replaceAll("<", "\\u003c");
 }
-function buildDocumentHtmlAttributes(serializedCapabilities?: Dynamic): Dynamic {
+function buildDocumentHtmlAttributes(serializedCapabilities?: Dynamic) {
   return (
     'lang="en" ' +
     cdsRootAttributes +
@@ -40,8 +40,8 @@ function buildDocumentHtmlAttributes(serializedCapabilities?: Dynamic): Dynamic 
 }
 function compileArtifactDocument(
   pageParts?: Dynamic,
-  serializedDocument?: Dynamic,
-): Dynamic {
+  serializedDocument?: string,
+) {
   return [
     "<!doctype html>",
     "<html " +
@@ -184,7 +184,7 @@ function readCompiledPageParts(document?: Dynamic): Dynamic {
       : {}),
   };
 }
-function detectDocumentStorageMode(document?: Dynamic): Dynamic {
+function detectDocumentStorageMode(document?: Dynamic) {
   let serializedCapabilities: Dynamic =
     document
       .querySelector('meta[name="' + capabilityMetaName + '"]')
@@ -195,7 +195,7 @@ function detectDocumentStorageMode(document?: Dynamic): Dynamic {
       ? "page"
       : "files";
 }
-function hasDatabaseCapability(serializedCapabilities?: Dynamic): Dynamic {
+function hasDatabaseCapability(serializedCapabilities?: Dynamic) {
   try {
     let capabilities: Dynamic = JSON.parse(serializedCapabilities);
     return (

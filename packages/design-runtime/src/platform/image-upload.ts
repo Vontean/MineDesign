@@ -22,11 +22,11 @@ const downsampleUploadImage = (image?: Dynamic): Dynamic =>
     maxEdge: maxImageUploadEdge,
     maxBytes: maxDownsampledImageBytes,
   });
-var expectedUploadFailureReasons: Dynamic;
+var expectedUploadFailureReasons: Set<string>;
 var uploadFailureCodeMap: Dynamic;
 async function getAssetsCapability(): Promise<Dynamic> {
   // MineDesign: the host is globalThis.designHost (packages/design/src/editor/design-host.ts), not globalThis.claude.
-  let designHost: Dynamic = (globalThis as Dynamic).designHost;
+  let designHost: Dynamic = (globalThis).designHost;
   return typeof designHost?.use == "function"
     ? awaitHostCapability(
         "assets",
@@ -62,8 +62,8 @@ function normalizeUploadedAsset(response?: Dynamic): Dynamic {
 }
 async function readImageMaxEdge(image?: Dynamic): Promise<Dynamic> {
   try {
-    let bitmap: Dynamic = await createImageBitmap(image),
-      maxEdge: Dynamic = Math.max(bitmap.width, bitmap.height);
+    let bitmap = await createImageBitmap(image),
+      maxEdge = Math.max(bitmap.width, bitmap.height);
     bitmap.close();
     return maxEdge;
   } catch {
@@ -95,7 +95,7 @@ async function uploadImageWithFallback(
       mimeType === "image/bmp" ||
       mimeType === "image/svg+xml";
   if (!canUploadDirectly && !shouldTranscode) return fallbackToDataUrl("unsupported_type");
-  let isGif: Dynamic = mimeType === "image/gif";
+  let isGif = mimeType === "image/gif";
   if (isGif && image.size > maxImageUploadBytes)
     return fallbackToDataUrl("too_large");
   let assetsCapability: Dynamic = await getAssetsCapability();

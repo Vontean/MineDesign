@@ -5,12 +5,12 @@ import {
 import { isFrameCaptureDocument } from "./frame-environment";
 import { detectDocumentStorageMode } from "./document-compilation";
 
-const THUMBNAIL_READY_ATTRIBUTE: Dynamic = "data-thumb-ready";
-const THUMBNAIL_BLANK_ATTRIBUTE: Dynamic = "data-thumb-blank";
+const THUMBNAIL_READY_ATTRIBUTE = "data-thumb-ready";
+const THUMBNAIL_BLANK_ATTRIBUTE = "data-thumb-blank";
 function watchThumbnailDocumentReady(
   doc?: Dynamic,
   thumbnailOptions: Dynamic = {},
-): Dynamic {
+) {
   let previewDocument: Dynamic = thumbnailOptions.document ?? document,
     finished: Dynamic = false,
     unsubscribe: Dynamic,
@@ -30,7 +30,7 @@ function watchThumbnailDocumentReady(
     };
   unsubscribe = doc.subscribeLoad(checkReady);
   checkReady();
-  return (): Dynamic => {
+  return () => {
     finished = true;
     unsubscribe?.();
   };
@@ -50,13 +50,13 @@ function completeThumbnailAfterPromise(
   whenPainted: Dynamic = (): Dynamic => waitForThumbnailPaint(),
   previewDocument: Dynamic = document,
 ): Dynamic {
-  let callback: Dynamic = (): Dynamic => markThumbnailReady(previewDocument);
+  let callback = () => markThumbnailReady(previewDocument);
   whenPainted().then(callback, callback);
 }
-function markThumbnailReady(doc: Dynamic = document): Dynamic {
+function markThumbnailReady(doc = document) {
   doc.documentElement.setAttribute(THUMBNAIL_READY_ATTRIBUTE, "");
 }
-function blankThumbnailDocument(previewDocument?: Dynamic): Dynamic {
+function blankThumbnailDocument(previewDocument?: Dynamic) {
   if (previewDocument.querySelector("[" + THUMBNAIL_BLANK_ATTRIBUTE + "]") !== null)
     return;
   for (let element of [previewDocument.documentElement, previewDocument.body] as Dynamic)
@@ -88,7 +88,7 @@ async function waitForThumbnailPaint(
 ): Promise<Dynamic> {
   await waitForRootContent(previewDocument);
   let previewWindow: Dynamic = previewDocument.defaultView,
-    nextFrame: Dynamic = (): Dynamic =>
+    nextFrame: Dynamic = () =>
       new Promise(
         (resolve?: Dynamic): Dynamic =>
           previewWindow?.requestAnimationFrame
@@ -98,31 +98,31 @@ async function waitForThumbnailPaint(
   await nextFrame();
   await nextFrame();
   await previewDocument.fonts?.ready;
-  let value: Dynamic = Array.from(previewDocument.images).filter(
-    (image?: Dynamic): Dynamic =>
+  let value = Array.from(previewDocument.images).filter(
+    (image?: Dynamic) =>
       !(image.loading === "lazy" && !image.complete) &&
       typeof image.decode == "function",
   );
   await Promise.all(
     value.map(
-      (image?: Dynamic): Dynamic => image.decode().catch((): Dynamic => {}),
+      (image?: Dynamic): Dynamic => image.decode().catch(() => {}),
     ),
   );
   await nextFrame();
 }
-function waitForRootContent(previewDocument?: Dynamic): Dynamic {
+function waitForRootContent(previewDocument?: Dynamic) {
   let root: Dynamic = previewDocument.getElementById("root"),
-    hasContent: Dynamic = (): Dynamic =>
+    hasContent: Dynamic = () =>
       root !== null &&
       Array.from(root.children).some(
-        (child?: Dynamic): Dynamic => !child.hasAttribute("data-placeholder"),
+        (child?: Dynamic) => !child.hasAttribute("data-placeholder"),
       );
   if (root === null || hasContent()) return Promise.resolve();
   let value: Dynamic = previewDocument.defaultView?.MutationObserver;
   return value === undefined
     ? Promise.resolve()
-    : new Promise((resolve?: Dynamic): Dynamic => {
-        let observer: Dynamic = new value((): Dynamic => {
+    : new Promise((resolve?: Dynamic) => {
+        let observer: Dynamic = new value(() => {
           hasContent() && (observer.disconnect(), resolve());
         });
         observer.observe(root, {

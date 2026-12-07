@@ -29,7 +29,7 @@ async function applyCrashStashEdits(
 ): Promise<Dynamic> {
   let entry: Dynamic = await stash.read();
   if (entry === undefined) return;
-  let edits: Dynamic = entry.edits.filter((edit?: Dynamic): Dynamic => {
+  let edits: Dynamic = entry.edits.filter((edit?: Dynamic) => {
     let value: Dynamic = readCurrentText(edit.path);
     return value === undefined || value !== edit.text;
   });
@@ -46,12 +46,12 @@ function describeStuckSave(
   saveState?: Dynamic,
   now: Dynamic = Date.now(),
 ): Dynamic {
-  let stashExplanation: Dynamic = saveState.stashed
+  let stashExplanation = saveState.stashed
       ? "Your edit is kept in this browser for up to " +
         CRASH_STASH_RETENTION_LABEL +
         ". If this tab closes, open this page again in this browser to get it back."
       : "Your edit is kept only while this tab stays open.",
-    value: Dynamic =
+    value =
       "the file that lists what is on this page (" +
       (saveState.file ?? "its index") +
       ")";
@@ -89,7 +89,7 @@ function describeStuckSave(
       " Still trying; you can retry now."
     );
   if (saveState.code === "rate_limited") {
-    let secondsUntilRetry: Dynamic =
+    let secondsUntilRetry =
       saveState.nextRetryAt === undefined
         ? 0
         : Math.ceil((saveState.nextRetryAt - now) / 1e3);

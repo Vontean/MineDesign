@@ -21,10 +21,10 @@ const ThatChangeIsSavedThisCanvasMessage = "That change is saved. This canvas re
 const SAVE_DRAIN_POLL_MS = 2e3;
 const REOPEN_FALLBACK_DELAY_MS = 2e4;
 let lastMigrationEventAt = -1 / 0;
-const markMigrationEvent = (now: Dynamic = Date.now()): Dynamic => {
+const markMigrationEvent = (now = Date.now()) => {
   lastMigrationEventAt = now;
 };
-const wasMigrationEventRecent = (now: Dynamic = Date.now()): Dynamic =>
+const wasMigrationEventRecent = (now = Date.now()) =>
   now - lastMigrationEventAt < 1500;
 const getSessionStorageOrUndefined = (): Dynamic => {
   try {
@@ -48,18 +48,18 @@ function updateMovedToFilesState(metadata?: Dynamic): Dynamic {
         listener();
       } catch {}
 }
-function markMigrationLoaded(): Dynamic {
+function markMigrationLoaded() {
   migrationStateLoaded = true;
 }
-function subscribeMovedToFiles(listener?: Dynamic): Dynamic {
+function subscribeMovedToFiles(listener?: Dynamic) {
   PlatformMigrationStateSubscribers.add(listener);
-  return (): Dynamic => {
+  return () => {
     PlatformMigrationStateSubscribers.delete(listener);
   };
 }
-function subscribeMigrationRestart(listener?: Dynamic): Dynamic {
+function subscribeMigrationRestart(listener?: Dynamic) {
   restartFallbackListeners.add(listener);
-  return (): Dynamic => restartFallbackListeners.delete(listener);
+  return () => restartFallbackListeners.delete(listener);
 }
 /**
  * 迁移后重新打开画布。提示与播报由编辑器层提供：toast（普通提示）、actionToast（重载兜底提示）、say（读屏播报）；
@@ -192,12 +192,12 @@ function installMigrationRestartHandler(restartOptions: Dynamic = {}): Dynamic {
     },
   });
 }
-function announceMigrationReopen(reopenOptions?: Dynamic): Dynamic {
+function announceMigrationReopen(reopenOptions?: Dynamic) {
   return announceReopenedArtifact({
     store: reopenOptions.store ?? getSessionStorageOrUndefined(),
     now: reopenOptions.now ?? Date.now(),
     say: reopenOptions.say,
-    message: (): Dynamic =>
+    message: () =>
       reopenOptions.canWrite
         ? ThisCanvasIsOpenAgainYouMessage
         : ThisCanvasIsOpenAgainMessage,

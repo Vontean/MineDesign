@@ -3,10 +3,10 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-const ConvertedFromValue: Dynamic = "convertedFrom";
+const ConvertedFromValue = "convertedFrom";
 const CreatedOnFilesValue: Dynamic = "createdOnFiles";
-const MovedToValue: Dynamic = "movedTo";
-const PlatformStorageMigrationIsArray: Dynamic = (metadata?: Dynamic): Dynamic =>
+const MovedToValue = "movedTo";
+const PlatformStorageMigrationIsArray: Dynamic = (metadata?: Dynamic) =>
   typeof metadata == "object" && metadata !== null && !Array.isArray(metadata);
 function getStorageMigrationMarker(metadata?: Dynamic): Dynamic {
   if (!PlatformStorageMigrationIsArray(metadata)) return null;
@@ -24,10 +24,10 @@ function getStorageMigrationMarker(metadata?: Dynamic): Dynamic {
       }
     : null;
 }
-function getStorageModeFromMetadata(metadata?: Dynamic): Dynamic {
+function getStorageModeFromMetadata(metadata?: Dynamic) {
   return getStorageMigrationMarker(metadata) === null ? "store" : "files";
 }
-function getStorageModeFromJson(metadataJson?: string): Dynamic {
+function getStorageModeFromJson(metadataJson?: string) {
   if (typeof metadataJson != "string") return "store";
   try {
     return getStorageModeFromMetadata(JSON.parse(metadataJson));
@@ -53,7 +53,7 @@ function getMovedToMarker(metadata?: Dynamic): Dynamic {
   let state: Dynamic = {
     ...value,
   };
-  for (let timestampKey of ["dropping", "dropped", "took"] as Dynamic)
+  for (let timestampKey of ["dropping", "dropped", "took"])
     typeof state[timestampKey] != "string" && delete state[timestampKey];
   return state;
 }

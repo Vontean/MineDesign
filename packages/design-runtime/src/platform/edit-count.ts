@@ -7,20 +7,20 @@ const editCountStoragePrefix = "appifact:edits:";
 const PlatformEditCountPattern = /^([0-9]{1,9})(?:\/[0-9]{1,9})?$/;
 var PlatformEditCountAlias: Dynamic;
 let lastEditTime = -1 / 0;
-const PlatformEditCountNow = (): Dynamic => Date.now();
+const PlatformEditCountNow = () => Date.now();
 const PlatformEditCountSubscribers = new Set();
 function normalizeArtifactPath(artifactPath?: Dynamic): Dynamic {
   return artifactPath.replace(/\/_f\/[^/]+(\/|$)/, "/_f/_$1");
 }
-function getEditCountStorageKey(): Dynamic {
+function getEditCountStorageKey() {
   return typeof location === "undefined"
     ? null
     : editCountStoragePrefix + normalizeArtifactPath(location.pathname);
 }
-function readEditCount(): Dynamic {
+function readEditCount() {
   try {
-    let storageKey: Dynamic = getEditCountStorageKey(),
-      storedCountMatch: Dynamic = PlatformEditCountPattern.exec(
+    let storageKey = getEditCountStorageKey(),
+      storedCountMatch = PlatformEditCountPattern.exec(
         storageKey === null ? "" : (sessionStorage.getItem(storageKey) ?? ""),
       );
     return storedCountMatch === null ? 0 : Number(storedCountMatch[1]);
@@ -28,9 +28,9 @@ function readEditCount(): Dynamic {
     return 0;
   }
 }
-function writeEditCount(editCount?: Dynamic): Dynamic {
+function writeEditCount(editCount?: Dynamic) {
   try {
-    let storageKey: Dynamic = getEditCountStorageKey();
+    let storageKey = getEditCountStorageKey();
     storageKey !== null && sessionStorage.setItem(storageKey, String(editCount));
   } catch {}
 }
@@ -51,9 +51,9 @@ function recordEdit(): Dynamic {
       listener(nextEditCount);
   }
 }
-function subscribeEditCount(listener?: Dynamic): Dynamic {
+function subscribeEditCount(listener?: Dynamic) {
   PlatformEditCountSubscribers.add(listener);
-  return (): Dynamic => {
+  return () => {
     PlatformEditCountSubscribers.delete(listener);
   };
 }

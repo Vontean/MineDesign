@@ -3,9 +3,9 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-const maxDocumentComments: Dynamic = 200;
-const maxCommentTextLength: Dynamic = 4e3;
-const maxCommentAttachments: Dynamic = 4;
+const maxDocumentComments = 200;
+const maxCommentTextLength = 4e3;
+const maxCommentAttachments = 4;
 function truncateUtf16Safely(text?: Dynamic, maxUnits?: Dynamic): Dynamic {
   if (text.length <= maxUnits) return text;
   let truncated: Dynamic = text.slice(0, maxUnits),
@@ -14,7 +14,7 @@ function truncateUtf16Safely(text?: Dynamic, maxUnits?: Dynamic): Dynamic {
     ? truncated.slice(0, -1)
     : truncated;
 }
-function isValidCommentImage(imageRef?: Dynamic): Dynamic {
+function isValidCommentImage(imageRef?: Dynamic) {
   return /^\/?_blob\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(imageRef)
     ? true
     : imageRef.length <= 2e5 &&
@@ -29,8 +29,8 @@ function getObjectProperty(candidate?: Dynamic, property?: Dynamic): Dynamic {
 }
 function parseDocumentComments(rawComments?: Dynamic): Dynamic {
   if (!Array.isArray(rawComments)) return [];
-  let comments: Dynamic = [],
-    seenCommentIds: Dynamic = new Set();
+  let comments = [],
+    seenCommentIds = new Set();
   for (let rawComment of rawComments as Dynamic) {
     let commentId: Dynamic = getObjectProperty(rawComment, "id"),
       commentText: Dynamic = getObjectProperty(rawComment, "text"),
@@ -54,7 +54,7 @@ function parseDocumentComments(rawComments?: Dynamic): Dynamic {
       images: Dynamic = Array.isArray(rawImages)
         ? rawImages
             .filter(
-              (imageRef?: Dynamic): Dynamic =>
+              (imageRef?: Dynamic) =>
                 typeof imageRef == "string" && isValidCommentImage(imageRef),
             )
             .slice(0, maxCommentAttachments)
@@ -87,7 +87,7 @@ function parseDocumentComments(rawComments?: Dynamic): Dynamic {
     });
   }
   comments.sort(
-    (earlierComment?: Dynamic, laterComment?: Dynamic): Dynamic => earlierComment.at - laterComment.at,
+    (earlierComment?: Dynamic, laterComment?: Dynamic) => earlierComment.at - laterComment.at,
   );
   return comments.slice(-maxDocumentComments);
 }
@@ -97,18 +97,18 @@ function applyCommentOperations(existingComments?: Dynamic, operations?: Dynamic
     if (operation.op === "add") {
       if (
         comments.some(
-          (comment?: Dynamic): Dynamic => comment.id === operation.comment.id,
+          (comment?: Dynamic) => comment.id === operation.comment.id,
         ) ||
         comments.length >= maxDocumentComments
       )
         continue;
       comments = [...comments, operation.comment].sort(
-        (earlierComment?: Dynamic, laterComment?: Dynamic): Dynamic =>
+        (earlierComment?: Dynamic, laterComment?: Dynamic) =>
           earlierComment.at - laterComment.at,
       );
     } else
       comments = comments.filter(
-        (comment?: Dynamic): Dynamic => comment.id !== operation.id,
+        (comment?: Dynamic) => comment.id !== operation.id,
       );
   return comments;
 }
@@ -116,11 +116,11 @@ function filterEffectiveCommentOperations(
   comments?: Dynamic,
   operations?: Dynamic,
 ): Dynamic {
-  let commentIds: Dynamic = new Set(
+  let commentIds = new Set(
     comments.map((comment?: Dynamic): Dynamic => comment.id),
   );
   return operations.filter(
-    (operation?: Dynamic): Dynamic =>
+    (operation?: Dynamic) =>
       operation.op === "add"
         ? !commentIds.has(operation.comment.id)
         : commentIds.has(operation.id),
@@ -128,7 +128,7 @@ function filterEffectiveCommentOperations(
 }
 function parseCommentOperations(rawOperations?: Dynamic): Dynamic {
   if (!Array.isArray(rawOperations)) return [];
-  let operations: Dynamic = [];
+  let operations = [];
   for (let rawOperation of rawOperations as Dynamic) {
     let operationKind: Dynamic = getObjectProperty(rawOperation, "op");
     if (operationKind === "add") {

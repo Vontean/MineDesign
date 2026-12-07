@@ -7,8 +7,8 @@ const ChatColumnOverlayActionsSlotValue = "chat-column-overlay-actions-slot";
 const AppifactHealthValue = "__appifact_health";
 var healthReporter: Dynamic;
 const disabledFrameAnalyticsTransport = {
-  framed: (): Dynamic => false,
-  post: (_message?: Dynamic): Dynamic => {},
+  framed: () => false,
+  post: (_message?: Dynamic) => {},
 };
 var frameAnalyticsReporter: Dynamic;
 var reportExportOutcome: Dynamic;
@@ -33,9 +33,9 @@ function getHealthReporter(): Dynamic {
     : undefined;
 }
 function createFrameAnalyticsReporter(transport?: Dynamic): Dynamic {
-  let reportedEvents: Dynamic = new Set(),
-    nextEventId: Dynamic = 0;
-  return (eventName?: Dynamic): Dynamic => {
+  let reportedEvents = new Set(),
+    nextEventId = 0;
+  return (eventName?: Dynamic) => {
     if (!reportedEvents.has(eventName)) {
       reportedEvents.add(eventName);
       try {
@@ -55,7 +55,7 @@ function createExportAnalyticsReporter(
   reportHealth?: Dynamic,
   trackFrameEvent?: Dynamic,
 ): Dynamic {
-  return (healthArgs?: Dynamic, eventName?: Dynamic): Dynamic => {
+  return (healthArgs?: Dynamic, eventName?: Dynamic) => {
     reportHealth(...healthArgs);
     healthArgs[1] === "success" && trackFrameEvent(eventName);
   };
@@ -90,7 +90,7 @@ export {
 export function installPlatformHealthAndAnalytics(): () => void {
   return () => {
     healthReporter = {
-      report(event: Dynamic, outcome: Dynamic, detail: Dynamic): Dynamic {
+      report(event: Dynamic, outcome: Dynamic, detail: Dynamic) {
         try {
           getHealthReporter()?.report(event, outcome, detail);
         } catch {}

@@ -8,7 +8,7 @@ const defaultDensity = "comfortable";
 const cdsRootAttributes = `class="${cdsRootClassName}" data-density="${defaultDensity}"`;
 const automaticColorModeScript = "(function(){var h=document.documentElement;function s(){var t=h.getAttribute('data-theme');if(t==='light'||t==='dark'){h.setAttribute('data-mode',t)}else{h.removeAttribute('data-mode')}}s();if(typeof MutationObserver==='function'){new MutationObserver(s).observe(h,{attributes:true,attributeFilter:['data-theme']})}})();";
 const explicitColorModeAttribute = "data-mode-pin";
-function buildColorModeScript(colorMode?: string | undefined): Dynamic {
+function buildColorModeScript(colorMode?: string | undefined) {
   return colorMode === undefined
     ? automaticColorModeScript
     : "(function(){var h=document.documentElement;h.setAttribute('data-mode','" +
@@ -29,9 +29,9 @@ function applyDocumentCdsTheme(doc?: Dynamic): Dynamic {
   );
   if (explicitColorMode === "light" || explicitColorMode === "dark") {
     documentElement.setAttribute("data-mode", explicitColorMode);
-    return (): Dynamic => {};
+    return () => {};
   }
-  let syncColorMode: Dynamic = (): Dynamic => {
+  let syncColorMode = () => {
     let theme: Dynamic = documentElement.getAttribute("data-theme");
     theme === "light" || theme === "dark"
       ? documentElement.setAttribute("data-mode", theme)
@@ -39,7 +39,7 @@ function applyDocumentCdsTheme(doc?: Dynamic): Dynamic {
   };
   syncColorMode();
   let MutationObserverConstructor: Dynamic = doc.defaultView?.MutationObserver;
-  if (MutationObserverConstructor === undefined) return (): Dynamic => {};
+  if (MutationObserverConstructor === undefined) return () => {};
   let themeObserver: Dynamic = new MutationObserverConstructor(syncColorMode);
   themeObserver.observe(documentElement, {
     attributes: true,

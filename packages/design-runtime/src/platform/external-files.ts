@@ -10,7 +10,7 @@ var publishedSupportFileReferences: Dynamic;
 var publishedReferencePaths: Dynamic;
 var parseFileReferencesValue: Dynamic;
 const PlatformExternalFilesProjectWoffPattern = /^project\/ds\/[^/]+\/.+\.(woff2|woff|ttf|otf)$/i;
-var reservedProjectPaths: Dynamic;
+var reservedProjectPaths: Set<string>;
 var externalFileReferences: Dynamic;
 var publishedDeclarationReferences: Dynamic;
 let usedStorePathSegments = new Set();
@@ -96,12 +96,12 @@ function setExternalFileReferences(
   referencesByPath?: Dynamic,
   fetchFile?: Dynamic,
   existingStorePathSegments?: Iterable<unknown> | null | undefined,
-): Dynamic {
+) {
   fetchFile ??= sameOriginFileFetcher();
   usedStorePathSegments = new Set(existingStorePathSegments);
   externalFileReferences = [...referencesByPath]
     .sort(
-      ([earlierPath]: Dynamic, [laterPath]: Dynamic): Dynamic =>
+      ([earlierPath]: Dynamic, [laterPath]: Dynamic) =>
         earlierPath < laterPath ? -1 : earlierPath > laterPath ? 1 : 0,
     )
     .map(
@@ -130,7 +130,7 @@ function getExternalFileReferences(): Dynamic {
     }),
   );
 }
-function setFileReferenceStore(store?: Dynamic): Dynamic {
+function setFileReferenceStore(store?: Dynamic) {
   referenceStore = store;
 }
 async function saveExternalFileReference(
@@ -146,11 +146,11 @@ async function saveExternalFileReference(
   ).toLowerCase();
   return isPathTaken(filePath) ||
     externalFileReferences.some(
-      (reference?: Dynamic): Dynamic =>
+      (reference?: Dynamic) =>
         reference.path.toLowerCase() === filePath.toLowerCase(),
     ) ||
     [...usedStorePathSegments].some(
-      (storedSegment?: Dynamic): Dynamic => storedSegment.toLowerCase() === normalizedStorePathSegment,
+      (storedSegment?: Dynamic) => storedSegment.toLowerCase() === normalizedStorePathSegment,
     )
     ? "taken"
     : (usedStorePathSegments.add(
@@ -177,9 +177,9 @@ function getTypeDeclarationReferences(): Dynamic {
   return [
     ...externalDeclarations,
     ...publishedDeclarationReferences.filter(
-      (publishedReference?: Dynamic): Dynamic =>
+      (publishedReference?: Dynamic) =>
         !externalDeclarations.some(
-          (externalReference?: Dynamic): Dynamic => externalReference.path === publishedReference.path,
+          (externalReference?: Dynamic) => externalReference.path === publishedReference.path,
         ),
     ),
   ].slice(0, maxDeclarationFiles);

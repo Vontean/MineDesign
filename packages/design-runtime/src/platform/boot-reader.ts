@@ -10,13 +10,13 @@ import { IndexFileError } from "./index-state";
 
 var BootReadError: Dynamic;
 const BOOT_READ_MAX_PASSES = 6;
-const getErrorHttpStatus = (error?: Dynamic): Dynamic => {
+const getErrorHttpStatus = (error?: Dynamic) => {
   let value: Dynamic = error?.status;
   return typeof value == "number" ? value : undefined;
 };
-const getErrorMessage = (error?: Dynamic): Dynamic =>
+const getErrorMessage = (error?: Dynamic) =>
   error instanceof Error ? error.message : String(error?.message ?? error);
-const isPermanentBootstrapFailure = (error?: Dynamic): Dynamic =>
+const isPermanentBootstrapFailure = (error?: Dynamic) =>
   classifyBootstrapFailure(error) !== "transient";
 const BOOT_RETRY_BACKOFF_MS = [2e3, 4e3, 8e3, 15e3, 3e4, 6e4, 12e4, 3e5];
 const DAMAGED_INDEX_RETRY_DELAY_MS = 6e4;
@@ -25,28 +25,28 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
     readPort: Dynamic = port,
     retryWaits: Dynamic =
       readOptions.waits ?? PlatformFilesHotReloadItems,
-    wantsFile: Dynamic = readOptions.wants ?? ((): Dynamic => false),
+    wantsFile: Dynamic = readOptions.wants ?? (() => false),
     timers: Dynamic = readOptions.timers ?? {
-      setTimeout: (resolve?: Dynamic, delay?: number | undefined): Dynamic =>
+      setTimeout: (resolve?: Dynamic, delay?: number | undefined) =>
         setTimeout(resolve, delay),
     },
     earlyUpdates: Dynamic =
       readOptions.early ?? getHotReloadController(),
-    maxPasses: Dynamic = Math.max(
+    maxPasses = Math.max(
       1,
       readOptions.maxPasses ?? BOOT_READ_MAX_PASSES,
     ),
-    passes: Dynamic = 0,
-    reportEvent: Dynamic = (event?: Dynamic): Dynamic => {
+    passes = 0,
+    reportEvent: Dynamic = (event?: Dynamic) => {
       try {
         readOptions.onEvent?.(event);
       } catch {}
     },
-    sleep: Dynamic = (milliseconds?: Dynamic): Dynamic =>
-      new Promise((resolveSleep?: Dynamic): Dynamic => {
+    sleep: Dynamic = (milliseconds?: Dynamic) =>
+      new Promise((resolveSleep?) => {
         timers.setTimeout(resolveSleep, milliseconds);
       });
-  function adoptQueuedVersion(): Dynamic {
+  function adoptQueuedVersion() {
     let queuedVersions: Dynamic = earlyUpdates?.queued;
     if (queuedVersions === undefined || queuedVersions.length === 0) return;
     let latestVersion: Dynamic = queuedVersions[queuedVersions.length - 1];
@@ -55,7 +55,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
         readPort.noteAdopted?.(latestVersion.to, queuedVersions[0].from);
       } catch {}
   }
-  function wrapReadError(error?: Dynamic, contextTag?: Dynamic): Dynamic {
+  function wrapReadError(error?: Dynamic, contextTag?: string | undefined): Dynamic {
     if (error instanceof BootReadError) return error;
     let status: Dynamic = getErrorHttpStatus(error);
     return error?.code === "redirected"
@@ -98,10 +98,10 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
     onNotFound?: Dynamic,
     onRetry?: Dynamic,
   ): Promise<Dynamic> {
-    for (let attemptIndex: Dynamic = 0; ; attemptIndex++)
+    for (let attemptIndex = 0; ; attemptIndex++)
       try {
         return await readAttempt();
-      } catch (error: Dynamic) {
+      } catch (error) {
         if (!isRetryableAccessFailure(error))
           throw wrapReadError(error, filePath);
         if (
@@ -116,7 +116,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
           throw wrapReadError(error, filePath);
         }
         passes += 1;
-        let status: Dynamic = getErrorHttpStatus(error);
+        let status = getErrorHttpStatus(error);
         reportEvent({
           type: "boot-retry",
           path: filePath,
@@ -148,7 +148,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
       return await retryAccessFailure(
         (): Dynamic => port.readText(indexPath),
         timers,
-        (attempt?: Dynamic, error?: Dynamic): Dynamic => {
+        (attempt?: Dynamic, error?: Dynamic) => {
           passes += 1;
           reportEvent({
             type: "boot-retry",
@@ -164,7 +164,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
         },
         activeRetryWaits,
       );
-    } catch (error: Dynamic) {
+    } catch (error) {
       let fallbackValue: Dynamic = await value(error, indexPath);
       if (fallbackValue !== undefined) return fallbackValue;
       throw readOptions.mayWrite !== true || getErrorHttpStatus(error) === 404
@@ -177,7 +177,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
           );
     }
   }
-  let index: Dynamic = 0;
+  let index = 0;
   async function readProjectFiles(): Promise<Dynamic> {
     for (;;) {
       let indexFile: Dynamic = await readWithRetry(
@@ -210,25 +210,25 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
       (path?: Dynamic): Dynamic =>
       async (): Promise<Dynamic> => {
         adoptQueuedVersion();
-        let files: Dynamic = await port.list().catch((): Dynamic => {});
+        let files: Dynamic = await port.list().catch(() => {});
         return (
           files !== undefined &&
           !isNarrowedFileContext(files, port) &&
-          !files.some((file?: Dynamic): Dynamic => file.path === path)
+          !files.some((file?: Dynamic) => file.path === path)
         );
       },
     fileVersion: Dynamic,
     entries: Dynamic = new Map(),
     fileHashes: Dynamic = new Map();
-  for (let count: Dynamic = 1; ; count++) {
+  for (let count = 1; ; count++) {
     adoptQueuedVersion();
     let version: Dynamic = port.version().version,
       listedFiles: Dynamic = await readProjectFiles(),
       isNarrowed: Dynamic = isNarrowedFileContext(listedFiles, port),
-      indexEntries: Dynamic = new Map(
+      indexEntries = new Map(
         listedFiles.map((file?: Dynamic): Dynamic => [file.path, file]),
       ),
-      entry: Dynamic = indexEntries.get(indexPath);
+      entry = indexEntries.get(indexPath);
     if (entry === undefined) {
       if (!isNarrowed)
         throw new BootReadError(
@@ -241,7 +241,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
       fileVersion = await readIndexFile();
     }
     for (let path of [...entries.keys()] as Dynamic) {
-      let indexEntry: Dynamic = indexEntries.get(path);
+      let indexEntry = indexEntries.get(path);
       (indexEntry === undefined || !wantsFile(indexEntry)) &&
         (entries.delete(path), fileHashes.delete(path));
     }
@@ -252,7 +252,7 @@ async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
           file.path !== indexPath && wantsFile(file),
       ),
     ].filter(
-      (file?: Dynamic): Dynamic => fileHashes.get(file.path) !== file.sha256,
+      (file?: Dynamic) => fileHashes.get(file.path) !== file.sha256,
     );
     await Promise.all(
       filesToRead.map(async (file?: Dynamic): Promise<Dynamic> => {
@@ -320,8 +320,8 @@ function classifyBootstrapFailure(error?: Dynamic): Dynamic {
       ? error.code
       : "transient";
 }
-function getBootstrapRetryDelay(error?: Dynamic, attempt?: Dynamic): Dynamic {
-  let retryIndex: Dynamic = Number.isFinite(attempt)
+function getBootstrapRetryDelay(error?: Dynamic, attempt?: Dynamic) {
+  let retryIndex = Number.isFinite(attempt)
     ? Math.floor(attempt)
     : 0;
   return isPermanentBootstrapFailure(error)
@@ -335,7 +335,7 @@ function getRestartDelay(
   update?: Dynamic,
   indexPath?: Dynamic,
   elapsedMs?: Dynamic,
-): Dynamic {
+) {
   let failureCategory: Dynamic = classifyBootstrapFailure(error);
   if (failureCategory === "transient")
     return Math.max(0, BOOT_RETRY_BACKOFF_MS[0] - elapsedMs);
@@ -343,7 +343,7 @@ function getRestartDelay(
     !(
       failureCategory !== "access_revoked" &&
       !update.changed.some(
-        (file?: Dynamic): Dynamic => file.path === indexPath,
+        (file?: Dynamic) => file.path === indexPath,
       )
     )
   )

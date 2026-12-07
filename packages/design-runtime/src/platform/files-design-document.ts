@@ -25,18 +25,18 @@ import { applyCrashStashEdits, describeStuckSave, describeUnsendableEdits } from
 import { CreatedOnFilesValue, getStorageMigrationMarker, migrationTimestampMarker } from "./storage-migration";
 import { CANVAS_READ_ERROR_REASON } from "./write-access";
 
-const hasUnstashedUnsendableEdits = (saveState?: Dynamic): Dynamic =>
+const hasUnstashedUnsendableEdits = (saveState?: Dynamic) =>
   saveState.unsendable !== undefined && saveState.unsendableStashed !== true;
 const filesDocumentTimers = {
-  setTimeout: (run?: Dynamic, delayMs?: number | undefined): Dynamic =>
+  setTimeout: (run?: Dynamic, delayMs?: number | undefined) =>
     setTimeout(run, delayMs),
-  clearTimeout: (timer?: ReturnType<typeof setTimeout>): Dynamic => clearTimeout(timer),
-  now: (): Dynamic => Date.now(),
+  clearTimeout: (timer?: ReturnType<typeof setTimeout>) => clearTimeout(timer),
+  now: () => Date.now(),
 };
 var DESIGN_FILE_MIME_TYPES: Dynamic;
-const canSaveDesignFile = (filePath?: Dynamic): Dynamic =>
+const canSaveDesignFile = (filePath?: Dynamic) =>
   getDesignFileContentType(filePath) !== null;
-const describeUnsupportedDesignFile = (filePath?: string): Dynamic =>
+const describeUnsupportedDesignFile = (filePath?: string) =>
   "\u201C" +
   filePath +
   "\u201D can\u2019t be saved with this canvas. Add it as a PNG, JPEG, WebP or SVG instead.";
@@ -45,15 +45,15 @@ const isMissingRequiredDesignFile = (filePath?: string | undefined): Dynamic =>
     "design",
     projectPathPrefix + filePath,
   );
-const describeReservedDesignFilename = (filePath?: string): Dynamic =>
+const describeReservedDesignFilename = (filePath?: string) =>
   "\u201C" +
   filePath +
   "\u201D won\u2019t be saved under that name. Give the file another name.";
-const describeMissingDesignFile = (filePath?: string): Dynamic =>
+const describeMissingDesignFile = (filePath?: string) =>
   "\u201C" +
   filePath +
   "\u201D is missing from this canvas. Add it again under another name.";
-const describeUnsavableDesignFile = (filePath?: string): Dynamic =>
+const describeUnsavableDesignFile = (filePath?: string) =>
   isMissingRequiredDesignFile(filePath)
     ? describeMissingDesignFile(filePath)
     : describeUnsupportedDesignFile(filePath);
@@ -62,13 +62,13 @@ const DESIGN_RESTART_MAX_ATTEMPTS = 6;
 const DESIGN_RESTART_DELAY_MS = 5e3;
 const DESIGN_BOOT_MAX_ATTEMPTS = 6;
 const DESIGN_BOOT_MAX_WAIT_MS = 15e3;
-const bytesToBase64 = (items?: Dynamic): Dynamic => {
-  let text: Dynamic = "";
-  for (let index: Dynamic = 0; index < items.length; index += 32768)
+const bytesToBase64 = (items?: Dynamic) => {
+  let text = "";
+  for (let index = 0; index < items.length; index += 32768)
     text += String.fromCharCode(...items.subarray(index, index + 32768));
   return btoa(text);
 };
-const base64ToBytes = (base64?: Dynamic): Dynamic =>
+const base64ToBytes = (base64?: Dynamic) =>
   Uint8Array.from(
     atob(base64),
     (character?: Dynamic): Dynamic => character.charCodeAt(0),
@@ -142,10 +142,10 @@ function describeSamePropertyConflict(
   details: Dynamic,
   describeField: BoardMerge["describeField"],
 ): Dynamic {
-  let properties: Dynamic = [
+  let properties = [
       ...new Set(details.map((detail: Dynamic) => describeField(detail))),
     ],
-    propertySummary: Dynamic =
+    propertySummary =
       properties.slice(0, 3).join(", ") +
       (properties.length > 3
         ? " and " + String(properties.length - 3) + " more"

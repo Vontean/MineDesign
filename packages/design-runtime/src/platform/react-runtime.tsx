@@ -6,7 +6,7 @@ import { dcSupportSource, load_react_dom_client, react18UmdSource, reactDom18Umd
 import { toModuleNamespace } from "../module-helpers";
 
 var reactDomClientPlatformReactRuntime: Dynamic;
-var runtimeEmbeddedReact: Dynamic;
+var runtimeEmbeddedReact: { reactUmd: string; reactDomUmd: string; supportJs: string; };
 export {
   reactDomClientPlatformReactRuntime,
   runtimeEmbeddedReact,

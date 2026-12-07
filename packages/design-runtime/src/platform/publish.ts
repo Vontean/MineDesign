@@ -35,10 +35,10 @@ function hasCachedPublishCapability(): Dynamic {
 function canRequestPublishCapability(): Dynamic {
   return hasCachedPublishCapability() || hasCapabilityLoader();
 }
-function getPublishCapability(): Dynamic {
+function getPublishCapability() {
   return resolveHostCapability("self", hasPublishMethod);
 }
-function normalizePublishError(error?: Dynamic): Dynamic {
+function normalizePublishError(error?: Dynamic) {
   if (typeof error == "object" && error !== null && "code" in error) {
     let code: Dynamic = error.code,
       message: Dynamic = error.message,

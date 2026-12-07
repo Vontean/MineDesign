@@ -6,7 +6,7 @@ import {
 const PlatformRateLimiterResolvedValue = 2 * 1024 * 1024;
 var TokenBucket: Dynamic;
 var externalLinkLimiter: Dynamic;
-function errorMessage(error?: Dynamic): Dynamic {
+function errorMessage(error?: Dynamic) {
   return error instanceof Error ? error.message : String(error);
 }
 export {
@@ -27,8 +27,8 @@ export function installPlatformRateLimiter(): () => void {
       refillPerSec: Dynamic;
       tokens: Dynamic;
       last: Dynamic = performance.now();
-      take(): Dynamic {
-        let value: Dynamic = performance.now();
+      take() {
+        let value = performance.now();
         this.tokens = Math.min(
           this.cap,
           this.tokens + ((value - this.last) / 1e3) * this.refillPerSec,

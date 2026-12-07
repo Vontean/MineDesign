@@ -5,16 +5,16 @@ import {
 import { parseDocumentComments } from "./comments";
 import { structurallyEqual } from "./document-values";
 
-const CommentsValue: Dynamic = "comments";
+const CommentsValue = "comments";
 function decomposeComments(
   comments?: Dynamic,
   existingStates?: Dynamic,
   stateCache?: Dynamic,
-): Dynamic {
+) {
   for (let value of comments as Dynamic) {
-    let commentKey: Dynamic = CommentsValue + "/" + value.id,
+    let commentKey = CommentsValue + "/" + value.id,
       state: Dynamic = {};
-    for (let [propertyName, propertyValue] of Object.entries(value) as Dynamic)
+    for (let [propertyName, propertyValue] of Object.entries(value))
       propertyValue !== undefined && (state[propertyName] = propertyValue);
     let cachedState: Dynamic = existingStates?.get(commentKey);
     stateCache.set(
@@ -26,8 +26,8 @@ function decomposeComments(
   }
 }
 function composeComments(commentStates?: Dynamic): Dynamic {
-  let items: Dynamic = [],
-    value: Dynamic = CommentsValue + "/";
+  let items = [],
+    value = CommentsValue + "/";
   for (let [commentKey, commentState] of commentStates as Dynamic)
     !commentKey.startsWith(value) ||
       commentKey.indexOf("/", value.length) >= 0 ||

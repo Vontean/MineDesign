@@ -3,14 +3,14 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-const PlatformCssSanitizationExpressionImagePattern: Dynamic =
+const PlatformCssSanitizationExpressionImagePattern =
   /[;{}\\@<>]|\/\*|url\s*\(|expression\s*\(|image(-set)?\s*\(|element\s*\(|cross-fade\s*\(|paint\s*\(|[\r\n]/i;
 function sanitizeCssDisplayValue(
   cssValue?: string,
   propertyName?: Dynamic,
-): Dynamic {
+) {
   if (typeof cssValue != "string") return "transparent";
-  let trimmedValue: Dynamic = cssValue.trim();
+  let trimmedValue = cssValue.trim();
   return trimmedValue.length === 0 ||
     trimmedValue.length > 512 ||
     PlatformCssSanitizationExpressionImagePattern.test(trimmedValue) ||
@@ -20,10 +20,10 @@ function sanitizeCssDisplayValue(
     ? "transparent"
     : trimmedValue;
 }
-function sanitizeCssColor(cssColor?: string): Dynamic {
+function sanitizeCssColor(cssColor?: string) {
   return sanitizeCssDisplayValue(cssColor, "color");
 }
-function sanitizeCssBackground(cssBackground?: string): Dynamic {
+function sanitizeCssBackground(cssBackground?: string) {
   return sanitizeCssDisplayValue(cssBackground, "background");
 }
 export {

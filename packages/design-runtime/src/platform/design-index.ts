@@ -11,11 +11,11 @@ const INDEX_DESIGN_SYSTEM_TOKENS_KEY = "designSystemTokens";
 const INDEX_LEFT_OUT_KEY = "leftOut";
 const MAX_NOTE_INLINE_PATH_CHARS = 16e3;
 var FILES_INDEX_MERGE_POLICY: Dynamic;
-const isPlainDesignIndexObject = (candidate?: Dynamic): Dynamic =>
+const isPlainDesignIndexObject = (candidate?: Dynamic) =>
   typeof candidate == "object" && candidate !== null && !Array.isArray(candidate);
-const isPrototypeProperty = (property?: Dynamic): Dynamic =>
+const isPrototypeProperty = (property?: Dynamic) =>
   property in Object.prototype;
-const equalDesignIndexJson = (left?: Dynamic, right?: boolean): Dynamic =>
+const equalDesignIndexJson = (left?: Dynamic, right?: boolean) =>
   left === right || JSON.stringify(left) === JSON.stringify(right);
 const createEmptyDesignIndex = (title: Dynamic = ""): Dynamic =>
   normalizeDesignIndex({
@@ -62,22 +62,22 @@ const INDEX_ANNOTATION_PROPERTIES = [
   "spec",
 ];
 function orderedDesignMapKeys(order?: Dynamic, records?: Dynamic): Dynamic {
-  let keys: Dynamic = new Set();
+  let keys = new Set();
   for (let value of order as Dynamic) value in records && keys.add(value);
-  for (let value of Object.keys(records).sort() as Dynamic) keys.add(value);
+  for (let value of Object.keys(records).sort()) keys.add(value);
   return [...keys];
 }
 function normalizeDesignIndex(rawIndex?: Dynamic): Dynamic {
   let indexRecord: Dynamic = isPlainDesignIndexObject(rawIndex) ? rawIndex : {},
     boards: Dynamic = {};
   if (isPlainDesignIndexObject(indexRecord.boards))
-    for (let [artboardPath, boardEntry] of Object.entries(indexRecord.boards) as Dynamic)
+    for (let [artboardPath, boardEntry] of Object.entries(indexRecord.boards))
       isPlainDesignIndexObject(boardEntry) &&
         !isPrototypeProperty(artboardPath) &&
         (boards[artboardPath] = boardEntry);
   let notes: Dynamic = {};
   if (isPlainDesignIndexObject(indexRecord.notes))
-    for (let [annotationId, noteEntry] of Object.entries(indexRecord.notes) as Dynamic)
+    for (let [annotationId, noteEntry] of Object.entries(indexRecord.notes))
       isPlainDesignIndexObject(noteEntry) &&
         !isPrototypeProperty(annotationId) &&
         (notes[annotationId] = noteEntry);
@@ -91,14 +91,14 @@ function normalizeDesignIndex(rawIndex?: Dynamic): Dynamic {
     launch: isPlainDesignIndexObject(indexRecord.launch) ? indexRecord.launch : {},
     pages: Array.isArray(indexRecord.pages)
       ? indexRecord.pages.filter(
-          (page?: Dynamic): Dynamic =>
+          (page?: Dynamic) =>
             isPlainDesignIndexObject(page) && typeof page.id == "string",
         )
       : [],
     boards: boards,
     order: Array.isArray(indexRecord.order)
       ? indexRecord.order.filter(
-          (artboardPath?: Dynamic): Dynamic => typeof artboardPath == "string",
+          (artboardPath?: Dynamic) => typeof artboardPath == "string",
         )
       : [],
     notes: notes,
@@ -117,7 +117,7 @@ function serializeIndexArtboard(file?: Dynamic, board?: Dynamic): Dynamic {
   let result: Dynamic = {
     file: file,
   };
-  for (let value of PlatformFileContentXYWValues as Dynamic)
+  for (let value of PlatformFileContentXYWValues)
     if (!(board[value] === undefined || board[value] === null))
       if (value === "guides")
         try {
@@ -144,12 +144,12 @@ function deserializeIndexAnnotation(id?: Dynamic, note?: Dynamic): Dynamic {
 function buildDesignDocumentFromIndex(
   index?: Dynamic,
   files?: Dynamic,
-): Dynamic {
-  let manifestText: Dynamic = JSON.stringify({
+) {
+  let manifestText = JSON.stringify({
     deviceChrome: index.deviceChrome,
     artboards: orderedDesignMapKeys(index.order, index.boards)
       .filter(
-        (filePath?: Dynamic): Dynamic => !isDesignSystemFile(filePath),
+        (filePath?: Dynamic) => !isDesignSystemFile(filePath),
       )
       .map(
         (filePath?: Dynamic): Dynamic =>
@@ -192,9 +192,9 @@ function buildDesignDocumentFromIndex(
 function buildSelectedBoardsDocument(
   index?: Dynamic,
   files?: Dynamic,
-): Dynamic {
+) {
   if (files.length === 0) return [];
-  let manifestText: Dynamic = JSON.stringify({
+  let manifestText = JSON.stringify({
     artboards: files.map(
       (artboardPath?: Dynamic): Dynamic =>
         serializeIndexArtboard(artboardPath, index.boards[artboardPath]),
@@ -208,19 +208,19 @@ function buildSelectedBoardsDocument(
   return parseCanvasMetadata(
     manifestText,
     Object.fromEntries(files.map((filePath?: Dynamic): Dynamic => [filePath, ""])),
-  ).artboards.filter((artboard?: Dynamic): Dynamic => artboard.frameless !== true);
+  ).artboards.filter((artboard?: Dynamic) => artboard.frameless !== true);
 }
 function updateIndexProperty(
   object?: Dynamic,
   key?: Dynamic,
   newValue?: boolean | undefined,
-): Dynamic {
+) {
   newValue === undefined
     ? key in object && delete object[key]
     : equalDesignIndexJson(object[key], newValue) || (object[key] = newValue);
 }
-function updateIndexArtboard(target?: Dynamic, source?: Dynamic): Dynamic {
-  for (let value of PlatformFileContentXYWValues as Dynamic)
+function updateIndexArtboard(target?: Dynamic, source?: Dynamic) {
+  for (let value of PlatformFileContentXYWValues)
     updateIndexProperty(
       target,
       value,
@@ -229,9 +229,9 @@ function updateIndexArtboard(target?: Dynamic, source?: Dynamic): Dynamic {
         : source[value],
     );
 }
-function updateIndexAnnotation(target?: Dynamic, source?: Dynamic): Dynamic {
+function updateIndexAnnotation(target?: Dynamic, source?: Dynamic) {
   let note: Dynamic = source;
-  for (let property of INDEX_ANNOTATION_PROPERTIES as Dynamic)
+  for (let property of INDEX_ANNOTATION_PROPERTIES)
     updateIndexProperty(target, property, note[property]);
   let path: Dynamic = typeof note.d == "string" ? note.d : undefined;
   updateIndexProperty(
@@ -256,7 +256,7 @@ function updateIndexAnnotation(target?: Dynamic, source?: Dynamic): Dynamic {
     let targetCss: Dynamic = isPlainDesignIndexObject(target.css)
       ? target.css
       : (target.css = {});
-    for (let cssProperty of PlatformFileContentBackgroundBackgroundColorOpacityValues as Dynamic)
+    for (let cssProperty of PlatformFileContentBackgroundBackgroundColorOpacityValues)
       updateIndexProperty(targetCss, cssProperty, noteCss[cssProperty]);
   }
   let noteCrop: Dynamic = isPlainDesignIndexObject(note.crop)
@@ -267,12 +267,12 @@ function updateIndexAnnotation(target?: Dynamic, source?: Dynamic): Dynamic {
     let targetCrop: Dynamic = isPlainDesignIndexObject(target.crop)
       ? target.crop
       : (target.crop = {});
-    for (let cropProperty of ["zoom", "x", "y"] as Dynamic)
+    for (let cropProperty of ["zoom", "x", "y"])
       updateIndexProperty(targetCrop, cropProperty, noteCrop[cropProperty]);
   }
 }
-function parseIndexDeletionSets(manifestText?: string | undefined): Dynamic {
-  let deleted: Dynamic = {
+function parseIndexDeletionSets(manifestText?: string | undefined) {
+  let deleted = {
     boards: new Set(),
     notes: new Set(),
     pages: new Set(),
@@ -302,10 +302,10 @@ function updateDesignIndexFromDocument(
   index?: Dynamic,
   manifest?: Dynamic,
   title?: Dynamic,
-  keepBoards: Dynamic = new Set(),
-  keepNotes: Dynamic = new Set(),
-  keepPages: Dynamic = new Set(),
-): Dynamic {
+  keepBoards = new Set(),
+  keepNotes = new Set(),
+  keepPages = new Set(),
+) {
   index.v < CURRENT_DESIGN_INDEX_VERSION &&
     (index.v = CURRENT_DESIGN_INDEX_VERSION);
   updateIndexProperty(index, "title", title);
@@ -315,7 +315,7 @@ function updateDesignIndexFromDocument(
           ...manifest.launch,
         }
       : {};
-  for (let property of ["view", "page", "file"] as Dynamic)
+  for (let property of ["view", "page", "file"])
     updateIndexProperty(index.launch, property, launch[property]);
   updateIndexProperty(index, "cover", manifest.cover);
   updateIndexProperty(index, "deviceChrome", manifest.deviceChrome);
@@ -331,21 +331,21 @@ function updateDesignIndexFromDocument(
       name: page.name,
     }),
   );
-  for (let originalPageIndex: Dynamic = 0; originalPageIndex < index.pages.length; originalPageIndex++) {
+  for (let originalPageIndex = 0; originalPageIndex < index.pages.length; originalPageIndex++) {
     let originalPage: Dynamic = index.pages[originalPageIndex];
     if (
       !keepPages.has(originalPage.id) ||
-      nextPages.some((page?: Dynamic): Dynamic => page.id === originalPage.id)
+      nextPages.some((page?: Dynamic) => page.id === originalPage.id)
     )
       continue;
-    let predecessorIndex: Dynamic = -1;
+    let predecessorIndex = -1;
     for (
-      let scanIndex: Dynamic = originalPageIndex - 1;
+      let scanIndex = originalPageIndex - 1;
       scanIndex >= 0 && predecessorIndex < 0;
       scanIndex--
     )
       predecessorIndex = nextPages.findIndex(
-        (page?: Dynamic): Dynamic => page.id === index.pages[scanIndex].id,
+        (page?: Dynamic) => page.id === index.pages[scanIndex].id,
       );
     nextPages.splice(predecessorIndex + 1, 0, {
       id: originalPage.id,
@@ -354,13 +354,13 @@ function updateDesignIndexFromDocument(
   }
   equalDesignIndexJson(index.pages, nextPages) ||
     index.pages.splice(0, index.pages.length, ...nextPages);
-  let values: Dynamic = new Set(
+  let values = new Set(
     manifest.artboards.map((artboard?: Dynamic): Dynamic => artboard.file),
   );
   for (let artboard of manifest.artboards as Dynamic)
     isPrototypeProperty(artboard.file) ||
       updateIndexArtboard((index.boards[artboard.file] ??= {}), artboard);
-  for (let artboardPath of Object.keys(index.boards) as Dynamic)
+  for (let artboardPath of Object.keys(index.boards))
     !values.has(artboardPath) &&
       !keepBoards.has(artboardPath) &&
       delete index.boards[artboardPath];
@@ -368,7 +368,7 @@ function updateDesignIndexFromDocument(
       (artboard?: Dynamic): Dynamic => artboard.file,
     ),
     order: Dynamic = index.order;
-  for (let originalBoardIndex: Dynamic = 0; originalBoardIndex < order.length; originalBoardIndex++) {
+  for (let originalBoardIndex = 0; originalBoardIndex < order.length; originalBoardIndex++) {
     let originalBoard: Dynamic = order[originalBoardIndex];
     if (
       !keepBoards.has(originalBoard) ||
@@ -376,9 +376,9 @@ function updateDesignIndexFromDocument(
       !(originalBoard in index.boards)
     )
       continue;
-    let predecessorIndex: Dynamic = -1;
+    let predecessorIndex = -1;
     for (
-      let scanIndex: Dynamic = originalBoardIndex - 1;
+      let scanIndex = originalBoardIndex - 1;
       scanIndex >= 0 && predecessorIndex < 0;
       scanIndex--
     )
@@ -388,13 +388,13 @@ function updateDesignIndexFromDocument(
   equalDesignIndexJson(order, nextBoardOrder) ||
     order.splice(0, order.length, ...nextBoardOrder);
   let annotations: Dynamic = manifest.annotations ?? [],
-    annotationIds: Dynamic = new Set(
+    annotationIds = new Set(
       annotations.map((annotation?: Dynamic): Dynamic => annotation.id),
     );
   for (let annotation of annotations as Dynamic)
     isPrototypeProperty(annotation.id) ||
       updateIndexAnnotation((index.notes[annotation.id] ??= {}), annotation);
-  for (let annotationId of Object.keys(index.notes) as Dynamic)
+  for (let annotationId of Object.keys(index.notes))
     !annotationIds.has(annotationId) &&
       !keepNotes.has(annotationId) &&
       delete index.notes[annotationId];
@@ -423,26 +423,26 @@ function mergeDesignPages(
       pages: clonePages(local),
       overlap: false,
     };
-  let basePagesById: Dynamic = new Map(
+  let basePagesById = new Map(
       base.map((page?: Dynamic): Dynamic => [page.id, page]),
     ),
-    localPagesById: Dynamic = new Map(
+    localPagesById = new Map(
       local.map((page?: Dynamic): Dynamic => [page.id, page]),
     ),
-    remotePagesById: Dynamic = new Map(
+    remotePagesById = new Map(
       remote.map((page?: Dynamic): Dynamic => [page.id, page]),
     ),
     commonPageOrder: Dynamic = (pages?: Dynamic): Dynamic =>
       pages
         .filter(
-          (page?: Dynamic): Dynamic =>
+          (page?: Dynamic) =>
             basePagesById.has(page.id) &&
             localPagesById.has(page.id) &&
             remotePagesById.has(page.id),
         )
         .map((page?: Dynamic): Dynamic => page.id),
-    didLocalReorder: Dynamic = !equalDesignIndexJson(commonPageOrder(local), commonPageOrder(base)),
-    didRemoteReorder: Dynamic = !equalDesignIndexJson(commonPageOrder(remote), commonPageOrder(base)),
+    didLocalReorder = !equalDesignIndexJson(commonPageOrder(local), commonPageOrder(base)),
+    didRemoteReorder = !equalDesignIndexJson(commonPageOrder(remote), commonPageOrder(base)),
     hasOverlap: Dynamic =
       didLocalReorder &&
       didRemoteReorder &&
@@ -467,7 +467,7 @@ function mergeDesignPages(
     },
     mergedPages: Dynamic = preferredPages
       .filter(
-        (page?: Dynamic): Dynamic =>
+        (page?: Dynamic) =>
           !(basePagesById.has(page.id) && !secondaryPagesById.has(page.id)),
       )
       .map(
@@ -476,26 +476,26 @@ function mergeDesignPages(
           name: mergePageName(page.id),
         }),
       );
-  secondaryPages.forEach((page?: Dynamic, secondaryIndex?: Dynamic): Dynamic => {
+  secondaryPages.forEach((page?: Dynamic, secondaryIndex?: Dynamic) => {
     if (
       basePagesById.has(page.id) ||
-      mergedPages.some((mergedPage?: Dynamic): Dynamic => mergedPage.id === page.id)
+      mergedPages.some((mergedPage?: Dynamic) => mergedPage.id === page.id)
     )
       return;
     let insertAt: Dynamic =
       (preferredPages === local ? didLocalReorder : didRemoteReorder) &&
       !secondaryPages
         .slice(secondaryIndex + 1)
-        .some((laterPage?: Dynamic): Dynamic => basePagesById.has(laterPage.id))
+        .some((laterPage?: Dynamic) => basePagesById.has(laterPage.id))
         ? mergedPages.length
         : 0;
     for (
-      let previousIndex: Dynamic = secondaryIndex - 1;
+      let previousIndex = secondaryIndex - 1;
       previousIndex >= 0 && insertAt < mergedPages.length;
       previousIndex--
     ) {
       let predecessorIndex: Dynamic = mergedPages.findIndex(
-        (mergedPage?: Dynamic): Dynamic => mergedPage.id === secondaryPages[previousIndex].id,
+        (mergedPage?: Dynamic) => mergedPage.id === secondaryPages[previousIndex].id,
       );
       if (predecessorIndex >= 0) {
         insertAt = predecessorIndex + 1;

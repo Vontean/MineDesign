@@ -20,7 +20,7 @@ function classifySyncFailure(code?: PropertyKey | undefined): Dynamic {
 function classifyRenderOutcome(
   loadState?: string,
   errorCode?: string,
-): Dynamic {
+) {
   return loadState === "live"
     ? ["render", "success"]
     : loadState === "saved_copy"
@@ -31,10 +31,10 @@ function classifyRenderOutcome(
           errorCode === "timeout" ? "timeout" : "capability_error",
         ];
 }
-function monitorDocumentLoadHealth(doc?: Dynamic, report?: Dynamic): Dynamic {
-  let finished: Dynamic = false,
+function monitorDocumentLoadHealth(doc?: Dynamic, report?: Dynamic) {
+  let finished = false,
     unsubscribe: Dynamic,
-    inspectLoadState: Dynamic = (): Dynamic => {
+    inspectLoadState = () => {
       if (finished) return;
       let value: Dynamic = doc.loadState();
       value !== "loading" &&
@@ -51,21 +51,21 @@ function monitorDocumentLoadHealth(doc?: Dynamic, report?: Dynamic): Dynamic {
     };
   unsubscribe = doc.subscribeLoad(inspectLoadState);
   inspectLoadState();
-  return (): Dynamic => {
+  return () => {
     finished = true;
     unsubscribe?.();
   };
 }
-function monitorDocumentSaveHealth(doc?: Dynamic, report?: Dynamic): Dynamic {
+function monitorDocumentSaveHealth(doc?: Dynamic, report?: Dynamic) {
   let lastSaveStatus: Dynamic = doc.saveState().status,
     reportedLeftOutItems: Dynamic = new Map(),
     unsubscribeStuck: Dynamic =
       doc.subscribeStuck?.(
-        (): Dynamic =>
+        () =>
           reportSyncHealthSafely(report, ["sync", "failure", "timeout"]),
-      ) ?? ((): Dynamic => {}),
+      ) ?? (() => {}),
     unsubscribeSave: Dynamic = doc.subscribeSave(
-      (state?: Dynamic): Dynamic => {
+      (state?: Dynamic) => {
         let status: Dynamic = state.status;
         if (status === lastSaveStatus) return;
         let value: Dynamic = lastSaveStatus;
@@ -86,7 +86,7 @@ function monitorDocumentSaveHealth(doc?: Dynamic, report?: Dynamic): Dynamic {
               ]);
               return;
             }
-            let values: Dynamic = new Set();
+            let values = new Set();
             for (let omittedItem of state.leftOut as Dynamic)
               reportedLeftOutItems.get(omittedItem.id) !== omittedItem.cause &&
                 values.add(INDEX_USER_ERROR_CATEGORIES[omittedItem.cause]);
@@ -95,7 +95,7 @@ function monitorDocumentSaveHealth(doc?: Dynamic, report?: Dynamic): Dynamic {
                 (omittedItem?: Dynamic): Dynamic => [omittedItem.id, omittedItem.cause],
               ),
             );
-            for (let failureCategory of values as Dynamic)
+            for (let failureCategory of values)
               reportSyncHealthSafely(report, ["sync", "failure", failureCategory]);
           } else
             status === "readonly" &&
@@ -108,15 +108,15 @@ function monitorDocumentSaveHealth(doc?: Dynamic, report?: Dynamic): Dynamic {
               ]);
       },
     );
-  return (): Dynamic => {
+  return () => {
     unsubscribeStuck();
     unsubscribeSave();
   };
 }
-function reportSyncHealthSafely(report?: Dynamic, metric?: Dynamic): Dynamic {
+function reportSyncHealthSafely(report?: Dynamic, metric?: Dynamic) {
   try {
     report(metric);
-  } catch (value: Dynamic) {
+  } catch (value) {
     console.error(
       "appifact sync health: reporter threw; report dropped",
       value,

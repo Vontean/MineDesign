@@ -5,10 +5,10 @@ import {
 import { cachedRoomCapability } from "./file-content";
 import { HOT_EDIT_RESTART_CATEGORIES } from "./save-notices";
 
-const FILES_DEBUG_STORAGE_KEY: Dynamic = "appifact-files-debug";
-const MAX_RETAINED_EVENTS: Dynamic = 1500;
-const MAX_PERSISTED_EVENTS: Dynamic = 150;
-const MAX_VISIBLE_EVENTS: Dynamic = 250;
+const FILES_DEBUG_STORAGE_KEY = "appifact-files-debug";
+const MAX_RETAINED_EVENTS = 1500;
+const MAX_PERSISTED_EVENTS = 150;
+const MAX_VISIBLE_EVENTS = 250;
 const HOT_DEBUG_PANEL_SIZE: Dynamic = {
   bottom: 300,
   right: 440,
@@ -17,9 +17,9 @@ const HOT_DEBUG_MIN_PANEL_SIZE: Dynamic = {
   bottom: 140,
   right: 300,
 };
-const HOT_DEBUG_SHORTCUT: Dynamic = "Ctrl+`";
-const createHotDebugTabId: Dynamic = (): Dynamic => Math.random().toString(36).slice(2, 6);
-const formatHotDebugTimestamp: Dynamic = (timestamp?: Dynamic): Dynamic =>
+const HOT_DEBUG_SHORTCUT = "Ctrl+`";
+const createHotDebugTabId = () => Math.random().toString(36).slice(2, 6);
+const formatHotDebugTimestamp: Dynamic = (timestamp?: Dynamic) =>
   new Date(timestamp).toISOString().slice(11, 23);
 const abbreviateHotDebugValue: Dynamic = (text?: Dynamic): Dynamic =>
   text == null || text === ""
@@ -35,8 +35,8 @@ function classifyHotEditMetric(editEvent?: Dynamic): Dynamic {
   return failureCategory === null ? null : ["edit", "failure", failureCategory];
 }
 function isFilesDebugEnabled(
-  getStorage: Dynamic = (): Dynamic => (globalThis as Dynamic).localStorage,
-): Dynamic {
+  getStorage: Dynamic = () => (globalThis).localStorage,
+) {
   try {
     return getStorage()?.getItem(FILES_DEBUG_STORAGE_KEY) === "1";
   } catch {
@@ -53,7 +53,7 @@ function quantile(sortedValues?: Dynamic, ratio?: Dynamic): Dynamic {
         )
       ];
 }
-function classifyHotDebugEvent(event?: Dynamic): Dynamic {
+function classifyHotDebugEvent(event?: Dynamic) {
   let type: Dynamic = event.type;
   if (
     type === "hot-restart" ||
@@ -87,8 +87,8 @@ function classifyHotDebugEvent(event?: Dynamic): Dynamic {
             : "other";
 }
 function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
-  let storagePrefix: Dynamic = "hotdbg/" + debugOptions.product + "/",
-    storage: Dynamic = ((): Dynamic => {
+  let storagePrefix = "hotdbg/" + debugOptions.product + "/",
+    storage = (() => {
       try {
         return typeof sessionStorage === "undefined" ? null : sessionStorage;
       } catch {
@@ -96,24 +96,24 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       }
     })(),
     readStoredValue: Dynamic = (
-      key?: Dynamic,
-      fallback?: Dynamic,
+      key?: string,
+      fallback?: string | number | boolean | never[] | {} | {} | null,
     ): Dynamic => {
       try {
-        let storedJson: Dynamic = storage?.getItem(storagePrefix + key);
+        let storedJson = storage?.getItem(storagePrefix + key);
         return storedJson == null ? fallback : JSON.parse(storedJson);
       } catch {
         return fallback;
       }
     },
-    writeStoredValue: Dynamic = (key?: Dynamic, valueToStore?: Dynamic): Dynamic => {
+    writeStoredValue: Dynamic = (key?: string, valueToStore?: Dynamic) => {
       try {
         valueToStore === null
           ? storage?.removeItem(storagePrefix + key)
           : storage?.setItem(storagePrefix + key, JSON.stringify(valueToStore));
       } catch {}
     },
-    monotonicNow: Dynamic = (): Dynamic =>
+    monotonicNow = () =>
       typeof performance !== "undefined" ? performance.now() : Date.now(),
     hotCapability: Dynamic = debugOptions.hot ?? null,
     tabId: Dynamic = readStoredValue("tab", "") || createHotDebugTabId();
@@ -124,10 +124,10 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     timingSamples: Dynamic = new Map(),
     updateMeasurements: Dynamic = [],
     fileVersions: Dynamic = new Map(),
-    hiddenUpdateCount: Dynamic = 0,
-    lastUpdateRestarted: Dynamic = false,
+    hiddenUpdateCount = 0,
+    lastUpdateRestarted = false,
     debugSources: Dynamic = {},
-    saveFailureCounts: Dynamic = {
+    saveFailureCounts = {
       conflict: 0,
       rate: 0,
       other: 0,
@@ -136,17 +136,17 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     recentSaveFailures: Dynamic = [],
     previousBootMarker: Dynamic = readStoredValue("crumb", null),
     hasOpenedBefore: Dynamic = readStoredValue("seen", false),
-    wasHotRestart: Dynamic = false,
+    wasHotRestart = false,
     restartSource: Dynamic;
   try {
     restartSource = hotCapability?.from;
     wasHotRestart = restartSource != null;
   } catch {}
-  let restartNote: Dynamic = ((): Dynamic => {
+  let restartNote = (() => {
       let note: Dynamic = restartSource?.note;
       return typeof note == "string" ? note : undefined;
     })(),
-    reloadMessage: Dynamic;
+    reloadMessage: string;
   previousBootMarker?.phase === "hot-restart"
     ? (reloadMessage = "hot restart: " + (previousBootMarker.reason ?? "asked by this page"))
     : previousBootMarker?.phase === "publishing"
@@ -163,7 +163,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
         : hasOpenedBefore
           ? (reloadMessage = "plain reload")
           : (reloadMessage = "first load");
-  let reloadCategory: Dynamic =
+  let reloadCategory =
       previousBootMarker?.phase === "hot-restart"
         ? "hot restart: " + (previousBootMarker.reason ?? "?")
         : previousBootMarker?.phase === "publishing"
@@ -194,18 +194,18 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       });
     return (): Dynamic => toggles.get(key)?.on ?? true;
   }
-  let persistLogTimer: Dynamic,
+  let persistLogTimer: ReturnType<typeof setTimeout> | undefined,
     keepEventLog: Dynamic = false,
-    scheduleLogPersistence: Dynamic = (): Dynamic => {
+    scheduleLogPersistence = () => {
       !keepEventLog ||
         persistLogTimer !== undefined ||
-        (persistLogTimer = setTimeout((): Dynamic => {
+        (persistLogTimer = setTimeout(() => {
           persistLogTimer = undefined;
           keepEventLog &&
             writeStoredValue("log", eventLog.slice(-MAX_PERSISTED_EVENTS));
         }, 250));
     };
-  function recordEvent(eventType?: string, data?: Dynamic): Dynamic {
+  function recordEvent(eventType?: string, data?: Dynamic) {
     eventLog.push({
       t: Date.now(),
       type: eventType,
@@ -220,7 +220,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     scheduleLogPersistence();
     scheduleRender("events");
   }
-  function recordTiming(label?: string, durationMs?: Dynamic): Dynamic {
+  function recordTiming(label?: string, durationMs?: Dynamic) {
     if (!Number.isFinite(durationMs)) return;
     let samples: Dynamic = timingSamples.get(label) ?? [];
     samples.push(Math.round(durationMs));
@@ -228,29 +228,29 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     timingSamples.set(label, samples);
     scheduleRender("timing");
   }
-  let pageIsHidden: Dynamic = (): Dynamic =>
+  let pageIsHidden = () =>
       typeof document !== "undefined" &&
-      (document as Dynamic).visibilityState !== "visible",
-    hiddenSince: Dynamic = pageIsHidden() ? Date.now() : undefined;
+      (document).visibilityState !== "visible",
+    hiddenSince = pageIsHidden() ? Date.now() : undefined;
   typeof document !== "undefined" &&
-    (document as Dynamic).addEventListener(
+    (document).addEventListener(
       "visibilitychange",
-      (): Dynamic => {
+      () => {
         hiddenSince = pageIsHidden() ? Date.now() : undefined;
         recordEvent("visibility", {
-          state: (document as Dynamic).visibilityState,
+          state: (document).visibilityState,
         });
       },
     );
-  let roomEventName: Dynamic = "hotdbg-" + debugOptions.product,
+  let roomEventName = "hotdbg-" + debugOptions.product,
     peerPings: Dynamic = readStoredValue("pings", []),
-    persistRecentPings: Dynamic = (): Dynamic => {
+    persistRecentPings = () => {
       peerPings = peerPings
-        .filter((ping?: Dynamic): Dynamic => Date.now() - ping.recvAt < 6e4)
+        .filter((ping?: Dynamic) => Date.now() - ping.recvAt < 6e4)
         .slice(-40);
       writeStoredValue("pings", peerPings);
     };
-  function onPeerPing(message?: Dynamic): Dynamic {
+  function onPeerPing(message?: Dynamic) {
     let payload: Dynamic = message?.data ?? message;
     if (
       payload === null ||
@@ -299,20 +299,20 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     refreshStatus();
   }
   let room: Dynamic = null,
-    roomEmitFailed: Dynamic = false;
+    roomEmitFailed = false;
   debugOptions.room !== false &&
     cachedRoomCapability().then(
-      (capability?: Dynamic): Dynamic => {
+      (capability?: Dynamic) => {
         room = capability;
         debugFacts.set("room", room === null ? "off" : "connected");
         scheduleRender("header");
         if (room === null) return;
         try {
-          room.on?.(roomEventName, onPeerPing, (): Dynamic => {});
+          room.on?.(roomEventName, onPeerPing, () => {});
         } catch {}
         let presenceSequence: Dynamic = new Map();
         try {
-          room.onPeers?.((presence?: Dynamic): Dynamic => {
+          room.onPeers?.((presence?: Dynamic) => {
             for (let participant of presence.peers as Dynamic) {
               let peer: Dynamic = participant,
                 ping: Dynamic = peer?.presence?.hotdbg;
@@ -324,12 +324,12 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
                 typeof ping.n != "number"
               )
                 continue;
-              let sequenceKey: Dynamic =
+              let sequenceKey =
                 ping.tab + "/" + String(ping.phase);
               (presenceSequence.get(sequenceKey) ?? -1) >= ping.n ||
                 (presenceSequence.set(sequenceKey, ping.n),
                 peerPings.some(
-                  (knownPing?: Dynamic): Dynamic =>
+                  (knownPing?: Dynamic) =>
                     knownPing.tab === ping.tab &&
                     knownPing.n === ping.n &&
                     knownPing.phase ===
@@ -339,9 +339,9 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
           });
         } catch {}
       },
-      (): Dynamic => {},
+      () => {},
     );
-  function broadcastPing(pingDetails?: Dynamic): Dynamic {
+  function broadcastPing(pingDetails?: Dynamic) {
     let ping: Dynamic = {
         tab: tabId,
         at: Date.now(),
@@ -349,14 +349,14 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       },
       connectedRoom: Dynamic = room;
     if (connectedRoom === null) return;
-    let publishViaPresence: Dynamic = (): Dynamic => {
+    let publishViaPresence = () => {
       roomEmitFailed = true;
       try {
         connectedRoom
           .presence?.({
             hotdbg: ping,
           })
-          ?.catch?.((): Dynamic => {});
+          ?.catch?.(() => {});
       } catch {}
     };
     if (roomEmitFailed || typeof connectedRoom.emit != "function") return publishViaPresence();
@@ -409,11 +409,11 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     scheduleRender("queue");
     return saveSequence;
   }
-  function recordSaveEnd(saveId?: Dynamic, result?: Dynamic): Dynamic {
+  function recordSaveEnd(saveId?: Dynamic, result?: Dynamic) {
     let entry: Dynamic = pendingSaves.get(saveId);
     pendingSaves.delete(saveId);
     pendingSaves.size === 0 && writeStoredValue("crumb", null);
-    let durationMs: Dynamic = entry !== undefined ? monotonicNow() - entry.t : NaN;
+    let durationMs = entry !== undefined ? monotonicNow() - entry.t : NaN;
     if (result.ok) {
       recordTiming("publish call", durationMs);
       lastSuccessfulSave = {
@@ -482,11 +482,11 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     scheduleRender("header");
     refreshStatus();
   }
-  function recordVisibleUpdate(version?: Dynamic, updateMethod?: string): Dynamic {
-    let visibleAt: Dynamic = Date.now(),
-      wasHidden: Dynamic = hiddenSince !== undefined,
+  function recordVisibleUpdate(version?: Dynamic, updateMethod?: string) {
+    let visibleAt = Date.now(),
+      wasHidden = hiddenSince !== undefined,
       matchingSavedPingIndex: Dynamic = peerPings.findIndex(
-        (ping?: Dynamic): Dynamic =>
+        (ping?: Dynamic) =>
           ping.phase === "saved" && ping.version === version,
       ),
       pingCutoffAt: Dynamic =
@@ -497,15 +497,15 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
             : -1;
     if (pingCutoffAt < 0) return;
     let matchedPings: Dynamic = peerPings.filter(
-      (ping?: Dynamic): Dynamic => ping.recvAt <= pingCutoffAt,
+      (ping?: Dynamic) => ping.recvAt <= pingCutoffAt,
     );
     peerPings = peerPings.filter(
-      (ping?: Dynamic): Dynamic => ping.recvAt > pingCutoffAt,
+      (ping?: Dynamic) => ping.recvAt > pingCutoffAt,
     );
     persistRecentPings();
     let pingsByPeerSave: Dynamic = new Map();
     for (let ping of matchedPings as Dynamic) {
-      let peerSaveKey: Dynamic = ping.tab + "#" + String(ping.n),
+      let peerSaveKey = ping.tab + "#" + String(ping.n),
         pingPhases: Dynamic = pingsByPeerSave.get(peerSaveKey) ?? {};
       pingPhases[ping.phase] = ping;
       pingsByPeerSave.set(peerSaveKey, pingPhases);
@@ -517,7 +517,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
         hiddenUpdateCount += 1;
         continue;
       }
-      let visibilityLagMs: Dynamic = visibleAt - firstPing.recvAt;
+      let visibilityLagMs = visibleAt - firstPing.recvAt;
       recordTiming(
         updateMethod === "adopted"
           ? "save \u2192 visible, adopted"
@@ -540,7 +540,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     });
     refreshStatus();
   }
-  function onHotEvent(event?: Dynamic): Dynamic {
+  function onHotEvent(event?: Dynamic) {
     event.type === "update" &&
       (debugFacts.set(
         "hot shape",
@@ -576,7 +576,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     scheduleRender("header");
     refreshStatus();
   }
-  function recordRestart(reason?: Dynamic): Dynamic {
+  function recordRestart(reason?: Dynamic) {
     writeStoredValue("crumb", {
       phase: "hot-restart",
       reason: reason,
@@ -588,8 +588,8 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     keepEventLog && writeStoredValue("log", eventLog.slice(-MAX_PERSISTED_EVENTS));
   }
   let bootPhases: Dynamic = [];
-  function recordBootPhase(phase?: string): Dynamic {
-    let elapsedMs: Dynamic = Math.round(monotonicNow() - bootStartedAt);
+  function recordBootPhase(phase?: string) {
+    let elapsedMs = Math.round(monotonicNow() - bootStartedAt);
     bootPhases.push({
       name: phase,
       ms: elapsedMs,
@@ -608,7 +608,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     durationMs?: Dynamic,
     responseStatus?: Dynamic,
     wasFresh?: Dynamic,
-  ): Dynamic {
+  ) {
     recordEvent("read", {
       path: filePath,
       ms: Math.round(durationMs),
@@ -655,35 +655,35 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     panelBody: Dynamic = null,
     eventRows: Dynamic = null,
     panelInsetStyles: Dynamic = null,
-    expandedEvents: Dynamic = new Set(),
-    dirtySections: Dynamic = new Set(),
-    renderFrame: Dynamic = 0,
-    status: Dynamic = "ok";
-  function refreshStatus(): Dynamic {
-    let now: Dynamic = Date.now(),
+    expandedEvents = new Set(),
+    dirtySections = new Set(),
+    renderFrame = 0,
+    status = "ok";
+  function refreshStatus() {
+    let now = Date.now(),
       hasRecentPeerSaveOrFailure: Dynamic =
         peerPings.some(
-          (ping?: Dynamic): Dynamic =>
+          (ping?: Dynamic) =>
             ping.phase === "saved" && now - ping.recvAt < 15e3,
         ) ||
-        recentSaveFailures.some((failure?: Dynamic): Dynamic => now - failure.t < 1e4),
-      nextStatus: Dynamic = lastUpdateRestarted ? "bad" : hasRecentPeerSaveOrFailure ? "behind" : "ok";
+        recentSaveFailures.some((failure?: Dynamic) => now - failure.t < 1e4),
+      nextStatus = lastUpdateRestarted ? "bad" : hasRecentPeerSaveOrFailure ? "behind" : "ok";
     nextStatus !== status &&
       ((status = nextStatus),
       statusChip && (statusChip.dataset.status = status),
       scheduleRender("header"));
   }
-  function scheduleRender(section?: string): Dynamic {
+  function scheduleRender(section?: string) {
     !panelState.open ||
       shadowRoot === null ||
       (dirtySections.add(section),
       !(renderFrame !== 0 || typeof requestAnimationFrame != "function") &&
-        (renderFrame = requestAnimationFrame((): Dynamic => {
+        (renderFrame = requestAnimationFrame(() => {
           renderFrame = 0;
           renderDirtySections();
         })));
   }
-  function renderDirtySections(): Dynamic {
+  function renderDirtySections() {
     if (!panelState.open || panel === null) {
       dirtySections.clear();
       return;
@@ -700,15 +700,15 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       renderActiveTab();
     dirtySections.clear();
   }
-  let setDefaultPanelInset: Dynamic = (side?: Dynamic, insetPx?: Dynamic): Dynamic => {
+  let setDefaultPanelInset: Dynamic = (side?: Dynamic, insetPx?: Dynamic) => {
       if (typeof document === "undefined") return;
       panelInsetStyles === null &&
-        ((panelInsetStyles = (document as Dynamic).createElement("style")),
+        ((panelInsetStyles = (document).createElement("style")),
         panelInsetStyles.setAttribute("data-hot-debug-room", ""),
         (panelInsetStyles.textContent =
           ":root{--hotdbg-b:0px;--hotdbg-r:0px}html[data-hotdbg-open] .h-screen{height:calc(100vh - var(--hotdbg-b))!important}html[data-hotdbg-open] .h-dvh{height:calc(100dvh - var(--hotdbg-b))!important}html[data-hotdbg-open] .w-screen{width:calc(100vw - var(--hotdbg-r))!important}"),
-        (document as Dynamic).head.appendChild(panelInsetStyles));
-      let documentElement: Dynamic = (document as Dynamic).documentElement;
+        (document).head.appendChild(panelInsetStyles));
+      let documentElement = (document).documentElement;
       side === null
         ? documentElement.removeAttribute("data-hotdbg-open")
         : documentElement.setAttribute("data-hotdbg-open", side);
@@ -721,11 +721,11 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
         side === "right" ? String(insetPx) + "px" : "0px",
       );
       try {
-        (window as Dynamic).dispatchEvent(new Event("resize"));
+        (window).dispatchEvent(new Event("resize"));
       } catch {}
     },
     makeRoomForPanel: Dynamic = debugOptions.makeRoom ?? setDefaultPanelInset,
-    panelStyles: Dynamic = `
+    panelStyles = `
     :host{all:initial}
     *{box-sizing:border-box}
     .t-dark{--bg:#17181a;--bg2:#1e2023;--fg:#e6e6e3;--mut:#8b9098;--line:#ffffff14;--acc:#6fcfb0;--warn:#f0b35a;--bad:#f07a7a;--sel:#ffffff0d}
@@ -789,18 +789,18 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
   `,
     createElement: Dynamic = (
       tagName?: Dynamic,
-      className?: Dynamic,
+      className?: string | undefined,
       text?: Dynamic,
     ): Dynamic => {
-      let element: Dynamic = (document as Dynamic).createElement(tagName);
+      let element: Dynamic = (document).createElement(tagName);
       className !== undefined && (element.className = className);
       text !== undefined && (element.textContent = text);
       return element;
     },
-    readTheme: Dynamic = (): Dynamic => {
-      let theme: Dynamic =
-        (document as Dynamic).documentElement.getAttribute("data-theme") ??
-        (document as Dynamic).documentElement.getAttribute("data-mode");
+    readTheme = () => {
+      let theme =
+        (document).documentElement.getAttribute("data-theme") ??
+        (document).documentElement.getAttribute("data-mode");
       if (theme === "dark" || theme === "light") return theme;
       try {
         return matchMedia("(prefers-color-scheme: dark)").matches
@@ -812,7 +812,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     };
   function describeEvent(event?: Dynamic): Dynamic {
     let data: Dynamic = event.data ?? {},
-      formatValue: Dynamic = (dataToFormat?: Dynamic): Dynamic => {
+      formatValue: Dynamic = (dataToFormat?: Dynamic) => {
         try {
           return JSON.stringify(dataToFormat);
         } catch {
@@ -827,7 +827,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
               ? "changed: null"
               : changed
                   .map(
-                    (change?: Dynamic): Dynamic =>
+                    (change?: Dynamic) =>
                       change.path +
                       (change.klass === "code" ? " [CODE]" : ""),
                   )
@@ -883,7 +883,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
                 ? "warn"
                 : ""
               : "error",
-          text: `${String(data.file)} \xB7 ${String(data.trigger)} \xB7 ${data.ok === true ? "FOLDED" : "NOT merged: " + String(data.why ?? "")}${regions !== undefined ? ` \xB7 template ${regions.template}, script ${regions.script}, outer ${regions.outer}` : ""} \xB7 ${String(data.applied)} of mine re-applied \xB7 ${String(data.overlaps)} overlaps${overlaps.length > 0 ? " (" + overlaps.map((overlap?: Dynamic): Dynamic => `${overlap.name}: mine ${String(overlap.to)} over theirs ${String(overlap.theirs)}`).join("; ") + ")" : ""}${guard !== undefined ? ` \xB7 same tree: theirs ${String(guard.baseTheirs)}, mine ${String(guard.baseMine)}` : ""} \xB7 ${String(data.ms)} ms`,
+          text: `${String(data.file)} \xB7 ${String(data.trigger)} \xB7 ${data.ok === true ? "FOLDED" : "NOT merged: " + String(data.why ?? "")}${regions !== undefined ? ` \xB7 template ${regions.template}, script ${regions.script}, outer ${regions.outer}` : ""} \xB7 ${String(data.applied)} of mine re-applied \xB7 ${String(data.overlaps)} overlaps${overlaps.length > 0 ? " (" + overlaps.map((overlap?: Dynamic) => `${overlap.name}: mine ${String(overlap.to)} over theirs ${String(overlap.theirs)}`).join("; ") + ")" : ""}${guard !== undefined ? ` \xB7 same tree: theirs ${String(guard.baseTheirs)}, mine ${String(guard.baseMine)}` : ""} \xB7 ${String(data.ms)} ms`,
         };
       }
       case "reconcile-choice":
@@ -943,14 +943,14 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
         };
     }
   }
-  function renderHeader(): Dynamic {
+  function renderHeader() {
     let header: Dynamic = panel?.querySelector(".bar");
     if (!header) return;
     header.setAttribute("data-status", status);
     let updateField: Dynamic = (
-      field?: Dynamic,
+      field?: string,
       text?: Dynamic,
-    ): Dynamic => {
+    ) => {
       let element: Dynamic = header.querySelector(
         '[data-f="' + field + '"]',
       );
@@ -975,9 +975,9 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
   }
   function visibleEvents(): Dynamic {
     let searchText: Dynamic = panelState.text.trim().toLowerCase(),
-      matches: Dynamic = [];
+      matches = [];
     for (
-      let index: Dynamic = eventLog.length - 1;
+      let index = eventLog.length - 1;
       index >= 0 && matches.length < MAX_VISIBLE_EVENTS;
       index--
     ) {
@@ -995,13 +995,13 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     }
     return matches;
   }
-  function renderEvents(): Dynamic {
+  function renderEvents() {
     if (eventRows === null) return;
     let events: Dynamic = visibleEvents(),
-      rows: Dynamic = (document as Dynamic).createDocumentFragment();
+      rows = (document).createDocumentFragment();
     for (let event of events as Dynamic) {
       let description: Dynamic = describeEvent(event),
-        category: Dynamic = classifyHotDebugEvent(event),
+        category = classifyHotDebugEvent(event),
         row: Dynamic = createElement(
           "div",
           "row " + (category === "error" ? "error" : description.cls),
@@ -1012,13 +1012,13 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
         createElement("span", "s", description.text),
       );
       row.title = "click for the raw event";
-      row.addEventListener("click", (): Dynamic => {
+      row.addEventListener("click", () => {
         expandedEvents.has(event) ? expandedEvents.delete(event) : expandedEvents.add(event);
         renderEvents();
       });
       rows.append(row);
       if (expandedEvents.has(event)) {
-        let rawData: Dynamic = "";
+        let rawData = "";
         try {
           rawData = JSON.stringify(event.data ?? {}, null, 1);
         } catch {
@@ -1045,7 +1045,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     className?: string | undefined,
   ): Dynamic {
     let table: Dynamic = createElement("table", className);
-    if (headings.some((heading?: Dynamic): Dynamic => heading !== "")) {
+    if (headings.some((heading?: Dynamic) => heading !== "")) {
       let headerRow: Dynamic = createElement("tr");
       for (let heading of headings as Dynamic)
         headerRow.append(createElement("th", undefined, heading));
@@ -1059,7 +1059,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     }
     return table;
   }
-  function renderActiveTab(): Dynamic {
+  function renderActiveTab() {
     if (panelBody === null) return;
     let body: Dynamic = panelBody;
     eventRows = null;
@@ -1073,10 +1073,10 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
         "room",
         "error",
         "other",
-      ] as Dynamic) {
+      ]) {
         let filterButton: Dynamic = createElement("button", "fchip", category);
         filterButton.setAttribute("aria-pressed", String(panelState.kinds[category]));
-        filterButton.addEventListener("click", (): Dynamic => {
+        filterButton.addEventListener("click", () => {
           panelState.kinds[category] = !panelState.kinds[category];
           filterButton.setAttribute("aria-pressed", String(panelState.kinds[category]));
           persistPanelState();
@@ -1088,7 +1088,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       searchField.type = "text";
       searchField.placeholder = "filter (path, version, reason\u2026)";
       searchField.value = panelState.text;
-      searchField.addEventListener("input", (): Dynamic => {
+      searchField.addEventListener("input", () => {
         panelState.text = searchField.value;
         persistPanelState();
         renderEvents();
@@ -1100,7 +1100,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       );
       pauseButton.setAttribute("aria-pressed", String(!panelState.paused));
       pauseButton.title = "pause the list (events keep being recorded)";
-      pauseButton.addEventListener("click", (): Dynamic => {
+      pauseButton.addEventListener("click", () => {
         panelState.paused = !panelState.paused;
         pauseButton.textContent = panelState.paused ? "paused" : "live";
         pauseButton.setAttribute("aria-pressed", String(!panelState.paused));
@@ -1127,7 +1127,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       let timingRows: Dynamic = [...timingSamples.entries()].map(
         ([label, samples]: Dynamic): Dynamic => {
           let sortedSamples: Dynamic = [...samples].sort(
-            (left?: Dynamic, right?: Dynamic): Dynamic =>
+            (left?: Dynamic, right?: Dynamic) =>
               left - right,
           );
           return [
@@ -1164,7 +1164,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
         ),
       );
       let sparkline: Dynamic = createElement("div", "spark"),
-        maxUpdateMs: Dynamic = Math.max(
+        maxUpdateMs = Math.max(
           1,
           ...updateMeasurements.map((measurement?: Dynamic): Dynamic => measurement.ms),
         );
@@ -1184,7 +1184,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       content.append(
         createElement("h4", undefined, "boot, from the entry module"),
       );
-      let maxBootMs: Dynamic = Math.max(
+      let maxBootMs = Math.max(
         1,
         ...bootPhases.map((phase?: Dynamic): Dynamic => phase.ms),
       );
@@ -1211,7 +1211,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
             checkbox: Dynamic = createElement("input");
           checkbox.type = "checkbox";
           checkbox.checked = toggle.on;
-          checkbox.addEventListener("change", (): Dynamic => {
+          checkbox.addEventListener("change", () => {
             toggle.on = checkbox.checked;
             writeStoredValue("opt/" + key, toggle.on);
             recordEvent("option", {
@@ -1221,7 +1221,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
           });
           label.append(
             checkbox,
-            (document as Dynamic).createTextNode(" " + toggle.label),
+            (document).createTextNode(" " + toggle.label),
           );
           content.append(label);
         }
@@ -1263,11 +1263,11 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
         "live",
         "size",
         "last changed at",
-      ] as Dynamic)
+      ])
         headerRow.append(createElement("th", undefined, heading));
       table.append(headerRow);
       for (let file of [...files].sort(
-        (left?: Dynamic, right?: Dynamic): Dynamic =>
+        (left?: Dynamic, right?: Dynamic) =>
           left.path < right.path ? -1 : 1,
       ) as Dynamic) {
         let row: Dynamic = createElement("tr"),
@@ -1377,7 +1377,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       );
       recentSaveFailures.length === 0 && content.append(createElement("div", "mut", "none"));
       for (let failure of [...recentSaveFailures].reverse() as Dynamic) {
-        let rawError: Dynamic = "";
+        let rawError = "";
         try {
           rawError = JSON.stringify(failure.raw ?? {}, null, 1);
         } catch {
@@ -1406,10 +1406,10 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
         ["reason", "times"],
         Object.entries(reloadCounts)
           .sort(
-            (left?: Dynamic, right?: Dynamic): Dynamic =>
+            (left?: Dynamic, right?: Dynamic) =>
               right[1] - left[1],
           )
-          .map(([reason, count]: Dynamic): Dynamic => [reason, count]),
+          .map(([reason, count]) => [reason, count]),
       ),
     );
     content.append(createElement("h4", undefined, "history, newest first"));
@@ -1428,22 +1428,22 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       ),
     );
   }
-  function clampPanelSize(side?: Dynamic, size?: Dynamic): Dynamic {
-    let maxSize: Dynamic = Math.round(
+  function clampPanelSize(side?: Dynamic, size?: Dynamic) {
+    let maxSize = Math.round(
       (side === "bottom"
-        ? (window as Dynamic).innerHeight
-        : (window as Dynamic).innerWidth) * 0.8,
+        ? (window).innerHeight
+        : (window).innerWidth) * 0.8,
     );
     return Math.max(
       HOT_DEBUG_MIN_PANEL_SIZE[side],
       Math.min(maxSize, Math.round(size)),
     );
   }
-  function applyPanelLayout(): Dynamic {
+  function applyPanelLayout() {
     if (panel === null || themedContainer === null) return;
     themedContainer.className = "t-" + readTheme();
     panel.className = "panel " + panelState.side;
-    let size: Dynamic = clampPanelSize(panelState.side, panelState.size[panelState.side]);
+    let size = clampPanelSize(panelState.side, panelState.size[panelState.side]);
     panelState.side === "bottom"
       ? ((panel.style.height = String(size) + "px"),
         (panel.style.width = ""))
@@ -1451,7 +1451,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
         (panel.style.height = ""));
     makeRoomForPanel(panelState.open ? panelState.side : null, panelState.open ? size : 0);
   }
-  function refreshActiveTab(): Dynamic {
+  function refreshActiveTab() {
     panel
       ?.querySelectorAll(".tab")
       .forEach(
@@ -1462,7 +1462,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
           ),
       );
   }
-  function setPanelOpen(isOpen?: boolean): Dynamic {
+  function setPanelOpen(isOpen?: boolean) {
     panelState.open = isOpen;
     keepEventLog = isOpen;
     isOpen ? scheduleLogPersistence() : writeStoredValue("log", null);
@@ -1471,7 +1471,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     panel && (panel.style.display = isOpen ? "flex" : "none");
     isOpen ? (applyPanelLayout(), renderHeader(), refreshActiveTab(), renderActiveTab()) : makeRoomForPanel(null, 0);
   }
-  function buildPanel(): Dynamic {
+  function buildPanel() {
     if (shadowRoot === null) return;
     themedContainer = createElement("div", "t-" + readTheme());
     let container: Dynamic = themedContainer;
@@ -1484,63 +1484,63 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       createElement("span", undefined, "hot"),
       createElement("span", "mono", tabId),
     );
-    statusChip.addEventListener("click", (): Dynamic => setPanelOpen(true));
+    statusChip.addEventListener("click", () => setPanelOpen(true));
     panel = createElement("div", "panel " + panelState.side);
     panel.style.display = "none";
     panel.tabIndex = -1;
     let resizeGrip: Dynamic = createElement("div", "grip");
     resizeGrip.title = "drag to resize \xB7 double-click to reset";
-    resizeGrip.addEventListener("dblclick", (): Dynamic => {
+    resizeGrip.addEventListener("dblclick", () => {
       panelState.size[panelState.side] = HOT_DEBUG_PANEL_SIZE[panelState.side];
       persistPanelState();
       applyPanelLayout();
     });
-    resizeGrip.addEventListener("pointerdown", (event?: Dynamic): Dynamic => {
+    resizeGrip.addEventListener("pointerdown", (event?: Dynamic) => {
       event.preventDefault();
       resizeGrip.classList.add("on");
       let resizeShield: Dynamic = createElement("div", "shield");
       resizeShield.style.cursor =
         panelState.side === "bottom" ? "ns-resize" : "ew-resize";
       container.append(resizeShield);
-      let resizePanel: Dynamic = (pointerEvent?: Dynamic): Dynamic => {
+      let resizePanel: Dynamic = (pointerEvent?: Dynamic) => {
           panelState.size[panelState.side] = clampPanelSize(
             panelState.side,
             panelState.side === "bottom"
-              ? (window as Dynamic).innerHeight - pointerEvent.clientY
-              : (window as Dynamic).innerWidth - pointerEvent.clientX,
+              ? (window).innerHeight - pointerEvent.clientY
+              : (window).innerWidth - pointerEvent.clientX,
           );
           applyPanelLayout();
         },
-        finishResize: Dynamic = (): Dynamic => {
+        finishResize = () => {
           resizeShield.remove();
           resizeGrip.classList.remove("on");
-          (window as Dynamic).removeEventListener(
+          (window).removeEventListener(
             "pointermove",
             resizePanel,
             true,
           );
-          (window as Dynamic).removeEventListener(
+          (window).removeEventListener(
             "pointerup",
             finishResize,
             true,
           );
-          (window as Dynamic).removeEventListener(
+          (window).removeEventListener(
             "pointercancel",
             finishResize,
             true,
           );
           persistPanelState();
         };
-      (window as Dynamic).addEventListener("pointermove", resizePanel, true);
-      (window as Dynamic).addEventListener("pointerup", finishResize, true);
-      (window as Dynamic).addEventListener("pointercancel", finishResize, true);
+      (window).addEventListener("pointermove", resizePanel, true);
+      (window).addEventListener("pointerup", finishResize, true);
+      (window).addEventListener("pointercancel", finishResize, true);
     });
     let header: Dynamic = createElement("div", "bar");
     header.setAttribute("data-status", status);
-    let appendHeaderField: Dynamic = (
-      label?: Dynamic,
-      field?: Dynamic,
-    ): Dynamic => {
+    let appendHeaderField = (
+      label?: string,
+      field?: string,
+    ) => {
       header.append(createElement("span", "k", label));
       let fieldValue: Dynamic = createElement("span", "v");
       fieldValue.setAttribute("data-f", field);
@@ -1554,11 +1554,11 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     appendHeaderField("version", "ver");
     appendHeaderField("claude.hot", "hot");
     header.append(createElement("span", "sp"));
-    let appendHeaderButton: Dynamic = (
-      label?: Dynamic,
-      title?: Dynamic,
-      onClick?: Dynamic,
-    ): Dynamic => {
+    let appendHeaderButton = (
+      label?: string,
+      title?: string,
+      onClick?: (() => void) | (() => void) | (() => void) | (() => void),
+    ) => {
       let button: Dynamic = createElement("button", "ib", label);
       button.title = title;
       button.addEventListener("click", onClick);
@@ -1567,30 +1567,30 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     appendHeaderButton(
       "dock \u21C4",
       "dock to the other side (bottom / right)",
-      (): Dynamic => {
+      () => {
         panelState.side = panelState.side === "bottom" ? "right" : "bottom";
         persistPanelState();
         applyPanelLayout();
       },
     );
-    appendHeaderButton("clear", "clear the log", (): Dynamic => {
+    appendHeaderButton("clear", "clear the log", () => {
       eventLog.length = 0;
       expandedEvents.clear();
       writeStoredValue("log", eventLog);
       renderActiveTab();
     });
-    appendHeaderButton("copy log", "copy the whole log as JSON", (): Dynamic => {
-      let logJson: Dynamic = exportLogJson(),
-        copiedToClipboard: Dynamic = false;
+    appendHeaderButton("copy log", "copy the whole log as JSON", () => {
+      let logJson = exportLogJson(),
+        copiedToClipboard = false;
       try {
         navigator.clipboard?.writeText(logJson).then(
-          (): Dynamic => {
+          () => {
             copiedToClipboard = true;
           },
-          (): Dynamic => {},
+          () => {},
         );
       } catch {}
-      setTimeout((): Dynamic => {
+      setTimeout(() => {
         if (copiedToClipboard || panelBody === null) return;
         panelBody.querySelector("textarea")?.remove();
         let clipboardFallback: Dynamic = createElement("textarea");
@@ -1602,7 +1602,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     appendHeaderButton(
       "\u2715",
       "close (Esc while the panel has focus, or " + HOT_DEBUG_SHORTCUT + ")",
-      (): Dynamic => setPanelOpen(false),
+      () => setPanelOpen(false),
     );
     let tabs: Dynamic = createElement("div", "tabs");
     for (let [tabIdToShow, tabLabel] of [
@@ -1611,10 +1611,10 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       ["files", "Files"],
       ["queue", "Save queue"],
       ["reloads", "Reloads"],
-    ] as Dynamic) {
+    ]) {
       let tabButton: Dynamic = createElement("button", "tab", tabLabel);
       tabButton.setAttribute("data-tab", tabIdToShow);
-      tabButton.addEventListener("click", (): Dynamic => {
+      tabButton.addEventListener("click", () => {
         panelState.tab = tabIdToShow;
         persistPanelState();
         refreshActiveTab();
@@ -1624,7 +1624,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     }
     panelBody = createElement("div", "body");
     panel.append(resizeGrip, header, tabs, panelBody);
-    panel.addEventListener("keydown", (event?: Dynamic): Dynamic => {
+    panel.addEventListener("keydown", (event?: Dynamic) => {
       event.key === "Escape" && (event.stopPropagation(), setPanelOpen(false));
     });
     container.append(statusChip, panel);
@@ -1633,30 +1633,30 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     shadowRoot.replaceChildren(styleElement, container);
     panelState.open && setPanelOpen(true);
     try {
-      new MutationObserver((): Dynamic => {
+      new MutationObserver(() => {
         themedContainer && (themedContainer.className = "t-" + readTheme());
-      }).observe((document as Dynamic).documentElement, {
+      }).observe((document).documentElement, {
         attributes: true,
         attributeFilter: ["data-theme", "data-mode"],
       });
     } catch {}
-    let innerWidth: Dynamic = (window as Dynamic).innerWidth,
-      innerHeight: Dynamic = (window as Dynamic).innerHeight;
-    (window as Dynamic).addEventListener("resize", (): Dynamic => {
+    let innerWidth = (window).innerWidth,
+      innerHeight = (window).innerHeight;
+    (window).addEventListener("resize", () => {
       !panelState.open ||
-        ((window as Dynamic).innerWidth === innerWidth &&
-          (window as Dynamic).innerHeight === innerHeight) ||
-        ((innerWidth = (window as Dynamic).innerWidth),
-        (innerHeight = (window as Dynamic).innerHeight),
+        ((window).innerWidth === innerWidth &&
+          (window).innerHeight === innerHeight) ||
+        ((innerWidth = (window).innerWidth),
+        (innerHeight = (window).innerHeight),
         applyPanelLayout());
     });
     setInterval(refreshStatus, 3e3);
   }
-  function exportLogJson(): Dynamic {
+  function exportLogJson() {
     let statistics: Dynamic = {};
     for (let [label, samples] of timingSamples as Dynamic) {
       let sortedSamples: Dynamic = [...samples].sort(
-        (left?: Dynamic, right?: Dynamic): Dynamic => left - right,
+        (left?: Dynamic, right?: Dynamic) => left - right,
       );
       statistics[label] = {
         p50: quantile(sortedSamples, 0.5),
@@ -1693,8 +1693,8 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       1,
     );
   }
-  let guardsInstalled: Dynamic = false;
-  function installPanelEventGuards(): Dynamic {
+  let guardsInstalled = false;
+  function installPanelEventGuards() {
     if (guardsInstalled || typeof window === "undefined") return;
     guardsInstalled = true;
     let eventIsInsidePanel: Dynamic = (event?: Dynamic): Dynamic => {
@@ -1704,9 +1704,9 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
         return false;
       }
     };
-    (window as Dynamic).addEventListener(
+    (window).addEventListener(
       "keydown",
-      (event?: Dynamic): Dynamic => {
+      (event?: Dynamic) => {
         if (
           event.ctrlKey &&
           !event.metaKey &&
@@ -1732,16 +1732,16 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
       "paste",
       "wheel",
       "contextmenu",
-    ] as Dynamic)
-      (window as Dynamic).addEventListener(
+    ])
+      (window).addEventListener(
         eventName,
-        (event?: Dynamic): Dynamic => {
+        (event?: Dynamic) => {
           eventIsInsidePanel(event) && event.stopImmediatePropagation();
         },
         true,
       );
   }
-  function mountPanel(mode?: string): Dynamic {
+  function mountPanel(mode?: string) {
     if (
       mode !== "files" ||
       typeof document === "undefined" ||
@@ -1749,9 +1749,9 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     )
       return;
     installPanelEventGuards();
-    let attachPanelHost: Dynamic = (): Dynamic => {
+    let attachPanelHost = () => {
       panelHost === null &&
-        ((panelHost = (document as Dynamic).createElement("div")),
+        ((panelHost = (document).createElement("div")),
         panelHost.setAttribute("data-hot-debug", ""),
         (panelHost.style.cssText =
           "position:fixed;left:0;top:0;width:0;height:0;z-index:2147483000;pointer-events:none"),
@@ -1759,13 +1759,13 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
           mode: "open",
         })),
         (
-          (document as Dynamic).body ?? (document as Dynamic).documentElement
+          (document).body ?? (document).documentElement
         ).appendChild(panelHost),
         buildPanel());
     };
-    (document as Dynamic).body !== null
+    (document).body !== null
       ? attachPanelHost()
-      : (document as Dynamic).addEventListener(
+      : (document).addEventListener(
           "DOMContentLoaded",
           attachPanelHost,
           {
@@ -1790,7 +1790,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
   return {
     tab: tabId,
     reloadReason: reloadMessage,
-    field(field: Dynamic, fieldValue: Dynamic): Dynamic {
+    field(field: Dynamic, fieldValue: Dynamic) {
       debugFacts.set(field, fieldValue);
       scheduleRender("header");
     },
@@ -1806,7 +1806,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
     mount: mountPanel,
     exportJson: exportLogJson,
     option: registerToggle,
-    provide(sources: Dynamic): Dynamic {
+    provide(sources: Dynamic) {
       debugSources = {
         ...debugSources,
         ...sources,
@@ -1817,7 +1817,7 @@ function createHotReloadDebugger(debugOptions?: Dynamic): Dynamic {
   };
 }
 function createNoopHotDebugger(): Dynamic {
-  let callback: Dynamic = (): Dynamic => {};
+  let callback = () => {};
   return {
     tab: "",
     reloadReason: "",
@@ -1825,15 +1825,15 @@ function createNoopHotDebugger(): Dynamic {
     event: callback,
     hotEvent: callback,
     beforeRestart: callback,
-    saveStart: (): Dynamic => 0,
+    saveStart: () => 0,
     saveEnd: callback,
     phase: callback,
     read: callback,
     visible: callback,
     sample: callback,
     mount: callback,
-    exportJson: (): Dynamic => "{}",
-    option: (): Dynamic => (): Dynamic => true,
+    exportJson: () => "{}",
+    option: () => () => true,
     provide: callback,
   };
 }

@@ -4,7 +4,7 @@ import {
 } from "../runtime-types";
 
 var databaseRuntimeSnapshot: Dynamic;
-function setDatabaseRuntimeSnapshot(snapshot?: Dynamic): Dynamic {
+function setDatabaseRuntimeSnapshot(snapshot?: Dynamic) {
   databaseRuntimeSnapshot = snapshot;
 }
 function getDatabaseRuntimeSnapshot(): Dynamic {
@@ -12,7 +12,7 @@ function getDatabaseRuntimeSnapshot(): Dynamic {
 }
 async function initializeDatabaseRuntime(): Promise<Dynamic> {
   if (typeof window === "undefined") return;
-  let frameWindow: Dynamic = window;
+  let frameWindow = window;
   if (frameWindow.appifact !== undefined)
     try {
       let databaseRuntime: Dynamic = await frameWindow.appifact.ready();
@@ -22,7 +22,7 @@ async function initializeDatabaseRuntime(): Promise<Dynamic> {
         runtime: databaseRuntime,
         snapshot: documentSnapshot,
       });
-    } catch (probeError: Dynamic) {
+    } catch (probeError) {
       console.error(
         "appifact runtime probe failed \u2014 booting the frame model",
         probeError,
