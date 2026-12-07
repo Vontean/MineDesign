@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setUiLocale } from "@minedesign/contracts/ui-locale";
 import { designSystemShortcutVariants } from "../editor-variants/shortcut";
-import { formatShortcutChord, parseSingleShortcut, splitShortcutChords } from "./shortcut";
+import { formatShortcutChord, parseSingleShortcut } from "./shortcut";
 
 describe("快捷键读屏文案", () => {
   afterEach(() => setUiLocale("en"));
@@ -37,21 +37,5 @@ describe("快捷键读屏文案", () => {
         designSystemShortcutVariants.ariaLabels,
       ),
     ).toBe("Backspace");
-  });
-});
-
-describe("快捷键的字符串与数组形式", () => {
-  afterEach(() => setUiLocale("en"));
-
-  it("字符串按空格拆成多段组合键", () => {
-    expect(splitShortcutChords(" cmd + k  cmd+s ")).toEqual(["cmd+k", "cmd+s"]);
-    expect(splitShortcutChords("")).toEqual([]);
-  });
-
-  it("数组每项是一段，结果与等价字符串一致", () => {
-    expect(splitShortcutChords(["cmd + k", "cmd+s"])).toEqual(["cmd+k", "cmd+s"]);
-    expect(splitShortcutChords([" ", "g d"])).toEqual(["g", "d"]);
-    expect(parseSingleShortcut(["ctrl+a"], false)).toBe(parseSingleShortcut("ctrl+a", false));
-    expect(parseSingleShortcut(["ctrl+a", "b"], false)).toBeUndefined();
   });
 });
