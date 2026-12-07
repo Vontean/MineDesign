@@ -285,7 +285,11 @@ export function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotati
           },
           deps.pasteMenuItem(),
           {
-            get label() { return KeyboardEditActionsCutCopyPasteConfig.duplicate.label + (objectCount > 1 ? " " + String(objectCount) + " objects" : ""); },
+            get label() {
+              return objectCount > 1
+                ? uiMessage("canvas.designCanvas.duplicateObjects", { count: objectCount })
+                : KeyboardEditActionsCutCopyPasteConfig.duplicate.label;
+            },
             hotkey:
               KeyboardEditActionsCutCopyPasteConfig.duplicate
                 .shortcut,

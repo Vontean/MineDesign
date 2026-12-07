@@ -60,7 +60,7 @@ describe("buildAnnotationContextMenu", () => {
     setUiLocale("en");
     expect(duplicate?.label).toBe("Duplicate 2 objects");
     setUiLocale("zh-Hans");
-    expect(duplicate?.label).toBe("创建副本 2 objects");
+    expect(duplicate?.label).toBe("为 2 个对象创建副本");
   });
 
   it("多选同时包含便签与画板时统计全部已选对象数", () => {
