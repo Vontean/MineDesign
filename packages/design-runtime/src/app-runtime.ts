@@ -21,7 +21,6 @@ import { installEditorTypographyCensusStore } from "./editor/typography/census-s
 import { installCanvasViewportMemory } from "./canvas/viewport-memory";
 import { installPlatformHealthAndAnalytics } from "./platform/health-and-analytics";
 import { installExportPdfTextEncoding } from "./export/pdf/text-encoding";
-import { installDesignSystemPaths } from "./design-system/paths";
 import { installDesignSystemPublishedFiles } from "./design-system/published-files";
 import { installPlatformExternalFiles } from "./platform/external-files";
 import { installDesignSystemTypeDeclarations } from "./design-system/type-declarations";
@@ -214,7 +213,6 @@ export function createDesignRuntime(
     installCanvasViewportMemory(),
     installPlatformHealthAndAnalytics(),
     installExportPdfTextEncoding(),
-    installDesignSystemPaths(),
     installDesignSystemPublishedFiles(),
     installPlatformExternalFiles(),
     installDesignSystemTypeDeclarations(),

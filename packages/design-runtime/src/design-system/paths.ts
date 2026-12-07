@@ -5,7 +5,17 @@ import type {
 } from "../contracts/design-system";
 
 const DesignSystemPathsPattern: RegExp = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-var PathCheckError: DesignSystemPathCheckErrorConstructor;
+const PathCheckError: DesignSystemPathCheckErrorConstructor = class extends Error implements DesignSystemPathCheckError {
+  declare name: string;
+  constructor(code: string, subject: unknown) {
+    super(code + ": " + JSON.stringify(subject));
+    this.code = code;
+    this.subject = subject;
+    this.name = "PathCheckError";
+  }
+  code: string;
+  subject: unknown;
+};
 const DesignSystemPathsResolvedValue: number = 256 * 1024 * 1024;
 const DesignSystemPathsConstant: number = 4;
 const maxDisplayTextLength: number = 200;
@@ -40,18 +50,3 @@ export {
   isDesignSystemNamespace,
   PathCheckError,
 };
-export function installDesignSystemPaths(): () => void {
-  return () => {
-    PathCheckError = class extends Error implements DesignSystemPathCheckError {
-      declare name: string;
-      constructor(code: string, subject: unknown) {
-        super(code + ": " + JSON.stringify(subject));
-        this.code = code;
-        this.subject = subject;
-        this.name = "PathCheckError";
-      }
-      code: string;
-      subject: unknown;
-    };
-  };
-}
