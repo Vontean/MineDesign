@@ -1,8 +1,5 @@
 import type { DataRecord } from "../contracts/storage";
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { DesignSystemsKey } from "../design-system/type-declarations";
 import { createDesignIndexFromFiles, INDEX_DESIGN_SYSTEM_TOKENS_KEY, INDEX_LEFT_OUT_KEY, INDEX_SOURCE_KEY, isPrototypeProperty, MAX_NOTE_INLINE_PATH_CHARS, normalizeDesignIndex, orderedDesignMapKeys } from "./design-index";
 import { BoardsValue, canvasMetadataFile, DesignValue, encodeStorePathSegment, FilesValue, isArtboardFile, isProjectTextFilePath, isSafeProjectPath, isSupportedProjectAsset, isTypeDeclarationPath, NotesValue, parseCanvasMetadata, parseDesignSource, designMetadataPath as designMetadataPath, designSourceDocumentPath as designSourceDocumentPath, PlatformFileContentXYWValues, serializeCanvasMetadata } from "./file-content";
@@ -12,17 +9,79 @@ import { cloneIndexValue, equalIndexValue } from "./index-merge";
 import { stringifyCanonicalIndex } from "./index-state";
 import { isReservedProjectPath, projectMetadataPaths, projectPathPrefix, toProjectContentPath } from "./project-paths";
 import { PlatformSha256Encode, sha256Fallback } from "./sha256";
-import { hashCanonicalIndex, parsePublishedIndexMetadata, readPortVersion } from "./snapshot-database";
+import { hashCanonicalIndex, parsePublishedIndexMetadata, readPortVersion, type PublishedIndexMetadata } from "./snapshot-database";
+import type { PortFileEntry } from "./design-files-port";
+
+/** 数据库里的一条记录：路径与整篇数据。 */
+export interface DatabaseEntry {
+  path: string;
+  data: DataRecord;
+}
+/** 转换后的设计索引；字段与运行时索引同形，读取时可能缺省。 */
+export interface DatabaseDesignIndex {
+  v: number;
+  title: string;
+  boards: Record<string, DataRecord | undefined>;
+  order: string[];
+  notes: Record<string, DataRecord | undefined>;
+  pages?: unknown;
+  launch?: unknown;
+  cover?: unknown;
+  migrated?: unknown;
+  designSystems?: unknown[];
+  attachments?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+/** 编解码器的入口参数：按 URL 读取上传内容，并可指定默认标题。 */
+export interface DesignDatabaseCodecOptions {
+  readBlob(url: string): Promise<string>;
+  defaultTitle?: string;
+}
+/** 一次文件状态读取；折叠远端改动时用来判断可否覆盖。 */
+export type DatabaseFileReadState =
+  | { state: "absent" }
+  | { state: "unreadable" }
+  | { state: "text"; text: string };
+/** 折叠数据库改动时需要的上下文。 */
+export interface DatabaseFoldOptions {
+  index: DatabaseDesignIndex;
+  snapshot: Map<string, DatabaseEntry>;
+  changed: DatabaseEntry[];
+  removed: string[];
+  recorded: Map<string, Record<string, string | undefined>>;
+  readFileState(path: string): Promise<DatabaseFileReadState>;
+}
+/** 数据库转换成文件树的结果。 */
+export interface DatabaseTree {
+  files: Map<string, PortFileEntry>;
+  index: DatabaseDesignIndex;
+  sources: Map<string, string[]>;
+  indexSources: string[];
+}
+/** 折叠结果：改动过的文件、索引、来源，以及未能折叠的路径。 */
+export interface DatabaseFoldTree {
+  files: Map<string, PortFileEntry | null>;
+  index: DatabaseDesignIndex;
+  sources: Map<string, string[]>;
+  indexSources?: string[];
+  unfolded?: string[];
+}
+/** 数据库编解码器。 */
+export interface DesignDatabaseCodec {
+  toTree(databaseEntries: Map<string, DatabaseEntry>): Promise<DatabaseTree>;
+  serializeIndex(index: unknown): string;
+  fold(foldOptions: DatabaseFoldOptions): Promise<DatabaseFoldTree>;
+}
 
 var DESIGN_SYSTEM_DOCUMENT_PATH: string;
 var DESIGN_CONVERSION_LOCK_PATH: string;
-const optionalString = (candidate?: Dynamic) =>
+const optionalString = (candidate?: unknown): string | undefined =>
   typeof candidate == "string" ? candidate : undefined;
-const documentPathBasename = (documentPath?: Dynamic): Dynamic =>
+const documentPathBasename = (documentPath: string): string =>
   documentPath.slice(documentPath.indexOf("/") + 1);
-const isDirectCollectionDocument = (documentPath?: Dynamic, collectionPath?: Dynamic): Dynamic =>
+const isDirectCollectionDocument = (documentPath: string, collectionPath: string): boolean =>
   documentPath.startsWith(collectionPath + "/") && documentPath.indexOf("/", collectionPath.length + 1) < 0;
-const isReservedConversionFile = (filePath?: string): Dynamic =>
+const isReservedConversionFile = (filePath?: unknown): boolean =>
   typeof filePath == "string" &&
   filePath !== canvasMetadataFile &&
   isReservedProjectPath(
@@ -30,22 +89,24 @@ const isReservedConversionFile = (filePath?: string): Dynamic =>
     projectPathPrefix + filePath,
   );
 const serializeConvertedArtboard = (
-  filePath?: Dynamic,
-  boardData?: Dynamic,
-): Dynamic => {
-  let state: Dynamic = {
+  filePath: string,
+  boardData?: DataRecord,
+): DataRecord => {
+  let state: DataRecord = {
     file: filePath,
   };
   for (let value of PlatformFileContentXYWValues)
-    boardData[value] !== undefined &&
-      boardData[value] !== null &&
-      (state[value] = boardData[value]);
+    // 运行时保证：画板顺序只保留 boards 里存在的路径，取到的数据一定存在。
+    boardData![value] !== undefined &&
+      boardData![value] !== null &&
+      (state[value] = boardData![value]);
   return state;
 };
-const readDatabaseBoardOrder = (metadata?: Dynamic, hasBoard?: Dynamic): Dynamic => {
-  let items: Dynamic = [];
+const readDatabaseBoardOrder = (metadata: DataRecord | undefined, hasBoard: (artboardPath: string) => boolean): string[] => {
+  let items: string[] = [];
   if (Array.isArray(metadata?.boardOrder))
-    for (let value of metadata.boardOrder as Dynamic)
+    // 运行时保证：Array.isArray 已确认 boardOrder 是数组。
+    for (let value of metadata.boardOrder as unknown[])
       typeof value == "string" &&
         hasBoard(value) &&
         !items.includes(value) &&
@@ -53,19 +114,20 @@ const readDatabaseBoardOrder = (metadata?: Dynamic, hasBoard?: Dynamic): Dynamic
   return items;
 };
 async function readDatabaseArtboardHtml(
-  record?: Dynamic,
-  store?: Dynamic,
-): Promise<Dynamic> {
-  let htmlRef = optionalString(record.htmlRef);
-  if (htmlRef === undefined) return optionalString(record.html);
+  record: DataRecord | undefined,
+  store: DesignDatabaseCodecOptions,
+): Promise<string | undefined> {
+  // 运行时保证：调用方只在确认画板记录存在后读取。
+  let htmlRef = optionalString(record!.htmlRef);
+  if (htmlRef === undefined) return optionalString(record!.html);
   if (!isBlobAssetUrl(htmlRef)) return;
-  let value: Dynamic = JSON.parse(await store.readBlob(htmlRef));
+  let value: { html?: unknown } = JSON.parse(await store.readBlob(htmlRef));
   if (typeof value?.html != "string")
     throw new Error("the upload an artboard points at is not an artboard");
   return value.html;
 }
-function databaseArtboardFilePath(record?: Dynamic): Dynamic {
-  let filePath: Dynamic = record.data.path;
+function databaseArtboardFilePath(record: DatabaseEntry): string | undefined {
+  let filePath: unknown = record.data.path;
   return isSafeProjectPath(filePath) &&
     isArtboardFile(filePath) &&
     documentPathBasename(record.path) ===
@@ -74,11 +136,12 @@ function databaseArtboardFilePath(record?: Dynamic): Dynamic {
     : undefined;
 }
 async function readDatabaseFileEntry(
-  record?: Dynamic,
-  store?: Dynamic,
-): Promise<Dynamic> {
-  let data: Dynamic = record.data,
-    path: Dynamic = data.path,
+  record: DatabaseEntry,
+  store: DesignDatabaseCodecOptions,
+): Promise<{ path: string; data: string } | undefined> {
+  let data: DataRecord = record.data,
+    // 运行时保证：文件记录的 data.path 是字符串，后续仍用 isSafeProjectPath 校验。
+    path: string = data.path as string,
     inlineData = optionalString(data.data),
     dataRef = optionalString(data.dataRef);
   if (
@@ -113,15 +176,16 @@ async function readDatabaseFileEntry(
       data: inlineData,
     };
 }
-function readDatabaseAnnotation(record?: Dynamic): Dynamic {
-  let data: Dynamic = record.data;
+function readDatabaseAnnotation(record?: DatabaseEntry): DataRecord | undefined {
+  // 运行时保证：调用方只在确认记录存在后传入。
+  let data: DataRecord = record!.data;
   if (
     typeof data.x != "number" ||
     typeof data.y != "number" ||
-    isPrototypeProperty(documentPathBasename(record.path))
+    isPrototypeProperty(documentPathBasename(record!.path))
   )
     return;
-  let hasNumericFields: Dynamic = (firstField?: Dynamic, secondField?: Dynamic) =>
+  let hasNumericFields = (firstField: string, secondField: string): boolean =>
     typeof data[firstField] == "number" && typeof data[secondField] == "number";
   return (
     data.kind === "rect" || data.kind === "oval"
@@ -136,20 +200,20 @@ function readDatabaseAnnotation(record?: Dynamic): Dynamic {
   )
     ? {
         ...data,
-        id: documentPathBasename(record.path),
+        id: documentPathBasename(record!.path),
       }
     : undefined;
 }
 function buildConvertedDesignIndex(
-  metadata?: Dynamic,
-  boards?: Dynamic,
-  order?: Dynamic,
-  annotations?: Dynamic,
-  title?: Dynamic,
-) {
+  metadata: DataRecord | undefined,
+  boards: Map<string, DataRecord>,
+  order: string[],
+  annotations: DataRecord[],
+  title: Record<string, string | undefined>,
+): string {
   let manifestText = JSON.stringify({
     artboards: order.map(
-      (artboardPath?: Dynamic): Dynamic =>
+      (artboardPath: string): DataRecord =>
         serializeConvertedArtboard(artboardPath, boards.get(artboardPath)),
     ),
     annotations: annotations,
@@ -179,25 +243,25 @@ function buildConvertedDesignIndex(
   );
 }
 function copyDesignSourceMetadata(
-  index?: Dynamic,
-  records?: Dynamic,
-) {
-  let sourceMetadata: Dynamic = parseDesignSource(
+  index: DatabaseDesignIndex,
+  records: Map<string, DatabaseEntry>,
+): void {
+  let sourceMetadata = parseDesignSource(
     records.get(designSourceDocumentPath)?.data,
   );
   sourceMetadata !== undefined &&
     (index[INDEX_SOURCE_KEY] = cloneIndexValue(
       sourceMetadata,
     ));
-  let designSystemTokens: Dynamic = records.get(DESIGN_SYSTEM_DOCUMENT_PATH)?.data;
+  let designSystemTokens: unknown = records.get(DESIGN_SYSTEM_DOCUMENT_PATH)?.data;
   designSystemTokens !== undefined &&
     (index[INDEX_DESIGN_SYSTEM_TOKENS_KEY] = cloneIndexValue(designSystemTokens));
 }
 function annotationMatchesDatabase(
-  annotation?: Dynamic,
-  record?: Dynamic,
-) {
-  let decoded: Dynamic = readDatabaseAnnotation(record);
+  annotation: DataRecord | undefined,
+  record?: DatabaseEntry,
+): boolean {
+  let decoded = readDatabaseAnnotation(record);
   return annotation === undefined || decoded === undefined
     ? false
     : Object.entries(encodeDatabaseAnnotation(decoded)).every(
@@ -207,10 +271,10 @@ function annotationMatchesDatabase(
       );
 }
 function sourceMetadataMatchesDatabase(
-  index?: Dynamic,
-  record?: Dynamic,
-) {
-  let metadata: Dynamic =
+  index: DatabaseDesignIndex,
+  record: DatabaseEntry,
+): boolean {
+  let metadata: unknown =
     index[
       record.path === designSourceDocumentPath
         ? INDEX_SOURCE_KEY
@@ -221,33 +285,33 @@ function sourceMetadataMatchesDatabase(
     equalIndexValue(metadata, record.data)
   );
 }
-function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
-  async function composeDatabaseSnapshot(databaseEntries?: Dynamic): Promise<Dynamic> {
-    let designMetadata: Dynamic = databaseEntries.get(
+function createDesignDatabaseCodec(codecOptions: DesignDatabaseCodecOptions): DesignDatabaseCodec {
+  async function composeDatabaseSnapshot(databaseEntries: Map<string, DatabaseEntry>): Promise<DatabaseTree> {
+    let designMetadata: DataRecord | undefined = databaseEntries.get(
         designMetadataPath,
       )?.data,
-      boardDataByPath: Dynamic = new Map(),
-      contentByPath: Dynamic = {},
-      sourcesByPath: Dynamic = new Map(),
-      annotations = [],
-      annotationEntryPaths = [];
-    for (let entry of databaseEntries.values() as Dynamic)
+      boardDataByPath: Map<string, DataRecord> = new Map(),
+      contentByPath: Record<string, string> = {},
+      sourcesByPath: Map<string, string[]> = new Map(),
+      annotations: DataRecord[] = [],
+      annotationEntryPaths: string[] = [];
+    for (let entry of databaseEntries.values())
       if (isDirectCollectionDocument(entry.path, BoardsValue)) {
-        let artboardPath: Dynamic = databaseArtboardFilePath(entry);
+        let artboardPath = databaseArtboardFilePath(entry);
         artboardPath !== undefined && boardDataByPath.set(artboardPath, entry.data);
       } else if (
         isDirectCollectionDocument(entry.path, NotesValue)
       ) {
-        let annotation: Dynamic = readDatabaseAnnotation(entry);
+        let annotation = readDatabaseAnnotation(entry);
         annotation !== undefined &&
           (annotations.push(annotation), annotationEntryPaths.push(entry.path));
       }
-    let databaseBoardOrder: Dynamic = readDatabaseBoardOrder(
+    let databaseBoardOrder: string[] = readDatabaseBoardOrder(
       designMetadata,
-      (artboardPath?: Dynamic): Dynamic => boardDataByPath.has(artboardPath),
+      (artboardPath: string): boolean => boardDataByPath.has(artboardPath),
     );
-    for (let artboardPath of databaseBoardOrder as Dynamic) {
-      let artboardHtml: Dynamic = await readDatabaseArtboardHtml(
+    for (let artboardPath of databaseBoardOrder) {
+      let artboardHtml = await readDatabaseArtboardHtml(
         boardDataByPath.get(artboardPath),
         codecOptions,
       );
@@ -259,13 +323,13 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
             encodeStorePathSegment(artboardPath),
         ]));
     }
-    let availableBoardOrder: Dynamic = databaseBoardOrder.filter(
-      (artboardPath?: Dynamic) => contentByPath[artboardPath] !== undefined,
+    let availableBoardOrder: string[] = databaseBoardOrder.filter(
+      (artboardPath: string) => contentByPath[artboardPath] !== undefined,
     );
-    for (let entry of databaseEntries.values() as Dynamic) {
+    for (let entry of databaseEntries.values()) {
       if (!isDirectCollectionDocument(entry.path, FilesValue))
         continue;
-      let file: Dynamic = await readDatabaseFileEntry(entry, codecOptions);
+      let file = await readDatabaseFileEntry(entry, codecOptions);
       file === undefined ||
         contentByPath[file.path] !== undefined ||
         ((contentByPath[file.path] = file.data),
@@ -273,8 +337,9 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
           entry.path,
         ]));
     }
-    let title: Dynamic = optionalString(designMetadata?.title) ?? "",
-      convertedIndex: Dynamic = createDesignIndexFromFiles(
+    let title: string = optionalString(designMetadata?.title) ?? "",
+      // 运行时保证：createDesignIndexFromFiles 返回的就结构化的设计索引。
+      convertedIndex: DatabaseDesignIndex = createDesignIndexFromFiles(
         title,
         buildConvertedDesignIndex(designMetadata, boardDataByPath, availableBoardOrder, annotations, contentByPath),
         contentByPath,
@@ -283,7 +348,7 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
     sourcesByPath.set(projectMetadataPaths.design, [
       designMetadataPath,
       ...availableBoardOrder.map(
-        (artboardPath?: Dynamic) =>
+        (artboardPath: string) =>
           BoardsValue +
           "/" +
           encodeStorePathSegment(artboardPath),
@@ -296,19 +361,19 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
         ? [DESIGN_SYSTEM_DOCUMENT_PATH]
         : []),
     ]);
-    let filesByPath: Dynamic = new Map(),
-      omittedFiles: Dynamic = [
+    let filesByPath: Map<string, PortFileEntry> = new Map(),
+      omittedFiles: unknown[] = [
         ...Object.keys(contentByPath).filter(
-          (filePath?) =>
+          (filePath) =>
             !canSaveDesignFile(filePath),
         ),
         ...[...databaseEntries.values()]
           .filter(
-            (entry?: Dynamic): Dynamic =>
+            (entry: DatabaseEntry): boolean =>
               isDirectCollectionDocument(entry.path, FilesValue) &&
               isReservedConversionFile(entry.data.path),
           )
-          .map((entry?: Dynamic): Dynamic => entry.data.path),
+          .map((entry: DatabaseEntry): unknown => entry.data.path),
       ].sort();
     omittedFiles.length > 0 && (convertedIndex[INDEX_LEFT_OUT_KEY] = omittedFiles);
     for (let [relativePath, fileContent] of Object.entries(contentByPath))
@@ -317,9 +382,9 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
           toProjectContentPath(relativePath),
           encodeDesignPortFile(relativePath, fileContent),
         );
-    let indexSources: Dynamic = [
+    let indexSources: string[] = [
       ...annotationEntryPaths.filter(
-        (annotationEntryPath?: Dynamic): Dynamic =>
+        (annotationEntryPath: string): boolean =>
           Object.hasOwn(convertedIndex.notes, documentPathBasename(annotationEntryPath)) &&
           annotationMatchesDatabase(
             convertedIndex.notes[documentPathBasename(annotationEntryPath)],
@@ -330,9 +395,10 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
         designSourceDocumentPath,
         DESIGN_SYSTEM_DOCUMENT_PATH,
       ].filter(
-        (metadataPath?: Dynamic): Dynamic =>
+        // 运行时保证：has(metadataPath) 已确认记录存在。
+        (metadataPath: string): boolean =>
           databaseEntries.has(metadataPath) &&
-          sourceMetadataMatchesDatabase(convertedIndex, databaseEntries.get(metadataPath)),
+          sourceMetadataMatchesDatabase(convertedIndex, databaseEntries.get(metadataPath)!),
       ),
     ];
     return {
@@ -342,14 +408,15 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
       indexSources: indexSources,
     };
   }
-  async function foldDatabaseChanges(foldOptions?: Dynamic): Promise<Dynamic> {
-    let index: Dynamic = normalizeDesignIndex(
+  async function foldDatabaseChanges(foldOptions: DatabaseFoldOptions): Promise<DatabaseFoldTree> {
+    // 运行时保证：normalizeDesignIndex 返回的就是结构化设计索引。
+    let index: DatabaseDesignIndex = normalizeDesignIndex(
         cloneIndexValue(foldOptions.index),
       ),
-      changedFiles: Dynamic = new Map(),
-      sourcesByPath: Dynamic = new Map(),
-      indexSources = [],
-      designMetadata: Dynamic = foldOptions.snapshot.get(
+      changedFiles: Map<string, PortFileEntry | null> = new Map(),
+      sourcesByPath: Map<string, string[]> = new Map(),
+      indexSources: string[] = [],
+      designMetadata: DataRecord | undefined = foldOptions.snapshot.get(
         designMetadataPath,
       )?.data;
     if (designMetadata === undefined)
@@ -358,59 +425,59 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
         index: index,
         sources: sourcesByPath,
       };
-    let boardEntriesByPath: Dynamic = new Map();
-    for (let entry of foldOptions.snapshot.values() as Dynamic)
+    let boardEntriesByPath: Map<string, DatabaseEntry> = new Map();
+    for (let entry of foldOptions.snapshot.values())
       if (isDirectCollectionDocument(entry.path, BoardsValue)) {
-        let artboardPath: Dynamic = databaseArtboardFilePath(entry);
+        let artboardPath = databaseArtboardFilePath(entry);
         artboardPath !== undefined && boardEntriesByPath.set(artboardPath, entry);
       }
-    let unfoldedPaths = [],
-      readPublishedText: Dynamic = async (filePath?: Dynamic): Promise<Dynamic> => {
-        let fileState: Dynamic = await foldOptions.readFileState(filePath);
+    let unfoldedPaths: string[] = [],
+      readPublishedText = async (filePath: string): Promise<string | null> => {
+        let fileState: DatabaseFileReadState = await foldOptions.readFileState(filePath);
         return fileState.state === "text"
           ? fileState.text
           : fileState.state === "absent"
             ? null
             : "unreadable";
       },
-      publishedVersion: Dynamic = await readPublishedText(readPortVersion);
+      publishedVersion: string | null = await readPublishedText(readPortVersion);
     if (publishedVersion === "unreadable")
       return {
         files: changedFiles,
         index: index,
         sources: sourcesByPath,
         unfolded: [
-          ...foldOptions.changed.map((entry?: Dynamic): Dynamic => entry.path),
+          ...foldOptions.changed.map((entry: DatabaseEntry): string => entry.path),
           ...foldOptions.removed,
         ],
       };
-    let publishedIndexMetadata: Dynamic =
+    let publishedIndexMetadata: PublishedIndexMetadata | null =
         publishedVersion === null
           ? null
           : parsePublishedIndexMetadata(publishedVersion),
-      matchesPublishedHash: Dynamic = (filePath?: Dynamic, fileText?: Dynamic) =>
+      matchesPublishedHash = (filePath: string, fileText: string | null): boolean =>
         fileText === null ||
         publishedIndexMetadata?.files[filePath]?.sha256 ===
           sha256Fallback(
             PlatformSha256Encode(fileText),
           ),
-      wasPublished: Dynamic = (relativePath?: Dynamic) =>
+      wasPublished = (relativePath: string): boolean =>
         publishedIndexMetadata?.files[toProjectContentPath(relativePath)] !==
         undefined,
-      isEmptyIndexField: Dynamic = (field?: Dynamic, fieldValue?: Dynamic) =>
+      isEmptyIndexField = (field: string, fieldValue: unknown): boolean =>
         fieldValue == null ||
         fieldValue === "" ||
         (Array.isArray(fieldValue) && fieldValue.length === 0) ||
         (typeof fieldValue == "object" && Object.keys(fieldValue).length === 0) ||
         (field === "title" && fieldValue === codecOptions.defaultTitle),
-      mayReplaceIndexField: Dynamic = async (
-        databaseEntry?: Dynamic,
-        field?: Dynamic,
-        currentIndexValue?: Dynamic,
-      ): Promise<Dynamic> => {
-        let recordedFields: Dynamic = foldOptions.recorded.get(databaseEntry.path);
+      mayReplaceIndexField = async (
+        databaseEntry: DatabaseEntry,
+        field: string,
+        currentIndexValue: unknown,
+      ): Promise<boolean> => {
+        let recordedFields: Record<string, string | undefined> | undefined = foldOptions.recorded.get(databaseEntry.path);
         if (recordedFields === undefined) return true;
-        let recordedHash: Dynamic = recordedFields[field];
+        let recordedHash: string | undefined = recordedFields[field];
         return (await hashCanonicalIndex(
           databaseEntry.data[field],
         )) === recordedHash
@@ -419,8 +486,8 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
             ? isEmptyIndexField(field, currentIndexValue)
             : (await hashCanonicalIndex(currentIndexValue)) === recordedHash;
       },
-      foldArtboard: Dynamic = async (artboardPath?: Dynamic): Promise<Dynamic> => {
-        let boardEntry: Dynamic = boardEntriesByPath.get(artboardPath);
+      foldArtboard = async (artboardPath: string): Promise<void> => {
+        let boardEntry: DatabaseEntry | undefined = boardEntriesByPath.get(artboardPath);
         if (boardEntry === undefined) return;
         let isNewBoard = !(artboardPath in index.boards);
         if (
@@ -430,11 +497,11 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
             foldOptions.recorded.get(boardEntry.path) === undefined)
         )
           return;
-        let publishedHtml: Dynamic = isNewBoard
+        let publishedHtml: string | null = isNewBoard
           ? null
           : await readPublishedText(toProjectContentPath(artboardPath));
         if (publishedHtml === "unreadable") return void unfoldedPaths.push(boardEntry.path);
-        let recordedFields: Dynamic = foldOptions.recorded.get(boardEntry.path),
+        let recordedFields: Record<string, string | undefined> | undefined = foldOptions.recorded.get(boardEntry.path),
           didHtmlChange =
             recordedFields === undefined ||
             (await hashCanonicalIndex(boardEntry.data.html)) !==
@@ -446,7 +513,7 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
           (didHtmlChange &&
             matchesPublishedHash(toProjectContentPath(artboardPath), publishedHtml))
         ) {
-          let databaseHtml: Dynamic = await readDatabaseArtboardHtml(
+          let databaseHtml = await readDatabaseArtboardHtml(
             boardEntry.data,
             codecOptions,
           );
@@ -460,24 +527,24 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
               boardEntry.path,
             ]));
         }
-        let indexBoard: Dynamic = (index.boards[artboardPath] ??= {});
+        let indexBoard: DataRecord = (index.boards[artboardPath] ??= {});
         for (let field of PlatformFileContentXYWValues) {
           if (!isNewBoard && !(await mayReplaceIndexField(boardEntry, field, indexBoard[field])))
             continue;
-          let fieldValue: Dynamic = boardEntry.data[field];
+          let fieldValue: unknown = boardEntry.data[field];
           fieldValue == null
             ? delete indexBoard[field]
             : (indexBoard[field] = cloneIndexValue(fieldValue));
         }
         index.order.includes(artboardPath) || index.order.push(artboardPath);
       },
-      databaseBoardPaths = new Set(
+      databaseBoardPaths: Set<string> = new Set(
         readDatabaseBoardOrder(
           designMetadata,
-          (artboardPath?: Dynamic): Dynamic => boardEntriesByPath.has(artboardPath),
+          (artboardPath: string): boolean => boardEntriesByPath.has(artboardPath),
         ),
       );
-    for (let changedEntry of foldOptions.changed as Dynamic)
+    for (let changedEntry of foldOptions.changed)
       if (changedEntry.path === designMetadataPath) {
         typeof changedEntry.data.title == "string" &&
           (await mayReplaceIndexField(changedEntry, "title", index.title)) &&
@@ -493,23 +560,23 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
           (typeof changedEntry.data.cover == "string"
             ? (index.cover = changedEntry.data.cover)
             : delete index.cover);
-        for (let artboardPath of databaseBoardPaths as Dynamic)
+        for (let artboardPath of databaseBoardPaths)
           artboardPath in index.boards || (await foldArtboard(artboardPath));
-        let availableBoardOrder: Dynamic = [...databaseBoardPaths].filter(
-            (artboardPath?: Dynamic) => artboardPath in index.boards,
+        let availableBoardOrder: string[] = [...databaseBoardPaths].filter(
+            (artboardPath: string) => artboardPath in index.boards,
           ),
-          newBoardPaths: Dynamic = availableBoardOrder.filter(
-            (artboardPath?: Dynamic) =>
+          newBoardPaths: string[] = availableBoardOrder.filter(
+            (artboardPath: string) =>
               !foldOptions.index.order.includes(artboardPath) && !wasPublished(artboardPath),
           ),
-          nextBoardOrder: Dynamic = index.order.filter(
-            (artboardPath?: Dynamic) => !newBoardPaths.includes(artboardPath),
+          nextBoardOrder: string[] = index.order.filter(
+            (artboardPath: string) => !newBoardPaths.includes(artboardPath),
           );
-        for (let newBoardPath of newBoardPaths as Dynamic) {
-          let predecessorPath: Dynamic = availableBoardOrder
+        for (let newBoardPath of newBoardPaths) {
+          let predecessorPath: string | undefined = availableBoardOrder
             .slice(0, availableBoardOrder.indexOf(newBoardPath))
             .reverse()
-            .find((artboardPath?: Dynamic): Dynamic => nextBoardOrder.includes(artboardPath));
+            .find((artboardPath: string): boolean => nextBoardOrder.includes(artboardPath));
           nextBoardOrder.splice(
             predecessorPath === undefined ? 0 : nextBoardOrder.indexOf(predecessorPath) + 1,
             0,
@@ -523,16 +590,16 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
       } else if (
         isDirectCollectionDocument(changedEntry.path, BoardsValue)
       ) {
-        let artboardPath: Dynamic = databaseArtboardFilePath(changedEntry);
+        let artboardPath = databaseArtboardFilePath(changedEntry);
         artboardPath !== undefined &&
           (databaseBoardPaths.has(artboardPath) || artboardPath in index.boards) &&
           (await foldArtboard(artboardPath));
       } else if (
         isDirectCollectionDocument(changedEntry.path, FilesValue)
       ) {
-        let file: Dynamic = await readDatabaseFileEntry(changedEntry, codecOptions);
+        let file = await readDatabaseFileEntry(changedEntry, codecOptions);
         if (file === undefined) continue;
-        let publishedText: Dynamic = await readPublishedText(
+        let publishedText: string | null = await readPublishedText(
           toProjectContentPath(file.path),
         );
         if (publishedText === "unreadable") {
@@ -552,11 +619,11 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
       } else if (
         isDirectCollectionDocument(changedEntry.path, NotesValue)
       ) {
-        let annotation: Dynamic = readDatabaseAnnotation(changedEntry);
+        let annotation = readDatabaseAnnotation(changedEntry);
         if (annotation === undefined) continue;
-        let annotationId: Dynamic = documentPathBasename(changedEntry.path),
-          nextNote: Dynamic = encodeDatabaseAnnotation(annotation),
-          existingNote: Dynamic = index.notes[annotationId];
+        let annotationId: string = documentPathBasename(changedEntry.path),
+          nextNote: DataRecord = encodeDatabaseAnnotation(annotation),
+          existingNote: DataRecord | undefined = index.notes[annotationId];
         if (
           existingNote === undefined ||
           foldOptions.recorded.get(changedEntry.path) === undefined
@@ -594,17 +661,17 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
           (copyDesignSourceMetadata(index, foldOptions.snapshot),
           sourceMetadataMatchesDatabase(index, changedEntry) &&
             indexSources.push(changedEntry.path));
-    for (let removedEntryPath of foldOptions.removed as Dynamic)
+    for (let removedEntryPath of foldOptions.removed)
       if (isDirectCollectionDocument(removedEntryPath, NotesValue))
         delete index.notes[documentPathBasename(removedEntryPath)];
       else if (isDirectCollectionDocument(removedEntryPath, BoardsValue)) {
         let artboardPath = Object.keys(index.boards).find(
-          (candidatePath?) =>
+          (candidatePath) =>
             encodeStorePathSegment(candidatePath) ===
             documentPathBasename(removedEntryPath),
         );
         if (artboardPath === undefined) continue;
-        let publishedHtml: Dynamic = await readPublishedText(
+        let publishedHtml: string | null = await readPublishedText(
           toProjectContentPath(artboardPath),
         );
         if (publishedHtml === "unreadable") {
@@ -615,7 +682,7 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
           continue;
         delete index.boards[artboardPath];
         index.order = index.order.filter(
-          (boardPath?: Dynamic) => boardPath !== artboardPath,
+          (boardPath: string) => boardPath !== artboardPath,
         );
         changedFiles.set(toProjectContentPath(artboardPath), null);
       }
@@ -637,15 +704,16 @@ function createDesignDatabaseCodec(codecOptions?: Dynamic): Dynamic {
   }
   return {
     toTree: composeDatabaseSnapshot,
-    serializeIndex: (index?: Dynamic) =>
+    serializeIndex: (index: unknown): string =>
       stringifyCanonicalIndex(index),
     fold: foldDatabaseChanges,
   };
 }
-function encodeDatabaseAnnotation(annotation?: Dynamic): Dynamic {
-  let { id: id, d: path, ...properties }: Dynamic = annotation;
+function encodeDatabaseAnnotation(annotation: DataRecord): DataRecord {
+  let { id: id, d: path, ...properties }: DataRecord = annotation;
+  // 运行时保证：properties 是标注记录本身解构出的普通对象，cloneIndexValue 返回同形副本。
   return typeof path != "string"
-    ? cloneIndexValue(properties)
+    ? (cloneIndexValue(properties) as DataRecord)
     : {
         ...(cloneIndexValue(properties) as DataRecord),
         d: path.slice(0, MAX_NOTE_INLINE_PATH_CHARS),
