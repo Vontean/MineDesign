@@ -135,6 +135,7 @@ export {
   summarizedContrastSentence,
   TypeValue,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react 取得 React 运行时命名空间，须在启动注入 React 后执行；并调用 initializeCdsIndex）
 export function installEditorColorContrastCopy(): () => void {
   return () => {
     reactColorContrastCopy = toModuleNamespace(

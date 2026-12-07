@@ -52,6 +52,7 @@ export {
   isCanvasTypingTarget,
   TextTypingTargetRangeCheckboxPattern,
 };
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 blockingOverlaySelector）
 export function installEditorTextTypingTarget(): () => void {
   return () => {
     blockingOverlaySelectorAlias = blockingOverlaySelector;

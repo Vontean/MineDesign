@@ -298,6 +298,7 @@ export {
   serializeSelectionCode,
   useCodeErrorAnnouncement,
 };
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 AccessibilityAnnouncerConstant）
 export function installEditorCodePropertyCode(): () => void {
   return () => {
     CodePropertyCodeResolvedValue =

@@ -333,6 +333,7 @@ export {
   SessionStripGroup,
   updateSessionStripScrollAttrs,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 useDisabledToolbarItem、useToolbarPress、joinClassNames；并读取 reactSessionStripPointerState、ChromeFocusContext 等）
 export function installEditorSessionStripSessionStrip(): () => void {
   return () => {
     SessionStripButton = (0, reactSessionStripPointerState.forwardRef)(

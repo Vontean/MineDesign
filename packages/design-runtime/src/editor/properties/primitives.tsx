@@ -252,6 +252,7 @@ export {
   ZoomToolIcon,
 };
 
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 reactForPropertyRow）
 export function installEditorPropertiesPrimitives(): () => void {
   return () => {
     PropertyPickerButton = (0, reactForPropertyRow.forwardRef)(propertyPickerButtonRender);

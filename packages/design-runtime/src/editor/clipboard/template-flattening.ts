@@ -259,6 +259,7 @@ export {
   substituteTemplateValues,
   unsafeTemplateCodePattern,
 };
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 ClipboardHtmlSanitizationScriptDataDcScriptPattern、ClipboardHtmlSanitizationAnimateSetAnimatemotionSet、urlAttributeNames）
 export function installEditorClipboardTemplateFlattening(): () => void {
   return () => {
     unsafeTemplateCodePattern = new RegExp(

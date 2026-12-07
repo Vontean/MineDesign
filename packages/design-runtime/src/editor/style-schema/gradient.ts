@@ -177,6 +177,7 @@ export {
   gradientRepeatRange,
   validateStyleGradient,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 numberRangeSpec、StyleSchemaValuesHandler）
 export function installEditorStyleSchemaGradient(): () => void {
   return () => {
     gradientAngleRange = numberRangeSpec(

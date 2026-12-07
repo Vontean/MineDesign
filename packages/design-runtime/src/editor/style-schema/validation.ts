@@ -289,6 +289,7 @@ export {
   validateStyleEnum,
   validateStyleNumber,
 };
+// 保留 install（spec 例外 ② 跨模块读取：buildStyleSchema 读取 ./values 的 supportedStyleProperties、StyleSchemaValuesRegistry 等）
 export function installEditorStyleSchemaValidation(): () => void {
   return () => {
     styleSchema = buildStyleSchema();

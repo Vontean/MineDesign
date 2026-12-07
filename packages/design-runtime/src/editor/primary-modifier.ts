@@ -71,6 +71,7 @@ export {
   setPrimaryModifierHeld,
   subscribePrimaryModifierHeld,
 };
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 InspectorColorPickIsMac）
 export function installEditorPrimaryModifier(): () => void {
   return () => {
     primaryModifierKey = InspectorColorPickIsMac

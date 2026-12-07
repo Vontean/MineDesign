@@ -292,6 +292,7 @@ export {
   registerFindOwner,
   shortcutMatchesLetter,
 };
+// 保留 install（spec 例外 ④ 宿主 API：访问宿主 API window）
 export function installEditorKeyboardFind(): () => void {
   return () => {
     typeof window !== "undefined" && installFindKeyboardHandlers(window);

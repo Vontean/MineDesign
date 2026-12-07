@@ -129,6 +129,7 @@ export {
   supportsScreenDetails,
   supportsSpeechRecognition,
 };
+// 保留 install（spec 例外 ④ 宿主 API：访问宿主 API window、navigator、Intl；并调用 initializeEditorAttributeValidation）
 export function installEditorInspectorColorPick(): () => void {
   return () => {
     supportsDirectoryPicker =

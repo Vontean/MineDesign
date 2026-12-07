@@ -363,6 +363,7 @@ function colorEffectButtonRender(
         );
 }
 
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 reactSessionStripPopover）
 export function installEditorPropertiesEffectPopup(): () => void {
   return () => {
     ColorEffectButton = (0, reactSessionStripPopover.forwardRef)(colorEffectButtonRender);

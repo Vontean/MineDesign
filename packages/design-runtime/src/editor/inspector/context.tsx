@@ -64,6 +64,7 @@ export {
   reactInspectorContext,
   useInspectorOpen,
 };
+// 保留 install（spec 例外 ① 懒加载：initializeOnce 包装的延迟初始化，首次使用时才执行；并调用 initializeNpm_usehooks_ts_p0、访问 window）
 export function installEditorInspectorContext(): () => void {
   return () => {
     initializeInspectorContext = initializeOnce((): void => {

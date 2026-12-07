@@ -237,6 +237,7 @@ export {
   DEFAULT_FONT_VARIANTS,
   TypographyFontVariantsSubscribers,
 };
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 TypographyFontCatalogItems）
 export function installEditorTypographyFontVariants(): () => void {
   return () => {
     TypographyFontVariantsFlatMapValue = TypographyFontVariantsItems.flatMap(

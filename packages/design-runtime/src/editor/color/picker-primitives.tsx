@@ -389,6 +389,7 @@ export {
   supportsEyeDropper,
   trackColorPickerDrag,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react_jsx_runtime 取得 React 运行时命名空间，须在启动注入 React 后执行）
 export function installEditorColorPickerPrimitives(): () => void {
   return () => {
     jsxColorPickerPrimitives = toModuleNamespace(
