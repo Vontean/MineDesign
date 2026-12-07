@@ -15,10 +15,10 @@ import { EditorTooltip } from "../properties/tooltip";
 import { toModuleNamespace } from "../../module-helpers";
 import { CdsIsland } from "../../platform/cds-island";
 
-var InspectorClassTargetsLimit: Dynamic;
-var InspectorClassTargetsLabel: Dynamic;
+const InspectorClassTargetsLimit = 20;
+const InspectorClassTargetsLabel = "pointer-coarse:h-10 pointer-coarse:min-w-10";
 var jsxInspectorClassTargets: Dynamic;
-var InspectorClassTargetsDataDcDataScPattern: Dynamic;
+const InspectorClassTargetsDataDcDataScPattern = /^(data-dc-|data-sc-|sc-camel-|style$)/;
 function isTextStyleProperty(propName?: Dynamic, propValue?: Dynamic): Dynamic {
   return (
     InspectorAnnotationFontFontSizeFontWeightSet.has(propName) &&
@@ -248,13 +248,9 @@ export {
 };
 export function installEditorInspectorClassTargets(): () => void {
   return () => {
-    InspectorClassTargetsLimit = 20;
-    InspectorClassTargetsLabel = "pointer-coarse:h-10 pointer-coarse:min-w-10";
     jsxInspectorClassTargets = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
-    InspectorClassTargetsDataDcDataScPattern =
-      /^(data-dc-|data-sc-|sc-camel-|style$)/;
   };
 }

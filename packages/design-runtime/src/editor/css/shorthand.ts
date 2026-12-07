@@ -5,10 +5,32 @@ import {
 import { normalizeCssProperty, parseStyleDeclarations, serializeStyleDeclarations, splitCssTokens } from "./declarations";
 import { classifyStyleValue, parseCssNumber } from "./values";
 
-var CssShorthandTopRightBottomValues: Dynamic;
-var CssShorthandTopLeftTopRightBottomRightValues: Dynamic;
-var CssShorthandNoneHiddenDottedSet: Dynamic;
-var CssShorthandBorderBorderWidthBorderStyleSet: Dynamic;
+const CssShorthandTopRightBottomValues = ["top", "right", "bottom", "left"];
+const CssShorthandTopLeftTopRightBottomRightValues = [
+  "top-left",
+  "top-right",
+  "bottom-right",
+  "bottom-left",
+];
+const CssShorthandNoneHiddenDottedSet = new Set([
+  "none",
+  "hidden",
+  "dotted",
+  "dashed",
+  "solid",
+  "double",
+  "groove",
+  "ridge",
+  "inset",
+  "outset",
+]);
+const CssShorthandBorderBorderWidthBorderStyleSet = new Set([
+  "border",
+  "border-width",
+  "border-style",
+  "border-color",
+  "border-radius",
+]);
 var CssShorthandTextDecorationLineTextDecorationStyleTextDecorationColorConfig: Dynamic;
 function expandCssSides(sides?: Dynamic): Dynamic {
   if (sides.length === 0 || sides.length > 4) return null;
@@ -226,32 +248,6 @@ export {
 };
 export function installEditorCssShorthand(): () => void {
   return () => {
-    CssShorthandTopRightBottomValues = ["top", "right", "bottom", "left"];
-    CssShorthandTopLeftTopRightBottomRightValues = [
-      "top-left",
-      "top-right",
-      "bottom-right",
-      "bottom-left",
-    ];
-    CssShorthandNoneHiddenDottedSet = new Set([
-      "none",
-      "hidden",
-      "dotted",
-      "dashed",
-      "solid",
-      "double",
-      "groove",
-      "ridge",
-      "inset",
-      "outset",
-    ]);
-    CssShorthandBorderBorderWidthBorderStyleSet = new Set([
-      "border",
-      "border-width",
-      "border-style",
-      "border-color",
-      "border-radius",
-    ]);
     CssShorthandTextDecorationLineTextDecorationStyleTextDecorationColorConfig =
       {
         "text-decoration-line": ["text-decoration"],

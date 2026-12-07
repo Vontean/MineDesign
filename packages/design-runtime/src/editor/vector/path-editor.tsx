@@ -16,9 +16,9 @@ import { toModuleNamespace } from "../../module-helpers";
 import type { SessionSelection } from "../../contracts/canvas";
 
 var jsxVectorPathEditor: Dynamic;
-var VectorPathEditorConstant: Dynamic;
-var TOUCH_CONTROL_PADDING_PX: Dynamic;
-var AppifactPenAnchorClaimKey: Dynamic;
+const VectorPathEditorConstant = 10;
+const TOUCH_CONTROL_PADDING_PX = 20;
+const AppifactPenAnchorClaimKey = "appifact-pen-anchor-claim";
 function VectorPathEditor({
   path: path,
   scale: scale,
@@ -387,8 +387,5 @@ export function installEditorVectorPathEditor(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    VectorPathEditorConstant = 10;
-    TOUCH_CONTROL_PADDING_PX = 20;
-    AppifactPenAnchorClaimKey = "appifact-pen-anchor-claim";
   };
 }

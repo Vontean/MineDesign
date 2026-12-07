@@ -9,12 +9,12 @@ import { toModuleNamespace } from "../../module-helpers";
 
 var reactChromeScrollbar: Dynamic;
 var jsxChromeScrollbar: Dynamic;
-var ChromeScrollbarLabel: Dynamic;
-var ChromeScrollbarConstant: Dynamic;
-var scrollbarRightInset: Dynamic;
-var scrollbarMinThumbHeight: Dynamic;
-var ChromeScrollbarDelayMs: Dynamic;
-var ChromeScrollbarClassNames: Dynamic;
+const ChromeScrollbarLabel = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+const ChromeScrollbarConstant = 6;
+const scrollbarRightInset = 2;
+const scrollbarMinThumbHeight = 24;
+const ChromeScrollbarDelayMs = 800;
+const ChromeScrollbarClassNames = "rounded-full bg-alpha-3 hover:bg-alpha-4 data-[dragging]:bg-alpha-4 transition-opacity duration-150 motion-reduce:transition-none touch-none";
 function getScrollbarMetrics(scroller?: Dynamic, isExplicitTarget?: Dynamic): Dynamic {
   let {
       scrollHeight: scrollHeight,
@@ -276,13 +276,5 @@ export function installEditorChromeScrollbar(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    ChromeScrollbarLabel =
-      "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
-    ChromeScrollbarConstant = 6;
-    scrollbarRightInset = 2;
-    scrollbarMinThumbHeight = 24;
-    ChromeScrollbarDelayMs = 800;
-    ChromeScrollbarClassNames =
-      "rounded-full bg-alpha-3 hover:bg-alpha-4 data-[dragging]:bg-alpha-4 transition-opacity duration-150 motion-reduce:transition-none touch-none";
   };
 }

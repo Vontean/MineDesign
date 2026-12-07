@@ -17,7 +17,7 @@ var reactChromePanelShell: Dynamic;
 var reactDomChromePanelShell: Dynamic;
 var reactForUsePanelTab: Dynamic;
 var jsxChromePanelShell: Dynamic;
-var ChromePanelShellClassNames: Dynamic;
+const ChromePanelShellClassNames = "flex min-w-0 shrink-0 items-center gap-xs py-md pr-sm pl-sm";
 var jsxForPanelResizeGrip: Dynamic;
 var ChromePanelShellComponent: Dynamic;
 var ChromePanelShellContext: Dynamic;
@@ -157,8 +157,6 @@ export function installEditorChromePanelShell(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    ChromePanelShellClassNames =
-      "flex min-w-0 shrink-0 items-center gap-xs py-md pr-sm pl-sm";
     jsxForPanelResizeGrip = toModuleNamespace(
       load_react_jsx_runtime(),
       1,

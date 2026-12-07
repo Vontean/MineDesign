@@ -10,34 +10,67 @@ import { getImportedArtboardNames, isProjectSourcePath } from "../../preview/com
 import { collectProjectDependencyFiles } from "../../preview/dependency-graph";
 import type { Artboard } from "../../contracts/canvas";
 
-var ClipboardArtboardsResolvedValue: Dynamic;
-var ClipboardArtboardsLimit: Dynamic;
-var maxAssetBytes: Dynamic;
-var ClipboardArtboardsBlobBlobPattern: Dynamic;
-var ClipboardArtboardsDataImagePattern: Dynamic;
-var ClipboardArtboardsDataTextPattern: Dynamic;
-var ClipboardArtboardsTest: Dynamic;
-var ClipboardArtboardsDataFontPattern: Dynamic;
-var anyDataFontPattern: Dynamic;
-var isFontDataUrl: Dynamic;
-var maxFontAssets: Dynamic;
-var ClipboardArtboardsConstant: Dynamic;
-var isSupportedAssetDataUrl: Dynamic;
-var maxReferencedAssetFiles: Dynamic;
-var ClipboardArtboardsReplace: Dynamic;
-var isCarryableAssetPath: Dynamic;
-var ClipboardArtboardsAZaZPattern: Dynamic;
-var artboardGap: Dynamic;
-var maxOffset: Dynamic;
-var ClipboardArtboardsBlobPattern: Dynamic;
-var ClipboardArtboardsBlobHttpsPattern: Dynamic;
-var stripArtboardExtension: Dynamic;
-var artboardBaseName: Dynamic;
-var fileBaseName: Dynamic;
-var clipboardSourceStrings: Dynamic;
+const ClipboardArtboardsResolvedValue = 8 * 1024 * 1024;
+const ClipboardArtboardsLimit = 80;
+const maxAssetBytes = 6 * 1024 * 1024;
+const ClipboardArtboardsBlobBlobPattern = /^(?:_blob\/[0-9a-f]{32}|blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36})$/;
+const ClipboardArtboardsDataImagePattern = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|svg\+xml);base64,[A-Za-z0-9+/=\s]*$/i;
+const ClipboardArtboardsDataTextPattern = /^data:(?:text\/(?:css|javascript|plain)|application\/json)(?:;\s*charset="?[\w-]+"?)?;base64,[A-Za-z0-9+/=\s]*$/i;
+const ClipboardArtboardsTest = (text: string): Dynamic =>
+  ClipboardArtboardsDataTextPattern.test(text);
+const ClipboardArtboardsDataFontPattern = /^data:font\/(?:woff2?|ttf|otf);base64,[A-Za-z0-9+/=\s]*$/i;
+const anyDataFontPattern = /^data:font\//i;
+const isFontDataUrl = (text: string): Dynamic =>
+  ClipboardArtboardsDataFontPattern.test(text);
+const maxFontAssets = 24;
+const ClipboardArtboardsConstant = 24;
+const isSupportedAssetDataUrl = (dataUrl?: Dynamic): Dynamic =>
+  ClipboardArtboardsDataImagePattern.test(dataUrl) ||
+  ClipboardArtboardsDataTextPattern.test(dataUrl) ||
+  ClipboardArtboardsDataFontPattern.test(dataUrl);
+const maxReferencedAssetFiles = 24;
+const ClipboardArtboardsReplace = (fileName?: Dynamic): Dynamic =>
+  fileName.replace(/\.(?:d\.ts|css|m?js)$/i, "");
+const isCarryableAssetPath = (path: string): Dynamic =>
+  typeof path == "string" &&
+  ((isProjectTextFilePath(path) &&
+    /\.(?:css|m?js)$/i.test(path)) ||
+    isTypeDeclarationPath(path)) &&
+  path.length <= maxProjectPathLength - 16 &&
+  !/^(?:artifact-type|project)\//i.test(path) &&
+  !ClipboardFileTransferSubscribers.has(
+    (path.split("/").pop() ?? path).toLowerCase(),
+  );
+const ClipboardArtboardsAZaZPattern = /^[A-Za-z0-9+/=\s]*$/;
+const artboardGap = 80;
+const maxOffset = 1e6;
+const ClipboardArtboardsBlobPattern = /_blob\/([0-9a-f]{32})(?![0-9a-f])/g;
+const ClipboardArtboardsBlobHttpsPattern = /blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36}/g;
+const stripArtboardExtension = (fileName?: Dynamic): Dynamic =>
+  fileName.replace(/\.dc\.html$/, "");
+const artboardBaseName = (path: string): Dynamic =>
+  stripArtboardExtension(path.split("/").pop() ?? path);
+const fileBaseName = (path: string): Dynamic =>
+  path.split("/").pop() ?? path;
+const clipboardSourceStrings = (source?: Dynamic): Dynamic => [
+  ...source.artboards.map((artboard?: Dynamic): Dynamic => artboard.src),
+  ...Object.entries(source.carried)
+    .filter(
+      ([path]: Dynamic): Dynamic =>
+        isProjectSourcePath(path),
+    )
+    .map(([, content]: Dynamic): Dynamic => content),
+];
 var ClipboardArtboardsTextEncoder: Dynamic;
-var ClipboardArtboardsEncode: Dynamic;
-var ClipboardArtboardsMax: Dynamic;
+const ClipboardArtboardsEncode = (text: string): Dynamic =>
+  text.length <= maxFileContentBytes &&
+  (text.length * 3 <= maxFileContentBytes ||
+    ClipboardArtboardsTextEncoder.encode(text).length <=
+      maxFileContentBytes);
+const ClipboardArtboardsMax = (amount?: Dynamic, minimum: Dynamic = 0): Dynamic =>
+  typeof amount == "number" && Number.isFinite(amount)
+    ? Math.max(minimum, Math.min(maxOffset, amount))
+    : 0;
 function referencedAssetFiles(sourceStrings?: Dynamic, candidateFiles?: Dynamic): Dynamic {
   if (candidateFiles.length === 0) return [];
   let referencedBlobs: Dynamic = new Set(sourceStrings.flatMap(getBlobAssetReferences)),
@@ -508,71 +541,6 @@ export {
 };
 export function installEditorClipboardArtboards(): () => void {
   return () => {
-    ClipboardArtboardsResolvedValue = 8 * 1024 * 1024;
-    ClipboardArtboardsLimit = 80;
-    maxAssetBytes = 6 * 1024 * 1024;
-    ClipboardArtboardsBlobBlobPattern =
-      /^(?:_blob\/[0-9a-f]{32}|blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36})$/;
-    ClipboardArtboardsDataImagePattern =
-      /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|svg\+xml);base64,[A-Za-z0-9+/=\s]*$/i;
-    ClipboardArtboardsDataTextPattern =
-      /^data:(?:text\/(?:css|javascript|plain)|application\/json)(?:;\s*charset="?[\w-]+"?)?;base64,[A-Za-z0-9+/=\s]*$/i;
-    ClipboardArtboardsTest = (text: string): Dynamic =>
-      ClipboardArtboardsDataTextPattern.test(text);
-    ClipboardArtboardsDataFontPattern =
-      /^data:font\/(?:woff2?|ttf|otf);base64,[A-Za-z0-9+/=\s]*$/i;
-    anyDataFontPattern = /^data:font\//i;
-    isFontDataUrl = (text: string): Dynamic =>
-      ClipboardArtboardsDataFontPattern.test(text);
-    maxFontAssets = 24;
-    ClipboardArtboardsConstant = 24;
-    isSupportedAssetDataUrl = (dataUrl?: Dynamic): Dynamic =>
-      ClipboardArtboardsDataImagePattern.test(dataUrl) ||
-      ClipboardArtboardsDataTextPattern.test(dataUrl) ||
-      ClipboardArtboardsDataFontPattern.test(dataUrl);
-    maxReferencedAssetFiles = 24;
-    ClipboardArtboardsReplace = (fileName?: Dynamic): Dynamic =>
-      fileName.replace(/\.(?:d\.ts|css|m?js)$/i, "");
-    isCarryableAssetPath = (path: string): Dynamic =>
-      typeof path == "string" &&
-      ((isProjectTextFilePath(path) &&
-        /\.(?:css|m?js)$/i.test(path)) ||
-        isTypeDeclarationPath(path)) &&
-      path.length <= maxProjectPathLength - 16 &&
-      !/^(?:artifact-type|project)\//i.test(path) &&
-      !ClipboardFileTransferSubscribers.has(
-        (path.split("/").pop() ?? path).toLowerCase(),
-      );
-    ClipboardArtboardsAZaZPattern = /^[A-Za-z0-9+/=\s]*$/;
-    artboardGap = 80;
-    maxOffset = 1e6;
-    ClipboardArtboardsBlobPattern = /_blob\/([0-9a-f]{32})(?![0-9a-f])/g;
-    ClipboardArtboardsBlobHttpsPattern =
-      /blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36}/g;
-    stripArtboardExtension = (fileName?: Dynamic): Dynamic =>
-      fileName.replace(/\.dc\.html$/, "");
-    artboardBaseName = (path: string): Dynamic =>
-      stripArtboardExtension(path.split("/").pop() ?? path);
-    fileBaseName = (path: string): Dynamic =>
-      path.split("/").pop() ?? path;
-    clipboardSourceStrings = (source?: Dynamic): Dynamic => [
-      ...source.artboards.map((artboard?: Dynamic): Dynamic => artboard.src),
-      ...Object.entries(source.carried)
-        .filter(
-          ([path]: Dynamic): Dynamic =>
-            isProjectSourcePath(path),
-        )
-        .map(([, content]: Dynamic): Dynamic => content),
-    ];
     ClipboardArtboardsTextEncoder = new TextEncoder();
-    ClipboardArtboardsEncode = (text: string): Dynamic =>
-      text.length <= maxFileContentBytes &&
-      (text.length * 3 <= maxFileContentBytes ||
-        ClipboardArtboardsTextEncoder.encode(text).length <=
-          maxFileContentBytes);
-    ClipboardArtboardsMax = (amount?: Dynamic, minimum: Dynamic = 0): Dynamic =>
-      typeof amount == "number" && Number.isFinite(amount)
-        ? Math.max(minimum, Math.min(maxOffset, amount))
-        : 0;
   };
 }

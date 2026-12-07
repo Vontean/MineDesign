@@ -4,14 +4,62 @@ import {
 } from "../../runtime-types";
 import { NotesFormattingHandler, toggleNoteFormatting } from "./formatting";
 
-var NotesAutoformatItems: Dynamic;
+const NotesAutoformatItems = [
+  ["# ", "h1"],
+  ["## ", "h2"],
+  ["### ", "h3"],
+  ["- ", "ul"],
+  ["* ", "ul"],
+  ["1. ", "ol"],
+  ["> ", "quote"],
+];
 var NotesAutoformatElementCache: Dynamic;
-var noteAutoformatExecuting: Dynamic;
-var ContenteditableFalseValue: Dynamic;
-var NotesAutoformatParentNode: Dynamic;
-var NotesAutoformatCaretPositionFromPoint: Dynamic;
-var NotesAutoformatExecCommand: Dynamic;
-var NotesAutoformatOnPasteOnDropOnDragStartConfig: Dynamic;
+let noteAutoformatExecuting = false;
+const ContenteditableFalseValue = '[contenteditable="false"]';
+const NotesAutoformatParentNode = (
+  range?: Dynamic,
+  node?: Dynamic,
+): Dynamic => {
+  let parentNode: Dynamic = node.parentNode;
+  range.collapse(
+    parentNode,
+    [...parentNode.childNodes].indexOf(node) + 1,
+  );
+};
+const NotesAutoformatCaretPositionFromPoint = (
+  x?: Dynamic,
+  y?: Dynamic,
+): Dynamic => {
+  let caretPosition: Dynamic = (document as Dynamic).caretPositionFromPoint?.(
+    x,
+    y,
+  );
+  if (caretPosition) return [caretPosition.offsetNode, caretPosition.offset];
+  let caretRange: Dynamic = (document as Dynamic).caretRangeFromPoint?.(
+    x,
+    y,
+  );
+  return caretRange ? [caretRange.startContainer, caretRange.startOffset] : null;
+};
+const NotesAutoformatExecCommand = (text: string): Dynamic => {
+  text && (document as Dynamic).execCommand("insertText", false, text);
+};
+const NotesAutoformatOnPasteOnDropOnDragStartConfig = {
+  onPaste: (event?: Dynamic): Dynamic => {
+    event.preventDefault();
+    NotesAutoformatExecCommand(event.clipboardData.getData("text/plain"));
+  },
+  onDrop: (event?: Dynamic): Dynamic => {
+    event.preventDefault();
+    event.stopPropagation();
+    NotesAutoformatExecCommand(event.dataTransfer.getData("text/plain"));
+  },
+  onDragStart: (event?: Dynamic): Dynamic => event.preventDefault(),
+  onDragOver: (event?: Dynamic): Dynamic => {
+    event.preventDefault();
+    event.stopPropagation();
+  },
+};
 function noteAutoformatShortcut(
   typedText?: Dynamic,
   allowListMarkers: Dynamic = false,
@@ -218,61 +266,6 @@ export {
 };
 export function installEditorNotesAutoformat(): () => void {
   return () => {
-    NotesAutoformatItems = [
-      ["# ", "h1"],
-      ["## ", "h2"],
-      ["### ", "h3"],
-      ["- ", "ul"],
-      ["* ", "ul"],
-      ["1. ", "ol"],
-      ["> ", "quote"],
-    ];
     NotesAutoformatElementCache = new WeakMap();
-    noteAutoformatExecuting = false;
-    ContenteditableFalseValue = '[contenteditable="false"]';
-    NotesAutoformatParentNode = (
-      range?: Dynamic,
-      node?: Dynamic,
-    ): Dynamic => {
-      let parentNode: Dynamic = node.parentNode;
-      range.collapse(
-        parentNode,
-        [...parentNode.childNodes].indexOf(node) + 1,
-      );
-    };
-    NotesAutoformatCaretPositionFromPoint = (
-      x?: Dynamic,
-      y?: Dynamic,
-    ): Dynamic => {
-      let caretPosition: Dynamic = (document as Dynamic).caretPositionFromPoint?.(
-        x,
-        y,
-      );
-      if (caretPosition) return [caretPosition.offsetNode, caretPosition.offset];
-      let caretRange: Dynamic = (document as Dynamic).caretRangeFromPoint?.(
-        x,
-        y,
-      );
-      return caretRange ? [caretRange.startContainer, caretRange.startOffset] : null;
-    };
-    NotesAutoformatExecCommand = (text: string): Dynamic => {
-      text && (document as Dynamic).execCommand("insertText", false, text);
-    };
-    NotesAutoformatOnPasteOnDropOnDragStartConfig = {
-      onPaste: (event?: Dynamic): Dynamic => {
-        event.preventDefault();
-        NotesAutoformatExecCommand(event.clipboardData.getData("text/plain"));
-      },
-      onDrop: (event?: Dynamic): Dynamic => {
-        event.preventDefault();
-        event.stopPropagation();
-        NotesAutoformatExecCommand(event.dataTransfer.getData("text/plain"));
-      },
-      onDragStart: (event?: Dynamic): Dynamic => event.preventDefault(),
-      onDragOver: (event?: Dynamic): Dynamic => {
-        event.preventDefault();
-        event.stopPropagation();
-      },
-    };
   };
 }

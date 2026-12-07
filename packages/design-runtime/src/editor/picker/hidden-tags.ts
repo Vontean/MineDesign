@@ -3,9 +3,9 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var PickerHiddenTagsPattern: Dynamic;
-var PickerHiddenTagsSubscribers: Dynamic;
-var PickerHiddenTagsListeners: Dynamic;
+const PickerHiddenTagsPattern = /^[a-z0-9-]{1,48}$/;
+const PickerHiddenTagsSubscribers = new Set();
+const PickerHiddenTagsListeners = new Set();
 var PickerHiddenTagsItems: Dynamic;
 function notifyHiddenPickerTags(): Dynamic {
   PickerHiddenTagsItems = [...PickerHiddenTagsSubscribers];
@@ -42,9 +42,6 @@ export {
 };
 export function installEditorPickerHiddenTags(): () => void {
   return () => {
-    PickerHiddenTagsPattern = /^[a-z0-9-]{1,48}$/;
-    PickerHiddenTagsSubscribers = new Set();
-    PickerHiddenTagsListeners = new Set();
     PickerHiddenTagsItems = [];
   };
 }

@@ -7,14 +7,25 @@ import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 import { artboardStorePath } from "../../platform/file-content";
 
-var SessionArtboardStateConstant: Dynamic;
+const SessionArtboardStateConstant = 3e4;
 var SessionArtboardStateAlias: Dynamic;
 var writableCheck: Dynamic;
 var reactSessionArtboardState: Dynamic;
 var jsxSessionArtboardState: Dynamic;
-var SessionArtboardStatePausedCurrentTimeDurationConfig: Dynamic;
-var SessionArtboardStateEscape: Dynamic;
-var SessionArtboardStateHandler: Dynamic;
+const SessionArtboardStatePausedCurrentTimeDurationConfig = {
+  paused: true,
+  currentTime: 0,
+  duration: 0,
+  ready: false,
+  seekable: false,
+  failed: false,
+};
+const SessionArtboardStateEscape = (annotationId?: Dynamic): Dynamic =>
+  '[data-mega-annotation="' + CSS.escape(annotationId) + '"] video';
+const SessionArtboardStateHandler = (
+  attribute?: Dynamic,
+  attributeValue?: Dynamic,
+): Dynamic => "video[" + attribute + '="' + String(attributeValue) + '"]';
 function setArtboardWritableCheck(check?: Dynamic): Dynamic {
   writableCheck = check;
 }
@@ -53,7 +64,6 @@ export {
 };
 export function installEditorSessionArtboardState(): () => void {
   return () => {
-    SessionArtboardStateConstant = 3e4;
     SessionArtboardStateAlias = null;
     writableCheck = null;
     reactSessionArtboardState = toModuleNamespace(
@@ -65,19 +75,5 @@ export function installEditorSessionArtboardState(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    SessionArtboardStatePausedCurrentTimeDurationConfig = {
-      paused: true,
-      currentTime: 0,
-      duration: 0,
-      ready: false,
-      seekable: false,
-      failed: false,
-    };
-    SessionArtboardStateEscape = (annotationId?: Dynamic): Dynamic =>
-      '[data-mega-annotation="' + CSS.escape(annotationId) + '"] video';
-    SessionArtboardStateHandler = (
-      attribute?: Dynamic,
-      attributeValue?: Dynamic,
-    ): Dynamic => "video[" + attribute + '="' + String(attributeValue) + '"]';
   };
 }

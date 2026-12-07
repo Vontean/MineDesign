@@ -5,7 +5,7 @@ import {
 import { load_react } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-var CodeScriptLiteralsAFAFPattern: Dynamic;
+const CodeScriptLiteralsAFAFPattern = /[0-9a-fA-F]/;
 var reactCodeScriptLiterals: Dynamic;
 function decodeScriptStringEscape(
   source?: Dynamic,
@@ -294,7 +294,6 @@ export {
 };
 export function installEditorCodeScriptLiterals(): () => void {
   return () => {
-    CodeScriptLiteralsAFAFPattern = /[0-9a-fA-F]/;
     reactCodeScriptLiterals = toModuleNamespace(
       load_react(),
       1,

@@ -11,25 +11,90 @@ import { escapeHtml } from "../html/escaping";
 import { annotationVisibleBounds, blankDcDocument, PlatformFileContentBackgroundBackgroundColorOpacityValues, parseAnnotationImageUrl as normalizePictureSource } from "../../platform/file-content";
 import type { CanvasAnnotation } from "../../contracts/canvas";
 
-var ClipboardAnnotationsWebpAvifPattern: Dynamic;
-var ClipboardAnnotationsDataImagePattern: Dynamic;
-var ClipboardAnnotationsHelmetScHelmetPattern: Dynamic;
-var ClipboardAnnotationsTest: Dynamic;
-var ClipboardAnnotationsResolvedValue: Dynamic;
-var maxAnnotationJsonBytes: Dynamic;
-var maxAnnotationClipboardBytes: Dynamic;
-var ClipboardAnnotationsLimit: Dynamic;
-var ClipboardAnnotationsRectOvalLineValues: Dynamic;
-var ClipboardAnnotationsIncludes: Dynamic;
-var ClipboardAnnotationsGetLength: Dynamic;
-var isNoteOrTitleAnnotation: Dynamic;
-var normalizeBlobReference: Dynamic;
-var strictDataImagePattern: Dynamic;
-var isSupportedDataImage: Dynamic;
-var ClipboardAnnotationsIdKindXValues: Dynamic;
-var ClipboardAnnotationsSrcAltValues: Dynamic;
-var maxCssValueLength: Dynamic;
-var ClipboardAnnotationsCharCodeAt: Dynamic;
+const ClipboardAnnotationsWebpAvifPattern = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
+const ClipboardAnnotationsDataImagePattern = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);/i;
+const ClipboardAnnotationsHelmetScHelmetPattern = /<\/?(?:helmet|sc-helmet|x-import|dc-import|script)\b/i;
+const ClipboardAnnotationsTest = (html: string): Dynamic => {
+  let sanitizedHtml: Dynamic = sanitizePastedHtml(html);
+  return ClipboardAnnotationsHelmetScHelmetPattern.test(sanitizedHtml)
+    ? escapeHtml(html)
+    : sanitizedHtml;
+};
+const ClipboardAnnotationsResolvedValue = 64 * 1024;
+const maxAnnotationJsonBytes = 1024 * 1024;
+const maxAnnotationClipboardBytes = 2 * maxAnnotationJsonBytes;
+const ClipboardAnnotationsLimit = 20;
+const ClipboardAnnotationsRectOvalLineValues = [
+  "rect",
+  "oval",
+  "line",
+  "arrow",
+  "pen",
+];
+const ClipboardAnnotationsIncludes = (kind?: Dynamic): Dynamic =>
+  kind === undefined || kind === "note"
+    ? "note"
+    : kind === "title1" ||
+        kind === "image" ||
+        ClipboardAnnotationsRectOvalLineValues.includes(kind)
+      ? kind
+      : null;
+const ClipboardAnnotationsGetLength = (entry?: Dynamic): Dynamic =>
+  JSON.stringify(entry).length;
+const isNoteOrTitleAnnotation = (source?: Dynamic): Dynamic =>
+  ["note", "title1"].includes(
+    ClipboardAnnotationsIncludes(source.kind) ?? "",
+  );
+const normalizeBlobReference = (src?: Dynamic): Dynamic =>
+  /^\/?_blob\/[0-9a-f]{32}$/.test(src)
+    ? src.replace(/^\//, "")
+    : ClipboardArtboardsBlobBlobPattern.test(src)
+      ? src
+      : null;
+const strictDataImagePattern = /^data:image\/(?:png|jpeg|gif|webp|avif|bmp);/;
+const isSupportedDataImage = (src?: Dynamic): Dynamic =>
+  ClipboardArtboardsDataImagePattern.test(src) &&
+  strictDataImagePattern.test(src);
+const ClipboardAnnotationsIdKindXValues = [
+  "id",
+  "kind",
+  "x",
+  "y",
+  "w",
+  "h",
+  "x2",
+  "y2",
+  "headStart",
+  "headEnd",
+  "d",
+  "text",
+  "size",
+  "bold",
+  "italic",
+  "color",
+  "fill",
+  "rotate",
+  "flipX",
+  "flipY",
+  "maxW",
+  "maxH",
+];
+const ClipboardAnnotationsSrcAltValues = ["src", "alt"];
+const maxCssValueLength = 1200;
+const ClipboardAnnotationsCharCodeAt = (text: string): Dynamic => {
+  let letterRun: Dynamic = 0;
+  for (let position: Dynamic = 0; position < text.length; position++) {
+    let charCode: Dynamic = text.charCodeAt(position);
+    letterRun =
+      (charCode >= 97 && charCode <= 122) ||
+      (charCode >= 65 && charCode <= 90) ||
+      charCode === 45
+        ? letterRun + 1
+        : 0;
+    if (letterRun > 32) return true;
+  }
+  return false;
+};
 function blankArtboardBody(clipboardPayload?: Dynamic): Dynamic {
   let blankDocument: Dynamic = blankDcDocument(),
     stageStart: Dynamic = blankDocument.indexOf('<section class="stage"'),
@@ -325,95 +390,3 @@ export {
   normalizeClipboardAnnotation,
   replaceClipboardPictureSource,
 };
-export function installEditorClipboardAnnotations(): () => void {
-  return () => {
-    ClipboardAnnotationsWebpAvifPattern = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
-    ClipboardAnnotationsDataImagePattern =
-      /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);/i;
-    ClipboardAnnotationsHelmetScHelmetPattern =
-      /<\/?(?:helmet|sc-helmet|x-import|dc-import|script)\b/i;
-    ClipboardAnnotationsTest = (html: string): Dynamic => {
-      let sanitizedHtml: Dynamic = sanitizePastedHtml(html);
-      return ClipboardAnnotationsHelmetScHelmetPattern.test(sanitizedHtml)
-        ? escapeHtml(html)
-        : sanitizedHtml;
-    };
-    ClipboardAnnotationsResolvedValue = 64 * 1024;
-    maxAnnotationJsonBytes = 1024 * 1024;
-    maxAnnotationClipboardBytes =
-      2 * maxAnnotationJsonBytes;
-    ClipboardAnnotationsLimit = 20;
-    ClipboardAnnotationsRectOvalLineValues = [
-      "rect",
-      "oval",
-      "line",
-      "arrow",
-      "pen",
-    ];
-    ClipboardAnnotationsIncludes = (kind?: Dynamic): Dynamic =>
-      kind === undefined || kind === "note"
-        ? "note"
-        : kind === "title1" ||
-            kind === "image" ||
-            ClipboardAnnotationsRectOvalLineValues.includes(kind)
-          ? kind
-          : null;
-    ClipboardAnnotationsGetLength = (entry?: Dynamic): Dynamic =>
-      JSON.stringify(entry).length;
-    isNoteOrTitleAnnotation = (source?: Dynamic): Dynamic =>
-      ["note", "title1"].includes(
-        ClipboardAnnotationsIncludes(source.kind) ?? "",
-      );
-    normalizeBlobReference = (src?: Dynamic): Dynamic =>
-      /^\/?_blob\/[0-9a-f]{32}$/.test(src)
-        ? src.replace(/^\//, "")
-        : ClipboardArtboardsBlobBlobPattern.test(src)
-          ? src
-          : null;
-    strictDataImagePattern =
-      /^data:image\/(?:png|jpeg|gif|webp|avif|bmp);/;
-    isSupportedDataImage = (src?: Dynamic): Dynamic =>
-      ClipboardArtboardsDataImagePattern.test(src) &&
-      strictDataImagePattern.test(src);
-    ClipboardAnnotationsIdKindXValues = [
-      "id",
-      "kind",
-      "x",
-      "y",
-      "w",
-      "h",
-      "x2",
-      "y2",
-      "headStart",
-      "headEnd",
-      "d",
-      "text",
-      "size",
-      "bold",
-      "italic",
-      "color",
-      "fill",
-      "rotate",
-      "flipX",
-      "flipY",
-      "maxW",
-      "maxH",
-    ];
-    ClipboardAnnotationsSrcAltValues = ["src", "alt"];
-    maxCssValueLength = 1200;
-    ClipboardAnnotationsCharCodeAt = (text: string): Dynamic => {
-      let letterRun: Dynamic = 0;
-      for (let position: Dynamic = 0; position < text.length; position++) {
-        let charCode: Dynamic = text.charCodeAt(position);
-        letterRun =
-          (charCode >= 97 && charCode <= 122) ||
-          (charCode >= 65 && charCode <= 90) ||
-          charCode === 45
-            ? letterRun + 1
-            : 0;
-        if (letterRun > 32) return true;
-      }
-      return false;
-    };
-  };
-}

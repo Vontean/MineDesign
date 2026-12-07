@@ -5,7 +5,20 @@ import {
 import { fitPenCurve, flattenCubicPath } from "../geometry/pen";
 
 var VectorPathParsingCosValue: Dynamic;
-var quadraticToCubic: Dynamic;
+const quadraticToCubic = (
+  startPoint?: Dynamic,
+  endPoint?: Dynamic,
+  controlPoint?: Dynamic,
+): Dynamic => ({
+  c1: {
+    x: startPoint.x + (2 / 3) * (endPoint.x - startPoint.x),
+    y: startPoint.y + (2 / 3) * (endPoint.y - startPoint.y),
+  },
+  c2: {
+    x: controlPoint.x + (2 / 3) * (endPoint.x - controlPoint.x),
+    y: controlPoint.y + (2 / 3) * (endPoint.y - controlPoint.y),
+  },
+});
 function parseVectorPath(
   pathData?: Dynamic,
   transform?: Dynamic,
@@ -483,19 +496,5 @@ export {
 export function installEditorVectorPathParsing(): () => void {
   return () => {
     VectorPathParsingCosValue = Math.cos((6 * Math.PI) / 180);
-    quadraticToCubic = (
-      startPoint?: Dynamic,
-      endPoint?: Dynamic,
-      controlPoint?: Dynamic,
-    ): Dynamic => ({
-      c1: {
-        x: startPoint.x + (2 / 3) * (endPoint.x - startPoint.x),
-        y: startPoint.y + (2 / 3) * (endPoint.y - startPoint.y),
-      },
-      c2: {
-        x: controlPoint.x + (2 / 3) * (endPoint.x - controlPoint.x),
-        y: controlPoint.y + (2 / 3) * (endPoint.y - controlPoint.y),
-      },
-    });
   };
 }

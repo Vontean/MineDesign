@@ -4,19 +4,34 @@ import {
 } from "../../runtime-types";
 import { UndoElementsTest } from "../undo/elements";
 
-var CssEditValidationPattern: Dynamic;
-var nonNegativePxPattern: Dynamic;
+const CssEditValidationPattern = /^-?\d{1,4}(\.\d{1,6})?px$/;
+const nonNegativePxPattern = /^\d{1,4}(\.\d{1,6})?px$/;
 var CssEditValidationRegistry: Dynamic;
-var CssEditValidationCenterCoverPattern: Dynamic;
-var CssEditValidationHttpsPattern: Dynamic;
-var CssEditValidationAZaZAZaZPattern: Dynamic;
+const CssEditValidationCenterCoverPattern = /^url\("([^"\\\r\n]+)"\)( center \/ (cover|contain|auto|\d{1,4}(?:\.\d{1,3})?(?:px|%)(?: \d{1,4}(?:\.\d{1,3})?(?:px|%))?) no-repeat)?$/;
+const CssEditValidationHttpsPattern = /^https?:\/\/[^\s"'()\\<>;{}\x00-\x1f\x7f]{1,290}$/i;
+const CssEditValidationAZaZAZaZPattern = /^\.\/(?:[A-Za-z0-9_-][A-Za-z0-9_.%@+~-]{0,99}\/){0,8}[A-Za-z0-9_-][A-Za-z0-9_.%@+~-]{0,199}$/;
 var CssEditValidationColorBackgroundColorFillConfig: Dynamic;
 var CssEditValidationSubscribers: Dynamic;
-var CssEditValidationBackgroundBackgroundColorSet: Dynamic;
-var unsafeBackgroundPattern: Dynamic;
-var CssEditValidationDataImagePattern: Dynamic;
-var CssEditValidationAttrExpressionPattern: Dynamic;
-var CssEditValidationFontSizeFontFamilyFontWeightValues: Dynamic;
+const CssEditValidationBackgroundBackgroundColorSet = new Set([
+  "background",
+  "background-color",
+]);
+const unsafeBackgroundPattern = /[<>\\]|\/\*|\*\/|[\r\n\f]|url\(\s*[^"'\s)]/i;
+const CssEditValidationDataImagePattern = /^url\("data:image\/[\w.+-]+;base64,[A-Za-z0-9+/=\s]*"\)[^"']{0,200}$/;
+const CssEditValidationAttrExpressionPattern = /[;{}\\@<>]|\/\*|url\s*\(|src\s*\(|attr\s*\(|expression\s*\(|image(-set)?\s*\(|element\s*\(|cross-fade\s*\(|paint\s*\(|[\r\n]/i;
+const CssEditValidationFontSizeFontFamilyFontWeightValues = [
+  "font-size",
+  "font-family",
+  "font-weight",
+  "font-style",
+  "line-height",
+  "letter-spacing",
+  "color",
+  "text-align",
+  "text-transform",
+  "white-space",
+  "list-style-type",
+];
 function isSafeBackgroundImage(property?: Dynamic, value?: Dynamic): Dynamic {
   if (property !== "background" && property !== "background-image") return false;
   let urlMatch: Dynamic = CssEditValidationCenterCoverPattern.exec(value);
@@ -193,8 +208,6 @@ export {
 };
 export function installEditorCssEditValidation(): () => void {
   return () => {
-    CssEditValidationPattern = /^-?\d{1,4}(\.\d{1,6})?px$/;
-    nonNegativePxPattern = /^\d{1,4}(\.\d{1,6})?px$/;
     CssEditValidationRegistry = {
       color: null,
       "background-color": null,
@@ -251,12 +264,6 @@ export function installEditorCssEditValidation(): () => void {
       "-webkit-background-clip": /^text$/,
       "-webkit-text-fill-color": /^(transparent|currentcolor)$/i,
     };
-    CssEditValidationCenterCoverPattern =
-      /^url\("([^"\\\r\n]+)"\)( center \/ (cover|contain|auto|\d{1,4}(?:\.\d{1,3})?(?:px|%)(?: \d{1,4}(?:\.\d{1,3})?(?:px|%))?) no-repeat)?$/;
-    CssEditValidationHttpsPattern =
-      /^https?:\/\/[^\s"'()\\<>;{}\x00-\x1f\x7f]{1,290}$/i;
-    CssEditValidationAZaZAZaZPattern =
-      /^\.\/(?:[A-Za-z0-9_-][A-Za-z0-9_.%@+~-]{0,99}\/){0,8}[A-Za-z0-9_-][A-Za-z0-9_.%@+~-]{0,199}$/;
     CssEditValidationColorBackgroundColorFillConfig = {
       color: new Set(["text"]),
       "background-color": new Set(["box"]),
@@ -267,27 +274,5 @@ export function installEditorCssEditValidation(): () => void {
     CssEditValidationSubscribers = new Set(
       Object.keys(CssEditValidationRegistry),
     );
-    CssEditValidationBackgroundBackgroundColorSet = new Set([
-      "background",
-      "background-color",
-    ]);
-    unsafeBackgroundPattern = /[<>\\]|\/\*|\*\/|[\r\n\f]|url\(\s*[^"'\s)]/i;
-    CssEditValidationDataImagePattern =
-      /^url\("data:image\/[\w.+-]+;base64,[A-Za-z0-9+/=\s]*"\)[^"']{0,200}$/;
-    CssEditValidationAttrExpressionPattern =
-      /[;{}\\@<>]|\/\*|url\s*\(|src\s*\(|attr\s*\(|expression\s*\(|image(-set)?\s*\(|element\s*\(|cross-fade\s*\(|paint\s*\(|[\r\n]/i;
-    CssEditValidationFontSizeFontFamilyFontWeightValues = [
-      "font-size",
-      "font-family",
-      "font-weight",
-      "font-style",
-      "line-height",
-      "letter-spacing",
-      "color",
-      "text-align",
-      "text-transform",
-      "white-space",
-      "list-style-type",
-    ];
   };
 }

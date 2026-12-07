@@ -9,20 +9,169 @@ import { canvasMetadataFile, encodeStorePathSegment, isArtboardFile, isSafeProje
 import { isProjectSourcePath, renameComponentImports, rewriteProjectReferences } from "../../preview/component-imports";
 import type { CanvasAnnotation } from "../../contracts/canvas";
 
-var ClipboardFileTransferKind: Dynamic;
-var ClipboardFileTransferHandler: Dynamic;
-var unreadableNotesAndShapesMessage: Dynamic;
-var leftOutShapesMessage: Dynamic;
+const ClipboardFileTransferKind = (annotations: CanvasAnnotation[]): Dynamic => {
+  let kindOf: Dynamic = (source?: Dynamic): Dynamic =>
+      source.kind === "image"
+        ? "picture"
+        : isShapeAnnotation(source)
+          ? "shape"
+          : "note",
+    kinds: Dynamic = ["note", "shape", "picture"].filter(
+      (kind?: Dynamic): Dynamic =>
+        annotations.some(
+          (annotation: CanvasAnnotation): Dynamic => kindOf(annotation) === kind,
+        ),
+    ),
+    countText: Dynamic = String(annotations.length);
+  return kinds.length === 1
+    ? countText + " " + kinds[0] + (annotations.length === 1 ? "" : "s")
+    : countText +
+        " " +
+        kinds
+          .slice(0, -1)
+          .map((kind?: Dynamic): Dynamic => kind + "s")
+          .join(", ") +
+        " and " +
+        kinds.at(-1) +
+        "s";
+};
+const ClipboardFileTransferHandler = (
+  count?: number,
+  noun?: Dynamic,
+): Dynamic =>
+  count === 1 ? "1 " + noun : String(count) + " " + noun + "s";
+const unreadableNotesAndShapesMessage = (count: number): Dynamic =>
+  `; ${count === 1 ? "1 note or shape" : String(count) + " notes and shapes"} could not be read`;
+const leftOutShapesMessage = (count: number): Dynamic =>
+  `; ${count === 1 ? "1 shape" : String(count) + " shapes"} left out (copy ${count === 1 ? "it" : "them"} with an artboard to bring ${count === 1 ? "it" : "them"})`;
 const VideosCanTBePastedFromAnotherMessage = (): string => uiMessage("inspector.fileTransfer.videosCanTBePasted");
-var ClipboardFileTransferToUpperCase: Dynamic;
-var leftOutPicturesAndVideosMessage: Dynamic;
-var copyAgainMessage: Dynamic;
-var includedPictureMessage: Dynamic;
-var ClipboardFileTransferRegistry: Dynamic;
-var ClipboardFileTransferPasted: Dynamic;
-var ClipboardFileTransferSubscribers: Dynamic;
-var ClipboardFileTransferTest: Dynamic;
-var isPastableProjectPath: Dynamic;
+const ClipboardFileTransferToUpperCase = (text: string): Dynamic =>
+  text.charAt(0).toUpperCase() + text.slice(1);
+const leftOutPicturesAndVideosMessage = (
+  total?: Dynamic,
+  videoCount: Dynamic = 0,
+): Dynamic => {
+  let pictureCount: Dynamic = total - videoCount;
+  return (
+    (videoCount > 0
+      ? `; ${ClipboardFileTransferHandler(videoCount, "video")} left out (${VideosCanTBePastedFromAnotherMessage()})`
+      : "") +
+    (pictureCount > 0
+      ? `; ${ClipboardFileTransferHandler(pictureCount, "picture")} left out (${copyAgainMessage(pictureCount)})`
+      : "")
+  );
+};
+const copyAgainMessage = (count: number): Dynamic =>
+  `copy ${count === 1 ? "it" : "them"} again, or add ${count === 1 ? "it" : "them"} to this canvas instead`;
+const includedPictureMessage = (count: number): Dynamic =>
+  `the copied ${count === 1 ? uiMessage("inspector.fileTransfer.pictureWasnT") : uiMessage("inspector.fileTransfer.picturesWerenT")} included`;
+const ClipboardFileTransferRegistry = {
+  pasted: (
+    annotations?: Dynamic,
+    pictureTotal?: Dynamic,
+    unreadCount: Dynamic = 0,
+    leftOutShapeCount: Dynamic = 0,
+    summary: Dynamic = {},
+  ): Dynamic =>
+    (annotations.length > 0
+      ? uiMessage("inspector.fileTransfer.pasted") +
+        ClipboardFileTransferKind(annotations) +
+        " from another canvas"
+      : uiMessage("inspector.fileTransfer.nothingPasted")) +
+    (unreadCount > 0 ? unreadableNotesAndShapesMessage(unreadCount) : "") +
+    (leftOutShapeCount > 0 ? leftOutShapesMessage(leftOutShapeCount) : "") +
+    (annotations.length > 0 && (summary.plain ?? 0) > 0
+      ? ClipboardFileTransferRegistry.plainPictures(summary.plain ?? 0, false)
+      : "") +
+    ((summary.failed ?? 0) > 0
+      ? ClipboardFileTransferRegistry.notBrought(summary.failed ?? 0)
+      : "") +
+    ((summary.overCap ?? 0) > 0
+      ? `; ${ClipboardFileTransferHandler(summary.overCap ?? 0, uiMessage("inspector.fileTransfer.morePicture"))} left out (a paste brings up to ${String(ClipboardAnnotationsLimit)}: copy the rest separately)`
+      : "") +
+    leftOutPicturesAndVideosMessage(pictureTotal, summary.videos),
+  withObjects: (annotations: CanvasAnnotation[]): Dynamic =>
+    " with " + ClipboardFileTransferKind(annotations),
+  onlyLeftOut: (pictureTotal?: Dynamic, videoCount: Dynamic = 0): Dynamic =>
+    pictureTotal - videoCount <= 0
+      ? uiMessage("inspector.fileTransfer.nothingToPasteAddHere", { reason: String(VideosCanTBePastedFromAnotherMessage()), items: String(videoCount === 1 ? "the video" : "them") })
+      : uiMessage("inspector.fileTransfer.nothingToPasteReasons", { firstReason: String(includedPictureMessage(pictureTotal - videoCount)), secondReason: String(ClipboardFileTransferToUpperCase(copyAgainMessage(pictureTotal - videoCount))) }) +
+        (videoCount > 0
+          ? ` ${ClipboardFileTransferToUpperCase(VideosCanTBePastedFromAnotherMessage())}.`
+          : ""),
+  onlyShapes:
+    "Nothing to paste: shapes paste into another canvas only together with an artboard. Copy them with one to bring them.",
+  alsoLeftOut: (pictureTotal?: Dynamic, videoCount: Dynamic = 0): Dynamic =>
+    (videoCount > 0
+      ? ` ${ClipboardFileTransferToUpperCase(VideosCanTBePastedFromAnotherMessage())}.`
+      : "") +
+    (pictureTotal - videoCount > 0
+      ? ` ${ClipboardFileTransferToUpperCase(includedPictureMessage(pictureTotal - videoCount))}: ${copyAgainMessage(pictureTotal - videoCount)}.`
+      : ""),
+  notBrought: (count: number): Dynamic =>
+    `; ${ClipboardFileTransferHandler(count, "picture")} could not be brought over (try again, or add ${count === 1 ? "it" : "them"} to this canvas instead)`,
+  bringing: (count: number): Dynamic =>
+    uiMessage("inspector.fileTransfer.pastingPicturesFromAnotherCanvas", { pictures: String(count === 1 ? "a picture" : String(count) + " pictures") }),
+  stillPasting: "Still working on the previous paste\u2026",
+  picturesNotReady: (count: number): Dynamic =>
+    uiMessage("inspector.fileTransfer.copiedPicturesNotReady", { notReady: String(count === 1 ? uiMessage("inspector.fileTransfer.onePictureWasnT") : String(count) + " pictures weren't"), pronoun: String(count === 1 ? "it" : "them") }),
+  picturesCantGo: (count: number): Dynamic =>
+    uiMessage("inspector.fileTransfer.copiedPicturesCannotTransfer", { pictures: String(count === 1 ? uiMessage("inspector.fileTransfer.onePicture") : String(count) + " pictures"), pronoun: String(count === 1 ? "it" : "them") }),
+  picturesWontFit: (count: number): Dynamic =>
+    uiMessage("inspector.fileTransfer.copiedPicturesDidNotFit", { pictures: String(count === 1 ? uiMessage("inspector.fileTransfer.onePicture") : String(count) + " pictures") }),
+  picturesOverCap: (count: number): Dynamic =>
+    uiMessage("inspector.fileTransfer.copiedPicturesOverLimit", { limit: String(String(ClipboardAnnotationsLimit)), remaining: String(count === 1 ? "one" : String(count)) }),
+  wontFitPictures:
+    "Couldn't paste: this would make the canvas too large to save. Delete something here first.",
+  get atLimit() { return uiMessage("inspector.fileTransfer.couldnTPasteThisWould", { limit: String(String(canvasLimit)) }); },
+  tooMuchUnasked:
+    "Nothing pasted: this is more than can be pasted from another canvas at once. Copy fewer notes at a time.",
+  tooMuchStayed:
+    "Nothing pasted: this is more than can be pasted from another canvas at once. Copy less at a time.",
+  leftOutCaveat: leftOutPicturesAndVideosMessage,
+  unreadable:
+    "Nothing to paste: the copied notes and shapes could not be read.",
+  tooLargeToCopy:
+    "Copied. This is more than can be pasted into another canvas at once: copy less at a time. Paste here still works.",
+  tooManyNotesToCopy:
+    "Copied. This is more than can be pasted into another canvas at once: copy fewer notes at a time. Paste here still works.",
+  stayedBehind:
+    "; the notes and shapes stayed behind (too large to come with the artboards)",
+  tooLargeBesideArtboards:
+    "Copied. The artboards will paste into another canvas, but the notes and shapes won't fit with them: copy fewer of them with the artboards. Paste here still works.",
+  wontFit:
+    "Couldn't paste: the notes would make this canvas too large to save. Copy fewer at a time, or delete something here first.",
+  notLanded:
+    "; nothing else you copied was pasted (it would take this canvas past its limit: copy less at a time, or delete something here first)",
+  notRead: "; the notes and shapes could not be read",
+  plainShapes: (count: number): Dynamic =>
+    `; ${count === 1 ? "1 shape lost its styling" : String(count) + " shapes lost their styling"} (Paste with code keeps it)`,
+  plainPictures: (count?: number, canPasteWithCode?: Dynamic): Dynamic =>
+    `; ${ClipboardFileTransferHandler(count, "picture")} lost some effects (${canPasteWithCode ? uiMessage("inspector.fileTransfer.pasteWithCodeKeepsThem") : `to keep them, copy ${count === 1 ? "it" : "them"} with an artboard and choose Paste with code`})`,
+  notesTooMuch:
+    "; the notes were left out: copy fewer at a time (this is more than can be pasted from another canvas at once)",
+  someUnread: unreadableNotesAndShapesMessage,
+  alsoUnread: (count: number): Dynamic =>
+    ` ${count === 1 ? "1 note or shape" : String(count) + " notes and shapes"} could not be read.`,
+  notesStayedToo:
+    " The notes and shapes are too large to go with the artboards: copy fewer of them with the artboards.",
+  notEither: " The notes and shapes were not pasted either.",
+  pressAgain: (key?: Dynamic): Dynamic =>
+    uiMessage("inspector.fileTransfer.pressAgainToPaste", { shortcut: String(key) }),
+};
+const ClipboardFileTransferPasted = (message?: Dynamic, annotations?: Dynamic): Dynamic =>
+  annotations.length > 0 &&
+  message === ClipboardFileTransferRegistry.pasted(annotations, 0);
+const ClipboardFileTransferSubscribers = new Set([
+  "support.js",
+  "react.js",
+  "react-dom.js",
+]);
+const ClipboardFileTransferTest = (path: string): Dynamic =>
+  /^(?:artifact-type|project)\//i.test(path);
+const isPastableProjectPath = (path: string): Dynamic =>
+  isSafeProjectPath(path) &&
+  path.length <= maxProjectPathLength - 16;
 function isCarryableProjectFile(filePath: string): Dynamic {
   let lowerPath: Dynamic = filePath.toLowerCase();
   return (
@@ -488,169 +637,3 @@ export {
   replaceClipboardReferences,
   VideosCanTBePastedFromAnotherMessage,
 };
-export function installEditorClipboardFileTransfer(): () => void {
-  return () => {
-    ClipboardFileTransferKind = (annotations: CanvasAnnotation[]): Dynamic => {
-      let kindOf: Dynamic = (source?: Dynamic): Dynamic =>
-          source.kind === "image"
-            ? "picture"
-            : isShapeAnnotation(source)
-              ? "shape"
-              : "note",
-        kinds: Dynamic = ["note", "shape", "picture"].filter(
-          (kind?: Dynamic): Dynamic =>
-            annotations.some(
-              (annotation: CanvasAnnotation): Dynamic => kindOf(annotation) === kind,
-            ),
-        ),
-        countText: Dynamic = String(annotations.length);
-      return kinds.length === 1
-        ? countText + " " + kinds[0] + (annotations.length === 1 ? "" : "s")
-        : countText +
-            " " +
-            kinds
-              .slice(0, -1)
-              .map((kind?: Dynamic): Dynamic => kind + "s")
-              .join(", ") +
-            " and " +
-            kinds.at(-1) +
-            "s";
-    };
-    ClipboardFileTransferHandler = (
-      count?: number,
-      noun?: Dynamic,
-    ): Dynamic =>
-      count === 1 ? "1 " + noun : String(count) + " " + noun + "s";
-    unreadableNotesAndShapesMessage = (count: number): Dynamic =>
-      `; ${count === 1 ? "1 note or shape" : String(count) + " notes and shapes"} could not be read`;
-    leftOutShapesMessage = (count: number): Dynamic =>
-      `; ${count === 1 ? "1 shape" : String(count) + " shapes"} left out (copy ${count === 1 ? "it" : "them"} with an artboard to bring ${count === 1 ? "it" : "them"})`;
-    ClipboardFileTransferToUpperCase = (text: string): Dynamic =>
-      text.charAt(0).toUpperCase() + text.slice(1);
-    leftOutPicturesAndVideosMessage = (
-      total?: Dynamic,
-      videoCount: Dynamic = 0,
-    ): Dynamic => {
-      let pictureCount: Dynamic = total - videoCount;
-      return (
-        (videoCount > 0
-          ? `; ${ClipboardFileTransferHandler(videoCount, "video")} left out (${VideosCanTBePastedFromAnotherMessage()})`
-          : "") +
-        (pictureCount > 0
-          ? `; ${ClipboardFileTransferHandler(pictureCount, "picture")} left out (${copyAgainMessage(pictureCount)})`
-          : "")
-      );
-    };
-    copyAgainMessage = (count: number): Dynamic =>
-      `copy ${count === 1 ? "it" : "them"} again, or add ${count === 1 ? "it" : "them"} to this canvas instead`;
-    includedPictureMessage = (count: number): Dynamic =>
-      `the copied ${count === 1 ? uiMessage("inspector.fileTransfer.pictureWasnT") : uiMessage("inspector.fileTransfer.picturesWerenT")} included`;
-    ClipboardFileTransferRegistry = {
-      pasted: (
-        annotations?: Dynamic,
-        pictureTotal?: Dynamic,
-        unreadCount: Dynamic = 0,
-        leftOutShapeCount: Dynamic = 0,
-        summary: Dynamic = {},
-      ): Dynamic =>
-        (annotations.length > 0
-          ? uiMessage("inspector.fileTransfer.pasted") +
-            ClipboardFileTransferKind(annotations) +
-            " from another canvas"
-          : uiMessage("inspector.fileTransfer.nothingPasted")) +
-        (unreadCount > 0 ? unreadableNotesAndShapesMessage(unreadCount) : "") +
-        (leftOutShapeCount > 0 ? leftOutShapesMessage(leftOutShapeCount) : "") +
-        (annotations.length > 0 && (summary.plain ?? 0) > 0
-          ? ClipboardFileTransferRegistry.plainPictures(summary.plain ?? 0, false)
-          : "") +
-        ((summary.failed ?? 0) > 0
-          ? ClipboardFileTransferRegistry.notBrought(summary.failed ?? 0)
-          : "") +
-        ((summary.overCap ?? 0) > 0
-          ? `; ${ClipboardFileTransferHandler(summary.overCap ?? 0, uiMessage("inspector.fileTransfer.morePicture"))} left out (a paste brings up to ${String(ClipboardAnnotationsLimit)}: copy the rest separately)`
-          : "") +
-        leftOutPicturesAndVideosMessage(pictureTotal, summary.videos),
-      withObjects: (annotations: CanvasAnnotation[]): Dynamic =>
-        " with " + ClipboardFileTransferKind(annotations),
-      onlyLeftOut: (pictureTotal?: Dynamic, videoCount: Dynamic = 0): Dynamic =>
-        pictureTotal - videoCount <= 0
-          ? uiMessage("inspector.fileTransfer.nothingToPasteAddHere", { reason: String(VideosCanTBePastedFromAnotherMessage()), items: String(videoCount === 1 ? "the video" : "them") })
-          : uiMessage("inspector.fileTransfer.nothingToPasteReasons", { firstReason: String(includedPictureMessage(pictureTotal - videoCount)), secondReason: String(ClipboardFileTransferToUpperCase(copyAgainMessage(pictureTotal - videoCount))) }) +
-            (videoCount > 0
-              ? ` ${ClipboardFileTransferToUpperCase(VideosCanTBePastedFromAnotherMessage())}.`
-              : ""),
-      onlyShapes:
-        "Nothing to paste: shapes paste into another canvas only together with an artboard. Copy them with one to bring them.",
-      alsoLeftOut: (pictureTotal?: Dynamic, videoCount: Dynamic = 0): Dynamic =>
-        (videoCount > 0
-          ? ` ${ClipboardFileTransferToUpperCase(VideosCanTBePastedFromAnotherMessage())}.`
-          : "") +
-        (pictureTotal - videoCount > 0
-          ? ` ${ClipboardFileTransferToUpperCase(includedPictureMessage(pictureTotal - videoCount))}: ${copyAgainMessage(pictureTotal - videoCount)}.`
-          : ""),
-      notBrought: (count: number): Dynamic =>
-        `; ${ClipboardFileTransferHandler(count, "picture")} could not be brought over (try again, or add ${count === 1 ? "it" : "them"} to this canvas instead)`,
-      bringing: (count: number): Dynamic =>
-        uiMessage("inspector.fileTransfer.pastingPicturesFromAnotherCanvas", { pictures: String(count === 1 ? "a picture" : String(count) + " pictures") }),
-      stillPasting: "Still working on the previous paste\u2026",
-      picturesNotReady: (count: number): Dynamic =>
-        uiMessage("inspector.fileTransfer.copiedPicturesNotReady", { notReady: String(count === 1 ? uiMessage("inspector.fileTransfer.onePictureWasnT") : String(count) + " pictures weren't"), pronoun: String(count === 1 ? "it" : "them") }),
-      picturesCantGo: (count: number): Dynamic =>
-        uiMessage("inspector.fileTransfer.copiedPicturesCannotTransfer", { pictures: String(count === 1 ? uiMessage("inspector.fileTransfer.onePicture") : String(count) + " pictures"), pronoun: String(count === 1 ? "it" : "them") }),
-      picturesWontFit: (count: number): Dynamic =>
-        uiMessage("inspector.fileTransfer.copiedPicturesDidNotFit", { pictures: String(count === 1 ? uiMessage("inspector.fileTransfer.onePicture") : String(count) + " pictures") }),
-      picturesOverCap: (count: number): Dynamic =>
-        uiMessage("inspector.fileTransfer.copiedPicturesOverLimit", { limit: String(String(ClipboardAnnotationsLimit)), remaining: String(count === 1 ? "one" : String(count)) }),
-      wontFitPictures:
-        "Couldn't paste: this would make the canvas too large to save. Delete something here first.",
-      get atLimit() { return uiMessage("inspector.fileTransfer.couldnTPasteThisWould", { limit: String(String(canvasLimit)) }); },
-      tooMuchUnasked:
-        "Nothing pasted: this is more than can be pasted from another canvas at once. Copy fewer notes at a time.",
-      tooMuchStayed:
-        "Nothing pasted: this is more than can be pasted from another canvas at once. Copy less at a time.",
-      leftOutCaveat: leftOutPicturesAndVideosMessage,
-      unreadable:
-        "Nothing to paste: the copied notes and shapes could not be read.",
-      tooLargeToCopy:
-        "Copied. This is more than can be pasted into another canvas at once: copy less at a time. Paste here still works.",
-      tooManyNotesToCopy:
-        "Copied. This is more than can be pasted into another canvas at once: copy fewer notes at a time. Paste here still works.",
-      stayedBehind:
-        "; the notes and shapes stayed behind (too large to come with the artboards)",
-      tooLargeBesideArtboards:
-        "Copied. The artboards will paste into another canvas, but the notes and shapes won't fit with them: copy fewer of them with the artboards. Paste here still works.",
-      wontFit:
-        "Couldn't paste: the notes would make this canvas too large to save. Copy fewer at a time, or delete something here first.",
-      notLanded:
-        "; nothing else you copied was pasted (it would take this canvas past its limit: copy less at a time, or delete something here first)",
-      notRead: "; the notes and shapes could not be read",
-      plainShapes: (count: number): Dynamic =>
-        `; ${count === 1 ? "1 shape lost its styling" : String(count) + " shapes lost their styling"} (Paste with code keeps it)`,
-      plainPictures: (count?: number, canPasteWithCode?: Dynamic): Dynamic =>
-        `; ${ClipboardFileTransferHandler(count, "picture")} lost some effects (${canPasteWithCode ? uiMessage("inspector.fileTransfer.pasteWithCodeKeepsThem") : `to keep them, copy ${count === 1 ? "it" : "them"} with an artboard and choose Paste with code`})`,
-      notesTooMuch:
-        "; the notes were left out: copy fewer at a time (this is more than can be pasted from another canvas at once)",
-      someUnread: unreadableNotesAndShapesMessage,
-      alsoUnread: (count: number): Dynamic =>
-        ` ${count === 1 ? "1 note or shape" : String(count) + " notes and shapes"} could not be read.`,
-      notesStayedToo:
-        " The notes and shapes are too large to go with the artboards: copy fewer of them with the artboards.",
-      notEither: " The notes and shapes were not pasted either.",
-      pressAgain: (key?: Dynamic): Dynamic =>
-        uiMessage("inspector.fileTransfer.pressAgainToPaste", { shortcut: String(key) }),
-    };
-    ClipboardFileTransferPasted = (message?: Dynamic, annotations?: Dynamic): Dynamic =>
-      annotations.length > 0 &&
-      message === ClipboardFileTransferRegistry.pasted(annotations, 0);
-    ClipboardFileTransferSubscribers = new Set([
-      "support.js",
-      "react.js",
-      "react-dom.js",
-    ]);
-    ClipboardFileTransferTest = (path: string): Dynamic =>
-      /^(?:artifact-type|project)\//i.test(path);
-    isPastableProjectPath = (path: string): Dynamic =>
-      isSafeProjectPath(path) &&
-      path.length <= maxProjectPathLength - 16;
-  };
-}

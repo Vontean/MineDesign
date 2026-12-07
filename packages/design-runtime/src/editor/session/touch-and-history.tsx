@@ -9,7 +9,9 @@ import { initializeInspectorContext } from "../inspector/context";
 import { toModuleNamespace } from "../../module-helpers";
 
 var jsxSessionTouchAndHistory: Dynamic;
-var SessionTouchAndHistoryJsx: Dynamic;
+const SessionTouchAndHistoryJsx = (iconName?: Dynamic): Dynamic => (
+  <Icon name={iconName} size={"auto"} className={"shrink-0"} />
+);
 var SessionTouchAndHistoryJsxValue: Dynamic;
 var frameToolGlyph: Dynamic;
 function longTouchHandler(onLongTouch?: Dynamic): Dynamic {
@@ -85,9 +87,6 @@ export function installEditorSessionTouchAndHistory(): () => void {
     jsxSessionTouchAndHistory = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
-    );
-    SessionTouchAndHistoryJsx = (iconName?: Dynamic): Dynamic => (
-      <Icon name={iconName} size={"auto"} className={"shrink-0"} />
     );
     SessionTouchAndHistoryJsxValue = SessionTouchAndHistoryJsx("TextT");
     frameToolGlyph = SessionTouchAndHistoryJsx("FrameHash");

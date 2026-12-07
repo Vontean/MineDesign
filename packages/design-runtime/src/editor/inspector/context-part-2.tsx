@@ -12,8 +12,8 @@ var InspectorContextDsColorTokensArtboardColorsDesignColorTokensConfig: Dynamic;
 var InspectorContext: Dynamic;
 var reactForPropColorInput: Dynamic;
 var InspectorContextIconsValue: Dynamic;
-var InspectorContextLimit: Dynamic;
-var InspectorContextConstant: Dynamic;
+const InspectorContextLimit = 8;
+const InspectorContextConstant = 0.9;
 var reactForPropertyRow: Dynamic;
 var jsxInspectorContext: Dynamic;
 function useInspectorContext(): Dynamic {
@@ -69,8 +69,6 @@ export function installEditorInspectorContextPart2(): () => void {
     initializeCdsIndex();
     initializeIconFontMetadata();
     InspectorContextIconsValue = iconFontMetadata.icons;
-    InspectorContextLimit = 8;
-    InspectorContextConstant = 0.9;
     reactForPropertyRow = toModuleNamespace(
       load_react(),
       1,

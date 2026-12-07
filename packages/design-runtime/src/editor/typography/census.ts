@@ -7,10 +7,45 @@ import { parseStyleDeclarations } from "../css/declarations";
 import { svgShapeTags } from "../inspector/style-metadata";
 import { findSvgShaft } from "../svg/arrow-properties";
 
-var TypographyCensusBorderBorderWidthBorderStyleValues: Dynamic;
-var TypographyCensusSubscribers: Dynamic;
-var TypographyCensusPattern: Dynamic;
-var TypographyCensusItems: Dynamic;
+const TypographyCensusBorderBorderWidthBorderStyleValues = [
+  "border",
+  "border-width",
+  "border-style",
+  "border-color",
+  "border-top",
+  "border-right",
+  "border-bottom",
+  "border-left",
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-left-width",
+  "border-top-style",
+  "border-right-style",
+  "border-bottom-style",
+  "border-left-style",
+  "border-top-color",
+  "border-right-color",
+  "border-bottom-color",
+  "border-left-color",
+];
+const TypographyCensusSubscribers = new Set(
+  TypographyCensusBorderBorderWidthBorderStyleValues,
+);
+const TypographyCensusPattern = /^\s*M\s*([\d.eE+-]+)[\s,]+([\d.eE+-]+)\s*L\s*([\d.eE+-]+)[\s,]+([\d.eE+-]+)\s*$/;
+const TypographyCensusItems = [
+  [/eyebrow|kicker|overline/i, "Eyebrow"],
+  [/subhead|\blead\b|\bdek\b|intro|standfirst/i, "Lead"],
+  [/display|hero-?title/i, "Display"],
+  [/caption|footnote|\bmeta\b|footer|fine-?print|muted|byline/i, "Caption"],
+  [/quote/i, "Quote"],
+  [/\bcode\b|mono/i, "Code"],
+  [/\bstat|metric|kpi|figure|numeral/i, "Stat"],
+  [/wordmark|logo|brand/i, "Wordmark"],
+  [/\bbtn\b|button|cta/i, "Button"],
+  [/\bnav|menu|link/i, "Link"],
+  [/label|tag\b|badge|chip|pill/i, "Label"],
+];
 var TypographyCensusH1H2H3Config: Dynamic;
 function textRoleDisplayOrder(): string[] {
   return [
@@ -35,10 +70,10 @@ function textRoleDisplayOrder(): string[] {
     "Strong",
   ];
 }
-var TypographyCensusHeadingPattern: Dynamic;
-var CSS_VARIABLE_REFERENCE_PATTERN: Dynamic;
-var HEX_COLOR_PATTERN: Dynamic;
-var TypographyCensusRgbaPattern: Dynamic;
+const TypographyCensusHeadingPattern = /^Heading( [1-6])?$/;
+const CSS_VARIABLE_REFERENCE_PATTERN = /^var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)$/;
+const HEX_COLOR_PATTERN = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const TypographyCensusRgbaPattern = /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:[\s,/]+([\d.]+%?))?\s*\)$/i;
 function hasAuthoredAppearance(styleText?: Dynamic): Dynamic {
   return parseStyleDeclarations(styleText).some(
     (declaration?: Dynamic): Dynamic =>
@@ -506,46 +541,6 @@ export {
 };
 export function installEditorTypographyCensus(): () => void {
   return () => {
-    TypographyCensusBorderBorderWidthBorderStyleValues = [
-      "border",
-      "border-width",
-      "border-style",
-      "border-color",
-      "border-top",
-      "border-right",
-      "border-bottom",
-      "border-left",
-      "border-top-width",
-      "border-right-width",
-      "border-bottom-width",
-      "border-left-width",
-      "border-top-style",
-      "border-right-style",
-      "border-bottom-style",
-      "border-left-style",
-      "border-top-color",
-      "border-right-color",
-      "border-bottom-color",
-      "border-left-color",
-    ];
-    TypographyCensusSubscribers = new Set(
-      TypographyCensusBorderBorderWidthBorderStyleValues,
-    );
-    TypographyCensusPattern =
-      /^\s*M\s*([\d.eE+-]+)[\s,]+([\d.eE+-]+)\s*L\s*([\d.eE+-]+)[\s,]+([\d.eE+-]+)\s*$/;
-    TypographyCensusItems = [
-      [/eyebrow|kicker|overline/i, "Eyebrow"],
-      [/subhead|\blead\b|\bdek\b|intro|standfirst/i, "Lead"],
-      [/display|hero-?title/i, "Display"],
-      [/caption|footnote|\bmeta\b|footer|fine-?print|muted|byline/i, "Caption"],
-      [/quote/i, "Quote"],
-      [/\bcode\b|mono/i, "Code"],
-      [/\bstat|metric|kpi|figure|numeral/i, "Stat"],
-      [/wordmark|logo|brand/i, "Wordmark"],
-      [/\bbtn\b|button|cta/i, "Button"],
-      [/\bnav|menu|link/i, "Link"],
-      [/label|tag\b|badge|chip|pill/i, "Label"],
-    ];
     TypographyCensusH1H2H3Config = {
       get h1() { return uiMessage("inspector.census.heading1"); },
       get h2() { return uiMessage("inspector.census.heading2"); },
@@ -577,10 +572,5 @@ export function installEditorTypographyCensus(): () => void {
       get em() { return uiMessage("inspector.census.body"); },
       get i() { return uiMessage("inspector.census.body"); },
     };
-    TypographyCensusHeadingPattern = /^Heading( [1-6])?$/;
-    CSS_VARIABLE_REFERENCE_PATTERN = /^var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)$/;
-    HEX_COLOR_PATTERN = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-    TypographyCensusRgbaPattern =
-      /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:[\s,/]+([\d.]+%?))?\s*\)$/i;
   };
 }

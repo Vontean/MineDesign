@@ -12,8 +12,8 @@ import { toModuleNamespace } from "../../module-helpers";
 import { artboardRadiusCorners, maxArtboardRadius as maxCornerRadius } from "../../platform/file-content";
 
 var jsxInspectorArtboardRadius: Dynamic;
-var InspectorArtboardRadiusItems: Dynamic;
-var radiusPlaceholders: Dynamic;
+const InspectorArtboardRadiusItems = [undefined, undefined, undefined, undefined];
+const radiusPlaceholders = ["0", "0", "0", "0"];
 var reactInspectorArtboardRadius: Dynamic;
 var reactForSessionTypographyPopup: Dynamic;
 function ArtboardRadiusRow({
@@ -71,8 +71,6 @@ export function installEditorInspectorArtboardRadius(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    InspectorArtboardRadiusItems = [undefined, undefined, undefined, undefined];
-    radiusPlaceholders = ["0", "0", "0", "0"];
     initializeCdsIndex();
     reactInspectorArtboardRadius = toModuleNamespace(
       load_react(),

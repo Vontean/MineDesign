@@ -8,12 +8,22 @@ import { isEditingInputTarget } from "./find";
 
 const KeyboardPasteLabel = (): string => uiMessage("inspector.paste.theImageWasnTPasted");
 const imagePasteFailureMessage = (): string => uiMessage("inspector.paste.theImageWasnTPasted2");
-var KeyboardPasteReplace: Dynamic;
+const KeyboardPasteReplace = (message?: Dynamic): Dynamic =>
+  message.replace(uiMessage("inspector.paste.theImage"), uiMessage("inspector.paste.theVideo"));
 var KeyboardPasteJoinValue: Dynamic;
-var menuAndListboxSelector: Dynamic;
-var menuTriggerGroupSelector: Dynamic;
-var RoleSwitchValue: Dynamic;
-var KeyboardPasteSubscribers: Dynamic;
+const menuAndListboxSelector = '[role="menu"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="listbox"], [role="option"]';
+const menuTriggerGroupSelector = '[role="tablist"], [role="radiogroup"], [aria-haspopup="menu"], [aria-haspopup="listbox"]';
+const RoleSwitchValue = '[role="switch"]';
+const KeyboardPasteSubscribers = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Home",
+  "End",
+  "Enter",
+  " ",
+]);
 function imagePasteRefusal(
   target?: Dynamic,
   isImagePaste?: Dynamic,
@@ -111,8 +121,6 @@ export {
 };
 export function installEditorKeyboardPaste(): () => void {
   return () => {
-    KeyboardPasteReplace = (message?: Dynamic): Dynamic =>
-      message.replace(uiMessage("inspector.paste.theImage"), uiMessage("inspector.paste.theVideo"));
     KeyboardPasteJoinValue = [
       "button",
       "summary",
@@ -129,20 +137,5 @@ export function installEditorKeyboardPaste(): () => void {
     ]
       .map((selector?: Dynamic): Dynamic => selector + ':not([aria-disabled="true"])')
       .join(", ");
-    menuAndListboxSelector =
-      '[role="menu"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="listbox"], [role="option"]';
-    menuTriggerGroupSelector =
-      '[role="tablist"], [role="radiogroup"], [aria-haspopup="menu"], [aria-haspopup="listbox"]';
-    RoleSwitchValue = '[role="switch"]';
-    KeyboardPasteSubscribers = new Set([
-      "ArrowUp",
-      "ArrowDown",
-      "ArrowLeft",
-      "ArrowRight",
-      "Home",
-      "End",
-      "Enter",
-      " ",
-    ]);
   };
 }

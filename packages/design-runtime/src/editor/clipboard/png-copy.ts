@@ -6,15 +6,92 @@ import { dataUrlToBytes } from "../capture/capture-warnings";
 import { downloadsCapabilityDeclared } from "../../platform/host-downloads";
 import { capabilityTimeoutMs, hasCapabilityLoader, requestHostCapability } from "../../platform/host-capabilities";
 
-var svgNamespaceUriForCopy: Dynamic;
-var HttpWwwW3Org1999XlinkValue: Dynamic;
-var HttpWwwW3OrgXML1998NamespaceValue: Dynamic;
-var HttpWwwW3Org2000XmlnsValue: Dynamic;
-var ClipboardPngCopySubscribers: Dynamic;
-var ClipboardPngCopyASwitchSet: Dynamic;
-var ClipboardPngCopyPattern: Dynamic;
-var ClipboardPngCopyDataImagePattern: Dynamic;
-var ClipboardPngCopyUrlAttributeSet: Dynamic;
+const svgNamespaceUriForCopy = "http://www.w3.org/2000/svg";
+const HttpWwwW3Org1999XlinkValue = "http://www.w3.org/1999/xlink";
+const HttpWwwW3OrgXML1998NamespaceValue = "http://www.w3.org/XML/1998/namespace";
+const HttpWwwW3Org2000XmlnsValue = "http://www.w3.org/2000/xmlns/";
+const ClipboardPngCopySubscribers = new Set([
+  "svg",
+  "g",
+  "defs",
+  "symbol",
+  "use",
+  "title",
+  "desc",
+  "rect",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "path",
+  "text",
+  "tspan",
+  "textPath",
+  "image",
+  "marker",
+  "clipPath",
+  "mask",
+  "pattern",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "filter",
+  "feBlend",
+  "feColorMatrix",
+  "feComponentTransfer",
+  "feComposite",
+  "feConvolveMatrix",
+  "feDiffuseLighting",
+  "feDisplacementMap",
+  "feDistantLight",
+  "feDropShadow",
+  "feFlood",
+  "feFuncA",
+  "feFuncB",
+  "feFuncG",
+  "feFuncR",
+  "feGaussianBlur",
+  "feMerge",
+  "feMergeNode",
+  "feMorphology",
+  "feOffset",
+  "fePointLight",
+  "feSpecularLighting",
+  "feSpotLight",
+  "feTile",
+  "feTurbulence",
+]);
+const ClipboardPngCopyASwitchSet = new Set(["a", "switch"]);
+const ClipboardPngCopyPattern = /^\s*#/;
+const ClipboardPngCopyDataImagePattern = /^\s*data:image\/(?:png|jpeg|gif|webp|avif|bmp)[;,]/i;
+const ClipboardPngCopyUrlAttributeSet = new Set([
+  "src",
+  "srcset",
+  "srcdoc",
+  "imagesrcset",
+  "attributionsrc",
+  "action",
+  "formaction",
+  "poster",
+  "background",
+  "ping",
+  "lowsrc",
+  "dynsrc",
+  "longdesc",
+  "codebase",
+  "classid",
+  "archive",
+  "data",
+  "manifest",
+  "cite",
+  "usemap",
+  "icon",
+  "profile",
+  "itemtype",
+  "http-equiv",
+  "content",
+]);
 function supportsClipboardImages(hostWindow: Dynamic = window): Dynamic {
   return (
     typeof hostWindow.ClipboardItem == "function" &&
@@ -105,94 +182,3 @@ export {
   supportsClipboardImages,
   writeClipboardPng,
 };
-export function installEditorClipboardPngCopy(): () => void {
-  return () => {
-    svgNamespaceUriForCopy = "http://www.w3.org/2000/svg";
-    HttpWwwW3Org1999XlinkValue = "http://www.w3.org/1999/xlink";
-    HttpWwwW3OrgXML1998NamespaceValue = "http://www.w3.org/XML/1998/namespace";
-    HttpWwwW3Org2000XmlnsValue = "http://www.w3.org/2000/xmlns/";
-    ClipboardPngCopySubscribers = new Set([
-      "svg",
-      "g",
-      "defs",
-      "symbol",
-      "use",
-      "title",
-      "desc",
-      "rect",
-      "circle",
-      "ellipse",
-      "line",
-      "polyline",
-      "polygon",
-      "path",
-      "text",
-      "tspan",
-      "textPath",
-      "image",
-      "marker",
-      "clipPath",
-      "mask",
-      "pattern",
-      "linearGradient",
-      "radialGradient",
-      "stop",
-      "filter",
-      "feBlend",
-      "feColorMatrix",
-      "feComponentTransfer",
-      "feComposite",
-      "feConvolveMatrix",
-      "feDiffuseLighting",
-      "feDisplacementMap",
-      "feDistantLight",
-      "feDropShadow",
-      "feFlood",
-      "feFuncA",
-      "feFuncB",
-      "feFuncG",
-      "feFuncR",
-      "feGaussianBlur",
-      "feMerge",
-      "feMergeNode",
-      "feMorphology",
-      "feOffset",
-      "fePointLight",
-      "feSpecularLighting",
-      "feSpotLight",
-      "feTile",
-      "feTurbulence",
-    ]);
-    ClipboardPngCopyASwitchSet = new Set(["a", "switch"]);
-    ClipboardPngCopyPattern = /^\s*#/;
-    ClipboardPngCopyDataImagePattern =
-      /^\s*data:image\/(?:png|jpeg|gif|webp|avif|bmp)[;,]/i;
-    ClipboardPngCopyUrlAttributeSet = new Set([
-      "src",
-      "srcset",
-      "srcdoc",
-      "imagesrcset",
-      "attributionsrc",
-      "action",
-      "formaction",
-      "poster",
-      "background",
-      "ping",
-      "lowsrc",
-      "dynsrc",
-      "longdesc",
-      "codebase",
-      "classid",
-      "archive",
-      "data",
-      "manifest",
-      "cite",
-      "usemap",
-      "icon",
-      "profile",
-      "itemtype",
-      "http-equiv",
-      "content",
-    ]);
-  };
-}

@@ -3,25 +3,154 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var ClipboardImageValidationLimit: Dynamic;
-var maxTotalPixels: Dynamic;
-var ClipboardImageValidationSubscribers: Dynamic;
-var ClipboardImageValidationScriptIframeObjectSet: Dynamic;
-var ClipboardImageValidationHandler: Dynamic;
-var ClipboardImageValidationFromCharCode: Dynamic;
-var ClipboardImageValidationResolvedValue: Dynamic;
-var ClipboardImageValidationDecode: Dynamic;
-var decodeImageTextCandidates: Dynamic;
-var ClipboardImageValidationNow: Dynamic;
-var ClipboardImageValidationSinceSpentMsConfig: Dynamic;
-var spendWindowMs: Dynamic;
-var maxSpentMs: Dynamic;
-var maxPlainDataUrls: Dynamic;
-var ClipboardImageValidationConstant: Dynamic;
-var ClipboardImageValidationPattern: Dynamic;
-var ClipboardImageValidationIso2022JpReplacementShiftJisSet: Dynamic;
-var ClipboardImageValidationCharsetPattern: Dynamic;
-var maxDecodableImageBytes: Dynamic;
+const ClipboardImageValidationLimit = 256;
+const maxTotalPixels = 67108864;
+const ClipboardImageValidationSubscribers = new Set([
+  "-//W3C//DTD SVG 1.1//EN",
+  "-//W3C//DTD SVG 1.0//EN",
+  "-//W3C//DTD SVG 1.1 Basic//EN",
+  "-//W3C//DTD SVG 1.1 Tiny//EN",
+]);
+const ClipboardImageValidationScriptIframeObjectSet = new Set([
+  "script",
+  "iframe",
+  "object",
+  "embed",
+]);
+const ClipboardImageValidationHandler = (bytes?: Dynamic): Dynamic =>
+  (bytes[0] === 137 &&
+    bytes[1] === 80 &&
+    bytes[2] === 78 &&
+    bytes[3] === 71) ||
+  (bytes[0] === 255 && bytes[1] === 216) ||
+  (bytes[0] === 71 &&
+    bytes[1] === 73 &&
+    bytes[2] === 70 &&
+    bytes[3] === 56) ||
+  (bytes[0] === 66 && bytes[1] === 77) ||
+  (bytes[0] === 82 &&
+    bytes[1] === 73 &&
+    bytes[2] === 70 &&
+    bytes[3] === 70) ||
+  (bytes[4] === 102 &&
+    bytes[5] === 116 &&
+    bytes[6] === 121 &&
+    bytes[7] === 112) ||
+  (bytes[0] === 0 &&
+    bytes[1] === 0 &&
+    (bytes[2] === 1 || bytes[2] === 2) &&
+    bytes[3] === 0) ||
+  (bytes[0] === 73 &&
+    bytes[1] === 73 &&
+    bytes[2] === 42 &&
+    bytes[3] === 0) ||
+  (bytes[0] === 77 &&
+    bytes[1] === 77 &&
+    bytes[2] === 0 &&
+    bytes[3] === 42) ||
+  (bytes[4] === 106 && bytes[5] === 80 && bytes[6] === 32) ||
+  (bytes[0] === 255 &&
+    bytes[1] === 79 &&
+    bytes[2] === 255 &&
+    bytes[3] === 81) ||
+  (bytes[0] === 37 &&
+    bytes[1] === 80 &&
+    bytes[2] === 68 &&
+    bytes[3] === 70) ||
+  (bytes[0] === 255 && bytes[1] === 10) ||
+  (bytes[4] === 74 &&
+    bytes[5] === 88 &&
+    bytes[6] === 76 &&
+    bytes[7] === 32);
+const ClipboardImageValidationFromCharCode = (bytes?: Dynamic): Dynamic => {
+  let signature: Dynamic = String.fromCharCode(
+    bytes[0] ?? 0,
+    bytes[1] ?? 0,
+    bytes[2] ?? 0,
+    bytes[3] ?? 0,
+  );
+  return (signature === "wOFF" || signature === "wOF2") && bytes.length >= 20
+    ? ((bytes[16] << 24) |
+        (bytes[17] << 16) |
+        (bytes[18] << 8) |
+        bytes[19]) >>>
+        0
+    : signature === "OTTO" ||
+        signature === "true" ||
+        signature === "ttcf" ||
+        (bytes[0] === 0 &&
+          bytes[1] === 1 &&
+          bytes[2] === 0 &&
+          bytes[3] === 0)
+      ? bytes.length
+      : undefined;
+};
+const ClipboardImageValidationResolvedValue = 64 * 1024 * 1024;
+const ClipboardImageValidationDecode = (
+  bytes?: Dynamic,
+  contentType: Dynamic = "",
+): Dynamic => {
+  if (bytes[0] === 255 && bytes[1] === 254)
+    return new TextDecoder("utf-16le").decode(bytes.subarray(2));
+  if (bytes[0] === 254 && bytes[1] === 255)
+    return new TextDecoder("utf-16be").decode(bytes.subarray(2));
+  if (bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191)
+    return new TextDecoder().decode(bytes.subarray(3));
+  let encoding: Dynamic = "utf-8";
+  try {
+    let charset: Dynamic = /(?:^|;) *charset=["']?([^;"']*)/i.exec(
+      contentType,
+    )?.[1];
+    charset && (encoding = new TextDecoder(charset.trim()).encoding);
+  } catch {}
+  return new TextDecoder(
+    encoding === "utf-16be" || encoding === "utf-16le" ? encoding : "utf-8",
+  ).decode(bytes);
+};
+const decodeImageTextCandidates = (
+  bytes?: Dynamic,
+  contentType?: Dynamic,
+): Dynamic => {
+  let candidates: Dynamic = new Set([
+    ClipboardImageValidationDecode(bytes, contentType),
+    new TextDecoder().decode(bytes),
+  ]);
+  bytes.indexOf(0) !== -1 &&
+    (candidates.add(new TextDecoder("utf-16le").decode(bytes)),
+    candidates.add(new TextDecoder("utf-16be").decode(bytes)));
+  return [...candidates];
+};
+const ClipboardImageValidationNow = (): Dynamic => ({
+  matches: 0,
+  count: 0,
+  total: 0,
+  fonts: 0,
+  deadline: Date.now() + ClipboardImageValidationConstant,
+  charged: new Set(),
+  doc: 0,
+  docs: 0,
+});
+const ClipboardImageValidationSinceSpentMsConfig = {
+  since: 0,
+  spentMs: 0,
+};
+const spendWindowMs = 6e4;
+const maxSpentMs = 15e3;
+const maxPlainDataUrls = 32;
+const ClipboardImageValidationConstant = 6e3;
+const ClipboardImageValidationPattern = /(?<![a-z0-9+.-])d[\t\n\r]*a[\t\n\r]*t[\t\n\r]*a[\t\n\r]*:/i;
+const ClipboardImageValidationIso2022JpReplacementShiftJisSet = new Set([
+  "iso-2022-jp",
+  "replacement",
+  "shift_jis",
+  "euc-jp",
+  "euc-kr",
+  "gbk",
+  "gb18030",
+  "big5",
+]);
+const ClipboardImageValidationCharsetPattern = /@charset|\u001b/i;
+const maxDecodableImageBytes = 32 * 1024 * 1024;
 function readRasterImagePixels(bytes?: Dynamic): Dynamic {
   let readUint16BE: Dynamic = (offset?: Dynamic): Dynamic =>
       (bytes[offset] << 8) | bytes[offset + 1],
@@ -662,156 +791,3 @@ export {
   validateSvgImage,
   validateSvgPreamble,
 };
-export function installEditorClipboardImageValidation(): () => void {
-  return () => {
-    ClipboardImageValidationLimit = 256;
-    maxTotalPixels = 67108864;
-    ClipboardImageValidationSubscribers = new Set([
-      "-//W3C//DTD SVG 1.1//EN",
-      "-//W3C//DTD SVG 1.0//EN",
-      "-//W3C//DTD SVG 1.1 Basic//EN",
-      "-//W3C//DTD SVG 1.1 Tiny//EN",
-    ]);
-    ClipboardImageValidationScriptIframeObjectSet = new Set([
-      "script",
-      "iframe",
-      "object",
-      "embed",
-    ]);
-    ClipboardImageValidationHandler = (bytes?: Dynamic): Dynamic =>
-      (bytes[0] === 137 &&
-        bytes[1] === 80 &&
-        bytes[2] === 78 &&
-        bytes[3] === 71) ||
-      (bytes[0] === 255 && bytes[1] === 216) ||
-      (bytes[0] === 71 &&
-        bytes[1] === 73 &&
-        bytes[2] === 70 &&
-        bytes[3] === 56) ||
-      (bytes[0] === 66 && bytes[1] === 77) ||
-      (bytes[0] === 82 &&
-        bytes[1] === 73 &&
-        bytes[2] === 70 &&
-        bytes[3] === 70) ||
-      (bytes[4] === 102 &&
-        bytes[5] === 116 &&
-        bytes[6] === 121 &&
-        bytes[7] === 112) ||
-      (bytes[0] === 0 &&
-        bytes[1] === 0 &&
-        (bytes[2] === 1 || bytes[2] === 2) &&
-        bytes[3] === 0) ||
-      (bytes[0] === 73 &&
-        bytes[1] === 73 &&
-        bytes[2] === 42 &&
-        bytes[3] === 0) ||
-      (bytes[0] === 77 &&
-        bytes[1] === 77 &&
-        bytes[2] === 0 &&
-        bytes[3] === 42) ||
-      (bytes[4] === 106 && bytes[5] === 80 && bytes[6] === 32) ||
-      (bytes[0] === 255 &&
-        bytes[1] === 79 &&
-        bytes[2] === 255 &&
-        bytes[3] === 81) ||
-      (bytes[0] === 37 &&
-        bytes[1] === 80 &&
-        bytes[2] === 68 &&
-        bytes[3] === 70) ||
-      (bytes[0] === 255 && bytes[1] === 10) ||
-      (bytes[4] === 74 &&
-        bytes[5] === 88 &&
-        bytes[6] === 76 &&
-        bytes[7] === 32);
-    ClipboardImageValidationFromCharCode = (bytes?: Dynamic): Dynamic => {
-      let signature: Dynamic = String.fromCharCode(
-        bytes[0] ?? 0,
-        bytes[1] ?? 0,
-        bytes[2] ?? 0,
-        bytes[3] ?? 0,
-      );
-      return (signature === "wOFF" || signature === "wOF2") && bytes.length >= 20
-        ? ((bytes[16] << 24) |
-            (bytes[17] << 16) |
-            (bytes[18] << 8) |
-            bytes[19]) >>>
-            0
-        : signature === "OTTO" ||
-            signature === "true" ||
-            signature === "ttcf" ||
-            (bytes[0] === 0 &&
-              bytes[1] === 1 &&
-              bytes[2] === 0 &&
-              bytes[3] === 0)
-          ? bytes.length
-          : undefined;
-    };
-    ClipboardImageValidationResolvedValue = 64 * 1024 * 1024;
-    ClipboardImageValidationDecode = (
-      bytes?: Dynamic,
-      contentType: Dynamic = "",
-    ): Dynamic => {
-      if (bytes[0] === 255 && bytes[1] === 254)
-        return new TextDecoder("utf-16le").decode(bytes.subarray(2));
-      if (bytes[0] === 254 && bytes[1] === 255)
-        return new TextDecoder("utf-16be").decode(bytes.subarray(2));
-      if (bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191)
-        return new TextDecoder().decode(bytes.subarray(3));
-      let encoding: Dynamic = "utf-8";
-      try {
-        let charset: Dynamic = /(?:^|;) *charset=["']?([^;"']*)/i.exec(
-          contentType,
-        )?.[1];
-        charset && (encoding = new TextDecoder(charset.trim()).encoding);
-      } catch {}
-      return new TextDecoder(
-        encoding === "utf-16be" || encoding === "utf-16le" ? encoding : "utf-8",
-      ).decode(bytes);
-    };
-    decodeImageTextCandidates = (
-      bytes?: Dynamic,
-      contentType?: Dynamic,
-    ): Dynamic => {
-      let candidates: Dynamic = new Set([
-        ClipboardImageValidationDecode(bytes, contentType),
-        new TextDecoder().decode(bytes),
-      ]);
-      bytes.indexOf(0) !== -1 &&
-        (candidates.add(new TextDecoder("utf-16le").decode(bytes)),
-        candidates.add(new TextDecoder("utf-16be").decode(bytes)));
-      return [...candidates];
-    };
-    ClipboardImageValidationNow = (): Dynamic => ({
-      matches: 0,
-      count: 0,
-      total: 0,
-      fonts: 0,
-      deadline: Date.now() + ClipboardImageValidationConstant,
-      charged: new Set(),
-      doc: 0,
-      docs: 0,
-    });
-    ClipboardImageValidationSinceSpentMsConfig = {
-      since: 0,
-      spentMs: 0,
-    };
-    spendWindowMs = 6e4;
-    maxSpentMs = 15e3;
-    maxPlainDataUrls = 32;
-    ClipboardImageValidationConstant = 6e3;
-    ClipboardImageValidationPattern =
-      /(?<![a-z0-9+.-])d[\t\n\r]*a[\t\n\r]*t[\t\n\r]*a[\t\n\r]*:/i;
-    ClipboardImageValidationIso2022JpReplacementShiftJisSet = new Set([
-      "iso-2022-jp",
-      "replacement",
-      "shift_jis",
-      "euc-jp",
-      "euc-kr",
-      "gbk",
-      "gb18030",
-      "big5",
-    ]);
-    ClipboardImageValidationCharsetPattern = /@charset|\u001b/i;
-    maxDecodableImageBytes = 32 * 1024 * 1024;
-  };
-}

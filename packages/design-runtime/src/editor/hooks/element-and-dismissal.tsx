@@ -7,7 +7,7 @@ import { toModuleNamespace } from "../../module-helpers";
 
 var reactHooksElementAndDismissal: Dynamic;
 var reactForUseLiveDismissalGuard: Dynamic;
-var HooksElementAndDismissalSubscribers: Dynamic;
+const HooksElementAndDismissalSubscribers = new Set();
 function useElementById(elementId?: Dynamic): Dynamic {
   let [element, setElement]: Dynamic = (0, reactHooksElementAndDismissal.useState)(
     (): Dynamic => (document as Dynamic).getElementById(elementId),
@@ -57,6 +57,5 @@ export function installEditorHooksElementAndDismissal(): () => void {
       1,
     );
     initializeNpm_usehooks_ts_p0();
-    HooksElementAndDismissalSubscribers = new Set();
   };
 }

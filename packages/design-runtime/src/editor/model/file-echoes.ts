@@ -5,10 +5,10 @@ import {
 import { getEditorEventRuntime } from "../events/runtime";
 
 var ModelFileEchoesCache: Dynamic;
-var ModelFileEchoesConstant: Dynamic;
+const ModelFileEchoesConstant = 5e3;
 var ModelFileEchoesRegistry: Dynamic;
 var expectedChangesByProject: Dynamic;
-var ModelFileEchoesResolvedValue: Dynamic;
+const ModelFileEchoesResolvedValue = 10 * 6e4;
 var landedChangesByProject: Dynamic;
 function normalizeSmartPunctuation(text: string): Dynamic {
   return text
@@ -119,10 +119,8 @@ export {
 export function installEditorModelFileEchoes(): () => void {
   return () => {
     ModelFileEchoesCache = new Map();
-    ModelFileEchoesConstant = 5e3;
     ModelFileEchoesRegistry = {};
     expectedChangesByProject = new Map();
-    ModelFileEchoesResolvedValue = 10 * 6e4;
     landedChangesByProject = new Map();
     {
       let unsubscribe: Dynamic = getEditorEventRuntime().onOmEvent(

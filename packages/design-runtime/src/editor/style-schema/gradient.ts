@@ -10,8 +10,8 @@ var gradientAngleRange: Dynamic;
 var gradientStopPositionRange: Dynamic;
 var radialCenterRange: Dynamic;
 var gradientRepeatRange: Dynamic;
-var StyleSchemaGradientLimit: Dynamic;
-var maxGradientStops: Dynamic;
+const StyleSchemaGradientLimit = 2;
+const maxGradientStops = 8;
 function validateStyleGradient(
   gradient?: Dynamic,
   allowRepeat: Dynamic = false,
@@ -179,7 +179,5 @@ export function installEditorStyleSchemaGradient(): () => void {
       2,
       2048,
     );
-    StyleSchemaGradientLimit = 2;
-    maxGradientStops = 8;
   };
 }

@@ -17,15 +17,65 @@ import { reactPlatformFrameHostBridge } from "../../platform/frame-host-bridge";
 var jsxToolbarPrimitives: Dynamic;
 var ToolbarPrimitivesContext: Dynamic;
 var toolbarReadOnlyContext: Dynamic;
-var ToolbarPrimitivesCtrlControlAltConfig: Dynamic;
-var ToolbarPrimitivesControlCtrlOptionValues: Dynamic;
-var ToolbarPrimitivesEscEscapeEnterConfig: Dynamic;
-var ToolbarPrimitivesHandler: Dynamic;
-var ToolbarPrimitivesItems: Dynamic;
+const ToolbarPrimitivesCtrlControlAltConfig = {
+  get ctrl() { return [uiMessage("inspector.primitives.control"), "Ctrl"]; },
+  get control() { return [uiMessage("inspector.primitives.control"), "Ctrl"]; },
+  alt: ["Option", "Alt"],
+  option: ["Option", "Alt"],
+  shift: ["Shift", "Shift"],
+  cmd: ["Command", "Ctrl"],
+  command: ["Command", "Ctrl"],
+  meta: ["Command", "Ctrl"],
+};
+const ToolbarPrimitivesControlCtrlOptionValues = [
+  "Control",
+  "Ctrl",
+  "Option",
+  "Alt",
+  "Shift",
+  "Command",
+];
+const ToolbarPrimitivesEscEscapeEnterConfig = {
+  esc: "Escape",
+  escape: "Escape",
+  enter: ["Return", "Enter"],
+  return: ["Return", "Enter"],
+  get delete() { return [uiMessage("inspector.primitives.delete"), "Backspace"]; },
+  get backspace() { return [uiMessage("inspector.primitives.delete"), "Backspace"]; },
+  space: "Space",
+  tab: "Tab",
+  up: "Up Arrow",
+  down: "Down Arrow",
+  left: "Left Arrow",
+  right: "Right Arrow",
+  pageup: "Page Up",
+  pagedown: "Page Down",
+  "\\": "Backslash",
+  "/": "Slash",
+  "-": "Minus",
+  "=": "Equals",
+  ",": "Comma",
+  ".": "Period",
+  ";": "Semicolon",
+  "'": "Apostrophe",
+  "`": "Backtick",
+  "[": "Left Bracket",
+  "]": "Right Bracket",
+};
+const ToolbarPrimitivesHandler = (dictionary?: Dynamic, key?: Dynamic): Dynamic =>
+  Object.hasOwn(dictionary, key) ? dictionary[key] : undefined;
+const ToolbarPrimitivesItems = [
+  [/⌘/g, "Command ", "Ctrl "],
+  [/⇧/g, "Shift ", "Shift "],
+  [/⌥/g, "Option ", "Alt "],
+  [/⌃/g, "Control ", "Ctrl "],
+  [/⏎/g, "Return", "Enter"],
+  [/⌫/g, "Delete", "Backspace"],
+];
 var ToolbarPrimitivesComponent: Dynamic;
 var reactToolbarPrimitives: Dynamic;
-var ToolbarPrimitivesMediaQuery: Dynamic;
-var ToolbarPrimitivesLabel: Dynamic;
+const ToolbarPrimitivesMediaQuery = "(pointer: coarse)";
+const ToolbarPrimitivesLabel = "(pointer: coarse) and (max-width: 599px)";
 function ToolbarCaret({ inherit: inheritIcon = false }: Dynamic = {}): Dynamic {
   useUiLocale();
   return (
@@ -305,61 +355,6 @@ export function installEditorToolbarPrimitives(): () => void {
     reactPlatformFrameHostBridge.createContext)(false);
     toolbarReadOnlyContext = (0,
     reactPlatformFrameHostBridge.createContext)(false);
-    ToolbarPrimitivesCtrlControlAltConfig = {
-      get ctrl() { return [uiMessage("inspector.primitives.control"), "Ctrl"]; },
-      get control() { return [uiMessage("inspector.primitives.control"), "Ctrl"]; },
-      alt: ["Option", "Alt"],
-      option: ["Option", "Alt"],
-      shift: ["Shift", "Shift"],
-      cmd: ["Command", "Ctrl"],
-      command: ["Command", "Ctrl"],
-      meta: ["Command", "Ctrl"],
-    };
-    ToolbarPrimitivesControlCtrlOptionValues = [
-      "Control",
-      "Ctrl",
-      "Option",
-      "Alt",
-      "Shift",
-      "Command",
-    ];
-    ToolbarPrimitivesEscEscapeEnterConfig = {
-      esc: "Escape",
-      escape: "Escape",
-      enter: ["Return", "Enter"],
-      return: ["Return", "Enter"],
-      get delete() { return [uiMessage("inspector.primitives.delete"), "Backspace"]; },
-      get backspace() { return [uiMessage("inspector.primitives.delete"), "Backspace"]; },
-      space: "Space",
-      tab: "Tab",
-      up: "Up Arrow",
-      down: "Down Arrow",
-      left: "Left Arrow",
-      right: "Right Arrow",
-      pageup: "Page Up",
-      pagedown: "Page Down",
-      "\\": "Backslash",
-      "/": "Slash",
-      "-": "Minus",
-      "=": "Equals",
-      ",": "Comma",
-      ".": "Period",
-      ";": "Semicolon",
-      "'": "Apostrophe",
-      "`": "Backtick",
-      "[": "Left Bracket",
-      "]": "Right Bracket",
-    };
-    ToolbarPrimitivesHandler = (dictionary?: Dynamic, key?: Dynamic): Dynamic =>
-      Object.hasOwn(dictionary, key) ? dictionary[key] : undefined;
-    ToolbarPrimitivesItems = [
-      [/⌘/g, "Command ", "Ctrl "],
-      [/⇧/g, "Shift ", "Shift "],
-      [/⌥/g, "Option ", "Alt "],
-      [/⌃/g, "Control ", "Ctrl "],
-      [/⏎/g, "Return", "Enter"],
-      [/⌫/g, "Delete", "Backspace"],
-    ];
     ToolbarPrimitivesComponent = (0,
     reactPlatformFrameHostBridge.forwardRef)(function (
       {
@@ -479,7 +474,5 @@ export function installEditorToolbarPrimitives(): () => void {
       load_react(),
       1,
     );
-    ToolbarPrimitivesMediaQuery = "(pointer: coarse)";
-    ToolbarPrimitivesLabel = "(pointer: coarse) and (max-width: 599px)";
   };
 }

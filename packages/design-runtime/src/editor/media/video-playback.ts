@@ -7,9 +7,26 @@ import { initializeCdsIndex } from "@minedesign/cds/index";
 
 var B6b0a7Value: Dynamic;
 var defaultAnnotationStrokeColor: Dynamic;
-var MediaVideoPlaybackPlayPauseSeekConfig: Dynamic;
-var MediaVideoPlaybackPlayPauseConfig: Dynamic;
-var MediaVideoPlaybackPlayPauseTimeupdateValues: Dynamic;
+const MediaVideoPlaybackPlayPauseSeekConfig = {
+  get play() { return uiMessage("inspector.videoPlayback.play"); },
+  pause: "Pause",
+  seek: "Seek",
+};
+const MediaVideoPlaybackPlayPauseConfig = {
+  play: "PlayFilled",
+  pause: "Pause",
+};
+const MediaVideoPlaybackPlayPauseTimeupdateValues = [
+  "play",
+  "pause",
+  "timeupdate",
+  "durationchange",
+  "loadedmetadata",
+  "seeked",
+  "ended",
+  "emptied",
+  "error",
+];
 function formatVideoTime(seconds?: Dynamic): Dynamic {
   let wholeSeconds: Dynamic =
       Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0,
@@ -86,25 +103,5 @@ export function installEditorMediaVideoPlayback(): () => void {
     B6b0a7Value = "#b6b0a7";
     defaultAnnotationStrokeColor = "#8a8378";
     initializeCdsIndex();
-    MediaVideoPlaybackPlayPauseSeekConfig = {
-      get play() { return uiMessage("inspector.videoPlayback.play"); },
-      pause: "Pause",
-      seek: "Seek",
-    };
-    MediaVideoPlaybackPlayPauseConfig = {
-      play: "PlayFilled",
-      pause: "Pause",
-    };
-    MediaVideoPlaybackPlayPauseTimeupdateValues = [
-      "play",
-      "pause",
-      "timeupdate",
-      "durationchange",
-      "loadedmetadata",
-      "seeked",
-      "ended",
-      "emptied",
-      "error",
-    ];
   };
 }

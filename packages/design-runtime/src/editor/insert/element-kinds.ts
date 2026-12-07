@@ -6,10 +6,48 @@ import { HtmlTagNormalizationSubscribers } from "../html/tag-normalization";
 import { inspectSvgArrow } from "../svg/arrows";
 
 var InsertElementKindsSubscribers: Dynamic;
-var InsertElementKindsSvgRectCircleSet: Dynamic;
-var containerTags: Dynamic;
-var InsertElementKindsPathLinePolylineSet: Dynamic;
-var InsertElementKindsEvery: Dynamic;
+const InsertElementKindsSvgRectCircleSet = new Set([
+  "svg",
+  "rect",
+  "circle",
+  "ellipse",
+  "polygon",
+]);
+const containerTags = new Set([
+  "div",
+  "section",
+  "article",
+  "header",
+  "footer",
+  "nav",
+  "main",
+  "aside",
+  "ul",
+  "ol",
+  "table",
+  "tr",
+  "thead",
+  "tbody",
+  "form",
+  "figure",
+  "details",
+  "summary",
+  "fieldset",
+  "dl",
+]);
+const InsertElementKindsPathLinePolylineSet = new Set([
+  "path",
+  "line",
+  "polyline",
+  "hr",
+]);
+const InsertElementKindsEvery = (element: Element): Dynamic =>
+  [...element.querySelectorAll("*")].every(
+    (descendant?: Dynamic): Dynamic =>
+      HtmlTagNormalizationSubscribers.has(
+        descendant.tagName.toLowerCase(),
+      ),
+  );
 function classifyElementStyleKind(tagName?: Dynamic): Dynamic {
   let lowerTagName: Dynamic = tagName.toLowerCase();
   return InsertElementKindsSubscribers.has(lowerTagName)
@@ -86,47 +124,5 @@ export function installEditorInsertElementKinds(): () => void {
       "time",
       ...HtmlTagNormalizationSubscribers,
     ]);
-    InsertElementKindsSvgRectCircleSet = new Set([
-      "svg",
-      "rect",
-      "circle",
-      "ellipse",
-      "polygon",
-    ]);
-    containerTags = new Set([
-      "div",
-      "section",
-      "article",
-      "header",
-      "footer",
-      "nav",
-      "main",
-      "aside",
-      "ul",
-      "ol",
-      "table",
-      "tr",
-      "thead",
-      "tbody",
-      "form",
-      "figure",
-      "details",
-      "summary",
-      "fieldset",
-      "dl",
-    ]);
-    InsertElementKindsPathLinePolylineSet = new Set([
-      "path",
-      "line",
-      "polyline",
-      "hr",
-    ]);
-    InsertElementKindsEvery = (element: Element): Dynamic =>
-      [...element.querySelectorAll("*")].every(
-        (descendant?: Dynamic): Dynamic =>
-          HtmlTagNormalizationSubscribers.has(
-            descendant.tagName.toLowerCase(),
-          ),
-      );
   };
 }

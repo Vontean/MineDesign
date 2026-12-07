@@ -14,8 +14,15 @@ import { formatContrastRatio, formatSpokenContrastRatio, parseRgbaColor, worstCo
 import { toModuleNamespace } from "../../module-helpers";
 
 var jsxColorContrastUi: Dynamic;
-var withoutAlpha: Dynamic;
-var contrastVerdictClassName: Dynamic;
+const withoutAlpha = (rgba?: Dynamic): Dynamic =>
+  rgba === undefined
+    ? undefined
+    : {
+        ...rgba,
+        a: 1,
+      };
+const contrastVerdictClassName = (passes?: Dynamic): Dynamic =>
+  passes ? "text-secondary" : "text-warning";
 function summarizeContrastResults(results?: Dynamic): Dynamic {
   let worst: Dynamic = worstContrastResult(results),
     others: Dynamic = results.filter(
@@ -292,14 +299,5 @@ export function installEditorColorContrastUi(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    withoutAlpha = (rgba?: Dynamic): Dynamic =>
-      rgba === undefined
-        ? undefined
-        : {
-            ...rgba,
-            a: 1,
-          };
-    contrastVerdictClassName = (passes?: Dynamic): Dynamic =>
-      passes ? "text-secondary" : "text-warning";
   };
 }

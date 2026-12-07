@@ -24,12 +24,21 @@ import { OutlineRenameInput, OutlineRenameLimit } from "./rename";
 import { flattenOutlineRows, outlineAncestorMap, OutlineTreeHandler, outlineObjectRowKey, outlineElementRowKey, scrollOutlineRowIntoView } from "./tree";
 import { CdsIsland, initializePlatformCdsIsland } from "../../platform/cds-island";
 
-var OutlineDcOutlineConstant: Dynamic;
-var OutlineDcOutlineLongSuppressDelay: Dynamic;
+const OutlineDcOutlineConstant = 500;
+const OutlineDcOutlineLongSuppressDelay = 3e4;
 var OutlineDcOutlineHandler: Dynamic;
-var OutlineDcOutlineTarget: Dynamic;
+const OutlineDcOutlineTarget = (event?: Dynamic): Dynamic => {
+  OutlineDcOutlineHandler(event.target) || event.preventDefault();
+};
 var nativeContextMenuTimeout: Dynamic;
-var OutlineDcOutlineRemoveEventListener: Dynamic;
+const OutlineDcOutlineRemoveEventListener = (): Dynamic => {
+  nativeContextMenuTimeout = null;
+  (window as Dynamic).removeEventListener(
+    "contextmenu",
+    OutlineDcOutlineTarget,
+    true,
+  );
+};
 function DcOutline({
   nodes: nodes,
   selectedTids: selectedTids,
@@ -1304,23 +1313,10 @@ export function set_nativeContextMenuTimeout(timeoutId: any): any {
 export function installEditorOutlineDcOutline(): () => void {
   return () => {
     initializePlatformCdsIsland();
-    OutlineDcOutlineConstant = 500;
-    OutlineDcOutlineLongSuppressDelay = 3e4;
     OutlineDcOutlineHandler = (target?: Dynamic): Dynamic =>
       target?.closest?.(
         'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
       ) != null;
-    OutlineDcOutlineTarget = (event?: Dynamic): Dynamic => {
-      OutlineDcOutlineHandler(event.target) || event.preventDefault();
-    };
     nativeContextMenuTimeout = null;
-    OutlineDcOutlineRemoveEventListener = (): Dynamic => {
-      nativeContextMenuTimeout = null;
-      (window as Dynamic).removeEventListener(
-        "contextmenu",
-        OutlineDcOutlineTarget,
-        true,
-      );
-    };
   };
 }

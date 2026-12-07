@@ -6,8 +6,14 @@ import { StyleSchemaNodeTypesAZaZAZaZPattern, StyleSchemaNodeTypesSansSerifMonoV
 import { hslStyleColorPattern, isStyleObject, labStyleColorPattern, oklchStyleColorPattern, rgbStyleColorPattern, StyleSchemaValidationPattern, StyleSchemaValidationSubscribers, validateSimpleStyleString, validateStyleEnum } from "./validation";
 import { StyleSchemaValuesHandler } from "./values";
 
-var StyleSchemaColorAndFontTest: Dynamic;
-var StyleSchemaColorAndFontCall: Dynamic;
+const StyleSchemaColorAndFontTest = (familyValue?: Dynamic): Dynamic =>
+  typeof familyValue == "string" &&
+  StyleSchemaNodeTypesAZaZAZaZPattern.test(familyValue) &&
+  !StyleSchemaNodeTypesSubscribers.has(familyValue.toLowerCase());
+const StyleSchemaColorAndFontCall = (
+  objectValue?: Dynamic,
+  propertyName?: Dynamic,
+): Dynamic => Object.prototype.hasOwnProperty.call(objectValue, propertyName);
 var StyleSchemaValuesHandlerValue: Dynamic;
 var shadowBlurRange: Dynamic;
 var shadowSpreadRange: Dynamic;
@@ -73,14 +79,6 @@ export {
 };
 export function installEditorStyleSchemaColorAndFont(): () => void {
   return () => {
-    StyleSchemaColorAndFontTest = (familyValue?: Dynamic): Dynamic =>
-      typeof familyValue == "string" &&
-      StyleSchemaNodeTypesAZaZAZaZPattern.test(familyValue) &&
-      !StyleSchemaNodeTypesSubscribers.has(familyValue.toLowerCase());
-    StyleSchemaColorAndFontCall = (
-      objectValue?: Dynamic,
-      propertyName?: Dynamic,
-    ): Dynamic => Object.prototype.hasOwnProperty.call(objectValue, propertyName);
     StyleSchemaValuesHandlerValue = StyleSchemaValuesHandler(
       -64,
       64,

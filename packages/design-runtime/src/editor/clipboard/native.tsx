@@ -7,8 +7,8 @@ import { toModuleNamespace } from "../../module-helpers";
 
 var reactClipboardNative: Dynamic;
 var ClipboardNativeAlias: Dynamic;
-var ClipboardNativeObservedElements: Dynamic;
-var AppifactObjectAttribute: Dynamic;
+const ClipboardNativeObservedElements = new WeakSet();
+const AppifactObjectAttribute = "data-appifact-object";
 var clipboardObjectAttributePattern: Dynamic;
 var ClipboardNativeResolvedValue: Dynamic;
 function setClipboardMirror(mirror?: Dynamic): Dynamic {
@@ -223,8 +223,6 @@ export function installEditorClipboardNative(): () => void {
       load_react(),
       1,
     );
-    ClipboardNativeObservedElements = new WeakSet();
-    AppifactObjectAttribute = "data-appifact-object";
     clipboardObjectAttributePattern = new RegExp(
       AppifactObjectAttribute + '="([A-Za-z0-9+/=]+)"',
     );

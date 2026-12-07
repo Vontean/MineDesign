@@ -6,7 +6,7 @@ import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-var SessionStripRevealConstant: Dynamic;
+const SessionStripRevealConstant = 48;
 var reactSessionStripReveal: Dynamic;
 var jsxSessionStripReveal: Dynamic;
 var reactForDocumentLoadGate: Dynamic;
@@ -39,7 +39,6 @@ export {
 };
 export function installEditorSessionStripReveal(): () => void {
   return () => {
-    SessionStripRevealConstant = 48;
     reactSessionStripReveal = toModuleNamespace(
       load_react(),
       1,

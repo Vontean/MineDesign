@@ -9,15 +9,30 @@ import { reactToolbarPrimitives, ToolbarPrimitivesLabel, ToolbarPrimitivesMediaQ
 import { toModuleNamespace } from "../../module-helpers";
 
 var jsxToolbarLayout: Dynamic;
-var ToolbarLayoutLimit: Dynamic;
-var ToolbarLayoutConstant: Dynamic;
-var touchPinWidthThreshold: Dynamic;
-var ToolbarLayoutLabel: Dynamic;
-var visibleToolbarContentSelector: Dynamic;
-var ToolbarLayoutPresentationNoneGroupSet: Dynamic;
-var ToolbarLayoutMatches: Dynamic;
-var ToolbarLayoutHasAttribute: Dynamic;
-var minYieldContentWidth: Dynamic;
+const ToolbarLayoutLimit = 1e3;
+const ToolbarLayoutConstant = 896;
+const touchPinWidthThreshold = 1072;
+const ToolbarLayoutLabel = "[hidden], [aria-hidden='true'], [data-quiet], [data-tb-paddle], [data-tb-fade], .tb-divider";
+const visibleToolbarContentSelector = "button, input, select, textarea, a[href], img, svg, video, canvas, [data-cds]:not([data-cds='Surface']), [data-tb-status], [data-tb-shows]";
+const ToolbarLayoutPresentationNoneGroupSet = new Set([
+  "presentation",
+  "none",
+  "group",
+  "toolbar",
+  "separator",
+  "region",
+]);
+const ToolbarLayoutMatches = (element: Element): Dynamic =>
+  element.matches(".tb-sync-dot, [data-tb-save]");
+const ToolbarLayoutHasAttribute = (
+  element?: Dynamic,
+  attributeName?: Dynamic,
+  enabled?: Dynamic,
+): Dynamic => {
+  enabled !== element.hasAttribute(attributeName) &&
+    element.toggleAttribute(attributeName, enabled);
+};
+const minYieldContentWidth = 48;
 function useToolbarMediaQuery(query?: Dynamic): Dynamic {
   let value: Dynamic = (0, reactToolbarPrimitives.useCallback)(
     (listener?: Dynamic): Dynamic => {
@@ -267,31 +282,5 @@ export function installEditorToolbarLayout(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    ToolbarLayoutLimit = 1e3;
-    ToolbarLayoutConstant = 896;
-    touchPinWidthThreshold = 1072;
-    ToolbarLayoutLabel =
-      "[hidden], [aria-hidden='true'], [data-quiet], [data-tb-paddle], [data-tb-fade], .tb-divider";
-    visibleToolbarContentSelector =
-      "button, input, select, textarea, a[href], img, svg, video, canvas, [data-cds]:not([data-cds='Surface']), [data-tb-status], [data-tb-shows]";
-    ToolbarLayoutPresentationNoneGroupSet = new Set([
-      "presentation",
-      "none",
-      "group",
-      "toolbar",
-      "separator",
-      "region",
-    ]);
-    ToolbarLayoutMatches = (element: Element): Dynamic =>
-      element.matches(".tb-sync-dot, [data-tb-save]");
-    ToolbarLayoutHasAttribute = (
-      element?: Dynamic,
-      attributeName?: Dynamic,
-      enabled?: Dynamic,
-    ): Dynamic => {
-      enabled !== element.hasAttribute(attributeName) &&
-        element.toggleAttribute(attributeName, enabled);
-    };
-    minYieldContentWidth = 48;
   };
 }

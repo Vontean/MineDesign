@@ -25,8 +25,14 @@ import { parseAnnotationImageUrl as isBlobPath } from "../../platform/file-conte
 var reactInspectorAnnotation: Dynamic;
 var reactForClassStyleTargets: Dynamic;
 var jsxInspectorAnnotation: Dynamic;
-var InspectorAnnotationLargerSmallerPattern: Dynamic;
-var InspectorAnnotationFontFontSizeFontWeightSet: Dynamic;
+const InspectorAnnotationLargerSmallerPattern = /\d(em|ex|ch|lh|cap|ic|%|cq(w|h|i|b|min|max))(?![\w-])|(^|\s)(larger|smaller|bolder|lighter)(\s|$)/i;
+const InspectorAnnotationFontFontSizeFontWeightSet = new Set([
+  "font",
+  "font-size",
+  "font-weight",
+  "line-height",
+  "letter-spacing",
+]);
 function annotationClientRect(annotationId?: Dynamic): Dynamic {
   let element: Dynamic = (document as Dynamic).querySelector(
       '[data-mega-annotation="' + CSS.escape(annotationId) + '"]',
@@ -638,14 +644,5 @@ export function installEditorInspectorAnnotation(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    InspectorAnnotationLargerSmallerPattern =
-      /\d(em|ex|ch|lh|cap|ic|%|cq(w|h|i|b|min|max))(?![\w-])|(^|\s)(larger|smaller|bolder|lighter)(\s|$)/i;
-    InspectorAnnotationFontFontSizeFontWeightSet = new Set([
-      "font",
-      "font-size",
-      "font-weight",
-      "line-height",
-      "letter-spacing",
-    ]);
   };
 }

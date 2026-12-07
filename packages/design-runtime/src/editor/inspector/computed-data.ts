@@ -4,13 +4,57 @@ import {
 } from "../../runtime-types";
 import { parseHsvaColor } from "../color/picker-primitives";
 
-var InspectorComputedDataPattern: Dynamic;
-var D13D16Value: Dynamic;
+const InspectorComputedDataPattern = /^[\p{L}\p{N}_\s"',.-]{1,200}$/u;
+const D13D16Value = "\\d{1,3}(?:\\.\\d{1,6})?";
 var rgbComputedValuePattern: Dynamic;
 var opaqueRgbComputedValuePattern: Dynamic;
-var InspectorComputedDataRectCircleEllipseSet: Dynamic;
-var InspectorComputedDataPathLinePolylineSet: Dynamic;
-var InspectorComputedDataItems: Dynamic;
+const InspectorComputedDataRectCircleEllipseSet = new Set([
+  "rect",
+  "circle",
+  "ellipse",
+  "polygon",
+]);
+const InspectorComputedDataPathLinePolylineSet = new Set([
+  "path",
+  "line",
+  "polyline",
+]);
+const InspectorComputedDataItems = [
+  "borderTopStyle",
+  "borderRightStyle",
+  "borderBottomStyle",
+  "borderLeftStyle",
+  "borderTopWidth",
+  "borderRightWidth",
+  "borderBottomWidth",
+  "borderLeftWidth",
+  "borderRightColor",
+  "borderBottomColor",
+  "borderLeftColor",
+  "borderTopLeftRadius",
+  "borderTopRightRadius",
+  "borderBottomRightRadius",
+  "borderBottomLeftRadius",
+  "paddingTop",
+  "paddingRight",
+  "paddingBottom",
+  "paddingLeft",
+  "fontWeight",
+  "fontFamily",
+  "fontStyle",
+  "textAlign",
+  "textDecorationLine",
+  "fontSize",
+  "lineHeight",
+  "letterSpacing",
+  "color",
+  "backgroundColor",
+  "backgroundClip",
+  "webkitBackgroundClip",
+  "fill",
+  "stroke",
+  "borderTopColor",
+];
 function normalizePixelValue(pixelValue?: Dynamic): Dynamic {
   return typeof pixelValue != "string"
     ? null
@@ -215,8 +259,6 @@ export {
 };
 export function installEditorInspectorComputedData(): () => void {
   return () => {
-    InspectorComputedDataPattern = /^[\p{L}\p{N}_\s"',.-]{1,200}$/u;
-    D13D16Value = "\\d{1,3}(?:\\.\\d{1,6})?";
     rgbComputedValuePattern = new RegExp(
       "^rgba?\\(" +
         D13D16Value +
@@ -237,52 +279,5 @@ export function installEditorInspectorComputedData(): () => void {
         D13D16Value +
         "\\)$",
     );
-    InspectorComputedDataRectCircleEllipseSet = new Set([
-      "rect",
-      "circle",
-      "ellipse",
-      "polygon",
-    ]);
-    InspectorComputedDataPathLinePolylineSet = new Set([
-      "path",
-      "line",
-      "polyline",
-    ]);
-    InspectorComputedDataItems = [
-      "borderTopStyle",
-      "borderRightStyle",
-      "borderBottomStyle",
-      "borderLeftStyle",
-      "borderTopWidth",
-      "borderRightWidth",
-      "borderBottomWidth",
-      "borderLeftWidth",
-      "borderRightColor",
-      "borderBottomColor",
-      "borderLeftColor",
-      "borderTopLeftRadius",
-      "borderTopRightRadius",
-      "borderBottomRightRadius",
-      "borderBottomLeftRadius",
-      "paddingTop",
-      "paddingRight",
-      "paddingBottom",
-      "paddingLeft",
-      "fontWeight",
-      "fontFamily",
-      "fontStyle",
-      "textAlign",
-      "textDecorationLine",
-      "fontSize",
-      "lineHeight",
-      "letterSpacing",
-      "color",
-      "backgroundColor",
-      "backgroundClip",
-      "webkitBackgroundClip",
-      "fill",
-      "stroke",
-      "borderTopColor",
-    ];
   };
 }

@@ -9,18 +9,51 @@ import { annotationTextStyle, maxTextAnnotationWidth as noteMaxWidth, minTextAnn
 import type { CanvasAnnotation } from "../../contracts/canvas";
 
 var jsxNotesLinkEditing: Dynamic;
-var NotesLinkEditingLabel: Dynamic;
-var NotesLinkEditingClosest: Dynamic;
+const NotesLinkEditingLabel = "[data-note-typing-strip], [data-mc-popover]";
+const NotesLinkEditingClosest = (node: Node): Dynamic =>
+  node instanceof Element && node.closest(NotesLinkEditingLabel) !== null;
 var Fef3a2Value: Dynamic;
-var noteLinkHighlightColor: Dynamic;
+const noteLinkHighlightColor = "#1e1e1e";
 var noteTextColors: Dynamic;
 var noteFillColors: Dynamic;
 var NotesLinkEditingHandler: Dynamic;
-var resolveAnnotationTextColor: Dynamic;
+const resolveAnnotationTextColor = (
+  kind?: Dynamic,
+  colorName?: Dynamic,
+): Dynamic => {
+  let textColor: Dynamic =
+    colorName === "default"
+      ? undefined
+      : noteTextColors[colorName];
+  return kind !== "title1"
+    ? (textColor ?? noteLinkHighlightColor)
+    : textColor === undefined
+      ? "var(--cds-text-primary)"
+      : "color-mix(in oklab, " +
+        textColor +
+        " var(--om-title-ink, 100%), var(--cds-text-primary))";
+};
 var NotesLinkEditingLh: Dynamic;
 var NotesLinkEditingKind: Dynamic;
-var NotesLinkEditingSize: Dynamic;
-var NotesLinkEditingMin: Dynamic;
+const NotesLinkEditingSize = (annotation: CanvasAnnotation): Dynamic => {
+  let textStyle: Dynamic = annotationTextStyle(annotation),
+    metrics: Dynamic = PlatformFileContentMin(textStyle.size);
+  return {
+    color: resolveAnnotationTextColor(textStyle.kind, textStyle.color),
+    fontSize: textStyle.size,
+    fontWeight: textStyle.bold ? 700 : undefined,
+    fontStyle: textStyle.italic ? "italic" : undefined,
+    lineHeight: metrics.lh,
+    letterSpacing: metrics.ls,
+    padding: String(metrics.py) + "px " + String(metrics.px) + "px",
+    minHeight: NotesLinkEditingLh(annotation),
+  };
+};
+const NotesLinkEditingMin = (width?: Dynamic): Dynamic =>
+  Math.min(
+    noteMaxWidth,
+    Math.max(noteMinWidth, Math.round(width)),
+  );
 function createNoteLinkEditor(editor?: Dynamic): Dynamic {
   let dragState: Dynamic = null,
     findChip: Dynamic = (node: Node): Dynamic => {
@@ -304,12 +337,8 @@ export function installEditorNotesLinkEditing(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    NotesLinkEditingLabel = "[data-note-typing-strip], [data-mc-popover]";
-    NotesLinkEditingClosest = (node: Node): Dynamic =>
-      node instanceof Element && node.closest(NotesLinkEditingLabel) !== null;
     // MineDesign：便签与形状底色取 Excalidraw 的背景色板（open-color 第 2 档），文字用它的默认墨色
     Fef3a2Value = "#ffec99";
-    noteLinkHighlightColor = "#1e1e1e";
     noteTextColors = {
       gray: "#73726c",
       red: "#c62828",
@@ -334,22 +363,6 @@ export function installEditorNotesLinkEditing(): () => void {
       colorName === "default"
         ? Fef3a2Value
         : noteFillColors[colorName];
-    resolveAnnotationTextColor = (
-      kind?: Dynamic,
-      colorName?: Dynamic,
-    ): Dynamic => {
-      let textColor: Dynamic =
-        colorName === "default"
-          ? undefined
-          : noteTextColors[colorName];
-      return kind !== "title1"
-        ? (textColor ?? noteLinkHighlightColor)
-        : textColor === undefined
-          ? "var(--cds-text-primary)"
-          : "color-mix(in oklab, " +
-            textColor +
-            " var(--om-title-ink, 100%), var(--cds-text-primary))";
-    };
     NotesLinkEditingLh = (annotation: CanvasAnnotation): Dynamic => {
       let { size: fontSize }: Dynamic = annotationTextStyle(annotation),
         metrics: Dynamic = PlatformFileContentMin(fontSize);
@@ -376,24 +389,5 @@ export function installEditorNotesLinkEditing(): () => void {
         widestLine + 2 * PlatformFileContentMin(fontSize).px,
       );
     };
-    NotesLinkEditingSize = (annotation: CanvasAnnotation): Dynamic => {
-      let textStyle: Dynamic = annotationTextStyle(annotation),
-        metrics: Dynamic = PlatformFileContentMin(textStyle.size);
-      return {
-        color: resolveAnnotationTextColor(textStyle.kind, textStyle.color),
-        fontSize: textStyle.size,
-        fontWeight: textStyle.bold ? 700 : undefined,
-        fontStyle: textStyle.italic ? "italic" : undefined,
-        lineHeight: metrics.lh,
-        letterSpacing: metrics.ls,
-        padding: String(metrics.py) + "px " + String(metrics.px) + "px",
-        minHeight: NotesLinkEditingLh(annotation),
-      };
-    };
-    NotesLinkEditingMin = (width?: Dynamic): Dynamic =>
-      Math.min(
-        noteMaxWidth,
-        Math.max(noteMinWidth, Math.round(width)),
-      );
   };
 }

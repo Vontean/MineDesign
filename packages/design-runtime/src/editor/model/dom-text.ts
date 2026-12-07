@@ -3,13 +3,20 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var isDirectiveElement: Dynamic;
-var directiveParent: Dynamic;
+const isDirectiveElement = (node?: Dynamic): Dynamic =>
+  node?.nodeType === Node.ELEMENT_NODE &&
+  /^(sc-if|sc-for)$/i.test(node.tagName);
+const directiveParent = (node: Node): Dynamic => {
+  let parentNode: Dynamic = node.parentNode;
+  for (; isDirectiveElement(parentNode); )
+    parentNode = parentNode.parentNode;
+  return parentNode;
+};
 var ModelDomTextSubscribers: Dynamic;
 var ModelDomTextSplitValue: Dynamic;
 var fontInheritanceProperties: Dynamic;
 var ModelDomTextH1H2H3Config: Dynamic;
-var ModelDomTextButtonInputPattern: Dynamic;
+const ModelDomTextButtonInputPattern = /^(button|input|select|textarea)$/;
 var ModelDomTextRegistry: Dynamic;
 function editorAssert(
   condition?: Dynamic,
@@ -113,15 +120,6 @@ export {
 };
 export function installEditorModelDomText(): () => void {
   return () => {
-    isDirectiveElement = (node?: Dynamic): Dynamic =>
-      node?.nodeType === Node.ELEMENT_NODE &&
-      /^(sc-if|sc-for)$/i.test(node.tagName);
-    directiveParent = (node: Node): Dynamic => {
-      let parentNode: Dynamic = node.parentNode;
-      for (; isDirectiveElement(parentNode); )
-        parentNode = parentNode.parentNode;
-      return parentNode;
-    };
     ModelDomTextSubscribers = new Set(
       "p h1 h2 h3 h4 h5 h6 span a li dt dd td th blockquote q cite label button figcaption caption code pre em strong b i u s small mark sub sup".split(
         " ",
@@ -164,7 +162,6 @@ export function installEditorModelDomText(): () => void {
       mark: "color",
       dialog: "color",
     };
-    ModelDomTextButtonInputPattern = /^(button|input|select|textarea)$/;
     ModelDomTextRegistry = {
       section: "Section",
       article: "Article",

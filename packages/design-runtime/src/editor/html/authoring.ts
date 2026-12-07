@@ -8,11 +8,46 @@ import { builtInUtilityCss } from "../../fonts/font-catalog";
 
 var parseUtilityClassesValue: Dynamic;
 var HtmlAuthoringSubscribers: Dynamic;
-var DcTplAttribute: Dynamic;
-var HtmlAuthoringCss: Dynamic;
-var nonContainerTags: Dynamic;
-var HtmlAuthoringTextTspanTextpathSet: Dynamic;
-var HtmlAuthoringFFFFDFFFDPattern: Dynamic;
+const DcTplAttribute = "data-dc-tpl";
+const HtmlAuthoringCss = `
+/*sheet*/
+`;
+const nonContainerTags = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
+  "canvas",
+  "iframe",
+  "option",
+  "script",
+  "select",
+  "style",
+  "textarea",
+  "title",
+  "video",
+  "audio",
+  "path",
+  "circle",
+  "rect",
+  "line",
+  "ellipse",
+  "polygon",
+  "polyline",
+  "use",
+]);
+const HtmlAuthoringTextTspanTextpathSet = new Set(["text", "tspan", "textpath"]);
+const HtmlAuthoringFFFFDFFFDPattern = /[\uE000-\uF8FF\u{F0000}-\u{FFFFD}\u{100000}-\u{10FFFD}]/gu;
 var blockTags: Dynamic;
 var HtmlAuthoringH1H2H3Set: Dynamic;
 var HtmlAuthoringTrTdThConfig: Dynamic;
@@ -145,47 +180,6 @@ export function installEditorHtmlAuthoring(): () => void {
         (utilityRule?: Dynamic): Dynamic => utilityRule.className,
       ),
     );
-    DcTplAttribute = "data-dc-tpl";
-    HtmlAuthoringCss = `
-/*sheet*/
-`;
-    nonContainerTags = new Set([
-      "area",
-      "base",
-      "br",
-      "col",
-      "embed",
-      "hr",
-      "img",
-      "input",
-      "link",
-      "meta",
-      "param",
-      "source",
-      "track",
-      "wbr",
-      "canvas",
-      "iframe",
-      "option",
-      "script",
-      "select",
-      "style",
-      "textarea",
-      "title",
-      "video",
-      "audio",
-      "path",
-      "circle",
-      "rect",
-      "line",
-      "ellipse",
-      "polygon",
-      "polyline",
-      "use",
-    ]);
-    HtmlAuthoringTextTspanTextpathSet = new Set(["text", "tspan", "textpath"]);
-    HtmlAuthoringFFFFDFFFDPattern =
-      /[\uE000-\uF8FF\u{F0000}-\u{FFFFD}\u{100000}-\u{10FFFD}]/gu;
     blockTags = new Set(
       "address article aside blockquote details div dl fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr main menu nav ol p pre section table ul".split(
         " ",

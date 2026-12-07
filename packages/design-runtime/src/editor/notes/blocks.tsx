@@ -8,14 +8,39 @@ import { parseNoteInlineMarkdown } from "./inline-markdown";
 import { toModuleNamespace } from "../../module-helpers";
 
 var jsxNotesBlocks: Dynamic;
-var bulletListPattern: Dynamic;
-var orderedListPattern: Dynamic;
-var escapedMarkerPattern: Dynamic;
-var NotesBlocksReplace: Dynamic;
-var normalizeBlocksText: Dynamic;
-var NotesBlocksEscapesLiteralUnsafeLinksConfig: Dynamic;
-var NotesBlocksHandler: Dynamic;
-var NotesBlocksMap: Dynamic;
+const bulletListPattern = /^ *[-•*] (.*)$/;
+const orderedListPattern = /^ *(\d{1,3})\. (.*)$/;
+const escapedMarkerPattern = /^( *(?:\d{1,3})?)\\([-•.](?= ))/;
+const NotesBlocksReplace = (text: string): Dynamic =>
+  text
+    .replace(/^( *)([-•])(?= )/, "$1\\$2")
+    .replace(/^( *\d{1,3})\.(?= )/, "$1\\.");
+const normalizeBlocksText = (text: string): Dynamic =>
+  serializeNoteBlocks(parseNoteBlocks(text))
+    .replace(/(?:\n(?:- |\d{1,3}\. )?)+$/, "")
+    .replace(/^(?:- |\d{1,3}\. )$/, "");
+const NotesBlocksEscapesLiteralUnsafeLinksConfig = {
+  escapes: true,
+  literalUnsafeLinks: true,
+};
+const NotesBlocksHandler = (text?: string, linksTo?: Dynamic): Dynamic =>
+  parseNoteInlineMarkdown(
+    text,
+    linksTo
+      ? {
+          ...NotesBlocksEscapesLiteralUnsafeLinksConfig,
+          linksTo: linksTo,
+        }
+      : NotesBlocksEscapesLiteralUnsafeLinksConfig,
+  );
+const NotesBlocksMap = (items?: Dynamic): Dynamic =>
+  items.map(
+    (item?: Dynamic, index?: Dynamic): Dynamic => (
+      <li key={index}>
+        {item === "" ? (<br />) : (renderNoteInlineMarkdown(item))}
+      </li>
+    ),
+  );
 function parseNoteBlocks(text?: Dynamic, parseOptions?: Dynamic): Dynamic {
   let blocks: Dynamic = [],
     listsEnabled: Dynamic = parseOptions?.lists !== false;
@@ -137,38 +162,5 @@ export function installEditorNotesBlocks(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    bulletListPattern = /^ *[-•*] (.*)$/;
-    orderedListPattern = /^ *(\d{1,3})\. (.*)$/;
-    escapedMarkerPattern = /^( *(?:\d{1,3})?)\\([-•.](?= ))/;
-    NotesBlocksReplace = (text: string): Dynamic =>
-      text
-        .replace(/^( *)([-•])(?= )/, "$1\\$2")
-        .replace(/^( *\d{1,3})\.(?= )/, "$1\\.");
-    normalizeBlocksText = (text: string): Dynamic =>
-      serializeNoteBlocks(parseNoteBlocks(text))
-        .replace(/(?:\n(?:- |\d{1,3}\. )?)+$/, "")
-        .replace(/^(?:- |\d{1,3}\. )$/, "");
-    NotesBlocksEscapesLiteralUnsafeLinksConfig = {
-      escapes: true,
-      literalUnsafeLinks: true,
-    };
-    NotesBlocksHandler = (text?: string, linksTo?: Dynamic): Dynamic =>
-      parseNoteInlineMarkdown(
-        text,
-        linksTo
-          ? {
-              ...NotesBlocksEscapesLiteralUnsafeLinksConfig,
-              linksTo: linksTo,
-            }
-          : NotesBlocksEscapesLiteralUnsafeLinksConfig,
-      );
-    NotesBlocksMap = (items?: Dynamic): Dynamic =>
-      items.map(
-        (item?: Dynamic, index?: Dynamic): Dynamic => (
-          <li key={index}>
-            {item === "" ? (<br />) : (renderNoteInlineMarkdown(item))}
-          </li>
-        ),
-      );
   };
 }

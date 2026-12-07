@@ -9,8 +9,26 @@ import { getDcPropsJson, setDcPropsJson, setDcScript } from "../html/dc-props";
 import { DcEditorModel } from "./dc-editor-model";
 import { ModelPublishingHandler } from "./publishing";
 
-var ModelThreeWayMergeSCRIPTSTYLETEXTAREASet: Dynamic;
-var classifyThreeWayChange: Dynamic;
+const ModelThreeWayMergeSCRIPTSTYLETEXTAREASet = new Set([
+  "SCRIPT",
+  "STYLE",
+  "TEXTAREA",
+  "TITLE",
+]);
+const classifyThreeWayChange = (
+  base?: Dynamic,
+  mine?: Dynamic,
+  theirs?: Dynamic,
+): Dynamic =>
+  mine === theirs
+    ? mine === base
+      ? "same"
+      : "theirs"
+    : mine === base
+      ? "theirs"
+      : theirs === base
+        ? "mine"
+        : "both";
 function describeMergeField(source?: Dynamic): Dynamic {
   return source.kind === "text"
     ? "the text of " + ModelPublishingHandler(source.tag)
@@ -516,27 +534,3 @@ export {
   sameModelStructure,
   splitDcDocumentRegions,
 };
-export function installEditorModelThreeWayMerge(): () => void {
-  return () => {
-    ModelThreeWayMergeSCRIPTSTYLETEXTAREASet = new Set([
-      "SCRIPT",
-      "STYLE",
-      "TEXTAREA",
-      "TITLE",
-    ]);
-    classifyThreeWayChange = (
-      base?: Dynamic,
-      mine?: Dynamic,
-      theirs?: Dynamic,
-    ): Dynamic =>
-      mine === theirs
-        ? mine === base
-          ? "same"
-          : "theirs"
-        : mine === base
-          ? "theirs"
-          : theirs === base
-            ? "mine"
-            : "both";
-  };
-}

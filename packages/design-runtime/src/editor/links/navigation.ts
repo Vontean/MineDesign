@@ -4,11 +4,18 @@ import {
 } from "../../runtime-types";
 import { isApplePlatform } from "../keyboard/shortcuts";
 
-var linkUrlPattern: Dynamic;
-var storedLinkUrlPattern: Dynamic;
+const linkUrlPattern = /^https?:\/\/[^\s)\[]*$/;
+const storedLinkUrlPattern = /^https?:\/\/\S*$/;
 var modifierKeyLabel: Dynamic;
 var openLinkHint: Dynamic;
-var createOpenLinkKeyHandler: Dynamic;
+const createOpenLinkKeyHandler = (requiresModifier?: Dynamic): Dynamic =>
+  (event?: Dynamic): Dynamic => {
+    event.key !== "Enter" ||
+      event.nativeEvent?.isComposing ||
+      (requiresModifier && !(event.metaKey || event.ctrlKey)) ||
+      (event.preventDefault(),
+      openValidatedLink(getElementLinkHref(event.currentTarget)));
+  };
 var openLinkWithModifierKeyHandler: Dynamic;
 var openLinkKeyHandler: Dynamic;
 function validateNavigableUrl(url?: Dynamic, validationOptions?: Dynamic): Dynamic {
@@ -71,8 +78,6 @@ export {
 };
 export function installEditorLinksNavigation(): () => void {
   return () => {
-    linkUrlPattern = /^https?:\/\/[^\s)\[]*$/;
-    storedLinkUrlPattern = /^https?:\/\/\S*$/;
     modifierKeyLabel = isApplePlatform()
       ? "\u2318"
       : "Ctrl";
@@ -82,15 +87,6 @@ export function installEditorLinksNavigation(): () => void {
       "-click or " +
       modifierKeyLabel +
       "+Enter to open)";
-    createOpenLinkKeyHandler =
-      (requiresModifier?: Dynamic): Dynamic =>
-      (event?: Dynamic): Dynamic => {
-        event.key !== "Enter" ||
-          event.nativeEvent?.isComposing ||
-          (requiresModifier && !(event.metaKey || event.ctrlKey)) ||
-          (event.preventDefault(),
-          openValidatedLink(getElementLinkHref(event.currentTarget)));
-      };
     openLinkWithModifierKeyHandler = createOpenLinkKeyHandler(true);
     openLinkKeyHandler = createOpenLinkKeyHandler(false);
   };

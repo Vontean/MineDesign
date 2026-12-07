@@ -6,10 +6,25 @@ import { load_react } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
 var reactChromeOverlayState: Dynamic;
-var blockingOverlaySelector: Dynamic;
-var openCdsOverlaySelector: Dynamic;
-var undoStepOverlayAttribute: Dynamic;
-var heldUndoStepOverlayAttribute: Dynamic;
+const blockingOverlaySelector = [
+  "[data-mc-popover]",
+  "[data-mc-menu]",
+  "[data-mc-scrim]",
+  '[data-cds="Menu"]',
+  '[data-cds="Popover"]',
+  '[data-cds="Dialog"]',
+  '[role="alertdialog"]:not([aria-modal="false"])',
+  '[role="dialog"][aria-modal="true"]',
+].join(", ");
+const openCdsOverlaySelector = [
+  '[data-cds="Menu"]',
+  '[data-cds="ContextMenu"]',
+  '[data-cds="DropdownButton"]',
+  '[data-cds="SplitDropdownButton"]',
+  '[data-cds="ModelSelector"]',
+].join(", ");
+const undoStepOverlayAttribute = "data-mc-undo-steps";
+const heldUndoStepOverlayAttribute = "data-mc-undo-steps-held";
 var undoStepPointerState: Dynamic;
 var undoStepOverlayProps: Dynamic;
 function joinClassNames(...classNames: Dynamic[]): Dynamic {
@@ -86,25 +101,6 @@ export function installEditorChromeOverlayState(): () => void {
       load_react(),
       1,
     );
-    blockingOverlaySelector = [
-      "[data-mc-popover]",
-      "[data-mc-menu]",
-      "[data-mc-scrim]",
-      '[data-cds="Menu"]',
-      '[data-cds="Popover"]',
-      '[data-cds="Dialog"]',
-      '[role="alertdialog"]:not([aria-modal="false"])',
-      '[role="dialog"][aria-modal="true"]',
-    ].join(", ");
-    openCdsOverlaySelector = [
-      '[data-cds="Menu"]',
-      '[data-cds="ContextMenu"]',
-      '[data-cds="DropdownButton"]',
-      '[data-cds="SplitDropdownButton"]',
-      '[data-cds="ModelSelector"]',
-    ].join(", ");
-    undoStepOverlayAttribute = "data-mc-undo-steps";
-    heldUndoStepOverlayAttribute = "data-mc-undo-steps-held";
     undoStepPointerState = new WeakMap();
     undoStepOverlayProps = {
       [undoStepOverlayAttribute]: "",

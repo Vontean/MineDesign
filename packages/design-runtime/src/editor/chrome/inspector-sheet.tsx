@@ -12,9 +12,9 @@ import { reactCodeInspectorCodePanel } from "../code/inspector-code-panel";
 import { toModuleNamespace } from "../../module-helpers";
 
 var jsxChromeInspectorSheet: Dynamic;
-var ChromeInspectorSheetMediaQuery: Dynamic;
-var ChromeInspectorSheetConstant: Dynamic;
-var panelInsetPx: Dynamic;
+const ChromeInspectorSheetMediaQuery = "(max-width: 599px)";
+const ChromeInspectorSheetConstant = 257;
+const panelInsetPx = 12;
 var reactChromeInspectorSheet: Dynamic;
 function clampInspectorSheetTop(
   topPx?: Dynamic,
@@ -399,9 +399,6 @@ export function installEditorChromeInspectorSheet(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    ChromeInspectorSheetMediaQuery = "(max-width: 599px)";
-    ChromeInspectorSheetConstant = 257;
-    panelInsetPx = 12;
     reactChromeInspectorSheet = toModuleNamespace(
       load_react(),
       1,

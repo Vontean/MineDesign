@@ -5,15 +5,54 @@ import {
 import { ClipboardHtmlSanitizationAZPattern, ClipboardHtmlSanitizationExpressionMozBindingPattern, ClipboardHtmlSanitizationScriptDataDcScriptPattern, decodeCssEscapes, removeCssStrings } from "./html-sanitization";
 import { isUnsafeCssProperty } from "../css/declarations";
 
-var ClipboardLayoutSnapshotsScriptStyleXmpSet: Dynamic;
-var ClipboardLayoutSnapshotsLeftTopRightSet: Dynamic;
-var ClipboardLayoutSnapshotsPattern: Dynamic;
+const ClipboardLayoutSnapshotsScriptStyleXmpSet = new Set([
+  "script",
+  "style",
+  "xmp",
+  "iframe",
+  "noembed",
+  "noframes",
+  "plaintext",
+  "noscript",
+]);
+const ClipboardLayoutSnapshotsLeftTopRightSet = new Set([
+  "left",
+  "top",
+  "right",
+  "bottom",
+  "width",
+  "height",
+]);
+const ClipboardLayoutSnapshotsPattern = /^-?\d{1,6}(?:\.\d{1,4})?px$/;
 var ClipboardLayoutSnapshotsMarginGridAreaConfig: Dynamic;
-var ClipboardLayoutSnapshotsBeforeAfterIntoSet: Dynamic;
-var ClipboardLayoutSnapshotsIsArray: Dynamic;
-var ClipboardLayoutSnapshotsHandler: Dynamic;
-var ClipboardLayoutSnapshotsPositivePxPattern: Dynamic;
-var ClipboardLayoutSnapshotsStrokeStrokeWidthStrokeLinecapSet: Dynamic;
+const ClipboardLayoutSnapshotsBeforeAfterIntoSet = new Set([
+  "before",
+  "after",
+  "into",
+  "root-end",
+]);
+const ClipboardLayoutSnapshotsIsArray = (candidate?: Dynamic): Dynamic =>
+  candidate != null && typeof candidate == "object" && !Array.isArray(candidate)
+    ? candidate
+    : undefined;
+const ClipboardLayoutSnapshotsHandler = (tid: number): Dynamic =>
+  tid == null
+    ? null
+    : Number.isInteger(tid) && tid >= 0 && tid <= 1e6
+      ? tid
+      : undefined;
+const ClipboardLayoutSnapshotsPositivePxPattern = /^\d{1,6}(?:\.\d{1,4})?px$/;
+const ClipboardLayoutSnapshotsStrokeStrokeWidthStrokeLinecapSet = new Set([
+  "stroke",
+  "stroke-width",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "stroke-opacity",
+  "stroke-miterlimit",
+  "vector-effect",
+]);
 function normalizeFrozenLayoutStyle(style?: Dynamic): Dynamic {
   let state: Dynamic = {};
   if (typeof style != "object" || style == null) return state;
@@ -436,56 +475,9 @@ export {
 };
 export function installEditorClipboardLayoutSnapshots(): () => void {
   return () => {
-    ClipboardLayoutSnapshotsScriptStyleXmpSet = new Set([
-      "script",
-      "style",
-      "xmp",
-      "iframe",
-      "noembed",
-      "noframes",
-      "plaintext",
-      "noscript",
-    ]);
-    ClipboardLayoutSnapshotsLeftTopRightSet = new Set([
-      "left",
-      "top",
-      "right",
-      "bottom",
-      "width",
-      "height",
-    ]);
-    ClipboardLayoutSnapshotsPattern = /^-?\d{1,6}(?:\.\d{1,4})?px$/;
     ClipboardLayoutSnapshotsMarginGridAreaConfig = {
       margin: "0px",
       "grid-area": "auto",
     };
-    ClipboardLayoutSnapshotsBeforeAfterIntoSet = new Set([
-      "before",
-      "after",
-      "into",
-      "root-end",
-    ]);
-    ClipboardLayoutSnapshotsIsArray = (candidate?: Dynamic): Dynamic =>
-      candidate != null && typeof candidate == "object" && !Array.isArray(candidate)
-        ? candidate
-        : undefined;
-    ClipboardLayoutSnapshotsHandler = (tid: number): Dynamic =>
-      tid == null
-        ? null
-        : Number.isInteger(tid) && tid >= 0 && tid <= 1e6
-          ? tid
-          : undefined;
-    ClipboardLayoutSnapshotsPositivePxPattern = /^\d{1,6}(?:\.\d{1,4})?px$/;
-    ClipboardLayoutSnapshotsStrokeStrokeWidthStrokeLinecapSet = new Set([
-      "stroke",
-      "stroke-width",
-      "stroke-linecap",
-      "stroke-linejoin",
-      "stroke-dasharray",
-      "stroke-dashoffset",
-      "stroke-opacity",
-      "stroke-miterlimit",
-      "vector-effect",
-    ]);
   };
 }

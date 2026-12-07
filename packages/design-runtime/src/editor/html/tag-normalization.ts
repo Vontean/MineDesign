@@ -4,16 +4,26 @@ import {
 } from "../../runtime-types";
 import { evaluateTemplateExpression } from "../template-expressions";
 
-var ScCamelValue: Dynamic;
+const ScCamelValue = "sc-camel-";
 var HtmlTagNormalizationSubscribers: Dynamic;
-var HtmlTagNormalizationSelectTableTbodyConfig: Dynamic;
+const HtmlTagNormalizationSelectTableTbodyConfig = {
+  select: "sc-raw-select",
+  table: "sc-raw-table",
+  tbody: "sc-raw-tbody",
+  thead: "sc-raw-thead",
+  tfoot: "sc-raw-tfoot",
+  tr: "sc-raw-tr",
+  td: "sc-raw-td",
+  th: "sc-raw-th",
+  caption: "sc-raw-caption",
+};
 var HtmlTagNormalizationFromEntriesValue: Dynamic;
 var booleanAttributes: Dynamic;
-var HtmlTagNormalizationCss: Dynamic;
+const HtmlTagNormalizationCss = `(?:[^>"']|"[^"]*"|'[^']*')*`;
 var selfClosingImportPattern: Dynamic;
-var tagAttributesPattern: Dynamic;
+const tagAttributesPattern = `(?:=\\s*"[^"]*"|=\\s*'[^']*'|=(?!\\s*["'])|[^>=])*`;
 var htmlAttributeTagPattern: Dynamic;
-var HtmlTagNormalizationAZaZPattern: Dynamic;
+const HtmlTagNormalizationAZaZPattern = /=\s*"[^"]*"|=\s*'[^']*'|(\s)([a-z]+[A-Z][A-Za-z0-9]*)(?=\s*=)/g;
 function encodeCamelCaseAttributes(html: string): Dynamic {
   let encodeTag: Dynamic = (tagText?: Dynamic): Dynamic =>
     tagText.replace(
@@ -126,23 +136,11 @@ export {
 };
 export function installEditorHtmlTagNormalization(): () => void {
   return () => {
-    ScCamelValue = "sc-camel-";
     HtmlTagNormalizationSubscribers = new Set(
       "a abbr b bdi bdo br cite code del dfn em i ins kbd mark q s samp small span strike strong sub sup u var wbr".split(
         " ",
       ),
     );
-    HtmlTagNormalizationSelectTableTbodyConfig = {
-      select: "sc-raw-select",
-      table: "sc-raw-table",
-      tbody: "sc-raw-tbody",
-      thead: "sc-raw-thead",
-      tfoot: "sc-raw-tfoot",
-      tr: "sc-raw-tr",
-      td: "sc-raw-td",
-      th: "sc-raw-th",
-      caption: "sc-raw-caption",
-    };
     HtmlTagNormalizationFromEntriesValue = Object.fromEntries(
       Object.entries(HtmlTagNormalizationSelectTableTbodyConfig).map(
         ([authoredTag, parserTag]: Dynamic): Dynamic => [parserTag, authoredTag],
@@ -153,12 +151,10 @@ export function installEditorHtmlTagNormalization(): () => void {
         " ",
       ),
     );
-    HtmlTagNormalizationCss = `(?:[^>"']|"[^"]*"|'[^']*')*`;
     selfClosingImportPattern = new RegExp(
       "<(x-import|dc-import)(" + HtmlTagNormalizationCss + ")/>",
       "gi",
     );
-    tagAttributesPattern = `(?:=\\s*"[^"]*"|=\\s*'[^']*'|=(?!\\s*["'])|[^>=])*`;
     htmlAttributeTagPattern = new RegExp(
       "(<\!---?>|<\!--[\\s\\S]*?--!?>)|(<(script|style|textarea|title)(?=[\\s/>])" +
         tagAttributesPattern +
@@ -167,7 +163,5 @@ export function installEditorHtmlTagNormalization(): () => void {
         ">",
       "gi",
     );
-    HtmlTagNormalizationAZaZPattern =
-      /=\s*"[^"]*"|=\s*'[^']*'|(\s)([a-z]+[A-Z][A-Za-z0-9]*)(?=\s*=)/g;
   };
 }

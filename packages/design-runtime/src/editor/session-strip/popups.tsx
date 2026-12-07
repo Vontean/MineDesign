@@ -29,16 +29,31 @@ import { fontVariantKey, includeCurrentFontVariant, parseFontVariantKey } from "
 import { toModuleNamespace } from "../../module-helpers";
 
 var jsxSessionStripPopups: Dynamic;
-var SessionStripPopupsClassNames: Dynamic;
-var SessionStripPopupsConstant: Dynamic;
-var SessionStripPopupsClosest: Dynamic;
-var SessionStripPopupsDataSessionStripConfig: Dynamic;
-var SessionStripPopupsItems: Dynamic;
+const SessionStripPopupsClassNames = "bg-fill-ghost-hover";
+const SessionStripPopupsConstant = 180;
+const SessionStripPopupsClosest = (target?: Dynamic): Dynamic =>
+  target instanceof Element &&
+  target.closest(editableElementSelector) !== null;
+const SessionStripPopupsDataSessionStripConfig = {
+  "data-session-strip": "popup",
+};
+const SessionStripPopupsItems = [
+  '[data-kit="MenuItem"]',
+  "[data-swatch]",
+  "[data-icon-row] button",
+];
 var SessionStripPopupsJoinValue: Dynamic;
 var enabledPopupControlSelector: Dynamic;
-var SessionStripPopupsHandler: Dynamic;
-var SessionStripPopupsTarget: Dynamic;
-var SessionStripPopupsLabel: Dynamic;
+const SessionStripPopupsHandler = (root?: Dynamic): Dynamic =>
+  root?.querySelector(SessionStripPopupsJoinValue) ??
+  root?.querySelector(enabledPopupControlSelector) ??
+  null;
+const SessionStripPopupsTarget = (event?: Dynamic): Dynamic => {
+  !SessionStripPopupsClosest(event.target) &&
+    !isScrollbarPointer(event) &&
+    event.preventDefault();
+};
+const SessionStripPopupsLabel = "repeating-conic-gradient(#a8a6a0 0% 25%, #d2d0ca 0% 50%) 0 / 8px 8px padding-box";
 function useSessionPopupFocus(isOpen?: Dynamic, openPopup?: Dynamic): Dynamic {
   let [isByKey, setIsByKey]: Dynamic = (0,
     reactForSessionTypographyPopup.useState)(false),
@@ -732,19 +747,6 @@ export function installEditorSessionStripPopups(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    SessionStripPopupsClassNames = "bg-fill-ghost-hover";
-    SessionStripPopupsConstant = 180;
-    SessionStripPopupsClosest = (target?: Dynamic): Dynamic =>
-      target instanceof Element &&
-      target.closest(editableElementSelector) !== null;
-    SessionStripPopupsDataSessionStripConfig = {
-      "data-session-strip": "popup",
-    };
-    SessionStripPopupsItems = [
-      '[data-kit="MenuItem"]',
-      "[data-swatch]",
-      "[data-icon-row] button",
-    ];
     SessionStripPopupsJoinValue = SessionStripPopupsItems.map(
       (selector?: Dynamic): Dynamic =>
         selector + '[aria-pressed="true"]:not(:disabled)',
@@ -752,16 +754,5 @@ export function installEditorSessionStripPopups(): () => void {
     enabledPopupControlSelector = SessionStripPopupsItems.map(
       (selector?: Dynamic): Dynamic => selector + ":not(:disabled)",
     ).join(", ");
-    SessionStripPopupsHandler = (root?: Dynamic): Dynamic =>
-      root?.querySelector(SessionStripPopupsJoinValue) ??
-      root?.querySelector(enabledPopupControlSelector) ??
-      null;
-    SessionStripPopupsTarget = (event?: Dynamic): Dynamic => {
-      !SessionStripPopupsClosest(event.target) &&
-        !isScrollbarPointer(event) &&
-        event.preventDefault();
-    };
-    SessionStripPopupsLabel =
-      "repeating-conic-gradient(#a8a6a0 0% 25%, #d2d0ca 0% 50%) 0 / 8px 8px padding-box";
   };
 }

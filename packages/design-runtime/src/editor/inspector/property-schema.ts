@@ -7,14 +7,64 @@ import {
 import { normalizeCssUnit, parseCssNumber } from "../css/values";
 
 var InspectorPropertySchemaBackgroundFontWeightFontStyleConfig: Dynamic;
-var InspectorPropertySchemaItems: Dynamic;
-var InspectorPropertySchemaTextPattern: Dynamic;
+const InspectorPropertySchemaItems = [
+  "background-image",
+  "background-size",
+  "background-position",
+  "background-repeat",
+  "background-clip",
+  "-webkit-background-clip",
+  "-webkit-text-fill-color",
+];
+const InspectorPropertySchemaTextPattern = /^\s*text\s*$/i;
 var InspectorPropertySchemaBackdropFilterConfig: Dynamic;
-var InspectorPropertySchemaHandler: Dynamic;
-var selectPropertySpec: Dynamic;
+const InspectorPropertySchemaHandler = (
+  prop?: Dynamic,
+  defaultLabel?: Dynamic,
+  section?: Dynamic,
+  extraSpec: Dynamic = {},
+): Dynamic => Object.defineProperties({
+  prop: prop,
+  get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
+  editor: "number",
+  section: section,
+  unit: "px",
+}, Object.getOwnPropertyDescriptors(extraSpec));
+const selectPropertySpec = (
+  prop?: Dynamic,
+  defaultLabel?: Dynamic,
+  section?: Dynamic,
+  choices?: Dynamic,
+  extraSpec: Dynamic = {},
+): Dynamic => Object.defineProperties({
+  prop: prop,
+  get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
+  editor: "select",
+  section: section,
+  options: choices,
+}, Object.getOwnPropertyDescriptors(extraSpec));
 var propertySpecifications: Dynamic;
 var InspectorPropertySchemaCache: Dynamic;
-var InspectorPropertySchemaCursorPointerEventsObjectFitValues: Dynamic;
+const InspectorPropertySchemaCursorPointerEventsObjectFitValues = [
+  "cursor",
+  "pointer-events",
+  "object-fit",
+  "overflow-x",
+  "overflow-y",
+  "white-space",
+  "text-overflow",
+  "text-decoration-color",
+  "box-sizing",
+  "aspect-ratio",
+  "grid-template-columns",
+  "grid-template-rows",
+  "transition",
+  "animation",
+  "top",
+  "right",
+  "bottom",
+  "left",
+];
 function hasTextBackgroundClip(getValue?: Dynamic): Dynamic {
   return (
     InspectorPropertySchemaTextPattern.test(getValue("background-clip") ?? "") ||
@@ -67,44 +117,9 @@ export function installEditorInspectorPropertySchema(): () => void {
       "font-style": "text-decoration-line",
       "backdrop-filter": "-webkit-backdrop-filter",
     };
-    InspectorPropertySchemaItems = [
-      "background-image",
-      "background-size",
-      "background-position",
-      "background-repeat",
-      "background-clip",
-      "-webkit-background-clip",
-      "-webkit-text-fill-color",
-    ];
-    InspectorPropertySchemaTextPattern = /^\s*text\s*$/i;
     InspectorPropertySchemaBackdropFilterConfig = {
       "backdrop-filter": "-webkit-backdrop-filter",
     };
-    InspectorPropertySchemaHandler = (
-      prop?: Dynamic,
-      defaultLabel?: Dynamic,
-      section?: Dynamic,
-      extraSpec: Dynamic = {},
-    ): Dynamic => Object.defineProperties({
-      prop: prop,
-      get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
-      editor: "number",
-      section: section,
-      unit: "px",
-    }, Object.getOwnPropertyDescriptors(extraSpec));
-    selectPropertySpec = (
-      prop?: Dynamic,
-      defaultLabel?: Dynamic,
-      section?: Dynamic,
-      choices?: Dynamic,
-      extraSpec: Dynamic = {},
-    ): Dynamic => Object.defineProperties({
-      prop: prop,
-      get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
-      editor: "select",
-      section: section,
-      options: choices,
-    }, Object.getOwnPropertyDescriptors(extraSpec));
     propertySpecifications = [
       {
         prop: "font-family",
@@ -584,25 +599,5 @@ export function installEditorInspectorPropertySchema(): () => void {
         (spec?: Dynamic): Dynamic => [spec.prop, spec],
       ),
     );
-    InspectorPropertySchemaCursorPointerEventsObjectFitValues = [
-      "cursor",
-      "pointer-events",
-      "object-fit",
-      "overflow-x",
-      "overflow-y",
-      "white-space",
-      "text-overflow",
-      "text-decoration-color",
-      "box-sizing",
-      "aspect-ratio",
-      "grid-template-columns",
-      "grid-template-rows",
-      "transition",
-      "animation",
-      "top",
-      "right",
-      "bottom",
-      "left",
-    ];
   };
 }

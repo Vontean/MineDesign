@@ -6,10 +6,14 @@ import { load_react, load_react_dom, load_react_jsx_runtime } from "../../depend
 import { reactChromeOverlayState } from "./overlay-state";
 import { toModuleNamespace } from "../../module-helpers";
 
-var editableElementSelector: Dynamic;
-var preventInputEnterSubmit: Dynamic;
+const editableElementSelector = 'input, select, textarea, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"], [role="textbox"]';
+const preventInputEnterSubmit = (event?: Dynamic): Dynamic => {
+  event.key === "Enter" &&
+    event.target instanceof HTMLInputElement &&
+    event.preventDefault();
+};
 var ChromeFocusContext: Dynamic;
-var ChromeFocusConstant: Dynamic;
+const ChromeFocusConstant = 320;
 var reactChromeFocus: Dynamic;
 var reactDomChromeFocus: Dynamic;
 var jsxChromeFocus: Dynamic;
@@ -65,17 +69,9 @@ export {
 };
 export function installEditorChromeFocus(): () => void {
   return () => {
-    editableElementSelector =
-      'input, select, textarea, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"], [role="textbox"]';
-    preventInputEnterSubmit = (event?: Dynamic): Dynamic => {
-      event.key === "Enter" &&
-        event.target instanceof HTMLInputElement &&
-        event.preventDefault();
-    };
     ChromeFocusContext = (0, reactChromeOverlayState.createContext)(
       undefined,
     );
-    ChromeFocusConstant = 320;
     reactChromeFocus = toModuleNamespace(
       load_react(),
       1,

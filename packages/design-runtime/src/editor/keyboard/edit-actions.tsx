@@ -11,7 +11,8 @@ import { initializePlatformCdsIsland } from "../../platform/cds-island";
 var reactKeyboardEditActions: Dynamic;
 var jsxKeyboardEditActions: Dynamic;
 var KeyboardEditActionsCutCopyPasteConfig: Dynamic;
-var isContextMenuShortcut: Dynamic;
+const isContextMenuShortcut = (keyEvent?: Dynamic): Dynamic =>
+  keyEvent.key === "ContextMenu" || (keyEvent.key === "F10" && keyEvent.shiftKey);
 export {
   isContextMenuShortcut,
   jsxKeyboardEditActions,
@@ -73,8 +74,6 @@ export function installEditorKeyboardEditActions(): () => void {
         shortcut: "cmd+a",
       },
     };
-    isContextMenuShortcut = (keyEvent?: Dynamic): Dynamic =>
-      keyEvent.key === "ContextMenu" || (keyEvent.key === "F10" && keyEvent.shiftKey);
     initializeCdsIndex();
   };
 }

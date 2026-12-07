@@ -9,7 +9,7 @@ var reactTypographyCensusStore: Dynamic;
 var TypographyCensusStoreSizesSizeRolesSizeFamiliesConfig: Dynamic;
 var TypographyCensusStoreResolvedValue: Dynamic;
 var TypographyCensusStoreAlias: Dynamic;
-var TypographyCensusStoreSubscribers: Dynamic;
+const TypographyCensusStoreSubscribers = new Set();
 function updateTypographyCensus(census?: Dynamic): Dynamic {
   let value: Dynamic = JSON.stringify(census);
   if (value !== TypographyCensusStoreAlias) {
@@ -66,6 +66,5 @@ export function installEditorTypographyCensusStore(): () => void {
     TypographyCensusStoreAlias = JSON.stringify(
       TypographyCensusStoreSizesSizeRolesSizeFamiliesConfig,
     );
-    TypographyCensusStoreSubscribers = new Set();
   };
 }

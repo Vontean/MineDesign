@@ -20,22 +20,37 @@ import { hasBlockingEditorOverlay } from "./text/typing-target";
 import { toolbarDensity } from "./toolbar/layout";
 import { CdsIsland } from "../platform/cds-island";
 
-var isHostOnlyDesignTool: Dynamic;
-var runtimeDesignTool: Dynamic;
-var shapeDesignTools: Dynamic;
+const isHostOnlyDesignTool = (tool?: Dynamic): Dynamic =>
+  tool === "frame" || tool === "note" || tool === "hand";
+const runtimeDesignTool = (tool?: Dynamic): Dynamic =>
+  tool === "note" || tool === "hand" ? "select" : tool;
+const shapeDesignTools = ["rect", "oval", "arrow", "line"];
 var insertDesignTools: Dynamic;
 var designToolLabels: Dynamic;
 var ShapeToolGlyph: Dynamic;
-var shapesMenuIcon: Dynamic;
+const shapesMenuIcon = {
+  icon: "Shapes",
+};
 var insertMenuIcon: Dynamic;
 var designToolIcons: Dynamic;
-var defaultRectangleSize: Dynamic;
-var defaultOvalSize: Dynamic;
-var defaultLineLength: Dynamic;
-var drawToolExitGracePeriodMs: Dynamic;
+const defaultRectangleSize = 120;
+const defaultOvalSize = 96;
+const defaultLineLength = 160;
+const drawToolExitGracePeriodMs = 5e3;
 var defaultToolTemplates: Dynamic;
-var passiveEditorEvents: Dynamic;
-var clickPlacementTools: Dynamic;
+const passiveEditorEvents = new Set([
+  "select",
+  "chrome",
+  "directiveState",
+  "zoom",
+  "panZoom",
+  "pointerPresence",
+  "pointerAt",
+  "dragState",
+  "canvasPointerDown",
+  "contextMenu",
+]);
+const clickPlacementTools = new Set(["text", "rect", "oval", "arrow", "line"]);
 var defaultClickPlacementSizes: Dynamic;
 function DesignToolToolbar({ tool: tool, onTool: onTool }: Dynamic): Dynamic {
   useUiLocale();
@@ -146,11 +161,6 @@ export {
 };
 export function installEditorTools(): () => void {
   return () => {
-    isHostOnlyDesignTool = (tool?: Dynamic): Dynamic =>
-      tool === "frame" || tool === "note" || tool === "hand";
-    runtimeDesignTool = (tool?: Dynamic): Dynamic =>
-      tool === "note" || tool === "hand" ? "select" : tool;
-    shapeDesignTools = ["rect", "oval", "arrow", "line"];
     insertDesignTools = [
       "hand",
       "text",
@@ -173,9 +183,6 @@ export function installEditorTools(): () => void {
     ShapeToolGlyph = (iconName?: Dynamic): Dynamic => (
       <Icon customIcon={iconName} size={"auto"} className={"shrink-0"} />
     );
-    shapesMenuIcon = {
-      icon: "Shapes",
-    };
     insertMenuIcon = {
       icon: "Add",
     };
@@ -218,10 +225,6 @@ export function installEditorTools(): () => void {
         icon: "LineSegment",
       },
     };
-    defaultRectangleSize = 120;
-    defaultOvalSize = 96;
-    defaultLineLength = 160;
-    drawToolExitGracePeriodMs = 5e3;
     defaultToolTemplates = {
       rect: `<div style="box-sizing: border-box; display: flex; flex-direction: column; width: ${defaultRectangleSize}px; height: ${defaultRectangleSize}px; background-color: ${B6b0a7Value}; border-radius: 8px"></div>`,
       frame:
@@ -243,19 +246,6 @@ export function installEditorTools(): () => void {
       interact: "",
       vector: "",
     };
-    passiveEditorEvents = new Set([
-      "select",
-      "chrome",
-      "directiveState",
-      "zoom",
-      "panZoom",
-      "pointerPresence",
-      "pointerAt",
-      "dragState",
-      "canvasPointerDown",
-      "contextMenu",
-    ]);
-    clickPlacementTools = new Set(["text", "rect", "oval", "arrow", "line"]);
     defaultClickPlacementSizes = {
       text: [0, 0],
       rect: [defaultRectangleSize, defaultRectangleSize],

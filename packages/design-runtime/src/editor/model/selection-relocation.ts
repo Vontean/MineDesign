@@ -4,14 +4,32 @@ import {
 } from "../../runtime-types";
 import { DcTplAttribute } from "../html/authoring";
 
-var ModelSelectionRelocationLimit: Dynamic;
-var maxRelocationTextLength: Dynamic;
-var ModelSelectionRelocationImul: Dynamic;
-var ModelSelectionRelocationReplace: Dynamic;
+const ModelSelectionRelocationLimit = 2e4;
+const maxRelocationTextLength = 1024;
+const ModelSelectionRelocationImul = (text: string): Dynamic => {
+  let hash: Dynamic = 2166136261;
+  for (let index: Dynamic = 0; index < text.length; index++)
+    hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
+  return "\\#" + text.length + "#" + (hash >>> 0).toString(36);
+};
+const ModelSelectionRelocationReplace = (text: string): Dynamic =>
+  text.length > maxRelocationTextLength
+    ? ModelSelectionRelocationImul(text)
+    : text.replace(
+        /[\u0000-\u0004\\]/g,
+        (char?: Dynamic): Dynamic => "\\" + char.charCodeAt(0),
+      );
 var ModelSelectionRelocationElementCache: Dynamic;
-var ModelSelectionRelocationConstant: Dynamic;
-var ModelSelectionRelocationMap: Dynamic;
-var ModelSelectionRelocationIncludes: Dynamic;
+let ModelSelectionRelocationConstant = 0;
+const ModelSelectionRelocationMap = (ids?: Dynamic): Dynamic =>
+  ids.map(
+    (id: string): Dynamic =>
+      id != null && ids.indexOf(id) !== ids.lastIndexOf(id)
+        ? null
+        : id,
+  );
+const ModelSelectionRelocationIncludes = (text: string): Dynamic =>
+  text.includes("") ? text.slice(text.indexOf("")) : "";
 function indexModelForRelocation(model?: Dynamic): Dynamic {
   let elementCount: Dynamic = model.elementCount(),
     parentIds: Dynamic = [],
@@ -574,31 +592,6 @@ export {
 };
 export function installEditorModelSelectionRelocation(): () => void {
   return () => {
-    ModelSelectionRelocationLimit = 2e4;
-    maxRelocationTextLength = 1024;
-    ModelSelectionRelocationImul = (text: string): Dynamic => {
-      let hash: Dynamic = 2166136261;
-      for (let index: Dynamic = 0; index < text.length; index++)
-        hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
-      return "\\#" + text.length + "#" + (hash >>> 0).toString(36);
-    };
-    ModelSelectionRelocationReplace = (text: string): Dynamic =>
-      text.length > maxRelocationTextLength
-        ? ModelSelectionRelocationImul(text)
-        : text.replace(
-            /[\u0000-\u0004\\]/g,
-            (char?: Dynamic): Dynamic => "\\" + char.charCodeAt(0),
-          );
     ModelSelectionRelocationElementCache = new WeakMap();
-    ModelSelectionRelocationConstant = 0;
-    ModelSelectionRelocationMap = (ids?: Dynamic): Dynamic =>
-      ids.map(
-        (id: string): Dynamic =>
-          id != null && ids.indexOf(id) !== ids.lastIndexOf(id)
-            ? null
-            : id,
-      );
-    ModelSelectionRelocationIncludes = (text: string): Dynamic =>
-      text.includes("") ? text.slice(text.indexOf("")) : "";
   };
 }

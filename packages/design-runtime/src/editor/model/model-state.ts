@@ -4,11 +4,16 @@ import {
 } from "../../runtime-types";
 import { resetUndoHistory, trimUndoHistory } from "../undo/history";
 
-var ModelModelStateConstant: Dynamic;
-var ModelModelStateLimit: Dynamic;
-var DcModelKey: Dynamic;
-var ModelModelStateDataDcDraggingDataDcDragParentDataDcDragFollowerValues: Dynamic;
-var ModelModelStateSubscribers: Dynamic;
+const ModelModelStateConstant = 100;
+const ModelModelStateLimit = 1200;
+const DcModelKey = "dc-model";
+const ModelModelStateDataDcDraggingDataDcDragParentDataDcDragFollowerValues = [
+  "data-dc-dragging",
+  "data-dc-drag-parent",
+  "data-dc-drag-follower",
+  "data-dc-drag-block",
+];
+const ModelModelStateSubscribers = new Set();
 function serializeAsyncFileTask(
   pendingTasks?: Dynamic,
   taskKey?: Dynamic,
@@ -131,17 +136,3 @@ export {
   stripDragAttributes,
   warnUnreadableDcDocument,
 };
-export function installEditorModelModelState(): () => void {
-  return () => {
-    ModelModelStateConstant = 100;
-    ModelModelStateLimit = 1200;
-    DcModelKey = "dc-model";
-    ModelModelStateDataDcDraggingDataDcDragParentDataDcDragFollowerValues = [
-      "data-dc-dragging",
-      "data-dc-drag-parent",
-      "data-dc-drag-follower",
-      "data-dc-drag-block",
-    ];
-    ModelModelStateSubscribers = new Set();
-  };
-}

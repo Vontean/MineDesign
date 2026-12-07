@@ -20,10 +20,41 @@ const ThisVideoIsnTPlayingHereRightMessage = (): string => uiMessage("inspector.
 const notLoadedMessage = (): string => uiMessage("inspector.playbackControls.theVideoHasnTLoaded");
 const ThisVideoCouldnTBeLoadedMessage = (): string => uiMessage("inspector.playbackControls.thisVideoCouldnTBe");
 const ThisVideoCouldnTBeLoadedSoMessage = (): string => uiMessage("inspector.playbackControls.thisVideoCouldnTBe2");
-var unavailableVideoReason: Dynamic;
+const unavailableVideoReason = (annotationId?: Dynamic): Dynamic =>
+  isImageDecodeQueued(annotationId)
+    ? uiMessage("inspector.playbackControls.videoLimitReached", { count: 4 })
+    : (document as Dynamic).querySelector(
+          '[data-mega-annotation="' +
+            CSS.escape(annotationId) +
+            '"][data-clip-failed]',
+        ) != null
+      ? ThisVideoCouldnTBeLoadedSoMessage()
+      : undefined;
 const ThisVideoDoesnTSayHowLongMessage = (): string => uiMessage("inspector.playbackControls.thisVideoDoesnTSay");
-var seekDisabledReason: Dynamic;
-var playDisabledReason: Dynamic;
+const seekDisabledReason = (
+  state?: Dynamic,
+  absentReason?: Dynamic,
+): Dynamic =>
+  state.found
+    ? state.failed
+      ? ThisVideoCouldnTBeLoadedMessage()
+      : state.ready
+        ? state.seekable
+          ? undefined
+          : ThisVideoDoesnTSayHowLongMessage()
+        : notLoadedMessage()
+    : (absentReason ?? ThisVideoIsnTPlayingHereRightMessage());
+const playDisabledReason = (
+  state?: Dynamic,
+  absentReason?: Dynamic,
+): Dynamic =>
+  state.found
+    ? state.failed
+      ? ThisVideoCouldnTBeLoadedMessage()
+      : state.ready
+        ? undefined
+        : notLoadedMessage()
+    : (absentReason ?? ThisVideoIsnTPlayingHereRightMessage());
 var reactMediaPlaybackControls: Dynamic;
 var reactForInspectorLayoutSection: Dynamic;
 var jsxMediaPlaybackControls: Dynamic;
@@ -246,40 +277,6 @@ export {
 };
 export function installEditorMediaPlaybackControls(): () => void {
   return () => {
-    unavailableVideoReason = (annotationId?: Dynamic): Dynamic =>
-      isImageDecodeQueued(annotationId)
-        ? uiMessage("inspector.playbackControls.videoLimitReached", { count: 4 })
-        : (document as Dynamic).querySelector(
-              '[data-mega-annotation="' +
-                CSS.escape(annotationId) +
-                '"][data-clip-failed]',
-            ) != null
-          ? ThisVideoCouldnTBeLoadedSoMessage()
-          : undefined;
-    seekDisabledReason = (
-      state?: Dynamic,
-      absentReason?: Dynamic,
-    ): Dynamic =>
-      state.found
-        ? state.failed
-          ? ThisVideoCouldnTBeLoadedMessage()
-          : state.ready
-            ? state.seekable
-              ? undefined
-              : ThisVideoDoesnTSayHowLongMessage()
-            : notLoadedMessage()
-        : (absentReason ?? ThisVideoIsnTPlayingHereRightMessage());
-    playDisabledReason = (
-      state?: Dynamic,
-      absentReason?: Dynamic,
-    ): Dynamic =>
-      state.found
-        ? state.failed
-          ? ThisVideoCouldnTBeLoadedMessage()
-          : state.ready
-            ? undefined
-            : notLoadedMessage()
-        : (absentReason ?? ThisVideoIsnTPlayingHereRightMessage());
     initializeCdsIndex();
     reactMediaPlaybackControls = toModuleNamespace(
       load_react(),

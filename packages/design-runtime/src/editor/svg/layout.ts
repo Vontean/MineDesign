@@ -6,12 +6,36 @@ import {
 import { DcTplAttribute } from "../html/authoring";
 import { arrowHeadMarkerHtml, createArrowHeadId, inspectSvgArrow, normalizeSvgPaint, OpenValue } from "./arrows";
 
-var SvgLayoutStrokeStrokeWidthStrokeLinecapValues: Dynamic;
-var SvgLayoutStrokeWidthStrokeDasharrayStrokeDashoffsetSet: Dynamic;
-var SvgLayoutDX1Y1Set: Dynamic;
-var SvgLayoutReplace: Dynamic;
-var SvgLayoutAttributes: Dynamic;
-var svgHasDefs: Dynamic;
+const SvgLayoutStrokeStrokeWidthStrokeLinecapValues = [
+  "stroke",
+  "stroke-width",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "stroke-opacity",
+  "stroke-miterlimit",
+];
+const SvgLayoutStrokeWidthStrokeDasharrayStrokeDashoffsetSet = new Set([
+  "stroke-width",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+]);
+const SvgLayoutDX1Y1Set = new Set(["d", "x1", "y1", "x2", "y2", "points"]);
+const SvgLayoutReplace = (replacementValue?: Dynamic): Dynamic =>
+  replacementValue
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;");
+const SvgLayoutAttributes = (
+  model?: Dynamic,
+  elementId?: Dynamic,
+  attributeName?: Dynamic,
+): Dynamic => model.attributes(elementId)[attributeName] ?? null;
+const svgHasDefs = (model?: Dynamic, rootId?: Dynamic): Dynamic =>
+  model
+    .childTids(rootId)
+    .some((childId?: Dynamic): Dynamic => model.tagName(childId) === "defs");
 var SvgLayoutStrokeStrokeWidthStrokeLinecapConfig: Dynamic;
 function setCaseSensitiveModelAttribute(
   model?: Dynamic,
@@ -335,36 +359,6 @@ export {
 };
 export function installEditorSvgLayout(): () => void {
   return () => {
-    SvgLayoutStrokeStrokeWidthStrokeLinecapValues = [
-      "stroke",
-      "stroke-width",
-      "stroke-linecap",
-      "stroke-linejoin",
-      "stroke-dasharray",
-      "stroke-dashoffset",
-      "stroke-opacity",
-      "stroke-miterlimit",
-    ];
-    SvgLayoutStrokeWidthStrokeDasharrayStrokeDashoffsetSet = new Set([
-      "stroke-width",
-      "stroke-dasharray",
-      "stroke-dashoffset",
-    ]);
-    SvgLayoutDX1Y1Set = new Set(["d", "x1", "y1", "x2", "y2", "points"]);
-    SvgLayoutReplace = (replacementValue?: Dynamic): Dynamic =>
-      replacementValue
-        .replace(/&/g, "&amp;")
-        .replace(/"/g, "&quot;")
-        .replace(/</g, "&lt;");
-    SvgLayoutAttributes = (
-      model?: Dynamic,
-      elementId?: Dynamic,
-      attributeName?: Dynamic,
-    ): Dynamic => model.attributes(elementId)[attributeName] ?? null;
-    svgHasDefs = (model?: Dynamic, rootId?: Dynamic): Dynamic =>
-      model
-        .childTids(rootId)
-        .some((childId?: Dynamic): Dynamic => model.tagName(childId) === "defs");
     SvgLayoutStrokeStrokeWidthStrokeLinecapConfig = {
       get stroke() { return uiMessage("inspector.layout.none"); },
       "stroke-width": "1px",

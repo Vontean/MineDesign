@@ -8,15 +8,21 @@ import { DcTplAttribute, fromParserHtml } from "../html/authoring";
 import { ScCamelValue, toParserHtml } from "../html/tag-normalization";
 import { promoteSvgShapeToRoot, selectedRootElementIds } from "../selection/element-order";
 
-var ClipboardTemplateFlatteningAZaZPattern: Dynamic;
+const ClipboardTemplateFlatteningAZaZPattern = /\{\{\s*([A-Za-z_$][\w$]*)\s*\}\}/g;
 var unsafeTemplateCodePattern: Dynamic;
-var ClipboardTemplateFlatteningMatch: Dynamic;
-var ClipboardTemplateFlatteningSoleVariablePattern: Dynamic;
+const ClipboardTemplateFlatteningMatch = (html: string): Dynamic =>
+  html.match(unsafeTemplateCodePattern)?.length ?? 0;
+const ClipboardTemplateFlatteningSoleVariablePattern = /^\s*\{\{\s*[A-Za-z_$][\w$]*\s*\}\}\s*$/;
 var ClipboardTemplateFlatteningScriptStyleIframeSet: Dynamic;
 var ClipboardTemplateFlatteningSubscribers: Dynamic;
-var ClipboardTemplateFlatteningLimit: Dynamic;
-var ClipboardTemplateFlatteningTrueFalseNullSet: Dynamic;
-var ClipboardTemplateFlatteningHelmetScriptPattern: Dynamic;
+const ClipboardTemplateFlatteningLimit = 2e5;
+const ClipboardTemplateFlatteningTrueFalseNullSet = new Set([
+  "true",
+  "false",
+  "null",
+  "undefined",
+]);
+const ClipboardTemplateFlatteningHelmetScriptPattern = /^((sc-)?helmet|script|style|template|link|meta|title)$/i;
 function substituteTemplateValues(
   template?: Dynamic,
   resolveValue?: Dynamic,
@@ -254,16 +260,10 @@ export {
 };
 export function installEditorClipboardTemplateFlattening(): () => void {
   return () => {
-    ClipboardTemplateFlatteningAZaZPattern =
-      /\{\{\s*([A-Za-z_$][\w$]*)\s*\}\}/g;
     unsafeTemplateCodePattern = new RegExp(
       ClipboardHtmlSanitizationScriptDataDcScriptPattern.source,
       "gi",
     );
-    ClipboardTemplateFlatteningMatch = (html: string): Dynamic =>
-      html.match(unsafeTemplateCodePattern)?.length ?? 0;
-    ClipboardTemplateFlatteningSoleVariablePattern =
-      /^\s*\{\{\s*[A-Za-z_$][\w$]*\s*\}\}\s*$/;
     ClipboardTemplateFlatteningScriptStyleIframeSet = new Set([
       "script",
       "style",
@@ -280,14 +280,5 @@ export function installEditorClipboardTemplateFlattening(): () => void {
         (attributeName?: Dynamic): Dynamic => attributeName.replace(/[^a-z]/g, ""),
       ),
     );
-    ClipboardTemplateFlatteningLimit = 2e5;
-    ClipboardTemplateFlatteningTrueFalseNullSet = new Set([
-      "true",
-      "false",
-      "null",
-      "undefined",
-    ]);
-    ClipboardTemplateFlatteningHelmetScriptPattern =
-      /^((sc-)?helmet|script|style|template|link|meta|title)$/i;
   };
 }

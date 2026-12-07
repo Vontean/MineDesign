@@ -19,23 +19,67 @@ import { toModuleNamespace } from "../../module-helpers";
 
 var jsxInspectorEditor: Dynamic;
 var InspectorEditorLazyComponent: Dynamic;
-var TextListValue: Dynamic;
-var maxFallbackColorTokens: Dynamic;
-var maxArtboardColorTokens: Dynamic;
+const TextListValue = "text:list";
+const maxFallbackColorTokens = 12;
+const maxArtboardColorTokens = 48;
 var noDesignColorTokens: Dynamic;
 var emptyArtboardColors: Dynamic;
-var emptyDefinedVars: Dynamic;
-var toastDedupeWindowMs: Dynamic;
+const emptyDefinedVars = new Set();
+const toastDedupeWindowMs = 5e3;
 const editorStillLoadingMessage = (): string => uiMessage("inspector.editor.editorIsStillLoadingTry");
-var maxPastedTextLength: Dynamic;
-var modifierOnlyKeys: Dynamic;
-var pickerInteractionListeners: Dynamic;
-var sameTidList: Dynamic;
-var collectEditablePropNames: Dynamic;
-var inspectorPropertyRowRefKeys: Dynamic;
-var kebabToCamel: Dynamic;
-var InspectorEditorFontFamilyFontWeightFontSizeSet: Dynamic;
-var contrastAffectingProperties: Dynamic;
+const maxPastedTextLength = 2 * 1024 * 1024;
+const modifierOnlyKeys = new Set([
+  "Meta",
+  "Control",
+  "Shift",
+  "Alt",
+  "CapsLock",
+]);
+const pickerInteractionListeners = new Set();
+const sameTidList = (listA?: Dynamic, listB?: Dynamic): Dynamic =>
+  listA.length === listB.length &&
+  listA.every(
+    (itemA?: Dynamic, index?: Dynamic): Dynamic =>
+      itemA === listB[index],
+  );
+const collectEditablePropNames = (metadata?: Dynamic, excludeInspectorFields: Dynamic = true): Dynamic =>
+  new Set(
+    Object.keys(metadata ?? {}).filter(
+      (propName?: Dynamic): Dynamic =>
+        !(
+          excludeInspectorFields &&
+          PropertiesInspectorFieldNameComponentFromSet.has(propName)
+        ) && isEditablePropMetadata(metadata?.[propName]),
+    ),
+  );
+const inspectorPropertyRowRefKeys = new Set();
+const kebabToCamel = (cssProperty?: Dynamic): Dynamic =>
+  cssProperty.replace(
+    /-([a-z])/g,
+    (matchText?: Dynamic, letter?: Dynamic): Dynamic => letter.toUpperCase(),
+  );
+const InspectorEditorFontFamilyFontWeightFontSizeSet = new Set([
+  "font-family",
+  "font-weight",
+  "font-size",
+  "line-height",
+  "letter-spacing",
+]);
+const contrastAffectingProperties = new Set([
+  "color",
+  "font-size",
+  "font-weight",
+  "font",
+  "background",
+  "background-color",
+  "background-image",
+  "background-clip",
+  "-webkit-background-clip",
+  "opacity",
+  "filter",
+  "backdrop-filter",
+  "mix-blend-mode",
+]);
 var pickerFollowedSelectionKey: Dynamic;
 var InspectorEditorPropLabelSpecConfig: Dynamic;
 const selectOneElementForPngMessage = (): string => uiMessage("inspector.editor.selectJustOneElementTo");
@@ -156,22 +200,8 @@ export function installEditorInspectorEditor(): () => void {
             }),
           ),
     );
-    TextListValue = "text:list";
-    maxFallbackColorTokens = 12;
-    maxArtboardColorTokens = 48;
     noDesignColorTokens = [];
     emptyArtboardColors = [];
-    emptyDefinedVars = new Set();
-    toastDedupeWindowMs = 5e3;
-    maxPastedTextLength = 2 * 1024 * 1024;
-    modifierOnlyKeys = new Set([
-      "Meta",
-      "Control",
-      "Shift",
-      "Alt",
-      "CapsLock",
-    ]);
-    pickerInteractionListeners = new Set();
     if (typeof window !== "undefined") {
       let notifyListeners: Dynamic = (): Dynamic =>
         pickerInteractionListeners.forEach(
@@ -186,50 +216,6 @@ export function installEditorInspectorEditor(): () => void {
         true,
       );
     }
-    sameTidList = (listA?: Dynamic, listB?: Dynamic): Dynamic =>
-      listA.length === listB.length &&
-      listA.every(
-        (itemA?: Dynamic, index?: Dynamic): Dynamic =>
-          itemA === listB[index],
-      );
-    collectEditablePropNames = (metadata?: Dynamic, excludeInspectorFields: Dynamic = true): Dynamic =>
-      new Set(
-        Object.keys(metadata ?? {}).filter(
-          (propName?: Dynamic): Dynamic =>
-            !(
-              excludeInspectorFields &&
-              PropertiesInspectorFieldNameComponentFromSet.has(propName)
-            ) && isEditablePropMetadata(metadata?.[propName]),
-        ),
-      );
-    inspectorPropertyRowRefKeys = new Set();
-    kebabToCamel = (cssProperty?: Dynamic): Dynamic =>
-      cssProperty.replace(
-        /-([a-z])/g,
-        (matchText?: Dynamic, letter?: Dynamic): Dynamic => letter.toUpperCase(),
-      );
-    InspectorEditorFontFamilyFontWeightFontSizeSet = new Set([
-      "font-family",
-      "font-weight",
-      "font-size",
-      "line-height",
-      "letter-spacing",
-    ]);
-    contrastAffectingProperties = new Set([
-      "color",
-      "font-size",
-      "font-weight",
-      "font",
-      "background",
-      "background-color",
-      "background-image",
-      "background-clip",
-      "-webkit-background-clip",
-      "opacity",
-      "filter",
-      "backdrop-filter",
-      "mix-blend-mode",
-    ]);
     pickerFollowedSelectionKey = HostValue + "followed";
     InspectorEditorPropLabelSpecConfig = {
       prop: "background",

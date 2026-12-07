@@ -6,13 +6,13 @@ import {
 import { blockingOverlaySelector } from "../chrome/overlay-state";
 import { isApplePlatform } from "./shortcuts";
 
-var DataPropertyRowDataTweaksSurfaceRoleSeparatorValue: Dynamic;
-var McFindAttribute: Dynamic;
-var KeyboardFindXCVValues: Dynamic;
+const DataPropertyRowDataTweaksSurfaceRoleSeparatorValue = '[data-property-row],[data-tweaks-surface],[role="separator"]';
+const McFindAttribute = "data-mc-find";
+const KeyboardFindXCVValues = ["x", "c", "v", "z", "y", "a", "d"];
 var KeyboardFindElementCache: Dynamic;
-var KeyboardFindObservedElements: Dynamic;
-var KeyboardFindRangeCheckboxPattern: Dynamic;
-var DcKeyBrowsedAttribute: Dynamic;
+const KeyboardFindObservedElements = new WeakSet();
+const KeyboardFindRangeCheckboxPattern = /^(range|checkbox|radio|button|submit|reset|color|file|image)$/;
+const DcKeyBrowsedAttribute = "data-dc-key-browsed";
 function isPropertyEditorTarget(eventTarget?: Dynamic): Dynamic {
   let targetElement: Dynamic = eventTarget;
   return (
@@ -269,15 +269,7 @@ export {
 };
 export function installEditorKeyboardFind(): () => void {
   return () => {
-    DataPropertyRowDataTweaksSurfaceRoleSeparatorValue =
-      '[data-property-row],[data-tweaks-surface],[role="separator"]';
-    McFindAttribute = "data-mc-find";
-    KeyboardFindXCVValues = ["x", "c", "v", "z", "y", "a", "d"];
     KeyboardFindElementCache = new WeakMap();
-    KeyboardFindObservedElements = new WeakSet();
     typeof window !== "undefined" && installFindKeyboardHandlers(window);
-    KeyboardFindRangeCheckboxPattern =
-      /^(range|checkbox|radio|button|submit|reset|color|file|image)$/;
-    DcKeyBrowsedAttribute = "data-dc-key-browsed";
   };
 }

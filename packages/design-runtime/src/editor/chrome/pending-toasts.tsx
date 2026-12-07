@@ -10,9 +10,9 @@ import { toModuleNamespace } from "../../module-helpers";
 var reactChromePendingToasts: Dynamic;
 var ChromePendingToastsFilterValue: Dynamic;
 var ChromePendingToastsCurrentState: Dynamic;
-var ChromePendingToastsConstant: Dynamic;
-var ChromePendingToastsSubscribers: Dynamic;
-var pinnedStateListeners: Dynamic;
+let ChromePendingToastsConstant = 1;
+const ChromePendingToastsSubscribers = new Set();
+const pinnedStateListeners = new Set();
 function notifyPendingToasts(): Dynamic {
   for (let listener of ChromePendingToastsSubscribers as Dynamic)
     listener(ChromePendingToastsFilterValue);
@@ -135,8 +135,5 @@ export function installEditorChromePendingToasts(): () => void {
     initializeCdsIndex();
     ChromePendingToastsFilterValue = [];
     ChromePendingToastsCurrentState = null;
-    ChromePendingToastsConstant = 1;
-    ChromePendingToastsSubscribers = new Set();
-    pinnedStateListeners = new Set();
   };
 }

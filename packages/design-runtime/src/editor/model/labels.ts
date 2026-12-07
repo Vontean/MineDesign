@@ -7,8 +7,31 @@ import { getStyleProperty } from "../css/declarations";
 import { HtmlTagNormalizationFromEntriesValue } from "../html/tag-normalization";
 import { ModelDomTextRegistry } from "./dom-text";
 
-var ModelLabelsTextHeadingParagraphSet: Dynamic;
-var ModelLabelsSubscribers: Dynamic;
+const ModelLabelsTextHeadingParagraphSet = new Set([
+  "Text",
+  "Heading",
+  "Paragraph",
+]);
+const ModelLabelsSubscribers = new Set([
+  "Section",
+  "Article",
+  "Header",
+  "Footer",
+  "Nav",
+  "Aside",
+  "Main",
+  "Form",
+  "List",
+  "List item",
+  "Figure",
+  "Quote",
+  "group",
+  "Row",
+  "Column",
+  "Grid",
+  "Conditional group",
+  "Repeating group",
+]);
 function readableTagName(tagName?: Dynamic): Dynamic {
   return Object.hasOwn(HtmlTagNormalizationFromEntriesValue, tagName)
     ? HtmlTagNormalizationFromEntriesValue[tagName]
@@ -118,32 +141,3 @@ export {
   slideElementLabel,
   tagIcon,
 };
-export function installEditorModelLabels(): () => void {
-  return () => {
-    ModelLabelsTextHeadingParagraphSet = new Set([
-      "Text",
-      "Heading",
-      "Paragraph",
-    ]);
-    ModelLabelsSubscribers = new Set([
-      "Section",
-      "Article",
-      "Header",
-      "Footer",
-      "Nav",
-      "Aside",
-      "Main",
-      "Form",
-      "List",
-      "List item",
-      "Figure",
-      "Quote",
-      "group",
-      "Row",
-      "Column",
-      "Grid",
-      "Conditional group",
-      "Repeating group",
-    ]);
-  };
-}

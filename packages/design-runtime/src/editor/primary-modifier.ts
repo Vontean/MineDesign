@@ -5,11 +5,11 @@ import {
 import { isDesktopMac as InspectorColorPickIsMac } from "./inspector/color-pick";
 
 var primaryModifierKey: Dynamic;
-var primaryModifierHeld: Dynamic;
-var primaryModifierSubscribers: Dynamic;
-var primaryModifierListenersInstalled: Dynamic;
+let primaryModifierHeld = false;
+const primaryModifierSubscribers = new Set();
+let primaryModifierListenersInstalled = false;
 var pendingPrimaryModifierState: Dynamic;
-var primaryModifierAnimationFrame: Dynamic;
+let primaryModifierAnimationFrame = 0;
 function publishPrimaryModifierState(held?: Dynamic): Dynamic {
   primaryModifierHeld = held;
   pendingPrimaryModifierState = null;
@@ -79,10 +79,6 @@ export function installEditorPrimaryModifier(): () => void {
     primaryModifierKey = InspectorColorPickIsMac
       ? "Meta"
       : "Control";
-    primaryModifierHeld = false;
-    primaryModifierSubscribers = new Set();
-    primaryModifierListenersInstalled = false;
     pendingPrimaryModifierState = null;
-    primaryModifierAnimationFrame = 0;
   };
 }

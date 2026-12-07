@@ -14,7 +14,17 @@ var SessionElementStateSubscribers: Dynamic;
 var SessionElementStateGet: Dynamic;
 var gestureEntriesByFile: Dynamic;
 var SessionElementStateItems: Dynamic;
-var SessionElementStateKey: Dynamic;
+const SessionElementStateKey = (file?: string, entry?: Dynamic): Dynamic => {
+  entry.key !== undefined &&
+    SessionElementStateItems.push(file + "|" + entry.key) > 32 &&
+    SessionElementStateItems.shift();
+  let remaining: Dynamic = (gestureEntriesByFile.get(file) ?? []).filter(
+    (item?: Dynamic): Dynamic => item !== entry,
+  );
+  remaining.length
+    ? gestureEntriesByFile.set(file, remaining)
+    : gestureEntriesByFile.delete(file);
+};
 var lateGestureByKey: Dynamic;
 const CropIsNotAvailableHereForMessage = (): string => uiMessage("inspector.elementState.cropIsNotAvailableHere");
 var SessionElementStateUnloadedTurnedAutoConfig: Dynamic;
@@ -189,17 +199,6 @@ export function installEditorSessionElementState(): () => void {
       SessionElementStateCroppingTargetSelectedConfig;
     gestureEntriesByFile = new Map();
     SessionElementStateItems = [];
-    SessionElementStateKey = (file?: string, entry?: Dynamic): Dynamic => {
-      entry.key !== undefined &&
-        SessionElementStateItems.push(file + "|" + entry.key) > 32 &&
-        SessionElementStateItems.shift();
-      let remaining: Dynamic = (gestureEntriesByFile.get(file) ?? []).filter(
-        (item?: Dynamic): Dynamic => item !== entry,
-      );
-      remaining.length
-        ? gestureEntriesByFile.set(file, remaining)
-        : gestureEntriesByFile.delete(file);
-    };
     lateGestureByKey = new Map();
     SessionElementStateUnloadedTurnedAutoConfig = {
       unloaded:

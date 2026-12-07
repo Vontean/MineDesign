@@ -12,21 +12,47 @@ import { toModuleNamespace } from "../../module-helpers";
 var reactSessionStripPointerState: Dynamic;
 var jsxSessionStripPointerState: Dynamic;
 var lastStripPointer: Dynamic;
-var SessionStripPointerStateObservedElements: Dynamic;
-var SessionStripPointerStateNow: Dynamic;
-var SessionStripPointerStateLimit: Dynamic;
-var pointerMoveThresholdPx: Dynamic;
-var pointerSettleWindowMs: Dynamic;
-var pointerEventMaxAgeMs: Dynamic;
-var SessionStripPointerStateConstant: Dynamic;
-var stripHoldMaxDurationMs: Dynamic;
-var SessionStripPointerStateGetBoundingClientRect: Dynamic;
-var SessionStripPointerStateAbs: Dynamic;
-var SessionStripPointerStateSubscribers: Dynamic;
+const SessionStripPointerStateObservedElements = new WeakSet();
+const SessionStripPointerStateNow = (): Dynamic =>
+  typeof performance === "undefined" ? null : performance.now();
+const SessionStripPointerStateLimit = 500;
+const pointerMoveThresholdPx = 8;
+const pointerSettleWindowMs = 1e3;
+const pointerEventMaxAgeMs = 5e3;
+const SessionStripPointerStateConstant = 3e3;
+const stripHoldMaxDurationMs = 8e3;
+const SessionStripPointerStateGetBoundingClientRect = (
+  element?: Dynamic,
+  pointX?: Dynamic,
+  pointY?: Dynamic,
+): Dynamic => {
+  let bounds: Dynamic = element.getBoundingClientRect();
+  return (
+    bounds.width > 0 &&
+    bounds.height > 0 &&
+    pointX >= bounds.left &&
+    pointX <= bounds.right &&
+    pointY >= bounds.top &&
+    pointY <= bounds.bottom
+  );
+};
+const SessionStripPointerStateAbs = (
+  event?: Dynamic,
+  startAt?: Dynamic,
+  startX?: Dynamic,
+  startY?: Dynamic,
+): Dynamic =>
+  Math.abs(event.timeStamp - startAt) <= SessionStripPointerStateLimit &&
+  Math.abs(event.clientX - startX) <= pointerMoveThresholdPx &&
+  Math.abs(event.clientY - startY) <= pointerMoveThresholdPx;
+const SessionStripPointerStateSubscribers = new Set();
 var SessionStripPointerStateCurrentState: Dynamic;
 var pointerSuppressionDeadline: Dynamic;
-var SessionStripPointerStateHandler: Dynamic;
-var elementMovementThresholdPx: Dynamic;
+const SessionStripPointerStateHandler = (callback?: Dynamic): Dynamic => {
+  typeof requestAnimationFrame == "function" &&
+    requestAnimationFrame((): Dynamic => requestAnimationFrame(callback));
+};
+const elementMovementThresholdPx = 4;
 var SessionStripPointerStateElementCache: Dynamic;
 var SessionStripContext: Dynamic;
 function recentStripPointer(
@@ -376,48 +402,9 @@ export function installEditorSessionStripPointerState(): () => void {
       1,
     );
     lastStripPointer = null;
-    SessionStripPointerStateObservedElements = new WeakSet();
-    SessionStripPointerStateNow = (): Dynamic =>
-      typeof performance === "undefined" ? null : performance.now();
-    SessionStripPointerStateLimit = 500;
-    pointerMoveThresholdPx = 8;
-    pointerSettleWindowMs = 1e3;
-    pointerEventMaxAgeMs = 5e3;
-    SessionStripPointerStateConstant = 3e3;
-    stripHoldMaxDurationMs = 8e3;
-    SessionStripPointerStateGetBoundingClientRect = (
-      element?: Dynamic,
-      pointX?: Dynamic,
-      pointY?: Dynamic,
-    ): Dynamic => {
-      let bounds: Dynamic = element.getBoundingClientRect();
-      return (
-        bounds.width > 0 &&
-        bounds.height > 0 &&
-        pointX >= bounds.left &&
-        pointX <= bounds.right &&
-        pointY >= bounds.top &&
-        pointY <= bounds.bottom
-      );
-    };
     typeof document !== "undefined" && observeSessionStripPointers(document);
-    SessionStripPointerStateAbs = (
-      event?: Dynamic,
-      startAt?: Dynamic,
-      startX?: Dynamic,
-      startY?: Dynamic,
-    ): Dynamic =>
-      Math.abs(event.timeStamp - startAt) <= SessionStripPointerStateLimit &&
-      Math.abs(event.clientX - startX) <= pointerMoveThresholdPx &&
-      Math.abs(event.clientY - startY) <= pointerMoveThresholdPx;
-    SessionStripPointerStateSubscribers = new Set();
     SessionStripPointerStateCurrentState = null;
     pointerSuppressionDeadline = null;
-    SessionStripPointerStateHandler = (callback?: Dynamic): Dynamic => {
-      typeof requestAnimationFrame == "function" &&
-        requestAnimationFrame((): Dynamic => requestAnimationFrame(callback));
-    };
-    elementMovementThresholdPx = 4;
     SessionStripPointerStateElementCache = new WeakMap();
     SessionStripContext = (0, reactSessionStripPointerState.createContext)(
       true,

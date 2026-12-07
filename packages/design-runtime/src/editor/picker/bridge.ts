@@ -7,16 +7,30 @@ import { buildPickerRuntimeScript } from "./runtime-script";
 import type { DesignCommentAnchor } from "../../contracts/comment-anchor";
 
 var PickerBridgePattern: Dynamic;
-var PickerBridgeHandler: Dynamic;
-var PickerBridgeStringify: Dynamic;
+const PickerBridgeHandler = (numericValue?: Dynamic): Dynamic =>
+  numericValue != null && Number.isFinite(numericValue) ? String(numericValue) : "null";
+const PickerBridgeStringify = (modifiers?: Dynamic): Dynamic =>
+  JSON.stringify({
+    alt: modifiers.alt === true,
+    ctrl: modifiers.ctrl === true,
+    meta: modifiers.meta === true,
+    shift: modifiers.shift === true,
+  });
 var PickerBridgeJoin: Dynamic;
-var PickerBridgeLimit: Dynamic;
-var PickerBridgeTagPattern: Dynamic;
-var PickerBridgeConstant: Dynamic;
-var PickerBridgeFingerprintPattern: Dynamic;
-var PickerBridgeBoldItalicUnderlineSet: Dynamic;
-var PickerBridgeLabel: Dynamic;
-var PickerBridgeInspectTimeoutMs: Dynamic;
+const PickerBridgeLimit = 500;
+const PickerBridgeTagPattern = /^[a-z][a-z0-9-]{0,30}$/;
+const PickerBridgeConstant = 120;
+const PickerBridgeFingerprintPattern = /^x[0-9a-z]{7}$/;
+const PickerBridgeBoldItalicUnderlineSet = new Set([
+  "bold",
+  "italic",
+  "underline",
+  "ul",
+  "ol",
+  "link",
+]);
+const PickerBridgeLabel = "window.__dcEditorPicker&&window.__dcEditorPicker.afterPush&&window.__dcEditorPicker.afterPush()";
+const PickerBridgeInspectTimeoutMs = 4e3;
 function isPickerInstalled(webContents?: Dynamic): Dynamic {
   return webContents.executeJavaScript("!!window.__dcEditorPicker", 5e3).then(
     (result?: Dynamic): Dynamic => result === true,
@@ -1120,15 +1134,6 @@ export {
 export function installEditorPickerBridge(): () => void {
   return () => {
     PickerBridgePattern = /^[0-9a-f]{16}$/;
-    PickerBridgeHandler = (numericValue?: Dynamic): Dynamic =>
-      numericValue != null && Number.isFinite(numericValue) ? String(numericValue) : "null";
-    PickerBridgeStringify = (modifiers?: Dynamic): Dynamic =>
-      JSON.stringify({
-        alt: modifiers.alt === true,
-        ctrl: modifiers.ctrl === true,
-        meta: modifiers.meta === true,
-        shift: modifiers.shift === true,
-      });
     PickerBridgeJoin = (
       id?: string,
       tid?: number,
@@ -1143,20 +1148,5 @@ export function installEditorPickerBridge(): () => void {
         PickerBridgeHandler(clientY),
         PickerBridgeStringify(modifiers),
       ].join(",");
-    PickerBridgeLimit = 500;
-    PickerBridgeTagPattern = /^[a-z][a-z0-9-]{0,30}$/;
-    PickerBridgeConstant = 120;
-    PickerBridgeFingerprintPattern = /^x[0-9a-z]{7}$/;
-    PickerBridgeBoldItalicUnderlineSet = new Set([
-      "bold",
-      "italic",
-      "underline",
-      "ul",
-      "ol",
-      "link",
-    ]);
-    PickerBridgeLabel =
-      "window.__dcEditorPicker&&window.__dcEditorPicker.afterPush&&window.__dcEditorPicker.afterPush()";
-    PickerBridgeInspectTimeoutMs = 4e3;
   };
 }

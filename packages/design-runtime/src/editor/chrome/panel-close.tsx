@@ -9,8 +9,8 @@ import { toModuleNamespace } from "../../module-helpers";
 
 var reactChromePanelClose: Dynamic;
 var jsxChromePanelClose: Dynamic;
-var ChromePanelCloseClassNames: Dynamic;
-var compactSegmentedControlClassName: Dynamic;
+const ChromePanelCloseClassNames = "[&_[role=radio]]:px-0 [&_[role=radio]]:min-w-[calc(var(--cds-h-control)_-_2px)]";
+const compactSegmentedControlClassName = "[&_[data-cds=SegmentedControl]]:gap-0 [&_[data-cds=SegmentedControl]]:p-0 [&_[role=radio]]:px-0 [&_[role=radio]]:min-w-[var(--cds-h-control)]";
 function usePanelClose(isOpen?: Dynamic, isOpenNowCheck?: Dynamic): Dynamic {
   let latestStateRef: Dynamic = (0, reactChromeResizeGrip.useRef)({
     open: isOpen,
@@ -87,9 +87,5 @@ export function installEditorChromePanelClose(): () => void {
       1,
     );
     initializeCdsIndex();
-    ChromePanelCloseClassNames =
-      "[&_[role=radio]]:px-0 [&_[role=radio]]:min-w-[calc(var(--cds-h-control)_-_2px)]";
-    compactSegmentedControlClassName =
-      "[&_[data-cds=SegmentedControl]]:gap-0 [&_[data-cds=SegmentedControl]]:p-0 [&_[role=radio]]:px-0 [&_[role=radio]]:min-w-[var(--cds-h-control)]";
   };
 }

@@ -5,7 +5,9 @@ import {
 import { InspectorStyleMetadataTextTspanTextpathSet } from "./style-metadata";
 
 var InspectorPopoverPositionGUseSet: Dynamic;
-var InspectorPopoverPositionPropConfig: Dynamic;
+const InspectorPopoverPositionPropConfig = {
+  prop: "background-color",
+};
 function clampPopoverToCanvas(
   point?: Dynamic,
   canvasRect?: Dynamic,
@@ -45,8 +47,5 @@ export function installEditorInspectorPopoverPosition(): () => void {
       "use",
       ...InspectorStyleMetadataTextTspanTextpathSet,
     ]);
-    InspectorPopoverPositionPropConfig = {
-      prop: "background-color",
-    };
   };
 }

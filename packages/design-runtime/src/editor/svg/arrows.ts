@@ -7,14 +7,19 @@ var SvgArrowsConstant: Dynamic;
 var arrowHeadCenterY: Dynamic;
 var arrowHeadTipInset: Dynamic;
 var SvgArrowsCss: Dynamic;
-var openArrowHeadHalfHeight: Dynamic;
+const openArrowHeadHalfHeight = 1.7;
 var openArrowHeadPath: Dynamic;
 var SvgArrowsFilledOpenConfig: Dynamic;
-var SvgArrowsRefX: Dynamic;
-var OpenValue: Dynamic;
-var SvgArrowsHandler: Dynamic;
-var SvgArrowsDcArrowHeadFilledPattern: Dynamic;
-var SvgArrowsExec: Dynamic;
+const SvgArrowsRefX = (kind?: Dynamic): Dynamic =>
+  kind === "none"
+    ? 0
+    : SvgArrowsConstant - SvgArrowsFilledOpenConfig[kind].refX;
+const OpenValue = "open";
+const SvgArrowsHandler = (kind?: Dynamic): Dynamic => "dc-arrow-head-" + kind;
+const SvgArrowsDcArrowHeadFilledPattern = /dc-arrow-head-(filled|open)(-[0-9a-z]+)?/g;
+const SvgArrowsExec = (url: string): Dynamic =>
+  /^\s*url\(\s*["']?#([^"')\s]+)["']?\s*\)\s*$/.exec(url ?? "")?.[1] ??
+  null;
 function inspectSvgArrow(element: Element): Dynamic {
   let state: Dynamic = {
       defs: 1,
@@ -533,7 +538,6 @@ export function installEditorSvgArrows(): () => void {
     arrowHeadCenterY = 2;
     arrowHeadTipInset = 2;
     SvgArrowsCss = `M0 0 L${SvgArrowsConstant} ${arrowHeadCenterY} L0 ${2 * arrowHeadCenterY} Z`;
-    openArrowHeadHalfHeight = 1.7;
     openArrowHeadPath = ((): Dynamic => {
       let value: Dynamic = Math.hypot(SvgArrowsConstant, openArrowHeadHalfHeight),
         halfHeight: Dynamic = (openArrowHeadHalfHeight / value) * 0.5,
@@ -556,16 +560,5 @@ export function installEditorSvgArrows(): () => void {
         refX: SvgArrowsConstant,
       },
     };
-    SvgArrowsRefX = (kind?: Dynamic): Dynamic =>
-      kind === "none"
-        ? 0
-        : SvgArrowsConstant - SvgArrowsFilledOpenConfig[kind].refX;
-    OpenValue = "open";
-    SvgArrowsHandler = (kind?: Dynamic): Dynamic => "dc-arrow-head-" + kind;
-    SvgArrowsDcArrowHeadFilledPattern =
-      /dc-arrow-head-(filled|open)(-[0-9a-z]+)?/g;
-    SvgArrowsExec = (url: string): Dynamic =>
-      /^\s*url\(\s*["']?#([^"')\s]+)["']?\s*\)\s*$/.exec(url ?? "")?.[1] ??
-      null;
   };
 }

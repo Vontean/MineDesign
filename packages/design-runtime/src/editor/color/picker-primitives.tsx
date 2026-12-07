@@ -9,8 +9,8 @@ import { load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
 var jsxColorPickerPrimitives: Dynamic;
-var alphaCheckerboardBackground: Dynamic;
-var ColorPickerPrimitivesClassNames: Dynamic;
+const alphaCheckerboardBackground = "repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 / 8px 8px";
+const ColorPickerPrimitivesClassNames = "flex h-8 w-full min-w-0 shrink-0 items-center gap-2 rounded-md px-2 text-left outline-none pointer-coarse:h-10";
 function joinPickerClasses(...classNames: Dynamic[]): Dynamic {
   return classNames.filter(Boolean).join(" ");
 }
@@ -356,9 +356,5 @@ export function installEditorColorPickerPrimitives(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    alphaCheckerboardBackground =
-      "repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 / 8px 8px";
-    ColorPickerPrimitivesClassNames =
-      "flex h-8 w-full min-w-0 shrink-0 items-center gap-2 rounded-md px-2 text-left outline-none pointer-coarse:h-10";
   };
 }

@@ -9,7 +9,19 @@ import { InspectorPropertySchemaBackgroundFontWeightFontStyleConfig, InspectorPr
 import { InspectorStyleMetadataStrokeStrokeWidthFillValues, InspectorStyleMetadataSubscribers, InspectorStyleMetadataTextTspanTextpathSet, svgShapeTags } from "./style-metadata";
 import { SvgArrowPropertiesLabel, allArrowsNeedThicknessMessage as mixedArrowheadReason } from "../svg/arrow-properties";
 
-var InspectorSelectionSubscribers: Dynamic;
+const InspectorSelectionSubscribers = new Set([
+  "width",
+  "height",
+  "position",
+  "top",
+  "left",
+  "bottom",
+  "right",
+  "inset",
+  "z-index",
+  "transform",
+  "__text",
+]);
 function orderInspectorSections(sections?: Dynamic): Dynamic {
   let sectionRank: Dynamic = {
       size: 0,
@@ -476,20 +488,3 @@ export {
   orderInspectorSections,
   resolveInspectorInheritedValues,
 };
-export function installEditorInspectorSelection(): () => void {
-  return () => {
-    InspectorSelectionSubscribers = new Set([
-      "width",
-      "height",
-      "position",
-      "top",
-      "left",
-      "bottom",
-      "right",
-      "inset",
-      "z-index",
-      "transform",
-      "__text",
-    ]);
-  };
-}

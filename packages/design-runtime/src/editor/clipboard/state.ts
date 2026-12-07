@@ -5,29 +5,48 @@ import {
 import { readClipboardObject } from "./native";
 import { maxAnnotations as maxAnnotationCount } from "../../platform/file-content";
 
-var DesignElementsKey: Dynamic;
-var DesignArtboardsKey: Dynamic;
-var ClipboardStateResolvedValue: Dynamic;
-var ClipboardStateIsArray: Dynamic;
-var ClipboardStateHandler: Dynamic;
+const DesignElementsKey = "design-elements";
+const DesignArtboardsKey = "design-artboards";
+const ClipboardStateResolvedValue = 34 * 1024 * 1024;
+const ClipboardStateIsArray = (candidate?: Dynamic): Dynamic =>
+  typeof candidate == "object" &&
+  candidate !== null &&
+  Array.isArray(candidate.artboards) &&
+  candidate.artboards.length > 0;
+const ClipboardStateHandler = (count: number): Dynamic =>
+  typeof count == "number" &&
+  Number.isInteger(count) &&
+  count > 0 &&
+  count <= maxAnnotationCount
+    ? count
+    : 0;
 var ClipboardStateCurrentState: Dynamic;
-var ClipboardStateConstant: Dynamic;
+let ClipboardStateConstant = 0;
 var ClipboardStateAlias: Dynamic;
 var ClipboardStateBufferRendition: Dynamic;
 var ClipboardStateSliceValue: Dynamic;
 var ClipboardStateFilterValue: Dynamic;
-var ClipboardStateSequenceCounter: Dynamic;
-var localClipboardSequence: Dynamic;
+let ClipboardStateSequenceCounter = 0;
+let localClipboardSequence = 0;
 var ClipboardStateDeferredTasks: Dynamic;
-var ClipboardStateDelayMs: Dynamic;
-var ClipboardStateObservedElements: Dynamic;
-var ClipboardStateLimit: Dynamic;
-var hasPendingClipboardMarks: Dynamic;
-var ClipboardStateGeneration: Dynamic;
-var ClipboardStateMarkMaxAgeMs: Dynamic;
+const ClipboardStateDelayMs = 3e3;
+const ClipboardStateObservedElements = new WeakSet();
+const ClipboardStateLimit = 2e3;
+const hasPendingClipboardMarks = (
+  untilSequence?: Dynamic,
+  now: Dynamic = Date.now(),
+): Dynamic =>
+  ClipboardStateFilterValue.some(
+    (mark?: Dynamic): Dynamic =>
+      mark.droppedAt === 0 &&
+      mark.seq <= untilSequence &&
+      now - mark.at < ClipboardStateMarkMaxAgeMs,
+  );
+let ClipboardStateGeneration = 0;
+const ClipboardStateMarkMaxAgeMs = 3e4;
 var ClipboardStateArtboardItems: Dynamic;
 var ClipboardStateArtboardAnnotations: Dynamic;
-var ClipboardStateNowValue: Dynamic;
+let ClipboardStateNowValue = 0;
 var ClipboardStateArtboardStamp: Dynamic;
 var ClipboardStateArtboardRendition: Dynamic;
 var ClipboardStateReplace: Dynamic;
@@ -397,48 +416,14 @@ export {
 };
 export function installEditorClipboardState(): () => void {
   return () => {
-    DesignElementsKey = "design-elements";
-    DesignArtboardsKey = "design-artboards";
-    ClipboardStateResolvedValue = 34 * 1024 * 1024;
-    ClipboardStateIsArray = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "object" &&
-      candidate !== null &&
-      Array.isArray(candidate.artboards) &&
-      candidate.artboards.length > 0;
-    ClipboardStateHandler = (count: number): Dynamic =>
-      typeof count == "number" &&
-      Number.isInteger(count) &&
-      count > 0 &&
-      count <= maxAnnotationCount
-        ? count
-        : 0;
     ClipboardStateCurrentState = null;
-    ClipboardStateConstant = 0;
     ClipboardStateAlias = null;
     ClipboardStateBufferRendition = null;
     ClipboardStateSliceValue = [];
     ClipboardStateFilterValue = [];
-    ClipboardStateSequenceCounter = 0;
-    localClipboardSequence = 0;
     ClipboardStateDeferredTasks = [];
-    ClipboardStateDelayMs = 3e3;
-    ClipboardStateObservedElements = new WeakSet();
-    ClipboardStateLimit = 2e3;
-    hasPendingClipboardMarks = (
-      untilSequence?: Dynamic,
-      now: Dynamic = Date.now(),
-    ): Dynamic =>
-      ClipboardStateFilterValue.some(
-        (mark?: Dynamic): Dynamic =>
-          mark.droppedAt === 0 &&
-          mark.seq <= untilSequence &&
-          now - mark.at < ClipboardStateMarkMaxAgeMs,
-      );
-    ClipboardStateGeneration = 0;
-    ClipboardStateMarkMaxAgeMs = 3e4;
     ClipboardStateArtboardItems = null;
     ClipboardStateArtboardAnnotations = [];
-    ClipboardStateNowValue = 0;
     ClipboardStateArtboardStamp = null;
     ClipboardStateArtboardRendition = null;
     ClipboardStateReplace = (text: string): Dynamic =>

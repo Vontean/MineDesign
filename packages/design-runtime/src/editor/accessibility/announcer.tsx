@@ -10,10 +10,10 @@ import { toModuleNamespace } from "../../module-helpers";
 var reactAccessibilityAnnouncer: Dynamic;
 var reactForScreenReaderAnnouncer: Dynamic;
 var jsxAccessibilityAnnouncer: Dynamic;
-var AccessibilityAnnouncerSubscribers: Dynamic;
-var AccessibilityAnnouncerConstant: Dynamic;
-var defaultClearMs: Dynamic;
-var AccessibilityAnnouncerLimit: Dynamic;
+const AccessibilityAnnouncerSubscribers = new Set();
+const AccessibilityAnnouncerConstant = 350;
+const defaultClearMs = 5e3;
+const AccessibilityAnnouncerLimit = 120;
 function announce(message?: Dynamic, announceOptions: Dynamic = {}): Dynamic {
   for (let subscriber of AccessibilityAnnouncerSubscribers as Dynamic)
     subscriber(message, announceOptions);
@@ -110,9 +110,5 @@ export function installEditorAccessibilityAnnouncer(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    AccessibilityAnnouncerSubscribers = new Set();
-    AccessibilityAnnouncerConstant = 350;
-    defaultClearMs = 5e3;
-    AccessibilityAnnouncerLimit = 120;
   };
 }

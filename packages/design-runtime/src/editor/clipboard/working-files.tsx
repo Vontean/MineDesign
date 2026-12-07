@@ -11,10 +11,14 @@ import { awaitFeatureFlag } from "../../platform/feature-flags";
 import { canvasMetadataFile, parseCanvasMetadata } from "../../platform/file-content";
 import type { Artboard } from "../../contracts/canvas";
 
-var ClipboardWorkingFilesHandler: Dynamic;
+const ClipboardWorkingFilesHandler = (announcementDetail?: Dynamic): Dynamic =>
+  // MineDesign: user-facing copy calls the agent "the agent", not Claude.
+  uiMessage("inspector.workingFiles.theAgentIsAddingItems", {
+    artboards: AccessibilityAnnouncementsHandler(announcementDetail),
+  });
 var reactClipboardWorkingFiles: Dynamic;
-var AppifactExtraExportFormatsValue: Dynamic;
-var ClipboardWorkingFilesConstant: Dynamic;
+const AppifactExtraExportFormatsValue = "appifact_extra_export_formats";
+let ClipboardWorkingFilesConstant = 0;
 function createWorkingFileMap(files?: Dynamic): Dynamic {
   let artboardFiles: Dynamic = new Set(
       parseCanvasMetadata(files[canvasMetadataFile], {
@@ -59,16 +63,9 @@ export {
 };
 export function installEditorClipboardWorkingFiles(): () => void {
   return () => {
-    ClipboardWorkingFilesHandler = (announcementDetail?: Dynamic): Dynamic =>
-      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      uiMessage("inspector.workingFiles.theAgentIsAddingItems", {
-        artboards: AccessibilityAnnouncementsHandler(announcementDetail),
-      });
     reactClipboardWorkingFiles = toModuleNamespace(
       load_react(),
       1,
     );
-    AppifactExtraExportFormatsValue = "appifact_extra_export_formats";
-    ClipboardWorkingFilesConstant = 0;
   };
 }

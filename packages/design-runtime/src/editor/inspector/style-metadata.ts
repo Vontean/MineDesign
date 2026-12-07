@@ -4,18 +4,47 @@ import {
 } from "../../runtime-types";
 import { InspectorPropertySchemaCursorPointerEventsObjectFitValues, propertySpecifications as propertySpecs } from "./property-schema";
 
-var cssPropertyToComputedKey: Dynamic;
+const cssPropertyToComputedKey = (cssProperty?: Dynamic): Dynamic =>
+  cssProperty.replace(
+    /-([a-z])/g,
+    (matchText?: Dynamic, letter?: Dynamic): Dynamic => letter.toUpperCase(),
+  );
 var InspectorStyleMetadataItems: Dynamic;
-var InspectorStyleMetadataDataDcTplStyleSet: Dynamic;
-var InspectorStyleMetadataInputTextareaButtonSet: Dynamic;
-var svgShapeTags: Dynamic;
-var InspectorStyleMetadataStrokeStrokeWidthFillValues: Dynamic;
-var InspectorStyleMetadataTextTspanTextpathSet: Dynamic;
-var InspectorStyleMetadataLineHeightTextAlignSet: Dynamic;
+const InspectorStyleMetadataDataDcTplStyleSet = new Set(["data-dc-tpl", "style"]);
+const InspectorStyleMetadataInputTextareaButtonSet = new Set([
+  "input",
+  "textarea",
+  "button",
+  "select",
+]);
+const svgShapeTags = new Set([
+  "path",
+  "line",
+  "circle",
+  "rect",
+  "ellipse",
+  "polygon",
+  "polyline",
+]);
+const InspectorStyleMetadataStrokeStrokeWidthFillValues = [
+  "stroke",
+  "stroke-width",
+  "fill",
+  "stroke-linecap",
+];
+const InspectorStyleMetadataTextTspanTextpathSet = new Set([
+  "text",
+  "tspan",
+  "textpath",
+]);
+const InspectorStyleMetadataLineHeightTextAlignSet = new Set([
+  "line-height",
+  "text-align",
+]);
 var InspectorStyleMetadataSubscribers: Dynamic;
 var intrinsicContentTags: Dynamic;
-var InspectorStyleMetadataBackgroundColorPattern: Dynamic;
-var InspectorStyleMetadataLabel: Dynamic;
+const InspectorStyleMetadataBackgroundColorPattern = /^(?:background(?:-color|-image)?|border(?:-(?:top|right|bottom|left))?(?:-width)?)$/;
+const InspectorStyleMetadataLabel = "A shadow would paint over gradient or image text \u2014 switch Text \u203A Color back to a plain colour first";
 function formatPropertyKey(prop?: Dynamic, getAuthoredValue?: Dynamic): Dynamic {
   return getAuthoredValue(prop) != null ? prop : `@${prop}`;
 }
@@ -58,11 +87,6 @@ export {
 };
 export function installEditorInspectorStyleMetadata(): () => void {
   return () => {
-    cssPropertyToComputedKey = (cssProperty?: Dynamic): Dynamic =>
-      cssProperty.replace(
-        /-([a-z])/g,
-        (matchText?: Dynamic, letter?: Dynamic): Dynamic => letter.toUpperCase(),
-      );
     InspectorStyleMetadataItems = [
       ...new Set([
         ...propertySpecs.map(
@@ -87,37 +111,6 @@ export function installEditorInspectorStyleMetadata(): () => void {
         "borderTopStyle",
       ]),
     ];
-    InspectorStyleMetadataDataDcTplStyleSet = new Set(["data-dc-tpl", "style"]);
-    InspectorStyleMetadataInputTextareaButtonSet = new Set([
-      "input",
-      "textarea",
-      "button",
-      "select",
-    ]);
-    svgShapeTags = new Set([
-      "path",
-      "line",
-      "circle",
-      "rect",
-      "ellipse",
-      "polygon",
-      "polyline",
-    ]);
-    InspectorStyleMetadataStrokeStrokeWidthFillValues = [
-      "stroke",
-      "stroke-width",
-      "fill",
-      "stroke-linecap",
-    ];
-    InspectorStyleMetadataTextTspanTextpathSet = new Set([
-      "text",
-      "tspan",
-      "textpath",
-    ]);
-    InspectorStyleMetadataLineHeightTextAlignSet = new Set([
-      "line-height",
-      "text-align",
-    ]);
     InspectorStyleMetadataSubscribers = new Set(
       "p h1 h2 h3 h4 h5 h6 span li dt dd td th blockquote q cite label figcaption caption code pre em strong b i u s small mark sub sup".split(
         " ",
@@ -141,9 +134,5 @@ export function installEditorInspectorStyleMetadata(): () => void {
       ...svgShapeTags,
       ...InspectorStyleMetadataTextTspanTextpathSet,
     ]);
-    InspectorStyleMetadataBackgroundColorPattern =
-      /^(?:background(?:-color|-image)?|border(?:-(?:top|right|bottom|left))?(?:-width)?)$/;
-    InspectorStyleMetadataLabel =
-      "A shadow would paint over gradient or image text \u2014 switch Text \u203A Color back to a plain colour first";
   };
 }

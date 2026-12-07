@@ -5,18 +5,83 @@ import {
 import { isUnsafeCssProperty } from "../css/declarations";
 import { escapeHtml } from "../html/escaping";
 
-var ClipboardHtmlSanitizationSubscribers: Dynamic;
-var ClipboardHtmlSanitizationSrcdocContenteditableFormactionSet: Dynamic;
-var urlAttributeNames: Dynamic;
-var ClipboardHtmlSanitizationAnimateSetAnimatemotionSet: Dynamic;
-var ClipboardHtmlSanitizationDataKeyframesDataDcDataOmValues: Dynamic;
-var ClipboardHtmlSanitizationSome: Dynamic;
-var ClipboardHtmlSanitizationDataKeyframesAttrPattern: Dynamic;
-var ClipboardHtmlSanitizationDynsrcLowsrcUsemapSet: Dynamic;
-var ClipboardHtmlSanitizationExpressionMozBindingPattern: Dynamic;
-var ClipboardHtmlSanitizationAZPattern: Dynamic;
-var unsafeCssPatternWithoutTemplates: Dynamic;
-var ClipboardHtmlSanitizationScriptDataDcScriptPattern: Dynamic;
+const ClipboardHtmlSanitizationSubscribers = new Set([
+  "script",
+  "style",
+  "link",
+  "meta",
+  "base",
+  "iframe",
+  "frame",
+  "frameset",
+  "portal",
+  "embed",
+  "object",
+  "applet",
+  "noembed",
+  "noscript",
+  "noframes",
+  "plaintext",
+  "xmp",
+  "template",
+  "foreignobject",
+  "math",
+  "annotation-xml",
+  "head",
+  "title",
+  "x-import",
+  "dc-import",
+  "helmet",
+  "sc-helmet",
+]);
+const ClipboardHtmlSanitizationSrcdocContenteditableFormactionSet = new Set([
+  "srcdoc",
+  "contenteditable",
+  "formaction",
+  "ping",
+]);
+const urlAttributeNames = new Set([
+  "href",
+  "xlink:href",
+  "src",
+  "action",
+  "poster",
+  "data",
+  "cite",
+  "background",
+  "dynsrc",
+  "lowsrc",
+  "longdesc",
+  "usemap",
+]);
+const ClipboardHtmlSanitizationAnimateSetAnimatemotionSet = new Set([
+  "animate",
+  "set",
+  "animatemotion",
+  "animatetransform",
+  "animatecolor",
+]);
+const ClipboardHtmlSanitizationDataKeyframesDataDcDataOmValues = [
+  "data-keyframes-",
+  "data-dc-",
+  "data-om-",
+  "data-dm-",
+  "data-react-",
+];
+const ClipboardHtmlSanitizationSome = (attributeName?: Dynamic): Dynamic =>
+  ClipboardHtmlSanitizationDataKeyframesDataDcDataOmValues.some(
+    (prefix?: Dynamic): Dynamic => attributeName.startsWith(prefix),
+  );
+const ClipboardHtmlSanitizationDataKeyframesAttrPattern = /^data-keyframes-attr-(.*)$/;
+const ClipboardHtmlSanitizationDynsrcLowsrcUsemapSet = new Set([
+  "dynsrc",
+  "lowsrc",
+  "usemap",
+]);
+const ClipboardHtmlSanitizationExpressionMozBindingPattern = /[<>{}\\]|\/\*|expression\s*\(|-moz-binding|behavior\s*:|javascript\s*:/i;
+const ClipboardHtmlSanitizationAZPattern = /@[a-z-]/i;
+const unsafeCssPatternWithoutTemplates = /[<>{}\\]|\/\*|expression\s*\(|-moz-binding|behavior\s*:|javascript\s*:/i;
+const ClipboardHtmlSanitizationScriptDataDcScriptPattern = /<\/?script|data-dc-script|<\/?x-dc|<\!--/i;
 function isSafePastedTag(tagName?: Dynamic): Dynamic {
   let normalizedTag: Dynamic = tagName.trim().toLowerCase();
   if (!/^[a-z][a-z0-9:-]*$/.test(normalizedTag)) return false;
@@ -375,88 +440,3 @@ export {
   sanitizePastedStyle,
   splitSafeCssDeclarations,
 };
-export function installEditorClipboardHtmlSanitization(): () => void {
-  return () => {
-    ClipboardHtmlSanitizationSubscribers = new Set([
-      "script",
-      "style",
-      "link",
-      "meta",
-      "base",
-      "iframe",
-      "frame",
-      "frameset",
-      "portal",
-      "embed",
-      "object",
-      "applet",
-      "noembed",
-      "noscript",
-      "noframes",
-      "plaintext",
-      "xmp",
-      "template",
-      "foreignobject",
-      "math",
-      "annotation-xml",
-      "head",
-      "title",
-      "x-import",
-      "dc-import",
-      "helmet",
-      "sc-helmet",
-    ]);
-    ClipboardHtmlSanitizationSrcdocContenteditableFormactionSet = new Set([
-      "srcdoc",
-      "contenteditable",
-      "formaction",
-      "ping",
-    ]);
-    urlAttributeNames = new Set([
-      "href",
-      "xlink:href",
-      "src",
-      "action",
-      "poster",
-      "data",
-      "cite",
-      "background",
-      "dynsrc",
-      "lowsrc",
-      "longdesc",
-      "usemap",
-    ]);
-    ClipboardHtmlSanitizationAnimateSetAnimatemotionSet = new Set([
-      "animate",
-      "set",
-      "animatemotion",
-      "animatetransform",
-      "animatecolor",
-    ]);
-    ClipboardHtmlSanitizationDataKeyframesDataDcDataOmValues = [
-      "data-keyframes-",
-      "data-dc-",
-      "data-om-",
-      "data-dm-",
-      "data-react-",
-    ];
-    ClipboardHtmlSanitizationSome = (attributeName?: Dynamic): Dynamic =>
-      ClipboardHtmlSanitizationDataKeyframesDataDcDataOmValues.some(
-        (prefix?: Dynamic): Dynamic => attributeName.startsWith(prefix),
-      );
-    ClipboardHtmlSanitizationDataKeyframesAttrPattern =
-      /^data-keyframes-attr-(.*)$/;
-    ClipboardHtmlSanitizationDynsrcLowsrcUsemapSet = new Set([
-      "dynsrc",
-      "lowsrc",
-      "usemap",
-    ]);
-    ClipboardHtmlSanitizationExpressionMozBindingPattern =
-      /[<>{}\\]|\/\*|expression\s*\(|-moz-binding|behavior\s*:|javascript\s*:/i;
-    ClipboardHtmlSanitizationAZPattern = /@[a-z-]/i;
-    unsafeCssPatternWithoutTemplates =
-      /[<>{}\\]|\/\*|expression\s*\(|-moz-binding|behavior\s*:|javascript\s*:/i;
-    ClipboardHtmlSanitizationScriptDataDcScriptPattern =
-      /<\/?script|data-dc-script|<\/?x-dc|<\!--/i;
-  };
-}

@@ -13,27 +13,62 @@ import { toModuleNamespace } from "../../module-helpers";
 
 // MineDesign: user-facing copy calls the agent "the agent", not Claude.
 const CanTReadThisArtboardSFileAskMessage = (): string => uiMessage("inspector.glyphs.canTReadThisArtboard");
-var OutlineGlyphsTest: Dynamic;
+const OutlineGlyphsTest = (source?: Dynamic): Dynamic =>
+  /<x-dc[\s/>]/i.test(source);
 var jsxOutlineGlyphs: Dynamic;
 var OutlineGlyphsResolvedValue: Dynamic;
-var OutlineGlyphsConstant: Dynamic;
-var layersListMaxSize: Dynamic;
-var layersListDefaultSize: Dynamic;
-var OutlineGlyphsClassNames: Dynamic;
+const OutlineGlyphsConstant = 72;
+const layersListMaxSize = 480;
+const layersListDefaultSize = 168;
+const OutlineGlyphsClassNames = "-ml-1 mr-1.5 inline-flex h-4 w-4 shrink-0 items-center justify-center";
 var OutlineGlyphsColorConfig: Dynamic;
-var OutlineGlyphsScForScIfDcImportSet: Dynamic;
-var outlineRowClassName: Dynamic;
-var outlineTreeRowClasses: Dynamic;
-var outlineSelectedRowForcedColorsClassName: Dynamic;
-var selectedRowClasses: Dynamic;
-var outlineGhostButtonClassName: Dynamic;
-var selectedRowSecondaryClasses: Dynamic;
-var treeRowBaseIndent: Dynamic;
-var treeIndentPerLevel: Dynamic;
-var treeToggleColumnWidth: Dynamic;
-var OutlineGlyphsSubscribers: Dynamic;
-var OutlineGlyphsNativeEvent: Dynamic;
-var OutlineGlyphsLabel: Dynamic;
+const OutlineGlyphsScForScIfDcImportSet = new Set([
+  "sc-for",
+  "sc-if",
+  "dc-import",
+  "x-import",
+  "helmet",
+]);
+const outlineRowClassName = "group flex h-control select-none items-center rounded pr-1 text-footnote outline-none focus-visible:outline-hidden focus-visible:shadow-focus forced-colors:focus-visible:-outline-offset-2";
+const outlineTreeRowClasses = "forced-colors:bg-[color:Highlight] forced-colors:text-[color:HighlightText] forced-colors:focus-visible:outline-[color:HighlightText] forced-colors:[&_button:focus-visible]:outline-[color:HighlightText] forced-colors:[&_input:focus-visible]:outline-[color:HighlightText] forced-colors:[&_input]:bg-[color:Canvas]";
+const outlineSelectedRowForcedColorsClassName = "forced-colors:group-aria-selected:forced-color-adjust-none forced-colors:group-aria-selected:text-[color:HighlightText]!";
+const selectedRowClasses = "bg-fill-ghost-selected font-medium text-primary " +
+  outlineTreeRowClasses;
+const outlineGhostButtonClassName = "bg-transparent text-secondary hover:bg-fill-ghost-hover";
+const selectedRowSecondaryClasses = "bg-fill-ghost-selected text-secondary " + outlineTreeRowClasses;
+const treeRowBaseIndent = 6;
+const treeIndentPerLevel = 16;
+const treeToggleColumnWidth = 20;
+const OutlineGlyphsSubscribers = new Set();
+const OutlineGlyphsNativeEvent = (event?: Dynamic): Dynamic => {
+  let value: Dynamic =
+    "pointerType" in event.nativeEvent &&
+    ["touch", "pen"].includes(String(event.nativeEvent.pointerType));
+  if (
+    (event.clientX !== 0 || event.clientY !== 0) &&
+    (event.button >= 0 || value)
+  )
+    return {
+      x: event.clientX,
+      y: event.clientY,
+      keyboard: false,
+    };
+  let bounds: Dynamic = event.currentTarget.getBoundingClientRect();
+  return {
+    x: bounds.left + treeToggleColumnWidth,
+    y: bounds.bottom,
+    keyboard: true,
+  };
+};
+const OutlineGlyphsLabel = (menuItem?: Dynamic): Dynamic => ({
+  get label() { return menuItem.label; },
+  shortcut: menuItem.hotkey,
+  disabled: menuItem.disabled,
+  disabledReason: menuItem.disabledReason,
+  separatorBefore: menuItem.separatorBefore,
+  variant: menuItem.danger === true ? "danger" : undefined,
+  onSelect: menuItem.onClick,
+});
 function OutlineElementGlyph({ dimmed: dimmed }: Dynamic): Dynamic {
   useUiLocale();
   return (
@@ -118,74 +153,14 @@ export {
 };
 export function installEditorOutlineGlyphs(): () => void {
   return () => {
-    OutlineGlyphsTest = (source?: Dynamic): Dynamic =>
-      /<x-dc[\s/>]/i.test(source);
     jsxOutlineGlyphs = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
     OutlineGlyphsResolvedValue =
       blockingOverlaySelector + ',[aria-hidden="true"]';
-    OutlineGlyphsConstant = 72;
-    layersListMaxSize = 480;
-    layersListDefaultSize = 168;
-    OutlineGlyphsClassNames =
-      "-ml-1 mr-1.5 inline-flex h-4 w-4 shrink-0 items-center justify-center";
     OutlineGlyphsColorConfig = {
       color: editorThemeTokens.accent.componentText,
     };
-    OutlineGlyphsScForScIfDcImportSet = new Set([
-      "sc-for",
-      "sc-if",
-      "dc-import",
-      "x-import",
-      "helmet",
-    ]);
-    outlineRowClassName =
-      "group flex h-control select-none items-center rounded pr-1 text-footnote outline-none focus-visible:outline-hidden focus-visible:shadow-focus forced-colors:focus-visible:-outline-offset-2";
-    outlineTreeRowClasses =
-      "forced-colors:bg-[color:Highlight] forced-colors:text-[color:HighlightText] forced-colors:focus-visible:outline-[color:HighlightText] forced-colors:[&_button:focus-visible]:outline-[color:HighlightText] forced-colors:[&_input:focus-visible]:outline-[color:HighlightText] forced-colors:[&_input]:bg-[color:Canvas]";
-    outlineSelectedRowForcedColorsClassName =
-      "forced-colors:group-aria-selected:forced-color-adjust-none forced-colors:group-aria-selected:text-[color:HighlightText]!";
-    selectedRowClasses =
-      "bg-fill-ghost-selected font-medium text-primary " +
-      outlineTreeRowClasses;
-    outlineGhostButtonClassName =
-      "bg-transparent text-secondary hover:bg-fill-ghost-hover";
-    selectedRowSecondaryClasses =
-      "bg-fill-ghost-selected text-secondary " + outlineTreeRowClasses;
-    treeRowBaseIndent = 6;
-    treeIndentPerLevel = 16;
-    treeToggleColumnWidth = 20;
-    OutlineGlyphsSubscribers = new Set();
-    OutlineGlyphsNativeEvent = (event?: Dynamic): Dynamic => {
-      let value: Dynamic =
-        "pointerType" in event.nativeEvent &&
-        ["touch", "pen"].includes(String(event.nativeEvent.pointerType));
-      if (
-        (event.clientX !== 0 || event.clientY !== 0) &&
-        (event.button >= 0 || value)
-      )
-        return {
-          x: event.clientX,
-          y: event.clientY,
-          keyboard: false,
-        };
-      let bounds: Dynamic = event.currentTarget.getBoundingClientRect();
-      return {
-        x: bounds.left + treeToggleColumnWidth,
-        y: bounds.bottom,
-        keyboard: true,
-      };
-    };
-    OutlineGlyphsLabel = (menuItem?: Dynamic): Dynamic => ({
-      get label() { return menuItem.label; },
-      shortcut: menuItem.hotkey,
-      disabled: menuItem.disabled,
-      disabledReason: menuItem.disabledReason,
-      separatorBefore: menuItem.separatorBefore,
-      variant: menuItem.danger === true ? "danger" : undefined,
-      onSelect: menuItem.onClick,
-    });
   };
 }

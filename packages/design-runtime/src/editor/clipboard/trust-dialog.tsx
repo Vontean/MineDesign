@@ -12,11 +12,24 @@ import { toModuleNamespace } from "../../module-helpers";
 
 var reactClipboardTrustDialog: Dynamic;
 var jsxClipboardTrustDialog: Dynamic;
-var ClipboardTrustDialogTitleMessageKeepCodeConfig: Dynamic;
+const ClipboardTrustDialogTitleMessageKeepCodeConfig = {
+  get title() { return uiMessage("inspector.trustDialog.pasteWithCode"); },
+  message: (count: number): Dynamic =>
+    count === 1
+      ? uiMessage("inspector.trustDialog.onlyIfYouCopiedThis")
+      : uiMessage("inspector.trustDialog.onlyIfYouCopiedThese"),
+  keepCode: "Paste with code",
+  dropCode: "Paste without code",
+  dropped: (count: number): Dynamic =>
+    count === 1 ? ", without its code" : ", without their code",
+};
 var ClipboardTrustDialogAlias: Dynamic;
-var ClipboardTrustDialogConstant: Dynamic;
-var ClipboardTrustDialogSubscribers: Dynamic;
-var ClipboardTrustDialogHandler: Dynamic;
+let ClipboardTrustDialogConstant = 1;
+const ClipboardTrustDialogSubscribers = new Set();
+const ClipboardTrustDialogHandler = (): Dynamic => {
+  for (let subscriber of ClipboardTrustDialogSubscribers as Dynamic)
+    subscriber(ClipboardTrustDialogAlias);
+};
 function askTrustForCodePaste(pasteCount?: Dynamic, signal?: Dynamic): Dynamic {
   return new Promise((resolve?: Dynamic): Dynamic => {
     if (signal.aborted || ClipboardTrustDialogSubscribers.size === 0)
@@ -148,23 +161,6 @@ export function installEditorClipboardTrustDialog(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    ClipboardTrustDialogTitleMessageKeepCodeConfig = {
-      get title() { return uiMessage("inspector.trustDialog.pasteWithCode"); },
-      message: (count: number): Dynamic =>
-        count === 1
-          ? uiMessage("inspector.trustDialog.onlyIfYouCopiedThis")
-          : uiMessage("inspector.trustDialog.onlyIfYouCopiedThese"),
-      keepCode: "Paste with code",
-      dropCode: "Paste without code",
-      dropped: (count: number): Dynamic =>
-        count === 1 ? ", without its code" : ", without their code",
-    };
     ClipboardTrustDialogAlias = null;
-    ClipboardTrustDialogConstant = 1;
-    ClipboardTrustDialogSubscribers = new Set();
-    ClipboardTrustDialogHandler = (): Dynamic => {
-      for (let subscriber of ClipboardTrustDialogSubscribers as Dynamic)
-        subscriber(ClipboardTrustDialogAlias);
-    };
   };
 }

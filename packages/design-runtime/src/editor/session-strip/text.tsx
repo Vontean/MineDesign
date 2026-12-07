@@ -19,7 +19,7 @@ var SessionStripTextNoneBulletNumberConfig: Dynamic;
 var SessionStripTextItems: Dynamic;
 var SessionStripTextStartCenterEndConfig: Dynamic;
 var textAlignmentIcons: Dynamic;
-var SessionStripTextClassNames: Dynamic;
+const SessionStripTextClassNames = "h-control w-72 rounded bg-fill-field px-2 text-body text-primary shadow-field-ring outline-none placeholder:text-muted focus-visible:outline-hidden focus-visible:shadow-focus aria-[invalid]:shadow-[0_0_0_2px_var(--cds-color-border-danger,#d9534f)] pointer-coarse:h-10 pointer-coarse:w-56";
 function SessionLinkInput({
   value: linkText,
   invalid: invalid,
@@ -339,7 +339,5 @@ export function installEditorSessionStripText(): () => void {
       end: TextAlignRightValue,
       justify: TextAlignJustifyValue,
     };
-    SessionStripTextClassNames =
-      "h-control w-72 rounded bg-fill-field px-2 text-body text-primary shadow-field-ring outline-none placeholder:text-muted focus-visible:outline-hidden focus-visible:shadow-focus aria-[invalid]:shadow-[0_0_0_2px_var(--cds-color-border-danger,#d9534f)] pointer-coarse:h-10 pointer-coarse:w-56";
   };
 }

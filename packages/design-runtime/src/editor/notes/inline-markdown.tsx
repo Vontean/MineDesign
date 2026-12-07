@@ -7,11 +7,26 @@ import { LinksNavigationHttpsPattern } from "../links/navigation";
 import { toModuleNamespace } from "../../module-helpers";
 
 var jsxNotesInlineMarkdown: Dynamic;
-var NotesInlineMarkdownPattern: Dynamic;
-var inlineMarkdownEscapedChars: Dynamic;
-var NotesInlineMarkdownUFDDUFDDPattern: Dynamic;
-var encodeEscapes: Dynamic;
-var decodeEscapes: Dynamic;
+const NotesInlineMarkdownPattern = /(\*\*([^*]+)\*\*)|(\*([^*]+)\*)|(\[([^\]\[]+)\]\(([^)\s\[]+)\))/g;
+const inlineMarkdownEscapedChars = "*`[]\\";
+const NotesInlineMarkdownUFDDUFDDPattern = /[\uFDD0-\uFDD4]/g;
+const encodeEscapes = (text: string): Dynamic =>
+  text
+    .replace(NotesInlineMarkdownUFDDUFDDPattern, "")
+    .replace(
+      /\\([*\u0060[\]\\])/g,
+      (matchedText?: Dynamic, escapedChar?: Dynamic): Dynamic =>
+        String.fromCharCode(64976 + inlineMarkdownEscapedChars.indexOf(escapedChar)),
+    );
+const decodeEscapes = (
+  text?: Dynamic,
+  shouldEscape: Dynamic = false,
+): Dynamic =>
+  text.replace(
+    NotesInlineMarkdownUFDDUFDDPattern,
+    (placeholder?: Dynamic): Dynamic =>
+      (shouldEscape ? "\\" : "") + (inlineMarkdownEscapedChars[placeholder.charCodeAt(0) - 64976] ?? ""),
+  );
 function trimCodeSpanPadding(text?: Dynamic, span?: Dynamic): Dynamic {
   if (
     span.to - span.from > 2 &&
@@ -184,26 +199,5 @@ export function installEditorNotesInlineMarkdown(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    NotesInlineMarkdownPattern =
-      /(\*\*([^*]+)\*\*)|(\*([^*]+)\*)|(\[([^\]\[]+)\]\(([^)\s\[]+)\))/g;
-    inlineMarkdownEscapedChars = "*`[]\\";
-    NotesInlineMarkdownUFDDUFDDPattern = /[\uFDD0-\uFDD4]/g;
-    encodeEscapes = (text: string): Dynamic =>
-      text
-        .replace(NotesInlineMarkdownUFDDUFDDPattern, "")
-        .replace(
-          /\\([*\u0060[\]\\])/g,
-          (matchedText?: Dynamic, escapedChar?: Dynamic): Dynamic =>
-            String.fromCharCode(64976 + inlineMarkdownEscapedChars.indexOf(escapedChar)),
-        );
-    decodeEscapes = (
-      text?: Dynamic,
-      shouldEscape: Dynamic = false,
-    ): Dynamic =>
-      text.replace(
-        NotesInlineMarkdownUFDDUFDDPattern,
-        (placeholder?: Dynamic): Dynamic =>
-          (shouldEscape ? "\\" : "") + (inlineMarkdownEscapedChars[placeholder.charCodeAt(0) - 64976] ?? ""),
-      );
   };
 }

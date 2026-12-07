@@ -5,7 +5,7 @@ import {
 import { blockingOverlaySelector, heldUndoStepOverlayAttribute, isClosedOverlay, isUndoBlockedByOverlay } from "../chrome/overlay-state";
 
 var blockingOverlaySelectorAlias: Dynamic;
-var TextTypingTargetRangeCheckboxPattern: Dynamic;
+const TextTypingTargetRangeCheckboxPattern = /^(range|checkbox|radio|button|submit|reset|color|file|image)$/;
 function hasBlockingEditorOverlay(): Dynamic {
   for (let value of (document as Dynamic).querySelectorAll(
     blockingOverlaySelectorAlias,
@@ -58,7 +58,5 @@ export {
 export function installEditorTextTypingTarget(): () => void {
   return () => {
     blockingOverlaySelectorAlias = blockingOverlaySelector;
-    TextTypingTargetRangeCheckboxPattern =
-      /^(range|checkbox|radio|button|submit|reset|color|file|image)$/;
   };
 }

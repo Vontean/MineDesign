@@ -9,8 +9,8 @@ import { normalizeCssProperty, parseStyleDeclarations } from "../css/declaration
 import { reactInspectorAnnotation } from "../inspector/annotation";
 import { InspectorClassTargetsDataDcDataScPattern } from "../inspector/class-targets";
 
-var CodePropertyCodeConstant: Dynamic;
-var CodePropertyCodeDiscardDelayMs: Dynamic;
+const CodePropertyCodeConstant = 2e3;
+const CodePropertyCodeDiscardDelayMs = 1e3;
 var CodePropertyCodeResolvedValue: Dynamic;
 function getSelectionCodeEntries(
   model?: Dynamic,
@@ -282,8 +282,6 @@ export {
 };
 export function installEditorCodePropertyCode(): () => void {
   return () => {
-    CodePropertyCodeConstant = 2e3;
-    CodePropertyCodeDiscardDelayMs = 1e3;
     CodePropertyCodeResolvedValue =
       AccessibilityAnnouncerConstant + 250;
   };

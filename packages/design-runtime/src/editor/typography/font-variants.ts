@@ -5,11 +5,33 @@ import {
 import { getKnownWebFont, TypographyFontCatalogItems, TypographyFontCatalogSerifSansSerifPattern } from "../../fonts/font-catalog";
 
 var TypographyFontVariants100200300Config: Dynamic;
-var TypographyFontVariantsItems: Dynamic;
-var DEFAULT_FONT_VARIANTS: Dynamic;
+const TypographyFontVariantsItems = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+const DEFAULT_FONT_VARIANTS = [
+  {
+    weight: 400,
+    italic: false,
+  },
+  {
+    weight: 400,
+    italic: true,
+  },
+  {
+    weight: 700,
+    italic: false,
+  },
+  {
+    weight: 700,
+    italic: true,
+  },
+];
 var TypographyFontVariantsFlatMapValue: Dynamic;
 var TypographyFontVariantsSubscribers: Dynamic;
-var sortFontVariants: Dynamic;
+const sortFontVariants = (variants?: Dynamic): Dynamic =>
+  [...variants].sort(
+    (left?: Dynamic, right?: Dynamic): Dynamic =>
+      left.weight - right.weight ||
+      Number(left.italic) - Number(right.italic),
+  );
 function normalizeFontWeightHundreds(weight?: Dynamic): Dynamic {
   return Math.min(900, Math.max(100, Math.round(weight / 100) * 100));
 }
@@ -188,25 +210,6 @@ export function installEditorTypographyFontVariants(): () => void {
       800: "Extra bold",
       900: "Black",
     };
-    TypographyFontVariantsItems = [100, 200, 300, 400, 500, 600, 700, 800, 900];
-    DEFAULT_FONT_VARIANTS = [
-      {
-        weight: 400,
-        italic: false,
-      },
-      {
-        weight: 400,
-        italic: true,
-      },
-      {
-        weight: 700,
-        italic: false,
-      },
-      {
-        weight: 700,
-        italic: true,
-      },
-    ];
     TypographyFontVariantsFlatMapValue = TypographyFontVariantsItems.flatMap(
       (weight?: Dynamic): Dynamic => [
         {
@@ -224,11 +227,5 @@ export function installEditorTypographyFontVariants(): () => void {
         (font?: Dynamic): Dynamic => font.family.toLowerCase(),
       ),
     );
-    sortFontVariants = (variants?: Dynamic): Dynamic =>
-      [...variants].sort(
-        (left?: Dynamic, right?: Dynamic): Dynamic =>
-          left.weight - right.weight ||
-          Number(left.italic) - Number(right.italic),
-      );
   };
 }

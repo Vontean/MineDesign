@@ -15,7 +15,10 @@ import { isShapeAnnotation } from "../../platform/file-content";
 const AccessibilityAnnouncementsLabel = (): string => uiMessage("inspector.announcements.backgroundColor");
 var AccessibilityAnnouncementsUndoRedoConfig: Dynamic;
 const NothingChangedThatStepNoLongerMessage = (): string => uiMessage("inspector.announcements.nothingChangedThatStepNo");
-var undoRedoPastTense: Dynamic;
+const undoRedoPastTense = {
+  undo: "Undone",
+  redo: "Redone",
+};
 const NothingSelectedMessage = (): string => uiMessage("inspector.announcements.nothingSelected");
 const copiedAsPngMessage = (): string => uiMessage("inspector.announcements.copiedAsAPNG");
 const copiedAsSvgMessage = (): string => uiMessage("inspector.announcements.copiedAsAnSVG");
@@ -32,19 +35,19 @@ const noteSelectedMessage = (): string => uiMessage("inspector.announcements.not
 const shapeSelectedMessage = (): string => uiMessage("inspector.announcements.shapeSelected");
 const pictureSelectedMessage = (): string => uiMessage("inspector.announcements.pictureSelected");
 const videoSelectedMessage = (): string => uiMessage("inspector.announcements.videoSelected");
-var AccessibilityAnnouncementsLimit: Dynamic;
+const AccessibilityAnnouncementsLimit = 40;
 const PressReturnToGoIntoThisMessage = (): string => uiMessage("inspector.announcements.pressReturnToGoInto");
 const ThisIsTheFirstArtboardMessage = (): string => uiMessage("inspector.announcements.thisIsTheFirstArtboard");
 const ThisIsTheLastArtboardMessage = (): string => uiMessage("inspector.announcements.thisIsTheLastArtboard");
 const ThisIsTheOnlyArtboardMessage = (): string => uiMessage("inspector.announcements.thisIsTheOnlyArtboard");
 var AccessibilityAnnouncementsResolvedValue: Dynamic;
 const layerNavigationHintMessage = (): string => uiMessage("inspector.announcements.tabNextReturnDeeperEscape");
-var AccessibilityAnnouncementsConstant: Dynamic;
+const AccessibilityAnnouncementsConstant = 120;
 const NoLayersInsideThisOneMessage = (): string => uiMessage("inspector.announcements.noLayersInsideThisOne");
 const editingTextHintMessage = (): string => uiMessage("inspector.announcements.editingTextEscapeOrTab");
 const textUpdatedMessage = (): string => uiMessage("inspector.announcements.textUpdated");
-var DeletedValue: Dynamic;
-var CutValue: Dynamic;
+const DeletedValue = "Deleted";
+const CutValue = "Cut";
 const noteDeletedMessage = (): string => uiMessage("inspector.announcements.noteDeleted");
 const shapeDeletedMessage = (): string => uiMessage("inspector.announcements.shapeDeleted");
 const pictureDeletedMessage = (): string => uiMessage("inspector.announcements.pictureDeleted");
@@ -52,7 +55,7 @@ const videoDeletedMessage = (): string => uiMessage("inspector.announcements.vid
 const linkRemovedMessage = (): string => uiMessage("inspector.announcements.linkRemoved");
 const emptyTextBoxRemovedMessage = (): string => uiMessage("inspector.announcements.emptyTextBoxRemoved");
 var AccessibilityAnnouncementsHrefSrcAltConfig: Dynamic;
-var AccessibilityAnnouncementsPattern: Dynamic;
+const AccessibilityAnnouncementsPattern = /^-?\d+(\.\d+)?\s?(px|%|em|rem|pt|vw|vh|ch|deg|ms|s|fr)?$/;
 var AccessibilityAnnouncementsPaddingMarginConfig: Dynamic;
 var AccessibilityAnnouncementsUnexpectedUnexpectedUnexpectedConfig: Dynamic;
 const commentModePausedMessage = (): string => uiMessage("inspector.announcements.commentModePaused");
@@ -918,20 +921,12 @@ export function installEditorAccessibilityAnnouncements(): () => void {
       get undo() { return uiMessage("inspector.announcements.nothingToUndo"); },
       get redo() { return uiMessage("inspector.announcements.nothingToRedo"); },
     };
-    undoRedoPastTense = {
-      undo: "Undone",
-      redo: "Redone",
-    };
-    AccessibilityAnnouncementsLimit = 40;
     AccessibilityAnnouncementsResolvedValue =
       "Tab: next layer \xB7 " +
       (isApplePlatform()
         ? "Return: deeper \xB7 \u21E7Return: up"
         : "Enter: deeper \xB7 Shift+Enter: up") +
       " \xB7 Esc: leave";
-    AccessibilityAnnouncementsConstant = 120;
-    DeletedValue = "Deleted";
-    CutValue = "Cut";
     AccessibilityAnnouncementsHrefSrcAltConfig = {
       href: "Destination",
       get src() { return uiMessage("inspector.announcements.source"); },
@@ -939,8 +934,6 @@ export function installEditorAccessibilityAnnouncements(): () => void {
       target: "Target",
       get placeholder() { return uiMessage("inspector.announcements.placeholder"); },
     };
-    AccessibilityAnnouncementsPattern =
-      /^-?\d+(\.\d+)?\s?(px|%|em|rem|pt|vw|vh|ch|deg|ms|s|fr)?$/;
     AccessibilityAnnouncementsPaddingMarginConfig = {
       get padding() { return uiMessage("inspector.announcements.padding"); },
       get margin() { return uiMessage("inspector.announcements.margin"); },

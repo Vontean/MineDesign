@@ -43,12 +43,9 @@ import { installEditorInspectorPropertySchema } from "./editor/inspector/propert
 import { installEditorSvgArrows } from "./editor/svg/arrows";
 import { installEditorHtmlAuthoring } from "./editor/html/authoring";
 import { installEditorModelDomText } from "./editor/model/dom-text";
-import { installEditorModelLabels } from "./editor/model/labels";
 import { installEditorTypographyFontVariants } from "./editor/typography/font-variants";
 import { installEditorInspectorStyleMetadata } from "./editor/inspector/style-metadata";
-import { installEditorInspectorSelection } from "./editor/inspector/selection";
 import { installEditorTypographyCensus } from "./editor/typography/census";
-import { installEditorClipboardHtmlSanitization } from "./editor/clipboard/html-sanitization";
 import { installEditorClipboardLayoutSnapshots } from "./editor/clipboard/layout-snapshots";
 import { installEditorClipboardTemplateFlattening } from "./editor/clipboard/template-flattening";
 import { installEditorCssEditValidation } from "./editor/css/edit-validation";
@@ -56,7 +53,6 @@ import { installEditorPickerHiddenTags } from "./editor/picker/hidden-tags";
 import { installEditorPickerBridge } from "./editor/picker/bridge";
 import { installCanvasViewportStore } from "./canvas/viewport-store";
 import { installCollaborationSelectionPaths } from "./collaboration/selection-paths";
-import { installEditorSessionErrors } from "./editor/session/errors";
 import { installEditorClipboardNative } from "./editor/clipboard/native";
 import { installEditorClipboardState } from "./editor/clipboard/state";
 import { installEditorLinksNavigation } from "./editor/links/navigation";
@@ -69,10 +65,7 @@ import { installEditorStyleSchemaColorAndFont } from "./editor/style-schema/colo
 import { installEditorStyleSchemaShadow } from "./editor/style-schema/shadow";
 import { installEditorStyleSchemaGradient } from "./editor/style-schema/gradient";
 import { installEditorStyleSchemaStructuredValues } from "./editor/style-schema/structured-values";
-import { installEditorClipboardImageValidation } from "./editor/clipboard/image-validation";
 import { installEditorClipboardArtboards } from "./editor/clipboard/artboards";
-import { installEditorClipboardAnnotations } from "./editor/clipboard/annotations";
-import { installEditorClipboardFileTransfer } from "./editor/clipboard/file-transfer";
 import { installExportDeliveryUi } from "./export/delivery-ui";
 import { installEditorClipboardTrustDialog } from "./editor/clipboard/trust-dialog";
 import { installEditorKeyboardEditActions } from "./editor/keyboard/edit-actions";
@@ -84,8 +77,6 @@ import { installEditorOutlineGlyphs } from "./editor/outline/glyphs";
 import { installEditorOutlineDcOutline } from "./editor/outline/dc-outline";
 import { installEditorOutlineAnnotations } from "./editor/outline/annotations";
 import { installEditorModelFileEchoes } from "./editor/model/file-echoes";
-import { installEditorModelThreeWayMerge } from "./editor/model/three-way-merge";
-import { installEditorModelModelState } from "./editor/model/model-state";
 import { installEditorTextTypingTarget } from "./editor/text/typing-target";
 import { installEditorInsertElementKinds } from "./editor/insert/element-kinds";
 import { installCanvasWorkingLabelAnimation } from "./canvas/working-label-animation";
@@ -93,7 +84,6 @@ import { installPlatformClaudeActivity } from "./platform/claude-activity";
 import { installCanvasWorkingState } from "./canvas/working-state";
 import { installEditorAccessibilityAnnouncements } from "./editor/accessibility/announcements";
 import { installEditorClipboardWorkingFiles } from "./editor/clipboard/working-files";
-import { installEditorClipboardPngCopy } from "./editor/clipboard/png-copy";
 import { installEditorVectorToolState } from "./editor/vector/tool-state";
 import { installCanvasPanZoom } from "./canvas/pan-zoom";
 import { installEditorNotesAutoformat } from "./editor/notes/autoformat";
@@ -272,12 +262,9 @@ export function createDesignRuntime(
     installEditorSvgArrows(),
     installEditorHtmlAuthoring(),
     installEditorModelDomText(),
-    installEditorModelLabels(),
     installEditorTypographyFontVariants(),
     installEditorInspectorStyleMetadata(),
-    installEditorInspectorSelection(),
     installEditorTypographyCensus(),
-    installEditorClipboardHtmlSanitization(),
     installEditorClipboardLayoutSnapshots(),
     installEditorClipboardTemplateFlattening(),
     installEditorCssEditValidation(),
@@ -285,7 +272,6 @@ export function createDesignRuntime(
     installEditorPickerBridge(),
     installCanvasViewportStore(),
     installCollaborationSelectionPaths(),
-    installEditorSessionErrors(),
     installEditorClipboardNative(),
     installEditorClipboardState(),
     installEditorLinksNavigation(),
@@ -298,10 +284,7 @@ export function createDesignRuntime(
     installEditorStyleSchemaShadow(),
     installEditorStyleSchemaGradient(),
     installEditorStyleSchemaStructuredValues(),
-    installEditorClipboardImageValidation(),
     installEditorClipboardArtboards(),
-    installEditorClipboardAnnotations(),
-    installEditorClipboardFileTransfer(),
     installExportDeliveryUi(),
     installEditorClipboardTrustDialog(),
     installEditorKeyboardEditActions(),
@@ -313,8 +296,6 @@ export function createDesignRuntime(
     installEditorOutlineDcOutline(),
     installEditorOutlineAnnotations(),
     installEditorModelFileEchoes(),
-    installEditorModelThreeWayMerge(),
-    installEditorModelModelState(),
     installEditorTextTypingTarget(),
     installEditorInsertElementKinds(),
     installCanvasWorkingLabelAnimation(),
@@ -322,7 +303,6 @@ export function createDesignRuntime(
     installCanvasWorkingState(),
     installEditorAccessibilityAnnouncements(),
     installEditorClipboardWorkingFiles(),
-    installEditorClipboardPngCopy(),
     installEditorVectorToolState(),
     installCanvasPanZoom(),
     installEditorNotesAutoformat(),

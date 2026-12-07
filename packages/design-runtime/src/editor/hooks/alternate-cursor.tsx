@@ -10,10 +10,17 @@ var reactHooksAlternateCursor: Dynamic;
 var HooksAlternateCursorProgressCrosshairConfig: Dynamic;
 var HooksAlternateCursorRegistry: Dynamic;
 var cursorOverrideStyles: Dynamic;
-var HooksAlternateCursorCrosshairProgressValues: Dynamic;
-var HooksAlternateCursorHandler: Dynamic;
-var HooksAlternateCursorSubscribers: Dynamic;
-var HooksAlternateCursorTest: Dynamic;
+const HooksAlternateCursorCrosshairProgressValues = ["crosshair", "progress"];
+const HooksAlternateCursorHandler = (element: Element): Dynamic =>
+  parseInt(element?.getAttribute(DcTplAttribute) ?? "-1", 10);
+const HooksAlternateCursorSubscribers = new Set([
+  "stroke",
+  "stroke-width",
+  "@stroke",
+  "@stroke-width",
+]);
+const HooksAlternateCursorTest = (lengthText?: Dynamic): Dynamic =>
+  /^\d*\.?\d+(px)?$/.test((lengthText ?? "").trim()) ? parseFloat(lengthText) : null;
 function reservedShapeRenderHook(shape?: Dynamic): Dynamic {
   return null;
 }
@@ -79,16 +86,5 @@ export function installEditorHooksAlternateCursor(): () => void {
       progress: "* { cursor: progress !important; }",
       crosshair: "* { cursor: crosshair !important; }",
     };
-    HooksAlternateCursorCrosshairProgressValues = ["crosshair", "progress"];
-    HooksAlternateCursorHandler = (element: Element): Dynamic =>
-      parseInt(element?.getAttribute(DcTplAttribute) ?? "-1", 10);
-    HooksAlternateCursorSubscribers = new Set([
-      "stroke",
-      "stroke-width",
-      "@stroke",
-      "@stroke-width",
-    ]);
-    HooksAlternateCursorTest = (lengthText?: Dynamic): Dynamic =>
-      /^\d*\.?\d+(px)?$/.test((lengthText ?? "").trim()) ? parseFloat(lengthText) : null;
   };
 }
