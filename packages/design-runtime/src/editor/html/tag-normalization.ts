@@ -5,7 +5,11 @@ import {
 import { evaluateTemplateExpression } from "../template-expressions";
 
 const ScCamelValue = "sc-camel-";
-var HtmlTagNormalizationSubscribers: Set<string>;
+const HtmlTagNormalizationSubscribers: Set<string> = new Set(
+  "a abbr b bdi bdo br cite code del dfn em i ins kbd mark q s samp small span strike strong sub sup u var wbr".split(
+    " ",
+  ),
+);
 const HtmlTagNormalizationSelectTableTbodyConfig = {
   select: "sc-raw-select",
   table: "sc-raw-table",
@@ -18,7 +22,11 @@ const HtmlTagNormalizationSelectTableTbodyConfig = {
   caption: "sc-raw-caption",
 };
 var HtmlTagNormalizationFromEntriesValue: { [k: string]: string; };
-var booleanAttributes: Set<string>;
+const booleanAttributes: Set<string> = new Set(
+  "allowFullScreen async autoFocus autoPlay checked controls default defer disabled disablePictureInPicture disableRemotePlayback formNoValidate hidden itemScope loop multiple muted noModule noValidate open playsInline readOnly required reversed scoped seamless selected".split(
+    " ",
+  ),
+);
 const HtmlTagNormalizationCss = `(?:[^>"']|"[^"]*"|'[^']*')*`;
 var selfClosingImportPattern: RegExp;
 const tagAttributesPattern = `(?:=\\s*"[^"]*"|=\\s*'[^']*'|=(?!\\s*["'])|[^>=])*`;
@@ -136,19 +144,9 @@ export {
 };
 export function installEditorHtmlTagNormalization(): () => void {
   return () => {
-    HtmlTagNormalizationSubscribers = new Set(
-      "a abbr b bdi bdo br cite code del dfn em i ins kbd mark q s samp small span strike strong sub sup u var wbr".split(
-        " ",
-      ),
-    );
     HtmlTagNormalizationFromEntriesValue = Object.fromEntries(
       Object.entries(HtmlTagNormalizationSelectTableTbodyConfig).map(
         ([authoredTag, parserTag]) => [parserTag, authoredTag],
-      ),
-    );
-    booleanAttributes = new Set(
-      "allowFullScreen async autoFocus autoPlay checked controls default defer disabled disablePictureInPicture disableRemotePlayback formNoValidate hidden itemScope loop multiple muted noModule noValidate open playsInline readOnly required reversed scoped seamless selected".split(
-        " ",
       ),
     );
     selfClosingImportPattern = new RegExp(

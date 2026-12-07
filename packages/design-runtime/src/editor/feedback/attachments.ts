@@ -4,7 +4,11 @@ import {
 } from "../../runtime-types";
 import { emitEditorEvent } from "../events/runtime";
 
-var feedbackControlCharacterPattern: Dynamic;
+const feedbackControlCharacterPattern = new RegExp(
+  `[<>\r
+\x85\u2028\u2029]`,
+  "g",
+);
 var FeedbackAttachmentsCache: Dynamic;
 function escapeFeedbackHtml(text: string): Dynamic {
   return String(text ?? "")
@@ -48,11 +52,6 @@ export {
 };
 export function installEditorFeedbackAttachments(): () => void {
   return () => {
-    feedbackControlCharacterPattern = new RegExp(
-      `[<>\r
-\x85\u2028\u2029]`,
-      "g",
-    );
     FeedbackAttachmentsCache = new Map();
   };
 }

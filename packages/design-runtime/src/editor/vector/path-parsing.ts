@@ -4,7 +4,7 @@ import {
 } from "../../runtime-types";
 import { fitPenCurve, flattenCubicPath } from "../geometry/pen";
 
-var VectorPathParsingCosValue: number;
+const VectorPathParsingCosValue: number = Math.cos((6 * Math.PI) / 180);
 const quadraticToCubic = (
   startPoint?: Dynamic,
   endPoint?: Dynamic,
@@ -493,8 +493,3 @@ export {
   vectorControlBounds,
   VectorPathParsingCosValue,
 };
-export function installEditorVectorPathParsing(): () => void {
-  return () => {
-    VectorPathParsingCosValue = Math.cos((6 * Math.PI) / 180);
-  };
-}
