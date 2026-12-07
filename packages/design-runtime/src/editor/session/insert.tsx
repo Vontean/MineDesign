@@ -257,7 +257,14 @@ export async function placeToolElementAtPoint(deps: PlaceToolElementAtPointDepen
         if ((tool === "arrow" || tool === "line") && (placement as ToolPlacement).rect) {
           // 上一行已确认 rect 存在，与原实现一样直接读取。
           let rect = (placement as ToolPlacement).rect!,
-            buildLineHtml: (width?: unknown, height?: unknown, h?: unknown, v?: unknown, kind?: unknown, id?: unknown) => string =
+            buildLineHtml: (
+              width: number,
+              height: number,
+              horizontalDirection: number,
+              verticalDirection: number,
+              markerKind: string,
+              markerId: string,
+            ) => string =
               tool === "arrow"
                 ? arrowDrawingHtml
                 : lineDrawingHtml,

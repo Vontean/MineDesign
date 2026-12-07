@@ -112,7 +112,7 @@ const contentSizedReason = (): string => uiMessage("inspector.editor.sizedByItsC
 const inspectorSingleSelectionMessage = (): string => uiMessage("inspector.editor.onePageAtTheFrame");
 function markBlockedDragElements(
   model: InspectorDragModel,
-  tids?: readonly number[],
+  tids?: readonly number[] | null,
   exceptTid?: number,
 ): void {
   for (let tid of (tids ?? []))

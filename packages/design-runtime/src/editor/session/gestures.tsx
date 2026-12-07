@@ -26,7 +26,7 @@ import { setPickerSelection } from "../picker/bridge";
 import { setSvgLineEndpoints } from "../svg/layout";
 import type { PreviewTarget, Ref } from "./selection-state";
 import type { SessionSelection } from "../../contracts/canvas";
-import type { SelectionModel } from "../selection/selection-model";
+import type { LayoutModel } from "../../contracts/layout-group";
 
 /** 尺寸与位置；缩放、线段端点与组变换共用。 */
 interface GestureRect {
@@ -51,20 +51,14 @@ interface GestureMessage {
   readonly d: string;
   readonly unitScale?: number;
   readonly isArrow?: boolean;
-  readonly paint?: unknown;
-  readonly svgPaint?: unknown;
+  readonly paint?: Record<string, string>;
+  readonly svgPaint?: Record<string, string>;
   readonly follower?: boolean;
   readonly styles: Record<string, string>;
 }
 
-/** 手势会读写的元素模型。 */
-interface GestureModel extends SelectionModel {
-  attribute(tid: number, name: string): string | null | undefined;
-  inlineStyleAttr(tid: number): string;
-  setInlineStyleAttr(tid: number, value: string): unknown;
-  effectiveStyleValue(tid: number, property: string): string;
-  childTids(tid: number): number[];
-}
+/** 手势会读写的元素模型；其余能力与共享编辑模型一致。 */
+interface GestureModel extends LayoutModel {}
 
 interface GestureTemplateState {
   model: GestureModel;
@@ -94,8 +88,8 @@ interface GroupTransformMember {
   readonly stroke?: GestureRect & {
     readonly d: string;
     readonly unitScale?: number;
-    readonly paint?: unknown;
-    readonly svgPaint?: unknown;
+    readonly paint?: Record<string, string>;
+    readonly svgPaint?: Record<string, string>;
   };
 }
 

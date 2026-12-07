@@ -2,6 +2,7 @@
  * 编辑器会话层跨模块共享的类型：由 session 子目录内的模块填写，导出后集中维护，
  * 避免单个会话模块因类型声明过长。
  */
+import type { LayoutModel } from "./layout-group";
 import type { SelectionModel } from "../editor/selection/selection-model";
 import type { DetachContentModel } from "../editor/components/detach";
 import type { ElementPasteTarget } from "../canvas/design-canvas/element-paste-target";
@@ -55,6 +56,17 @@ export interface PickerPayload {
   readonly fixed?: unknown;
   readonly stamp?: unknown;
   readonly foreignArtboards?: unknown;
+  readonly width?: number | null;
+  readonly height?: number | null;
+  readonly left?: number | null;
+  readonly top?: number | null;
+  readonly right?: number | null;
+  readonly bottom?: number | null;
+  readonly angle?: number;
+  readonly path?: { readonly d: string } | null;
+  readonly dir?: { readonly x?: number; readonly y?: number } | null;
+  readonly targetTid?: number | null;
+  readonly position?: string | null;
 }
 
 /** picker 模板状态：入口模型提供的方法子集。 */
@@ -163,17 +175,8 @@ export interface MediaDropContext {
   end(): void;
 }
 
-/** 编组、解除、复制等结构操作读写的元素模型。 */
-export interface ArrangeModel extends SelectionModel {
-  duplicateElement(tid: number): Element | null | undefined;
-  restamp(): void;
-  wrapElements(tids: number[], html: string): number | null;
-  insertHtml(
-    html: string,
-    tid: number,
-    position: string,
-  ): Array<Element | null | undefined> | null;
-  removeElement(tid: number): unknown;
+/** 编组、解除、复制等结构操作读写的元素模型；其余能力与共享编辑模型一致。 */
+export interface ArrangeModel extends LayoutModel {
   ensureHelmetAtomics(): void;
   carryHelmet(assets: unknown): boolean;
   survivesReparse(): boolean;

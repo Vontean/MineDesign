@@ -4,6 +4,7 @@ import { isOutlineKeyboardFocus } from "../inspector/modes";
 import { consumeOutlineRefocus } from "../outline/rename";
 import { focusProModeButton } from "../tools";
 import type { SessionSelection } from "../../contracts/canvas";
+import type { OutlineCursor } from "../../contracts/outline";
 
 /** 管理检查器标签、输入方式和图层选区变化后的焦点恢复。 */
 /** 检查器面板当前的布局姿态。 */
@@ -84,7 +85,8 @@ export function useInspectorFocus(
   }, [selection]);
   let didCheckOutlineRefocusRef = (0, React.useRef)(false);
   (0, React.useEffect)((): void => {
-    let outlineCursor: unknown = outlineArtboards?.cursor;
+    // 运行时保证：画布传进来的 outlineArtboards 带 cursor；这里按导出类型读取。
+    let outlineCursor = outlineArtboards?.cursor as OutlineCursor | undefined;
     didCheckOutlineRefocusRef.current ||
       layoutPosture === "wide" ||
       inspectorHost == null ||

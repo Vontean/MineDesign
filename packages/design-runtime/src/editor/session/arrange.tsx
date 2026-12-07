@@ -50,6 +50,8 @@ import { stackingAnnouncement } from "../accessibility/announcements";
 import { supportsClipboardImages } from "../clipboard/png-copy";
 import type { PreviewTarget, Ref } from "./selection-state";
 import type { SessionSelection } from "../../contracts/canvas";
+import type { PreviewHandle } from "../../contracts/geometry";
+import type { GroupLayoutCapture } from "../../contracts/layout-group";
 import type { SelectionModel } from "../selection/selection-model";
 import type { DetachContentModel } from "../components/detach";
 import type { FlipInspection } from "../geometry/flip-elements";
@@ -60,7 +62,6 @@ import type {
   ContextActionView,
   DetachCheck,
   DetachScriptInfo,
-  GroupLayoutView,
   InspectionView,
 } from "../../contracts/session-editor";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
@@ -276,7 +277,7 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
           (inspection.computed.position === "absolute" ||
             inspection.computed.position === "fixed");
       if (!hasSingleParent && inspections.some(isOutOfFlow)) {
-        let groupLayout: Array<GroupLayoutView | null> | null | undefined = pickerTarget
+        let groupLayout: Array<GroupLayoutCapture | null> | null | undefined = pickerTarget
             ? await inspectGroupLayout(
                 pickerTarget,
                 deps.rootName,
@@ -302,26 +303,26 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
           deps.showToast(uiMessage("inspector.session.couldnTGroupTheseRight"));
           return;
         }
-        let layouts: GroupLayoutView[] =
-          groupLayout?.filter((layout: GroupLayoutView | null): layout is GroupLayoutView => layout !== null) ??
+        let layouts: GroupLayoutCapture[] =
+          groupLayout?.filter((layout: GroupLayoutCapture | null): layout is GroupLayoutCapture => layout !== null) ??
           [];
         if (layouts.length !== orderedTids.length) {
           deps.showToast(uiMessage("inspector.session.canTGroupTheseElements"));
           return;
         }
-        if (layouts.some((layout: GroupLayoutView): boolean => !layout.liftable)) {
+        if (layouts.some((layout: GroupLayoutCapture): boolean => !layout.liftable)) {
           deps.showToast(uiMessage("inspector.session.listItemsAndTableCells"));
           return;
         }
         if (
           layouts.some(
-            (layout: GroupLayoutView): boolean => layout.position === "fixed",
+            (layout: GroupLayoutCapture): boolean => layout.position === "fixed",
           )
         ) {
           deps.showToast(uiMessage("inspector.session.canTGroupTheseOne"));
           return;
         }
-        if (layouts.some((layout: GroupLayoutView): unknown => layout.transformed)) {
+        if (layouts.some((layout: GroupLayoutCapture): unknown => layout.transformed)) {
           deps.showToast(
             uiMessage("inspector.session.canTGroupTheseOne2"),
           );
@@ -333,7 +334,7 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
             `group-${Date.now()}`,
             modelState,
           ),
-          groupTid: number | null = groupModelElements(
+          groupTid: Element | null = groupModelElements(
             modelState.model,
             orderedTids,
             layouts,
@@ -661,10 +662,10 @@ export async function ungroupSelectedModelElements(deps: StructuralEditContext):
           )
           .map((tid: number): [number, Element | null | undefined] => [tid, model.element(tid)]),
         pickerTarget = deps.getPreviewFrame(),
-        childLayouts: Array<Map<number, GroupLayoutView> | undefined> = await Promise.all(
-          ungroupableTids.map(async (tid: number): Promise<Map<number, GroupLayoutView> | undefined> => {
+        childLayouts: Array<Map<number, GroupLayoutCapture> | undefined> = await Promise.all(
+          ungroupableTids.map(async (tid: number): Promise<Map<number, GroupLayoutCapture> | undefined> => {
             let childTids = model.childTids(tid),
-              layouts: Array<GroupLayoutView | null> | null | undefined =
+              layouts: Array<GroupLayoutCapture | null> | null | undefined =
                 pickerTarget && childTids.length > 0
                   ? await inspectGroupLayout(
                       pickerTarget,
@@ -678,7 +679,7 @@ export async function ungroupSelectedModelElements(deps: StructuralEditContext):
               ? undefined
               : new Map(
                   childTids.flatMap(
-                    (childTid: number, elementIndex: number): Array<[number, GroupLayoutView]> =>
+                    (childTid: number, elementIndex: number): Array<[number, GroupLayoutCapture]> =>
                       layouts?.[elementIndex]
                         // 前置已判断该下标的布局存在，取值时与原实现一样直接读取。
                         ? [[childTid, layouts[elementIndex]!]]
@@ -700,7 +701,7 @@ export async function ungroupSelectedModelElements(deps: StructuralEditContext):
         )
       )
         return;
-      if (childLayouts.some((layout?: Map<number, GroupLayoutView>): boolean => layout === undefined)) {
+      if (childLayouts.some((layout?: Map<number, GroupLayoutCapture>): boolean => layout === undefined)) {
         deps.showToast(uiMessage("inspector.session.couldnTUngroupTheseRight"));
         return;
       }
@@ -710,7 +711,7 @@ export async function ungroupSelectedModelElements(deps: StructuralEditContext):
           `ungroup-${Date.now()}`,
           modelState,
         ),
-        resultTids: number[] = [],
+        resultTids: Element[] = [],
         flag: boolean = false;
       ungroupableTids.forEach((tid: number, elementIndex: number): void => {
         let liftedTids = ungroupModelElement(

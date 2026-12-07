@@ -1,27 +1,26 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Icon } from "@minedesign/cds/components/icon";
 import { cn } from "@minedesign/cds/theme/class-names";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { blockingOverlaySelector } from "../chrome/overlay-state";
 import { editorThemeTokens } from "../chrome/theme";
 import { toModuleNamespace } from "../../module-helpers";
+import type { OutlineGlyphIcon, OutlineMenuEntry, OutlineMenuSourceItem } from "../../contracts/outline";
 
 // MineDesign: user-facing copy calls the agent "the agent", not Claude.
 const CanTReadThisArtboardSFileAskMessage = (): string => uiMessage("inspector.glyphs.canTReadThisArtboard");
-const OutlineGlyphsTest = (source?: Dynamic): Dynamic =>
+const OutlineGlyphsTest = (source: string): boolean =>
   /<x-dc[\s/>]/i.test(source);
-var jsxOutlineGlyphs: Dynamic;
-var OutlineGlyphsResolvedValue: Dynamic;
+var jsxOutlineGlyphs: typeof import("react/jsx-runtime");
+var OutlineGlyphsResolvedValue: string;
 const OutlineGlyphsConstant = 72;
 const layersListMaxSize = 480;
 const layersListDefaultSize = 168;
 const OutlineGlyphsClassNames = "-ml-1 mr-1.5 inline-flex h-4 w-4 shrink-0 items-center justify-center";
-var OutlineGlyphsColorConfig: Dynamic;
+var OutlineGlyphsColorConfig: { color: string };
 const OutlineGlyphsScForScIfDcImportSet = new Set([
   "sc-for",
   "sc-if",
@@ -39,9 +38,9 @@ const selectedRowSecondaryClasses = "bg-fill-ghost-selected text-secondary " + o
 const treeRowBaseIndent = 6;
 const treeIndentPerLevel = 16;
 const treeToggleColumnWidth = 20;
-const OutlineGlyphsSubscribers = new Set();
-const OutlineGlyphsNativeEvent = (event?: Dynamic): Dynamic => {
-  let value: Dynamic =
+const OutlineGlyphsSubscribers: Set<number> = new Set();
+const OutlineGlyphsNativeEvent = (event: React.MouseEvent): { x: number; y: number; keyboard: boolean } => {
+  let value =
     "pointerType" in event.nativeEvent &&
     ["touch", "pen"].includes(String(event.nativeEvent.pointerType));
   if (
@@ -53,14 +52,14 @@ const OutlineGlyphsNativeEvent = (event?: Dynamic): Dynamic => {
       y: event.clientY,
       keyboard: false,
     };
-  let bounds: Dynamic = event.currentTarget.getBoundingClientRect();
+  let bounds = event.currentTarget.getBoundingClientRect();
   return {
     x: bounds.left + treeToggleColumnWidth,
     y: bounds.bottom,
     keyboard: true,
   };
 };
-const OutlineGlyphsLabel = (menuItem?: Dynamic): Dynamic => ({
+const OutlineGlyphsLabel = (menuItem: OutlineMenuSourceItem): OutlineMenuEntry => ({
   get label() { return menuItem.label; },
   shortcut: menuItem.hotkey,
   disabled: menuItem.disabled,
@@ -69,7 +68,7 @@ const OutlineGlyphsLabel = (menuItem?: Dynamic): Dynamic => ({
   variant: menuItem.danger === true ? "danger" : undefined,
   onSelect: menuItem.onClick,
 });
-function OutlineElementGlyph({ dimmed: dimmed }: Dynamic): Dynamic {
+function OutlineElementGlyph({ dimmed: dimmed }: { dimmed: boolean }): React.ReactElement {
   useUiLocale();
   return (
     <span
@@ -93,17 +92,21 @@ function OutlineIconGlyph({
   icon: icon,
   dimmed: dimmed,
   ink: ink,
-}: Dynamic): Dynamic {
+}: {
+  icon: OutlineGlyphIcon;
+  dimmed: boolean;
+  ink?: string;
+}): React.ReactElement {
   useUiLocale();
-  let value: Dynamic = cn(
+  let value = cn(
       OutlineGlyphsClassNames,
       dimmed ? "opacity-50" : "opacity-100",
     ),
-    iconClassName: Dynamic = cn(
+    iconClassName = cn(
       ink == null && "text-disabled",
       outlineSelectedRowForcedColorsClassName,
     ),
-    iconStyle: Dynamic =
+    iconStyle =
       ink != null
         ? {
             color: ink,

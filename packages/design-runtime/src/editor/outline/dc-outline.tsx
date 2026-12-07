@@ -2,9 +2,21 @@ import { uiNodeLabel } from '@minedesign/contracts/ui-value';
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
+import type { Dispatch, SetStateAction } from "react";
+import type { OutlineEntry } from "../../contracts/editor-model";
+import type {
+  DcOutlineProps,
+  OutlineArtboardRow,
+  OutlineContextMenuState,
+  OutlineCursor,
+  OutlineGlyphIcon,
+  OutlineObjectRow,
+  OutlineReveal,
+  OutlineRow,
+  OutlineRowPosition,
+  State,
+} from "../../contracts/outline";
 import { Button } from "@minedesign/cds/button/button";
 import { Badge } from "@minedesign/cds/components/badge";
 import { Icon } from "@minedesign/cds/components/icon";
@@ -24,16 +36,22 @@ import { OutlineRenameInput, OutlineRenameLimit } from "./rename";
 import { flattenOutlineRows, outlineAncestorMap, OutlineTreeHandler, outlineObjectRowKey, outlineElementRowKey, scrollOutlineRowIntoView } from "./tree";
 import { CdsIsland, initializePlatformCdsIsland } from "../../platform/cds-island";
 
+/** 拖放落点。 */
+interface OutlineDropTarget {
+  tid: number;
+  position: string;
+}
+
 const OutlineDcOutlineConstant = 500;
 const OutlineDcOutlineLongSuppressDelay = 3e4;
-var OutlineDcOutlineHandler: Dynamic;
-const OutlineDcOutlineTarget = (event?: Dynamic): Dynamic => {
+var OutlineDcOutlineHandler: (target?: EventTarget | null) => boolean;
+const OutlineDcOutlineTarget = (event: Event): void => {
   OutlineDcOutlineHandler(event.target) || event.preventDefault();
 };
-var nativeContextMenuTimeout: Dynamic;
-const OutlineDcOutlineRemoveEventListener = (): Dynamic => {
+var nativeContextMenuTimeout: ReturnType<typeof setTimeout> | null;
+const OutlineDcOutlineRemoveEventListener = (): void => {
   nativeContextMenuTimeout = null;
-  (window as Dynamic).removeEventListener(
+  window.removeEventListener(
     "contextmenu",
     OutlineDcOutlineTarget,
     true,
@@ -52,105 +70,105 @@ function DcOutline({
   directiveState: directiveState,
   fill: fill,
   artboards: artboards,
-}: Dynamic): Dynamic {
+}: DcOutlineProps): React.ReactElement {
   useUiLocale();
-  let [listHeight, setListHeight]: Dynamic = (0,
+  let [listHeight, setListHeight]: State<number> = (0,
     reactKeyboardEditActions.useState)(
       layersListDefaultSize,
     ),
-    idPrefix: Dynamic = (0, reactKeyboardEditActions.useId)(),
-    [expandedTids, setExpandedTids]: Dynamic = (0,
-    reactKeyboardEditActions.useState)((): Dynamic => new Set()),
-    getExpanded: Dynamic = (artboardKey?: Dynamic): Dynamic =>
+    idPrefix: string = (0, reactKeyboardEditActions.useId)(),
+    [expandedTids, setExpandedTids]: State<Set<number>> = (0,
+    reactKeyboardEditActions.useState)((): Set<number> => new Set()),
+    getExpanded = (artboardKey?: string | null): Set<number> =>
       artboards && artboardKey != null
         ? (artboards.expanded[artboardKey] ?? OutlineGlyphsSubscribers)
         : expandedTids,
-    updateExpanded: Dynamic = (artboardKey?: Dynamic, update?: Dynamic): Dynamic => {
+    updateExpanded = (artboardKey: string | null | undefined, update: (expanded: Set<number>) => Set<number>): void => {
       if (artboards && artboardKey != null) {
-        let currentExpanded: Dynamic =
+        let currentExpanded =
             artboards.expanded[artboardKey] ?? OutlineGlyphsSubscribers,
-          nextExpanded: Dynamic = update(currentExpanded);
+          nextExpanded = update(currentExpanded);
         nextExpanded !== currentExpanded && artboards.onExpandedChange(artboardKey, nextExpanded);
-      } else setExpandedTids((prevExpanded?: Dynamic): Dynamic => update(prevExpanded));
+      } else setExpandedTids((prevExpanded: Set<number>): Set<number> => update(prevExpanded));
     },
-    focusedArtboard: Dynamic = artboards ? artboards.focused : null,
-    focusedExpanded: Dynamic = getExpanded(focusedArtboard),
-    ancestorMap: Dynamic = (0, reactKeyboardEditActions.useMemo)(
-      (): Dynamic => outlineAncestorMap(nodes),
+    focusedArtboard: string | null = artboards ? artboards.focused : null,
+    focusedExpanded = getExpanded(focusedArtboard),
+    ancestorMap: Map<number, number[]> = (0, reactKeyboardEditActions.useMemo)(
+      (): Map<number, number[]> => outlineAncestorMap(nodes),
       [nodes],
     ),
-    [renamingTid, setRenamingTid]: Dynamic = (0,
+    [renamingTid, setRenamingTid]: State<number | null> = (0,
     reactKeyboardEditActions.useState)(null),
-    [renameDraft, setRenameDraft]: Dynamic = (0,
+    [renameDraft, setRenameDraft]: State<string> = (0,
     reactKeyboardEditActions.useState)(""),
-    [contextMenu, setContextMenu]: Dynamic = (0,
+    [contextMenu, setContextMenu]: State<OutlineContextMenuState | null> = (0,
     reactKeyboardEditActions.useState)(null),
-    [draggingTid, setDraggingTid]: Dynamic = (0,
+    [draggingTid, setDraggingTid]: State<number | null> = (0,
     reactKeyboardEditActions.useState)(null),
-    [lastCloseRenameOn, setLastCloseRenameOn]: Dynamic = (0,
+    [lastCloseRenameOn, setLastCloseRenameOn]: State<number> = (0,
     reactKeyboardEditActions.useState)(closeRenameOn);
   closeRenameOn !== lastCloseRenameOn &&
     (setLastCloseRenameOn(closeRenameOn), setRenamingTid(null), setDraggingTid(null));
-  let [dropTarget, setDropTarget]: Dynamic = (0,
+  let [dropTarget, setDropTarget]: State<OutlineDropTarget | null> = (0,
     reactKeyboardEditActions.useState)(null),
-    artboardCursor: Dynamic = artboards?.cursor,
-    [cursorKey, setCursorKey]: Dynamic = (0,
+    artboardCursor: OutlineCursor | undefined = artboards?.cursor,
+    [cursorKey, setCursorKey]: State<string | null> = (0,
     reactKeyboardEditActions.useState)(
-      (): Dynamic => artboardCursor?.key ?? null,
+      (): string | null => artboardCursor?.key ?? null,
     ),
-    setCursor: Dynamic = (key?: Dynamic): Dynamic => {
+    setCursor = (key: string | null): void => {
       artboardCursor && (artboardCursor.key = key);
       setCursorKey(key);
     },
-    refocusStampRef: Dynamic = (0, reactKeyboardEditActions.useRef)(0),
-    selectionSignature: Dynamic =
+    refocusStampRef: { current: number } = (0, reactKeyboardEditActions.useRef)(0),
+    selectionSignature: string =
       selectedTids.length > 0
         ? `${focusedArtboard ?? ""}:${selectedTids.join(",")}`
         : "",
-    [fallbackRevealed]: Dynamic = (0, reactKeyboardEditActions.useState)(
-      (): Dynamic => ({
+    [fallbackRevealed]: [OutlineReveal] = (0, reactKeyboardEditActions.useState)(
+      (): OutlineReveal => ({
         path: "",
         row: "",
       }),
     ),
-    revealed: Dynamic = artboards?.revealed ?? fallbackRevealed,
-    lastRevealedRef: Dynamic = (0, reactKeyboardEditActions.useRef)(
+    revealed: OutlineReveal = artboards?.revealed ?? fallbackRevealed,
+    lastRevealedRef: { current: string } = (0, reactKeyboardEditActions.useRef)(
       artboards ? artboards.revealed.path : selectionSignature,
     );
-  (0, reactKeyboardEditActions.useEffect)((): Dynamic => {
+  (0, reactKeyboardEditActions.useEffect)((): void => {
     if (selectedTids.length === 0) {
       lastRevealedRef.current = "";
       revealed.path = "";
       return;
     }
-    let signature: Dynamic = selectionSignature;
+    let signature = selectionSignature;
     signature !== lastRevealedRef.current &&
       artboards &&
       !artboards.open.has(artboards.focused) &&
       artboards.onToggleOpen(artboards.focused, true);
     lastRevealedRef.current = signature;
     revealed.path = signature;
-    updateExpanded(focusedArtboard, (expanded?: Dynamic): Dynamic => {
-      let values: Dynamic = new Set(expanded);
-      for (let selectedTid of selectedTids as Dynamic)
-        for (let ancestorTid of (ancestorMap.get(selectedTid) ?? []) as Dynamic)
+    updateExpanded(focusedArtboard, (expanded: Set<number>): Set<number> => {
+      let values = new Set(expanded);
+      for (let selectedTid of selectedTids)
+        for (let ancestorTid of (ancestorMap.get(selectedTid) ?? []))
           values.add(ancestorTid);
       return values.size === expanded.size ? expanded : values;
     });
   }, [selectedTids, ancestorMap]);
-  let treeRef: Dynamic = (0, reactKeyboardEditActions.useRef)(null),
-    findRowElement: Dynamic = (rowKey?: Dynamic): Dynamic => {
-      let rowElements: Dynamic =
-        treeRef.current?.querySelectorAll("[data-row-key]");
-      for (let rowElement of (rowElements ?? []) as Dynamic)
+  let treeRef: { current: HTMLDivElement | null } = (0, reactKeyboardEditActions.useRef)(null),
+    findRowElement = (rowKey?: string | null): HTMLElement | null => {
+      let rowElements =
+        treeRef.current?.querySelectorAll<HTMLElement>("[data-row-key]");
+      for (let rowElement of (rowElements ?? []))
         if (rowElement.dataset.rowKey === rowKey) return rowElement;
       return null;
     },
-    scrollState: Dynamic = artboards?.scroll,
-    isRestoringScrollRef: Dynamic = (0, reactKeyboardEditActions.useRef)(false),
-    needsScrollRestoreRef: Dynamic = (0, reactKeyboardEditActions.useRef)(true);
-  (0, reactKeyboardEditActions.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = treeRef.current;
+    scrollState = artboards?.scroll,
+    isRestoringScrollRef: { current: boolean } = (0, reactKeyboardEditActions.useRef)(false),
+    needsScrollRestoreRef: { current: boolean } = (0, reactKeyboardEditActions.useRef)(true);
+  (0, reactKeyboardEditActions.useLayoutEffect)((): void => {
+    let current = treeRef.current;
     !current ||
       !scrollState ||
       !needsScrollRestoreRef.current ||
@@ -158,162 +176,162 @@ function DcOutline({
       (current.scrollTop = scrollState.current),
       Math.abs(current.scrollTop - scrollState.current) <= 0.5 &&
         (needsScrollRestoreRef.current = false),
-      requestAnimationFrame((): Dynamic => {
+      requestAnimationFrame((): void => {
         isRestoringScrollRef.current = false;
       }));
   }, [scrollState, nodes, artboards?.trees, artboards?.open]);
-  let revealRow: Dynamic = (rowElement?: Dynamic): Dynamic => {
+  let revealRow = (rowElement?: Element | null): void => {
       scrollOutlineRowIntoView(treeRef.current, rowElement, true) &&
         (needsScrollRestoreRef.current = false);
     },
-    revealSignature: Dynamic =
+    revealSignature: string =
       selectionSignature +
       "|" +
       [...(artboards?.selectedObjects ?? [])].sort().join(",") +
       "|" +
       [...(artboards?.selected ?? [])].sort().join(","),
-    justPressedRef: Dynamic = (0, reactKeyboardEditActions.useRef)(false),
-    blurredTargetRef: Dynamic = (0, reactKeyboardEditActions.useRef)(null);
-  (0, reactKeyboardEditActions.useEffect)((): Dynamic => {
-    let clearBlurredTarget: Dynamic = (): Dynamic => {
-      setTimeout((): Dynamic => (blurredTargetRef.current = null), 0);
+    justPressedRef: { current: boolean } = (0, reactKeyboardEditActions.useRef)(false),
+    blurredTargetRef: { current: Element | null } = (0, reactKeyboardEditActions.useRef)(null);
+  (0, reactKeyboardEditActions.useEffect)((): (() => void) => {
+    let clearBlurredTarget = (): void => {
+      setTimeout(() => (blurredTargetRef.current = null), 0);
     };
-    (window as Dynamic).addEventListener("focus", clearBlurredTarget);
-    return (): Dynamic =>
-      (window as Dynamic).removeEventListener("focus", clearBlurredTarget);
+    window.addEventListener("focus", clearBlurredTarget);
+    return (): void =>
+      window.removeEventListener("focus", clearBlurredTarget);
   }, []);
-  let setKeyboardBrowsed: Dynamic = (isBrowsed?: Dynamic): Dynamic => {
-      let current: Dynamic = treeRef.current;
+  let setKeyboardBrowsed = (isBrowsed: boolean): void => {
+      let current = treeRef.current;
       current &&
         (isBrowsed
           ? current.setAttribute(DcKeyBrowsedAttribute, "")
           : current.removeAttribute(DcKeyBrowsedAttribute));
     },
-    handlePointerDown: Dynamic = (): Dynamic => {
+    handlePointerDown = (): void => {
       blurredTargetRef.current = null;
       justPressedRef.current = true;
-      setTimeout((): Dynamic => (justPressedRef.current = false), 0);
+      setTimeout(() => (justPressedRef.current = false), 0);
     },
-    revealNewSelection: Dynamic = (
-      selectedIds?: Dynamic,
-      previousIdsRef?: Dynamic,
-      testIdPrefix?: Dynamic,
-    ): Dynamic => {
-      let current: Dynamic = previousIdsRef.current;
+    revealNewSelection = (
+      selectedIds: Set<string> | undefined,
+      previousIdsRef: { current: Set<string> },
+      testIdPrefix: string,
+    ): (() => void) | undefined => {
+      let current = previousIdsRef.current;
       previousIdsRef.current = selectedIds ?? new Set();
-      let addedId: Dynamic = selectedIds
-        ? [...selectedIds].find((id: string): Dynamic => !current.has(id))
+      let addedId = selectedIds
+        ? [...selectedIds].find((id: string): boolean => !current.has(id))
         : undefined;
       if (addedId == null) return;
       revealed.row = revealSignature;
-      let frameId: Dynamic = requestAnimationFrame((): Dynamic => {
-        let rowElement: Dynamic = treeRef.current?.querySelector(
+      let frameId = requestAnimationFrame((): void => {
+        let rowElement = treeRef.current?.querySelector<HTMLElement>(
           `[data-testid="${testIdPrefix}-${CSS.escape(addedId)}"]`,
         );
         rowElement && revealRow(rowElement);
       });
-      return (): Dynamic => cancelAnimationFrame(frameId);
+      return (): void => cancelAnimationFrame(frameId);
     },
-    selectedArtboards: Dynamic = artboards?.selected,
-    previousArtboardsRef: Dynamic = (0, reactKeyboardEditActions.useRef)(
+    selectedArtboards = artboards?.selected,
+    previousArtboardsRef: { current: Set<string> } = (0, reactKeyboardEditActions.useRef)(
       new Set(),
     );
   (0, reactKeyboardEditActions.useEffect)(
-    (): Dynamic => revealNewSelection(selectedArtboards, previousArtboardsRef, "dc-outline-artboard"),
+    (): (() => void) | undefined => revealNewSelection(selectedArtboards, previousArtboardsRef, "dc-outline-artboard"),
     [selectedArtboards],
   );
-  let selectedObjects: Dynamic = artboards?.selectedObjects,
-    previousObjectsRef: Dynamic = (0, reactKeyboardEditActions.useRef)(
+  let selectedObjects = artboards?.selectedObjects,
+    previousObjectsRef: { current: Set<string> } = (0, reactKeyboardEditActions.useRef)(
       new Set(),
     );
   (0, reactKeyboardEditActions.useEffect)(
-    (): Dynamic => revealNewSelection(selectedObjects, previousObjectsRef, "dc-outline-object"),
+    (): (() => void) | undefined => revealNewSelection(selectedObjects, previousObjectsRef, "dc-outline-object"),
     [selectedObjects],
   );
-  (0, reactKeyboardEditActions.useEffect)((): Dynamic => {
+  (0, reactKeyboardEditActions.useEffect)((): (() => void) | undefined => {
     if (selectedTids.length === 0) {
       revealed.row = "";
       return;
     }
     if (revealed.row === revealSignature) return;
-    let firstTid: Dynamic = selectedTids[0];
+    let firstTid = selectedTids[0];
     if (
       !(ancestorMap.get(firstTid) ?? []).every(
-        (ancestorTid?: Dynamic): Dynamic => focusedExpanded.has(ancestorTid),
+        (ancestorTid: number): boolean => focusedExpanded.has(ancestorTid),
       )
     )
       return;
-    let frameId: Dynamic = requestAnimationFrame((): Dynamic => {
-      let rowElement: Dynamic = treeRef.current?.querySelector(
+    let frameId = requestAnimationFrame((): void => {
+      let rowElement = treeRef.current?.querySelector<HTMLElement>(
         `[data-testid="dc-outline-${firstTid}"]`,
       );
       rowElement && ((revealed.row = revealSignature), revealRow(rowElement));
     });
-    return (): Dynamic => cancelAnimationFrame(frameId);
+    return (): void => cancelAnimationFrame(frameId);
   }, [selectedTids, revealSignature, focusedExpanded, ancestorMap, artboards?.open]);
   (0, reactKeyboardEditActions.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    (): (() => void) => (): void => {
       revealed.row = "";
     },
     [revealed],
   );
-  let listHeightRef: Dynamic = (0, reactKeyboardEditActions.useRef)(listHeight),
-    resizeList: Dynamic = (delta?: Dynamic): Dynamic =>
+  let listHeightRef: { current: number } = (0, reactKeyboardEditActions.useRef)(listHeight),
+    resizeList = (delta: number): void =>
       setListHeight(
         Math.min(
           layersListMaxSize,
           Math.max(OutlineGlyphsConstant, listHeightRef.current + delta),
         ),
       ),
-    visibleRows: Dynamic = flattenOutlineRows(
+    visibleRows: OutlineRow[] = flattenOutlineRows(
       nodes,
       artboards,
       getExpanded,
     ),
-    tabStopKey: Dynamic = ((): Dynamic => {
-      let values: Dynamic = new Set(
-        visibleRows.map((row?: Dynamic): Dynamic => row.key),
+    tabStopKey: string | null = ((): string | null => {
+      let values = new Set(
+        visibleRows.map((row): string => row.key),
       );
       if (cursorKey != null && values.has(cursorKey)) return cursorKey;
-      let selectedKey: Dynamic =
+      let selectedKey: string | null =
         selectedTids.length > 0
           ? outlineElementRowKey(focusedArtboard, selectedTids[0])
           : null;
       if (selectedKey != null && values.has(selectedKey)) return selectedKey;
-      let selectedObject: Dynamic = artboards?.objects.find(
-        (objectItem?: Dynamic): Dynamic => artboards.selectedObjects.has(objectItem.id),
+      let selectedObject = artboards?.objects.find(
+        (objectItem): boolean => artboards.selectedObjects.has(objectItem.id),
       );
       if (selectedObject) return outlineObjectRowKey(selectedObject.id);
-      let selectedRow: Dynamic = artboards?.rows.find(
-        (artboardRow?: Dynamic): Dynamic => artboards.selected.has(artboardRow.file),
+      let selectedRow = artboards?.rows.find(
+        (artboardRow): boolean => artboards.selected.has(artboardRow.file),
       );
       return selectedRow
         ? OutlineTreeHandler(selectedRow.file)
         : (visibleRows[0]?.key ?? null);
     })(),
-    focusRow: Dynamic = (key?: Dynamic): Dynamic => {
+    focusRow = (key: string | null): void => {
       setCursor(key);
-      let rowElement: Dynamic = findRowElement(key);
+      let rowElement = findRowElement(key);
       rowElement &&
         (rowElement.focus({
           preventScroll: true,
         }),
         scrollOutlineRowIntoView(treeRef.current, rowElement));
     },
-    setRowOpen: Dynamic = (row?: Dynamic, isOpen?: Dynamic): Dynamic => {
+    setRowOpen = (row: OutlineRow, isOpen: boolean): void => {
       if (row.tid == null) {
         row.file != null && artboards?.onToggleOpen(row.file, isOpen);
         return;
       }
-      let tid: Dynamic = row.tid;
-      updateExpanded(row.file, (expanded?: Dynamic): Dynamic => {
+      let tid = row.tid;
+      updateExpanded(row.file, (expanded: Set<number>): Set<number> => {
         if (expanded.has(tid) === isOpen) return expanded;
-        let values: Dynamic = new Set(expanded);
+        let values = new Set(expanded);
         isOpen ? values.add(tid) : values.delete(tid);
         return values;
       });
     },
-    activateRow: Dynamic = (row?: Dynamic, isMultiSelect?: Dynamic): Dynamic => {
+    activateRow = (row: OutlineRow, isMultiSelect: boolean): boolean | undefined => {
       setCursor(row.key);
       if (row.object != null)
         return !artboards ||
@@ -329,21 +347,21 @@ function DcOutline({
         row.file != null &&
         row.file !== artboards.focused
       ) {
-        let cursor: Dynamic = artboards.cursor,
-          refocusStamp: Dynamic =
+        let cursor = artboards.cursor,
+          refocusStamp =
             (refocusStampRef.current =
             cursor.refocusAt =
               Date.now()),
-          clearRefocus: Dynamic = (): Dynamic => {
+          clearRefocus = (): void => {
             cursor.refocusAt === refocusStamp && (cursor.refocusAt = 0);
           };
-        (document as Dynamic).addEventListener("pointerdown", clearRefocus, {
+        document.addEventListener("pointerdown", clearRefocus, {
           capture: true,
           once: true,
         });
-        (window as Dynamic).setTimeout(
-          (): Dynamic =>
-            (document as Dynamic).removeEventListener(
+        window.setTimeout(
+          (): void =>
+            document.removeEventListener(
               "pointerdown",
               clearRefocus,
               {
@@ -357,30 +375,32 @@ function DcOutline({
           : artboards.onSelectIn(row.file, row.tid);
         return true;
       }
+      // 运行时保证：对象行在上面就已返回；这里的两处 file 都来自画板行，保持原实现。
       return row.tid == null
-        ? artboards?.selected.has(row.file)
+        ? artboards?.selected.has(row.file!)
           ? false
-          : (artboards?.onFocus(row.file), true)
+          : (artboards?.onFocus(row.file!), true)
         : !isMultiSelect && selectedTids.includes(row.tid)
           ? false
           : (onSelect(row.tid, isMultiSelect), true);
     },
-    handleKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+    handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
       if (
         event.altKey ||
         ((event.metaKey || event.ctrlKey) && event.key !== " ")
       )
         return;
-      let target: Dynamic = event.target,
-        ancestor: Dynamic = target.closest('[role="treeitem"]');
+      // 运行时保证：键盘事件的 target 是树里的元素节点。
+      let target = event.target as HTMLElement,
+        ancestor = target.closest<HTMLElement>('[role="treeitem"]');
       if (!ancestor || !event.currentTarget.contains(ancestor)) return;
-      let rowIndex: Dynamic = visibleRows.findIndex(
-        (row?: Dynamic): Dynamic => row.key === ancestor.dataset.rowKey,
+      let rowIndex = visibleRows.findIndex(
+        (row): boolean => row.key === ancestor.dataset.rowKey,
       );
       if (rowIndex < 0) return;
-      let currentRow: Dynamic = visibleRows[rowIndex],
-        isRowFocused: Dynamic = target === ancestor,
-        lastIndex: Dynamic = visibleRows.length - 1;
+      let currentRow = visibleRows[rowIndex],
+        isRowFocused = target === ancestor,
+        lastIndex = visibleRows.length - 1;
       if (isContextMenuShortcut(event)) {
         event.preventDefault();
         !event.repeat &&
@@ -443,24 +463,24 @@ function DcOutline({
       event.key !== " " && event.key !== "Enter" && setKeyboardBrowsed(true);
       event.preventDefault();
     };
-  (0, reactKeyboardEditActions.useLayoutEffect)((): Dynamic => {
+  (0, reactKeyboardEditActions.useLayoutEffect)((): void => {
     if (
       !artboardCursor ||
       artboardCursor.refocusAt === 0 ||
       artboardCursor.refocusAt === refocusStampRef.current
     )
       return;
-    let activeElement: Dynamic = (document as Dynamic).activeElement;
+    let activeElement = document.activeElement;
     if (
       Date.now() - artboardCursor.refocusAt > OutlineRenameLimit ||
       (activeElement != null &&
-        activeElement !== (document as Dynamic).body &&
+        activeElement !== document.body &&
         activeElement.closest('[data-testid="dc-outline"]') == null)
     ) {
       artboardCursor.refocusAt = 0;
       return;
     }
-    let rowElement: Dynamic =
+    let rowElement =
       artboardCursor.key != null ? findRowElement(artboardCursor.key) : null;
     rowElement &&
       ((artboardCursor.refocusAt = 0),
@@ -469,43 +489,43 @@ function DcOutline({
       }),
       scrollOutlineRowIntoView(treeRef.current, rowElement));
   });
-  let onHoverRef: Dynamic = (0, reactKeyboardEditActions.useRef)(
+  let onHoverRef: { current: (tid: number | null) => void } = (0, reactKeyboardEditActions.useRef)(
     onHover,
   );
-  (0, reactKeyboardEditActions.useEffect)((): Dynamic => {
+  (0, reactKeyboardEditActions.useEffect)((): void => {
     onHoverRef.current = onHover;
   });
   (0, reactKeyboardEditActions.useEffect)(
-    (): Dynamic => (): Dynamic => onHoverRef.current(null),
+    (): (() => void) => (): void => onHoverRef.current(null),
     [],
   );
-  let lastFocusedRowRef: Dynamic = (0, reactKeyboardEditActions.useRef)(null);
-  (0, reactKeyboardEditActions.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = lastFocusedRowRef.current,
-      activeElement: Dynamic = (document as Dynamic).activeElement;
+  let lastFocusedRowRef: { current: { key: string; index: number } | null } = (0, reactKeyboardEditActions.useRef)(null);
+  (0, reactKeyboardEditActions.useLayoutEffect)((): void => {
+    let current = lastFocusedRowRef.current,
+      activeElement = document.activeElement;
     if (
       current != null &&
       (activeElement == null ||
-        activeElement === (document as Dynamic).body) &&
+        activeElement === document.body) &&
       visibleRows.length > 0 &&
-      !visibleRows.some((row?: Dynamic): Dynamic => row.key === current.key)
+      !visibleRows.some((row): boolean => row.key === current.key)
     ) {
-      let wasKeyBrowsed: Dynamic =
+      let wasKeyBrowsed =
         treeRef.current?.hasAttribute(DcKeyBrowsedAttribute) === true;
       focusRow(visibleRows[Math.min(current.index, visibleRows.length - 1)].key);
       setKeyboardBrowsed(wasKeyBrowsed);
     }
-    let focusedElement: Dynamic = (document as Dynamic).activeElement,
-      focusedKey: Dynamic =
+    let focusedElement = document.activeElement,
+      focusedKey =
         focusedElement != null && treeRef.current?.contains(focusedElement)
           ? focusedElement
-              .closest('[role="treeitem"]')
+              .closest<HTMLElement>('[role="treeitem"]')
               ?.getAttribute("data-row-key")
           : null,
-      focusedIndex: Dynamic =
+      focusedIndex: number =
         focusedKey != null
           ? visibleRows.findIndex(
-              (row?: Dynamic): Dynamic => row.key === focusedKey,
+              (row): boolean => row.key === focusedKey,
             )
           : -1;
     lastFocusedRowRef.current =
@@ -516,37 +536,37 @@ function DcOutline({
           }
         : null;
   });
-  let renderNode: Dynamic = (
-      node?: Dynamic,
-      depth?: Dynamic,
-      position?: Dynamic,
-      artboardKey: Dynamic = null,
-    ): Dynamic => {
-      let treeKey: Dynamic = artboardKey ?? focusedArtboard,
-        isOpen: Dynamic = getExpanded(treeKey).has(node.tid),
-        hasChildren: Dynamic = node.children.length > 0,
-        rowKey: Dynamic = outlineElementRowKey(
+  let renderNode = (
+      node: OutlineEntry,
+      depth: number,
+      position: OutlineRowPosition,
+      artboardKey: string | null = null,
+    ): React.ReactNode => {
+      let treeKey: string | null = artboardKey ?? focusedArtboard,
+        isOpen = getExpanded(treeKey).has(node.tid),
+        hasChildren = node.children.length > 0,
+        rowKey = outlineElementRowKey(
           treeKey,
           node.tid,
         ),
-        isSelected: Dynamic =
+        isSelected =
           artboardKey == null
             ? selectedTids.includes(node.tid)
             : (artboards?.selectedIn[artboardKey] ?? []).includes(node.tid),
-        isDropTarget: Dynamic = artboardKey == null && dropTarget?.tid === node.tid,
-        isHighlighted: Dynamic =
+        isDropTarget = artboardKey == null && dropTarget?.tid === node.tid,
+        isHighlighted =
           isSelected || (isDropTarget && dropTarget?.position === "into"),
-        isDimmed: Dynamic = node.hidden || node.grayed === true,
-        isComponent: Dynamic = node.component != null,
-        labelText: Dynamic = node.detail
+        isDimmed = node.hidden || node.grayed === true,
+        isComponent = node.component != null,
+        labelText = node.detail
           ? `${uiNodeLabel(node)} ${node.detail}`
           : uiNodeLabel(node),
-        glyphIcon: Dynamic = node.glyph
+        glyphIcon: OutlineGlyphIcon | undefined = node.glyph
           ? ChromeToolIconsColumnRowTextConfig[node.glyph]
           : undefined,
-        directive: Dynamic =
+        directive =
           artboardKey == null ? directiveState?.[node.tid] : undefined,
-        directiveBadge: Dynamic =
+        directiveBadge: string | null =
           node.tag === "sc-if" && directive?.on != null
             ? directive.on
               ? "on"
@@ -588,7 +608,7 @@ function DcOutline({
                 node.hidden ? "hidden" : null,
               ]
                 .filter(
-                  (part?: Dynamic): Dynamic =>
+                  (part): boolean =>
                     part != null && part !== "",
                 )
                 .join(", ")}
@@ -605,16 +625,16 @@ function DcOutline({
                   treeRowBaseIndent +
                   depth * treeIndentPerLevel,
               }}
-              onFocus={(event?: Dynamic): Dynamic => {
+              onFocus={(event: React.FocusEvent<HTMLDivElement>): void => {
                 event.target === event.currentTarget &&
                   (setCursor(rowKey),
                   onHover(artboardKey == null ? node.tid : null));
               }}
-              onClick={(event?: Dynamic): Dynamic => {
-                let isMultiSelect: Dynamic =
+              onClick={(event: React.MouseEvent<HTMLDivElement>): void => {
+                let isMultiSelect =
                     event.shiftKey || event.metaKey || event.ctrlKey,
-                  rowEntry: Dynamic = visibleRows.find(
-                    (row?: Dynamic): Dynamic => row.key === rowKey,
+                  rowEntry = visibleRows.find(
+                    (row): boolean => row.key === rowKey,
                   );
                 (event.detail === 0 &&
                   rowEntry &&
@@ -623,19 +643,19 @@ function DcOutline({
                     ? artboards?.onSelectIn(artboardKey, node.tid)
                     : onSelect(node.tid, isMultiSelect));
               }}
-              onDoubleClick={(event?: Dynamic): Dynamic => {
+              onDoubleClick={(event: React.MouseEvent<HTMLDivElement>): void => {
                 !onRename ||
                   artboardKey != null ||
                   (event.stopPropagation(),
                   setRenamingTid(node.tid),
                   setRenameDraft(node.userLabel ?? ""));
               }}
-              onContextMenu={(event?: Dynamic): Dynamic => {
+              onContextMenu={(event: React.MouseEvent<HTMLDivElement>): void => {
                 if (!contextActions || artboardKey != null) return;
                 event.preventDefault();
                 selectedTids.includes(node.tid) ||
                   onSelect(node.tid, false, "contextmenu");
-                let menuItems: Dynamic = contextActions(node.tid);
+                let menuItems = contextActions(node.tid);
                 menuItems.length !== 0 &&
                   setContextMenu({
                     ...OutlineGlyphsNativeEvent(event),
@@ -643,7 +663,7 @@ function DcOutline({
                     get label() { return uiMessage("inspector.dcOutline.actions", { node: String(uiNodeLabel(node)) }); },
                   });
               }}
-              onMouseEnter={(): Dynamic => {
+              onMouseEnter={(): void => {
                 onHover(artboardKey == null ? node.tid : null);
               }}
               data-testid={
@@ -653,7 +673,7 @@ function DcOutline({
               }
               data-tag={node.tag}
               draggable={!!onMove && artboardKey == null && renamingTid !== node.tid}
-              onDragStart={(event?: Dynamic): Dynamic => {
+              onDragStart={(event: React.DragEvent<HTMLDivElement>): void => {
                 if (artboardKey != null) {
                   event.preventDefault();
                   return;
@@ -662,11 +682,11 @@ function DcOutline({
                 event.dataTransfer.effectAllowed = "move";
                 event.dataTransfer.setData("text/plain", String(node.tid));
               }}
-              onDragEnd={(): Dynamic => {
+              onDragEnd={(): void => {
                 setDraggingTid(null);
                 setDropTarget(null);
               }}
-              onDragOver={(event?: Dynamic): Dynamic => {
+              onDragOver={(event: React.DragEvent<HTMLDivElement>): void => {
                 if (
                   artboardKey != null ||
                   draggingTid == null ||
@@ -674,18 +694,18 @@ function DcOutline({
                 )
                   return;
                 event.preventDefault();
-                let bounds: Dynamic =
+                let bounds =
                     event.currentTarget.getBoundingClientRect(),
-                  pointerRatio: Dynamic =
+                  pointerRatio =
                     (event.clientY - bounds.top) / bounds.height,
-                  dropPosition: Dynamic =
+                  dropPosition =
                     pointerRatio < 0.25
                       ? "before"
                       : pointerRatio > 0.75
                         ? "after"
                         : "into";
                 setDropTarget(
-                  (prevTarget?: Dynamic): Dynamic =>
+                  (prevTarget: OutlineDropTarget | null): OutlineDropTarget =>
                     prevTarget?.tid === node.tid && prevTarget.position === dropPosition
                       ? prevTarget
                       : {
@@ -694,7 +714,7 @@ function DcOutline({
                         },
                 );
               }}
-              onDrop={(event?: Dynamic): Dynamic => {
+              onDrop={(event: React.DragEvent<HTMLDivElement>): void => {
                 artboardKey == null &&
                   (event.preventDefault(),
                   draggingTid != null &&
@@ -724,17 +744,17 @@ function DcOutline({
                       )}
                     />
                   }
-                  onClick={(event?: Dynamic): Dynamic => {
+                  onClick={(event: React.MouseEvent<HTMLButtonElement>): void => {
                     event.stopPropagation();
-                    updateExpanded(treeKey, (prevExpanded?: Dynamic): Dynamic => {
-                      let values: Dynamic = new Set(prevExpanded);
+                    updateExpanded(treeKey, (prevExpanded: Set<number>): Set<number> => {
+                      let values = new Set(prevExpanded);
                       values.has(node.tid)
                         ? values.delete(node.tid)
                         : values.add(node.tid);
                       return values;
                     });
                   }}
-                  onDoubleClick={(event?: Dynamic): Dynamic =>
+                  onDoubleClick={(event: React.MouseEvent<HTMLButtonElement>): void =>
                     event.stopPropagation()
                   }
                 />) : (<span
@@ -761,25 +781,25 @@ function DcOutline({
                   autoFocus={true}
                   value={renameDraft}
                   placeholder={uiNodeLabel(node)}
-                  onChange={(event?: Dynamic): Dynamic =>
+                  onChange={(event: React.ChangeEvent<HTMLInputElement>): void =>
                     setRenameDraft(event.target.value)
                   }
-                  onClick={(event?: Dynamic): Dynamic =>
+                  onClick={(event: React.MouseEvent<HTMLInputElement>): void =>
                     event.stopPropagation()
                   }
-                  onDoubleClick={(event?: Dynamic): Dynamic =>
+                  onDoubleClick={(event: React.MouseEvent<HTMLInputElement>): void =>
                     event.stopPropagation()
                   }
-                  onContextMenu={(event?: Dynamic): Dynamic =>
+                  onContextMenu={(event: React.MouseEvent<HTMLInputElement>): void =>
                     event.stopPropagation()
                   }
-                  onFocus={(event?: Dynamic): Dynamic =>
+                  onFocus={(event: React.FocusEvent<HTMLInputElement>): void =>
                     event.currentTarget.select()
                   }
-                  onBlur={(): Dynamic => setRenamingTid(null)}
-                  onKeyDown={(event?: Dynamic): Dynamic => {
+                  onBlur={(): void => setRenamingTid(null)}
+                  onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>): void => {
                     if (event.key === "Enter") {
-                      let trimmedName: Dynamic = renameDraft.trim();
+                      let trimmedName = renameDraft.trim();
                       trimmedName
                         ? onRename?.(node.tid, trimmedName)
                         : node.userLabel && onRename?.(node.tid, "");
@@ -855,11 +875,11 @@ function DcOutline({
                       ? "opacity-100"
                       : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100",
                   )}
-                  onClick={(event?: Dynamic): Dynamic => {
+                  onClick={(event: React.MouseEvent<HTMLButtonElement>): void => {
                     event.stopPropagation();
                     onToggleHidden(node.tid, !node.hidden);
                   }}
-                  onDoubleClick={(event?: Dynamic): Dynamic =>
+                  onDoubleClick={(event: React.MouseEvent<HTMLButtonElement>): void =>
                     event.stopPropagation()
                   }
                 />)}
@@ -878,7 +898,7 @@ function DcOutline({
             isOpen &&
               hasChildren &&
               node.children.map(
-                (child?: Dynamic, childIndex?: Dynamic): Dynamic =>
+                (child: OutlineEntry, childIndex: number): React.ReactNode =>
                   renderNode(
                     child,
                     depth + 1,
@@ -895,10 +915,10 @@ function DcOutline({
         return <NodeRowTag key={nodeRowKey} {...nodeRowProps} />;
       })();
     },
-    renderObjectRow: Dynamic = (objectItem?: Dynamic, index?: Dynamic): Dynamic => {
+    renderObjectRow = (objectItem: OutlineObjectRow, index: number): React.ReactNode => {
       if (!artboards) return null;
-      let rowKey: Dynamic = outlineObjectRowKey(objectItem.id),
-        isSelected: Dynamic = artboards.selectedObjects.has(objectItem.id);
+      let rowKey = outlineObjectRowKey(objectItem.id),
+        isSelected = artboards.selectedObjects.has(objectItem.id);
       return (() => {
         const ObjectRowTag = "div";
         const objectRowProps = {
@@ -921,25 +941,25 @@ function DcOutline({
           style: {
             paddingLeft: treeRowBaseIndent,
           },
-          onFocus: (event?: Dynamic): Dynamic => {
+          onFocus: (event: React.FocusEvent<HTMLDivElement>): void => {
             event.target === event.currentTarget &&
               (setCursor(rowKey), onHover(null));
           },
-          onClick: (event?: Dynamic): Dynamic => {
-            let isMultiSelect: Dynamic =
+          onClick: (event: React.MouseEvent<HTMLDivElement>): void => {
+            let isMultiSelect =
                 event.shiftKey || event.metaKey || event.ctrlKey,
-              rowEntry: Dynamic = visibleRows.find(
-                (row?: Dynamic): Dynamic => row.key === rowKey,
+              rowEntry = visibleRows.find(
+                (row): boolean => row.key === rowKey,
               );
             (event.detail === 0 &&
               rowEntry &&
               activateRow(rowEntry, isMultiSelect)) ||
               artboards.onSelectObject(objectItem.id, isMultiSelect);
           },
-          onContextMenu: (event?: Dynamic): Dynamic => {
+          onContextMenu: (event: React.MouseEvent<HTMLDivElement>): void => {
             if (!artboards.objectContextActions) return;
             event.preventDefault();
-            let menuItems: Dynamic = artboards.objectContextActions(objectItem.id);
+            let menuItems = artboards.objectContextActions(objectItem.id);
             menuItems.length !== 0 &&
               setContextMenu({
                 ...OutlineGlyphsNativeEvent(event),
@@ -947,7 +967,7 @@ function DcOutline({
                 get label() { return uiMessage("inspector.dcOutline.actions", { node: String(uiNodeLabel(objectItem)) }); },
               });
           },
-          onMouseEnter: (): Dynamic => onHover(null),
+          onMouseEnter: (): void => onHover(null),
           "data-testid": `dc-outline-object-${objectItem.id}`,
           children: [
             <span
@@ -1011,16 +1031,17 @@ function DcOutline({
                 }
           }
           onKeyDown={handleKeyDown}
-          onMouseLeave={(): Dynamic => onHover(null)}
+          onMouseLeave={(): void => onHover(null)}
           onPointerDown={handlePointerDown}
           onMouseDown={handlePointerDown}
-          onFocus={(event?: Dynamic): Dynamic => {
-            let ancestor: Dynamic = event.target.closest('[role="treeitem"]'),
-              rowKey: Dynamic = ancestor?.getAttribute("data-row-key"),
-              rowIndex: Dynamic =
+          onFocus={(event: React.FocusEvent<HTMLDivElement>): void => {
+            // 运行时保证：焦点事件的 target / relatedTarget 是文档里的元素节点。
+            let ancestor = (event.target as HTMLElement).closest('[role="treeitem"]'),
+              rowKey = ancestor?.getAttribute("data-row-key"),
+              rowIndex =
                 rowKey != null
                   ? visibleRows.findIndex(
-                      (row?: Dynamic): Dynamic => row.key === rowKey,
+                      (row): boolean => row.key === rowKey,
                     )
                   : -1;
             rowKey != null &&
@@ -1030,8 +1051,8 @@ function DcOutline({
                 index: rowIndex,
               });
             if (ancestor != null) {
-              let relatedTarget: Dynamic = event.relatedTarget,
-                isRestoredFocus: Dynamic =
+              let relatedTarget = event.relatedTarget as Element | null,
+                isRestoredFocus =
                   blurredTargetRef.current === event.target &&
                   (relatedTarget == null ||
                     !relatedTarget.isConnected ||
@@ -1042,10 +1063,11 @@ function DcOutline({
               justPressedRef.current ? setKeyboardBrowsed(false) : isRestoredFocus || setKeyboardBrowsed(true);
             }
           }}
-          onBlur={(event?: Dynamic): Dynamic => {
-            if (event.currentTarget.contains(event.relatedTarget)) return;
-            let ownerDocument: Dynamic = event.currentTarget.ownerDocument,
-              relatedTarget: Dynamic = event.relatedTarget;
+          onBlur={(event: React.FocusEvent<HTMLDivElement>): void => {
+            // 运行时保证：焦点事件的 relatedTarget 是文档里的元素节点或其空值。
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+            let ownerDocument = event.currentTarget.ownerDocument,
+              relatedTarget = event.relatedTarget as Element | null;
             blurredTargetRef.current =
               !ownerDocument.hasFocus() ||
               hasBlockingOverlay(ownerDocument) ||
@@ -1056,7 +1078,7 @@ function DcOutline({
             lastFocusedRowRef.current = null;
             onHover(null);
           }}
-          onScroll={(event?: Dynamic): Dynamic => {
+          onScroll={(event: React.UIEvent<HTMLDivElement>): void => {
             scrollState &&
               !isRestoringScrollRef.current &&
               ((scrollState.current = event.currentTarget.scrollTop),
@@ -1066,21 +1088,21 @@ function DcOutline({
         >
           {artboards?.objects.map(renderObjectRow)}
           {artboards ? (artboards.rows.map(
-              (artboardRow?: Dynamic, rowIndex?: Dynamic): Dynamic => {
-                let isFocused: Dynamic = artboardRow.file === artboards.focused,
-                  rowKey: Dynamic = OutlineTreeHandler(
+              (artboardRow: OutlineArtboardRow, rowIndex: number): React.ReactNode => {
+                let isFocused = artboardRow.file === artboards.focused,
+                  rowKey = OutlineTreeHandler(
                     artboardRow.file,
                   ),
-                  fileNodes: Dynamic = isFocused
+                  fileNodes: OutlineEntry[] = isFocused
                     ? nodes
                     : artboards.trees[artboardRow.file],
-                  hasNodes: Dynamic = fileNodes != null && fileNodes.length > 0,
-                  isOpen: Dynamic =
+                  hasNodes = fileNodes != null && fileNodes.length > 0,
+                  isOpen =
                     hasNodes && artboards.open.has(artboardRow.file),
-                  isCover: Dynamic = artboards.cover === artboardRow.file,
-                  isComponent: Dynamic =
+                  isCover = artboards.cover === artboardRow.file,
+                  isComponent =
                     artboards.components?.has(artboardRow.file) === true,
-                  unreadableId: Dynamic =
+                  unreadableId: string | undefined =
                     artboards.trees[artboardRow.file] === null
                       ? idPrefix + "-unreadable-" + String(rowIndex)
                       : undefined;
@@ -1113,17 +1135,17 @@ function DcOutline({
                         style={{
                           paddingLeft: treeRowBaseIndent,
                         }}
-                        onFocus={(event?: Dynamic): Dynamic => {
+                        onFocus={(event: React.FocusEvent<HTMLDivElement>): void => {
                           event.target === event.currentTarget &&
                             (setCursor(rowKey), onHover(null));
                         }}
-                        onClick={(event?: Dynamic): Dynamic => {
-                          let isMultiSelect: Dynamic =
+                        onClick={(event: React.MouseEvent<HTMLDivElement>): void => {
+                          let isMultiSelect =
                               event.shiftKey ||
                               event.metaKey ||
                               event.ctrlKey,
-                            rowEntry: Dynamic = visibleRows.find(
-                              (row?: Dynamic): Dynamic =>
+                            rowEntry = visibleRows.find(
+                              (row): boolean =>
                                 row.key === rowKey,
                             );
                           (event.detail === 0 &&
@@ -1133,10 +1155,10 @@ function DcOutline({
                               ? artboards.onToggleSelected(artboardRow.file)
                               : artboards.onFocus(artboardRow.file));
                         }}
-                        onContextMenu={(event?: Dynamic): Dynamic => {
+                        onContextMenu={(event: React.MouseEvent<HTMLDivElement>): void => {
                           if (!artboards.contextActions) return;
                           event.preventDefault();
-                          let menuItems: Dynamic = artboards.contextActions(
+                          let menuItems = artboards.contextActions(
                             artboardRow.file,
                           );
                           menuItems.length !== 0 &&
@@ -1169,11 +1191,11 @@ function DcOutline({
                                 )}
                               />
                             }
-                            onClick={(event?: Dynamic): Dynamic => {
+                            onClick={(event: React.MouseEvent<HTMLButtonElement>): void => {
                               event.stopPropagation();
                               artboards.onToggleOpen(artboardRow.file, !isOpen);
                             }}
-                            onDoubleClick={(event?: Dynamic): Dynamic =>
+                            onDoubleClick={(event: React.MouseEvent<HTMLButtonElement>): void =>
                               event.stopPropagation()
                             }
                           />) : (<span
@@ -1200,9 +1222,9 @@ function DcOutline({
                           {artboards.renaming === artboardRow.file ? (<OutlineRenameInput
                               label={uiNodeLabel(artboardRow)}
                               onDone={(
-                                newName?: Dynamic,
-                                shouldRefocus?: Dynamic,
-                              ): Dynamic => {
+                                newName?: string | null,
+                                shouldRefocus?: boolean,
+                              ): void => {
                                 artboards.onRename?.(artboardRow.file, newName);
                                 shouldRefocus &&
                                   findRowElement(rowKey)?.focus({
@@ -1238,7 +1260,7 @@ function DcOutline({
                       </div>,
                       isOpen &&
                         fileNodes.map(
-                          (child?: Dynamic, childIndex?: Dynamic): Dynamic =>
+                          (child: OutlineEntry, childIndex: number): React.ReactNode =>
                             renderNode(
                               child,
                               1,
@@ -1258,7 +1280,7 @@ function DcOutline({
             )) : (nodes.length === 0 ? (<div className={"px-3.5 py-2.5 text-caption text-muted"}>
               {uiMessage("inspector.dcOutline.noElementsYet")}
             </div>) : (nodes.map(
-              (node?: Node, index?: Dynamic): Dynamic =>
+              (node: OutlineEntry, index: number): React.ReactNode =>
                 renderNode(node, 0, {
                   index: index,
                   count: nodes.length,
@@ -1274,11 +1296,11 @@ function DcOutline({
           aria-valuemin={OutlineGlyphsConstant}
           aria-valuemax={layersListMaxSize}
           className={"z-10 [--cds-ring-inner:1px] [--cds-ring-outer:0px]"}
-          onResizeStart={(): Dynamic => {
+          onResizeStart={(): void => {
             listHeightRef.current = listHeight;
           }}
           onResize={resizeList}
-          onKeyDown={(event?: Dynamic): Dynamic => {
+          onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>): void => {
             (event.key.startsWith("Arrow") ||
               event.key === "Enter" ||
               event.key === " ") &&
@@ -1287,7 +1309,7 @@ function DcOutline({
         />)}
       <EditorMenu
         at={contextMenu}
-        onClose={(): Dynamic => setContextMenu(null)}
+        onClose={(): void => setContextMenu(null)}
         items={contextMenu?.items ?? []}
         minWidth={180}
         label={contextMenu?.label}
@@ -1313,8 +1335,9 @@ export function set_nativeContextMenuTimeout(timeoutId: any): any {
 export function installEditorOutlineDcOutline(): () => void {
   return () => {
     initializePlatformCdsIsland();
-    OutlineDcOutlineHandler = (target?: Dynamic): Dynamic =>
-      target?.closest?.(
+    // 保持原实现：非元素目标的 closest 不存在，可选调用会兜住并返回 false。
+    OutlineDcOutlineHandler = (target?: EventTarget | null): boolean =>
+      (target as Element | null)?.closest?.(
         'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
       ) != null;
     nativeContextMenuTimeout = null;

@@ -13,12 +13,10 @@ import { sameParentDropGroup } from "../layout/move-elements";
 import { setPickerSelection } from "../picker/bridge";
 import type { PreviewTarget, Ref } from "./selection-state";
 import type { SelectionModel } from "../selection/selection-model";
+import type { ElementMove, ElementMoveMember, LayoutModel } from "../../contracts/layout-group";
 
-/** 拖动消息里组内成员的最小信息。 */
-interface MoveGroupMember {
-  readonly tid: number;
-  readonly freezeStyle?: unknown;
-}
+/** 拖动消息里组内成员的最小信息；与移动计划共用成员形状。 */
+type MoveGroupMember = ElementMoveMember;
 
 /** 模型拒绝或记录上次落点用的目标描述。 */
 interface MoveGestureFlow {
@@ -37,7 +35,7 @@ interface MoveGestureBaseline {
   lastRefused: MoveGestureFlow | null;
   epoch: number;
   maps: Array<number[] | null | undefined>;
-  block: number[] | undefined;
+  block: number[] | null | undefined;
   positioned?: Set<number>;
   followerCurrent?: Map<number, number>;
 }
@@ -53,33 +51,27 @@ interface MoveGestureMessage {
   readonly group?: MoveGroupMember[];
   readonly absolute?: boolean;
   readonly alt?: boolean;
-  readonly breakout?: unknown;
-  readonly fixed?: unknown;
+  readonly breakout?: boolean;
+  readonly fixed?: boolean;
   readonly absStyles?: Record<string, string>;
   readonly parentNeedsPositioning?: boolean;
-  readonly followers?: unknown[];
+  readonly followers?: ElementMoveMember[];
   readonly flatten: {
     readonly parentStatic?: boolean;
     readonly siblings: Array<{ readonly static?: boolean; readonly tid: number }>;
   };
-  readonly freezeStyle?: unknown;
+  readonly freezeStyle?: Record<string, unknown> | null;
   readonly markFollowers?: number[];
   readonly clearPositioning?: boolean;
 }
 
-/** 拖动会用到的元素模型能力。 */
-interface MoveModel extends SelectionModel {
+/** 拖动会用到的元素模型能力；其余能力与共享编辑模型一致。 */
+interface MoveModel extends LayoutModel {
   elementCount(): number;
   serialize(): string;
   rebuild(snapshot: string): MoveModel;
   takeMarkerAttr(attribute: string): unknown;
-  targetParentLocked(targetTid: number | null | undefined, position: string): boolean;
-  isBlockInPlace(block: number[], targetTid: number | null | undefined, position: string): boolean;
-  isInPlace(tid: number, targetTid: number | null | undefined, position: string): boolean;
   isRenderedInPlace(tid: number, targetTid: number | null | undefined, position: string): boolean;
-  moveBlockRelative(block: number[], targetTid: number | null | undefined, position: string): boolean;
-  moveRelative(tid: number, targetTid: number | null | undefined, position: string): boolean;
-  restamp(): void;
 }
 
 /** 拖动会读写的模板状态。 */
@@ -334,12 +326,12 @@ export function previewElementMoveGesture(deps: PreviewElementMoveGestureDepende
               "relative",
             ),
             (gesture.positioned ??= new Set()).add(baselineTargetTid));
-          // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
+          // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息；上面的 ?.length 已确认 followers 非空。
           followerElements = (message as MoveGestureMessage).followers?.length
             ? displacedDropFollowers(
                 modelState.model,
                 // 预览帧消息从入口按 unknown 透传，运行时是移动手势消息。
-                (message as MoveGestureMessage).followers,
+                (message as MoveGestureMessage).followers!,
                 movingTid,
                 baselineTargetTid,
                 true,
