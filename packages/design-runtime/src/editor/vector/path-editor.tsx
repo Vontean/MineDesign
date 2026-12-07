@@ -63,7 +63,8 @@ function VectorPathEditor({
 }: VectorPathEditorProps) {
   useUiLocale();
   let [value, setSelected]: [VectorPointSelection | undefined, (next: VectorPointSelection | undefined) => void] = (0,
-    reactForVectorPathEditor.useState)(undefined),
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+    reactForVectorPathEditor.useState)(undefined as VectorPointSelection | undefined),
     editorRef: { current: SVGSVGElement | null } = (0, reactForVectorPathEditor.useRef)(null),
     pathRef: { current: VectorPath } = (0, reactForVectorPathEditor.useRef)(path);
   pathRef.current = path;

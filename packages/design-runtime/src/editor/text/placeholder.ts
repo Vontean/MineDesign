@@ -1,11 +1,10 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-
 const TextPlaceholderLabel = (): string => uiMessage("inspector.placeholder.yourTextHere");
-function placeholderTextElement(textElement?: Dynamic, textNode?: Dynamic): Dynamic {
+function placeholderTextElement(
+  textElement: { text(tid: number): string | null } | undefined,
+  textNode: number | null,
+): number | null {
   return textNode !== null && textElement?.text(textNode) === TextPlaceholderLabel()
     ? textNode
     : null;

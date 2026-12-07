@@ -98,19 +98,23 @@ function DcOutline({
       [nodes],
     ),
     [renamingTid, setRenamingTid]: State<number | null> = (0,
-    reactKeyboardEditActions.useState)(null),
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+    reactKeyboardEditActions.useState)(null as number | null),
     [renameDraft, setRenameDraft]: State<string> = (0,
     reactKeyboardEditActions.useState)(""),
     [contextMenu, setContextMenu]: State<OutlineContextMenuState | null> = (0,
-    reactKeyboardEditActions.useState)(null),
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+    reactKeyboardEditActions.useState)(null as OutlineContextMenuState | null),
     [draggingTid, setDraggingTid]: State<number | null> = (0,
-    reactKeyboardEditActions.useState)(null),
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+    reactKeyboardEditActions.useState)(null as number | null),
     [lastCloseRenameOn, setLastCloseRenameOn]: State<number> = (0,
     reactKeyboardEditActions.useState)(closeRenameOn);
   closeRenameOn !== lastCloseRenameOn &&
     (setLastCloseRenameOn(closeRenameOn), setRenamingTid(null), setDraggingTid(null));
   let [dropTarget, setDropTarget]: State<OutlineDropTarget | null> = (0,
-    reactKeyboardEditActions.useState)(null),
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+    reactKeyboardEditActions.useState)(null as OutlineDropTarget | null),
     artboardCursor: OutlineCursor | undefined = artboards?.cursor,
     [cursorKey, setCursorKey]: State<string | null> = (0,
     reactKeyboardEditActions.useState)(
@@ -125,7 +129,7 @@ function DcOutline({
       selectedTids.length > 0
         ? `${focusedArtboard ?? ""}:${selectedTids.join(",")}`
         : "",
-    [fallbackRevealed]: [OutlineReveal] = (0, reactKeyboardEditActions.useState)(
+    [fallbackRevealed] = (0, reactKeyboardEditActions.useState)(
       (): OutlineReveal => ({
         path: "",
         row: "",

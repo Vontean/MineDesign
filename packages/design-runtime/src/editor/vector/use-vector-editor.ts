@@ -66,7 +66,8 @@ interface VectorDragGesture {
 
 function useVectorEditor(request: VectorEditorRequest): VectorEditorSession {
   let [value, setRequest]: [Point[], (next: Point[]) => void] = (0,
-    reactForUseVectorEditor.useState)([]),
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+    reactForUseVectorEditor.useState)([] as Point[]),
     draftRef: { current: Point[] } = (0, reactForUseVectorEditor.useRef)([]),
     setDraft: (nextRequest: Point[]) => void = (0, reactForUseVectorEditor.useCallback)(
       (nextRequest: Point[]): void => {
@@ -76,7 +77,8 @@ function useVectorEditor(request: VectorEditorRequest): VectorEditorSession {
       [],
     ),
     [hoveredPoint, setHoveredPoint]: [Point | undefined, (next: Point | undefined) => void] = (0,
-    reactForUseVectorEditor.useState)(undefined),
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+    reactForUseVectorEditor.useState)(undefined as Point | undefined),
     activePointerRef: { current: Point | undefined } = (0, reactForUseVectorEditor.useRef)(
       undefined,
     ),

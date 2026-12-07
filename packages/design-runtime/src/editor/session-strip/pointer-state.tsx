@@ -1,7 +1,5 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { blockingOverlaySelector } from "../chrome/overlay-state";
@@ -9,11 +7,39 @@ import { refreshSessionStripPointers } from "./session-strip";
 import { ToolbarPrimitivesMediaQuery } from "../toolbar/primitives";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactSessionStripPointerState: Dynamic;
-var jsxSessionStripPointerState: Dynamic;
-var lastStripPointer: Dynamic;
-const SessionStripPointerStateObservedElements = new WeakSet();
-const SessionStripPointerStateNow = () =>
+/** 指针轨迹上的时间与坐标。 */
+interface SessionStripPointerPoint {
+  x: number;
+  y: number;
+  at: number;
+  perf: number | null;
+}
+/** 一次指针按下到抬起的记录。 */
+export interface SessionStripPointerRecord {
+  onStrip: boolean;
+  inPopup: boolean;
+  mouse: boolean;
+  began: SessionStripPointerPoint;
+  ended: SessionStripPointerPoint | null;
+  runAt?: number;
+  early?: boolean;
+  stray?: boolean;
+  end?: number;
+}
+/** 遮挡跟踪的边界缓存。 */
+interface SessionStripOcclusionEntry {
+  left: number;
+  top: number;
+  end: number;
+  since: number;
+  movedAt: number;
+}
+
+var reactSessionStripPointerState: typeof import("react") & { default: typeof import("react") };
+var jsxSessionStripPointerState: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+var lastStripPointer: SessionStripPointerRecord | null;
+const SessionStripPointerStateObservedElements = new WeakSet<Document>();
+const SessionStripPointerStateNow = (): number | null =>
   typeof performance === "undefined" ? null : performance.now();
 const SessionStripPointerStateLimit = 500;
 const pointerMoveThresholdPx = 8;
@@ -22,11 +48,11 @@ const pointerEventMaxAgeMs = 5e3;
 const SessionStripPointerStateConstant = 3e3;
 const stripHoldMaxDurationMs = 8e3;
 const SessionStripPointerStateGetBoundingClientRect = (
-  element?: Dynamic,
-  pointX?: Dynamic,
-  pointY?: Dynamic,
-) => {
-  let bounds: Dynamic = element.getBoundingClientRect();
+  element: Element,
+  pointX: number,
+  pointY: number,
+): boolean => {
+  let bounds: DOMRect = element.getBoundingClientRect();
   return (
     bounds.width > 0 &&
     bounds.height > 0 &&
@@ -36,29 +62,36 @@ const SessionStripPointerStateGetBoundingClientRect = (
     pointY <= bounds.bottom
   );
 };
+/** 指针事件里用于时间与坐标比较的字段；DOM 与 React 事件都满足。 */
+interface SessionStripPointerEvent {
+  readonly timeStamp: number;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly detail: number;
+}
 const SessionStripPointerStateAbs = (
-  event?: Dynamic,
-  startAt?: Dynamic,
-  startX?: Dynamic,
-  startY?: Dynamic,
-) =>
+  event: SessionStripPointerEvent,
+  startAt: number,
+  startX: number,
+  startY: number,
+): boolean =>
   Math.abs(event.timeStamp - startAt) <= SessionStripPointerStateLimit &&
   Math.abs(event.clientX - startX) <= pointerMoveThresholdPx &&
   Math.abs(event.clientY - startY) <= pointerMoveThresholdPx;
-const SessionStripPointerStateSubscribers = new Set();
-var SessionStripPointerStateCurrentState: Dynamic;
-var pointerSuppressionDeadline: Dynamic;
-const SessionStripPointerStateHandler = (callback?: Dynamic) => {
+const SessionStripPointerStateSubscribers = new Set<Element>();
+var SessionStripPointerStateCurrentState: ReturnType<typeof setTimeout> | null;
+var pointerSuppressionDeadline: number | null;
+const SessionStripPointerStateHandler = (callback: FrameRequestCallback): void => {
   typeof requestAnimationFrame == "function" &&
     requestAnimationFrame(() => requestAnimationFrame(callback));
 };
 const elementMovementThresholdPx = 4;
-var SessionStripPointerStateElementCache: Dynamic;
-var SessionStripContext: Dynamic;
+var SessionStripPointerStateElementCache: WeakMap<Element, SessionStripOcclusionEntry>;
+var SessionStripContext: React.Context<boolean>;
 function recentStripPointer(
-  pointer?: Dynamic,
+  pointer: SessionStripPointerRecord | null,
   allowStray = false,
-): Dynamic {
+): SessionStripPointerRecord | null {
   return pointer === null ||
     pointer.ended === null ||
     (pointer.onStrip && !(allowStray && pointer.stray === true)) ||
@@ -68,18 +101,18 @@ function recentStripPointer(
     ? null
     : pointer;
 }
-function observeSessionStripPointers(root?: Dynamic): Dynamic {
+function observeSessionStripPointers(root: Document): void {
   SessionStripPointerStateObservedElements.has(root) ||
     (SessionStripPointerStateObservedElements.add(root),
     root.addEventListener(
       "pointerdown",
-      (event?: Dynamic): Dynamic => {
+      (event: PointerEvent): void => {
         if (event.isPrimary === false) return;
-        let now: Dynamic = SessionStripPointerStateNow();
+        let now: number | null = SessionStripPointerStateNow();
         for (let element of Array.from(
           root.querySelectorAll("[data-mc-through]"),
-        ) as Dynamic) {
-          let expiresAt: Dynamic = Number(
+        )) {
+          let expiresAt: number = Number(
             element.getAttribute("data-mc-through") || Number.NaN,
           );
           (now !== null &&
@@ -87,9 +120,9 @@ function observeSessionStripPointers(root?: Dynamic): Dynamic {
             expiresAt - now <= stripHoldMaxDurationMs) ||
             element.removeAttribute("data-mc-through");
         }
-        let target: Dynamic = event.target,
-          stripElement: Dynamic = target?.closest?.("[data-mc-strip]") ?? null,
-          pointerRecord: Dynamic = {
+        let target: (EventTarget & Partial<Element>) | null = event.target,
+          stripElement: Element | null = target?.closest?.("[data-mc-strip]") ?? null,
+          pointerRecord: SessionStripPointerRecord = {
             onStrip: stripElement !== null,
             inPopup:
               target?.closest?.(blockingOverlaySelector) != null,
@@ -102,20 +135,23 @@ function observeSessionStripPointers(root?: Dynamic): Dynamic {
             },
             ended: null,
           },
-          eventAgeMs: Dynamic = now === null ? -1 : now - event.timeStamp;
+          eventAgeMs: number = now === null ? -1 : now - event.timeStamp;
         stripElement !== null &&
           event.pointerType !== "mouse" &&
           eventAgeMs >= 0 &&
           eventAgeMs <= pointerEventMaxAgeMs &&
           (pointerRecord.early = event.timeStamp < sessionStripHoldUntil(stripElement));
-        let previousPointer: Dynamic = recentStripPointer(
+        // recentStripPointer 只返回 ended 非空的记录。
+        let previousPointer: SessionStripPointerRecord | null = recentStripPointer(
             lastStripPointer,
             true,
           ),
-          sincePreviousEndMs: Dynamic =
-            previousPointer === null ? -1 : event.timeStamp - previousPointer.ended.at,
-          previousRunAt: Dynamic =
-            previousPointer === null ? 0 : (previousPointer.runAt ?? previousPointer.ended.at);
+          sincePreviousEndMs: number =
+// 保持原实现：缺失时与原来一样抛错。
+            previousPointer === null ? -1 : event.timeStamp - previousPointer.ended!.at,
+          previousRunAt: number =
+// 保持原实现：缺失时与原来一样抛错。
+            previousPointer === null ? 0 : (previousPointer.runAt ?? previousPointer.ended!.at);
         previousPointer !== null &&
           sincePreviousEndMs >= 0 &&
           sincePreviousEndMs <= SessionStripPointerStateLimit &&
@@ -126,8 +162,9 @@ function observeSessionStripPointers(root?: Dynamic): Dynamic {
             stripElement !== null &&
             SessionStripPointerStateGetBoundingClientRect(
               stripElement,
-              previousPointer.ended.x,
-              previousPointer.ended.y,
+// 保持原实现：缺失时与原来一样抛错。
+              previousPointer.ended!.x,
+              previousPointer.ended!.y,
             )));
         lastStripPointer = pointerRecord;
       },
@@ -135,7 +172,7 @@ function observeSessionStripPointers(root?: Dynamic): Dynamic {
     ),
     root.addEventListener(
       "pointerup",
-      (event?: Dynamic): Dynamic => {
+      (event: PointerEvent): void => {
         event.isPrimary !== false &&
           lastStripPointer !== null &&
           (lastStripPointer.ended = {
@@ -149,8 +186,8 @@ function observeSessionStripPointers(root?: Dynamic): Dynamic {
       true,
     ));
 }
-function suppressSessionStripClick(event?: Dynamic) {
-  let pointer: Dynamic = lastStripPointer;
+function suppressSessionStripClick(event: SessionStripPointerEvent): boolean {
+  let pointer: SessionStripPointerRecord | null = lastStripPointer;
   return event.detail === 0 || pointer === null
     ? false
     : pointer.stray === true || pointer.early === true
@@ -176,7 +213,7 @@ function suppressSessionStripClick(event?: Dynamic) {
           pointer.ended.y,
         );
 }
-function sessionStripUsesTouch() {
+function sessionStripUsesTouch(): boolean {
   try {
     return (
       typeof matchMedia == "function" &&
@@ -187,29 +224,29 @@ function sessionStripUsesTouch() {
   }
 }
 function recordSessionStripOcclusion(
-  strip?: Dynamic,
+  strip: Element,
   shouldTrack?: boolean,
-) {
-  let entry: Dynamic = SessionStripPointerStateElementCache.get(strip);
+): void {
+  let entry: SessionStripOcclusionEntry | undefined = SessionStripPointerStateElementCache.get(strip);
   if (!shouldTrack) {
     entry !== undefined && SessionStripPointerStateElementCache.delete(strip);
     return;
   }
   let now = SessionStripPointerStateNow(),
-    bounds: Dynamic = strip.getBoundingClientRect(),
-    hasMoved =
+    bounds: DOMRect = strip.getBoundingClientRect(),
+    hasMoved: boolean =
       entry === undefined ||
       Math.abs(bounds.left - entry.left) > elementMovementThresholdPx ||
       Math.abs(bounds.top - entry.top) > elementMovementThresholdPx,
-    lastPointer: Dynamic = lastStripPointer,
-    lastPointerAt: Dynamic =
+    lastPointer: SessionStripPointerRecord | null = lastStripPointer,
+    lastPointerAt: number | null =
       lastPointer === null
         ? null
         : lastPointer.ended === null
           ? lastPointer.began.perf
           : lastPointer.ended.perf,
-    sinceLastPointerMs = now === null || lastPointerAt === null ? -1 : now - lastPointerAt,
-    isStripPointerSettling: Dynamic =
+    sinceLastPointerMs: number = now === null || lastPointerAt === null ? -1 : now - lastPointerAt,
+    isStripPointerSettling: boolean =
       lastPointer !== null &&
       ((lastPointer.onStrip && lastPointer.stray !== true && lastPointer.early !== true) ||
         lastPointer.inPopup) &&
@@ -239,13 +276,13 @@ function recordSessionStripOcclusion(
       });
     return;
   }
-  let since: Dynamic =
+  let since: number =
       entry !== undefined &&
       (now < entry.end ||
         now - entry.movedAt <= pointerSettleWindowMs)
         ? entry.since
         : now,
-    nextEntry: Dynamic = {
+    nextEntry: SessionStripOcclusionEntry = {
       left: bounds.left,
       top: bounds.top,
       end: Math.min(
@@ -269,15 +306,17 @@ function recordSessionStripOcclusion(
     refreshSessionStripPointers();
   });
 }
-function sessionStripHoldUntil(strip?: Dynamic) {
-  let pointer: Dynamic = recentStripPointer(lastStripPointer),
-    pointerHoldUntil: Dynamic =
+function sessionStripHoldUntil(strip: Element): number {
+  let pointer: SessionStripPointerRecord | null = recentStripPointer(lastStripPointer),
+    pointerHoldUntil: number =
       pointer !== null &&
       pointer.end !== undefined &&
+      // recentStripPointer 只返回 ended 非空的记录。
       SessionStripPointerStateGetBoundingClientRect(
         strip,
-        pointer.ended.x,
-        pointer.ended.y,
+// 保持原实现：缺失时与原来一样抛错。
+        pointer.ended!.x,
+        pointer.ended!.y,
       )
         ? pointer.end
         : 0;
@@ -287,28 +326,32 @@ function sessionStripHoldUntil(strip?: Dynamic) {
   );
 }
 function sessionStripPointerDeadline(
-  strip?: Dynamic,
-  now?: Dynamic,
-) {
+  strip: Element,
+  now: number,
+): number {
   return Math.max(
     SessionStripPointerStateElementCache.get(strip)?.end ?? 0,
     sessionStripReleaseDeadline(strip, now),
   );
 }
 function sessionStripReleaseDeadline(
-  strip?: Dynamic,
-  now?: Dynamic,
-): Dynamic {
-  let pointer: Dynamic = recentStripPointer(lastStripPointer);
-  if (pointer === null || pointer.ended.perf === null) return 0;
+  strip: Element,
+  now: number,
+): number {
+  // recentStripPointer 只返回 ended 非空的记录。
+  let pointer: SessionStripPointerRecord | null = recentStripPointer(lastStripPointer);
+// 保持原实现：缺失时与原来一样抛错。
+  if (pointer === null || pointer.ended!.perf === null) return 0;
   if (pointer.end === undefined) {
-    let sinceReleaseMs = now - pointer.ended.perf;
+// 保持原实现：缺失时与原来一样抛错。
+    let sinceReleaseMs = now - pointer.ended!.perf;
     if (
       !(sinceReleaseMs >= 0 && sinceReleaseMs <= pointerEventMaxAgeMs) ||
       !SessionStripPointerStateGetBoundingClientRect(
         strip,
-        pointer.ended.x,
-        pointer.ended.y,
+// 保持原实现：缺失时与原来一样抛错。
+        pointer.ended!.x,
+        pointer.ended!.y,
       )
     )
       return 0;
@@ -321,7 +364,7 @@ function sessionStripReleaseDeadline(
         now +
         SessionStripPointerStateConstant +
         pointerSettleWindowMs);
-    let floorDeadline: Dynamic = pointerSuppressionDeadline ?? 0;
+    let floorDeadline: number = pointerSuppressionDeadline ?? 0;
     pointer.end = Math.min(
       now +
         SessionStripPointerStateConstant +
@@ -347,11 +390,13 @@ function sessionStripReleaseDeadline(
       refreshSessionStripPointers();
     });
   }
-  return now < pointer.end &&
+  // 上方分支已为 pointer.end 赋值。
+  return now < pointer.end! &&
     SessionStripPointerStateGetBoundingClientRect(
       strip,
-      pointer.ended.x,
-      pointer.ended.y,
+// 保持原实现：缺失时与原来一样抛错。
+      pointer.ended!.x,
+      pointer.ended!.y,
     )
     ? pointer.end
     : 0;

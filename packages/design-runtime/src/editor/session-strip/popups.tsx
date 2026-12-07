@@ -4,6 +4,7 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
+import type * as React from "react";
 import { Icon } from "@minedesign/cds/components/icon";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { announce } from "../accessibility/announcer";
@@ -18,6 +19,7 @@ import { PickerListHeader } from "../color/picker-primitives";
 import { ColorHexInput, ColorPickerConstant, ColorPickerLabel } from "../color/picker";
 import { reactForSessionTypographyPopup } from "../inspector/artboard-radius";
 import { ColorSwatchPicker, colorWellStyle } from "../properties/color-swatches";
+import type { CustomTypographyView, SessionActionsPopoverProps, SessionChoiceOption, SessionPopupProps, SessionTypographyOption, SessionTypographyPopupProps } from "../../contracts/session-strip-popups";
 import { NumericInput, PropertiesNumericInputLimit } from "../properties/numeric-input";
 import { pickerSearchInitialIndex, PickerSearchInput, pickerSearchKeyHandler, pickerSearchMatches } from "../properties/picker-search";
 import { EditorIcon } from "../properties/primitives";
@@ -28,10 +30,10 @@ import { SessionStripButton, SessionStripButton as SessionStripButton_r } from "
 import { fontVariantKey, includeCurrentFontVariant, parseFontVariantKey } from "../typography/font-variants";
 import { toModuleNamespace } from "../../module-helpers";
 
-var jsxSessionStripPopups: Dynamic;
+var jsxSessionStripPopups: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
 const SessionStripPopupsClassNames = "bg-fill-ghost-hover";
 const SessionStripPopupsConstant = 180;
-const SessionStripPopupsClosest = (target?: Dynamic) =>
+const SessionStripPopupsClosest = (target?: EventTarget | null): boolean =>
   target instanceof Element &&
   target.closest(editableElementSelector) !== null;
 const SessionStripPopupsDataSessionStripConfig = {
@@ -44,30 +46,41 @@ const SessionStripPopupsItems = [
 ];
 var SessionStripPopupsJoinValue: string;
 var enabledPopupControlSelector: string;
-const SessionStripPopupsHandler = (root?: Dynamic): Dynamic =>
+const SessionStripPopupsHandler = (root?: HTMLElement | null): HTMLElement | null =>
   root?.querySelector(SessionStripPopupsJoinValue) ??
   root?.querySelector(enabledPopupControlSelector) ??
   null;
-const SessionStripPopupsTarget = (event?: Dynamic) => {
+const SessionStripPopupsTarget = (event: React.MouseEvent<HTMLElement>): void => {
   !SessionStripPopupsClosest(event.target) &&
     !isScrollbarPointer(event) &&
     event.preventDefault();
 };
 const SessionStripPopupsLabel = "repeating-conic-gradient(#a8a6a0 0% 25%, #d2d0ca 0% 50%) 0 / 8px 8px padding-box";
-function useSessionPopupFocus(isOpen?: Dynamic, openPopup?: Dynamic): Dynamic {
-  let [isByKey, setIsByKey]: Dynamic = (0,
+function useSessionPopupFocus(
+  isOpen: boolean,
+  openPopup: () => void,
+): {
+  byKey: boolean;
+  body: { current: HTMLDivElement | null };
+  initialFocus: () => HTMLElement | null;
+  keyed: {
+    onKeyDown(event: React.KeyboardEvent<HTMLElement>): void;
+    onPointerDown(): void;
+  };
+} {
+  let [isByKey, setIsByKey] = (0,
     reactForSessionTypographyPopup.useState)(false),
-    bodyRef: Dynamic = (0, reactForSessionTypographyPopup.useRef)(
+    bodyRef: { current: HTMLDivElement | null } = (0, reactForSessionTypographyPopup.useRef)(
       null,
     ),
-    findInitialFocus: Dynamic = (): Dynamic =>
+    findInitialFocus = (): HTMLElement | null =>
       SessionStripPopupsHandler(bodyRef.current);
   return {
     byKey: isByKey,
     body: bodyRef,
     initialFocus: findInitialFocus,
     keyed: {
-      onKeyDown: (event?: Dynamic) => {
+      onKeyDown: (event: React.KeyboardEvent<HTMLElement>): void => {
         if (event.key === "Enter" || event.key === " ") setIsByKey(true);
         else if (
           event.key === "ArrowDown" &&
@@ -77,7 +90,7 @@ function useSessionPopupFocus(isOpen?: Dynamic, openPopup?: Dynamic): Dynamic {
           !event.ctrlKey &&
           !event.shiftKey
         ) {
-          let currentTarget: Dynamic = event.currentTarget;
+          let currentTarget: HTMLElement = event.currentTarget;
           for (let overlay of (document).querySelectorAll(
             blockingOverlaySelector,
           ))
@@ -98,12 +111,13 @@ function useSessionPopupFocus(isOpen?: Dynamic, openPopup?: Dynamic): Dynamic {
             )
               return;
           if (isOpen) {
-            let popoverElement: Dynamic =
+            let popoverElement: Element | null =
                 bodyRef.current?.closest("[data-mc-popover]") ?? null,
-              focusTarget: Dynamic =
+              focusTarget: HTMLElement | null =
                 findInitialFocus() ??
                 (popoverElement !== null
-                  ? (getFocusableElements(popoverElement)[0] ?? null)
+                  // 可聚焦元素来自 DOM 查询，运行时是 HTMLElement。
+                  ? ((getFocusableElements(popoverElement)[0] as HTMLElement | undefined) ?? null)
                   : null);
             if (focusTarget === null) return;
             event.preventDefault();
@@ -116,7 +130,7 @@ function useSessionPopupFocus(isOpen?: Dynamic, openPopup?: Dynamic): Dynamic {
           openPopup();
         }
       },
-      onPointerDown: (): Dynamic => setIsByKey(false),
+      onPointerDown: (): void => setIsByKey(false),
     },
   };
 }
@@ -130,17 +144,17 @@ function SessionPopup({
   popoverClassName: popoverClassName,
   editsAreUndoSteps: editsAreUndoSteps,
   children: children,
-}: Dynamic) {
+}: SessionPopupProps) {
   useUiLocale();
-  let [isOpen, setIsOpen]: Dynamic = (0,
+  let [isOpen, setIsOpen] = (0,
     reactForSessionTypographyPopup.useState)(false),
     {
       byKey: usesKeyboard,
       body: bodyRef,
       initialFocus: initialFocus,
       keyed: keyedProps,
-    }: Dynamic = useSessionPopupFocus(isOpen, (): Dynamic => setIsOpen(true)),
-    iconElement =
+    } = useSessionPopupFocus(isOpen, (): void => setIsOpen(true)),
+    iconElement: React.ReactNode =
       typeof icon == "string" ? (
         icon
       ) : (
@@ -179,8 +193,8 @@ function SessionPopup({
     <span className={"relative inline-flex"}>
       <EditorPopover
         open={isOpen}
-        onOpen={(): Dynamic => setIsOpen(true)}
-        onClose={(): Dynamic => setIsOpen(false)}
+        onOpen={(): void => setIsOpen(true)}
+        onClose={(): void => setIsOpen(false)}
         trigger={trigger}
         align={align}
         focusOnOpen={usesKeyboard}
@@ -195,7 +209,7 @@ function SessionPopup({
           data-session-strip={""}
           onKeyDownCapture={preventInputEnterSubmit}
         >
-          {typeof children == "function" ? (children((): Dynamic => setIsOpen(false))) : (children)}
+          {typeof children == "function" ? (children((): void => setIsOpen(false))) : (children)}
         </div>
       </EditorPopover>
     </span>
@@ -209,7 +223,15 @@ function SessionChoicePopup({
   options: choices,
   onChange: onChange,
   disabled: isDisabled,
-}: Dynamic) {
+}: {
+  testid?: string;
+  title: string;
+  face: string;
+  value?: string | null;
+  options: SessionChoiceOption[];
+  onChange(value: string): void;
+  disabled?: boolean;
+}) {
   useUiLocale();
   return (
     <SessionPopup
@@ -219,7 +241,7 @@ function SessionChoicePopup({
       popoverClassName={"min-w-0!"}
       disabled={isDisabled}
     >
-      {(closePopup?: Dynamic) => (
+      {(closePopup: () => void) => (
         <div
           role={"group"}
           aria-label={title}
@@ -230,7 +252,7 @@ function SessionChoicePopup({
           })}
         >
           {choices.map(
-            (choice?: Dynamic) =>
+            (choice: SessionChoiceOption) =>
               (() => {
                 const ChoiceButton = SessionStripButton_r;
                 const choiceProps = {
@@ -268,6 +290,7 @@ function SessionChoicePopup({
     </SessionPopup>
   );
 }
+// 调用方以 Record<string, unknown> 传入排版配置；保持动态边界并记录原因。
 function SessionTypographyPopup({
   testid: testid,
   value: selectedValue,
@@ -278,27 +301,27 @@ function SessionTypographyPopup({
   systemHeader: systemHeader,
 }: Dynamic) {
   useUiLocale();
-  let [isOpen, setIsOpen]: Dynamic = (0,
+  let [isOpen, setIsOpen] = (0,
     reactForSessionTypographyPopup.useState)(false),
     {
       byKey: usesKeyboard,
       body: bodyRef,
       initialFocus: initialFocus,
       keyed: keyedProps,
-    }: Dynamic = useSessionPopupFocus(isOpen, (): Dynamic => setIsOpen(true)),
-    hasStylePicker = typographyOptions.length > 0 || systemHeader != null,
-    [styleMode, setStyleMode]: Dynamic = (0,
+    } = useSessionPopupFocus(isOpen, (): void => setIsOpen(true)),
+    hasStylePicker: boolean = typographyOptions.length > 0 || systemHeader != null,
+    [styleMode, setStyleMode] = (0,
     reactForSessionTypographyPopup.useState)("system"),
-    activeMode: Dynamic = hasStylePicker ? styleMode : "custom",
-    isSearchable: Dynamic =
-      typographyOptions.some((option?: Dynamic) => option.group !== undefined) ||
+    activeMode: string = hasStylePicker ? styleMode : "custom",
+    isSearchable: boolean =
+      typographyOptions.some((option: SessionTypographyOption): boolean => option.group !== undefined) ||
       typographyOptions.length > PropertiesNumericInputLimit,
-    [searchText, setSearchText]: Dynamic = (0,
+    [searchText, setSearchText] = (0,
     reactForSessionTypographyPopup.useState)("");
   !isOpen && searchText !== "" && setSearchText("");
-  let searchQuery: Dynamic = isSearchable ? searchText.trim().toLowerCase() : "",
-    filteredOptions: Dynamic = typographyOptions.filter(
-      (option?: Dynamic) =>
+  let searchQuery: string = isSearchable ? searchText.trim().toLowerCase() : "",
+    filteredOptions: SessionTypographyOption[] = typographyOptions.filter(
+      (option: SessionTypographyOption): boolean =>
         pickerSearchMatches(
           searchQuery,
           option.text,
@@ -307,8 +330,8 @@ function SessionTypographyPopup({
           option.group,
         ),
     ),
-    rowCount: Dynamic = typographyOptions.reduce(
-      (count?: Dynamic, option?: Dynamic, index?: Dynamic): Dynamic => {
+    rowCount: number = typographyOptions.reduce(
+      (count: number, option: SessionTypographyOption, index: number): number => {
         let startsGroup =
           option.group !== undefined &&
           option.group !== typographyOptions[index - 1]?.group;
@@ -361,8 +384,8 @@ function SessionTypographyPopup({
     <span className={"relative inline-flex"}>
       <EditorPopover
         open={isOpen}
-        onOpen={(): Dynamic => setIsOpen(true)}
-        onClose={(): Dynamic => setIsOpen(false)}
+        onOpen={(): void => setIsOpen(true)}
+        onClose={(): void => setIsOpen(false)}
         trigger={trigger}
         align={"left"}
         focusOnOpen={usesKeyboard}
@@ -394,7 +417,7 @@ function SessionTypographyPopup({
                     onEnterIndex={() =>
                       pickerSearchInitialIndex(
                         searchQuery,
-                        filteredOptions.map((option?: Dynamic): Dynamic => option.text),
+                        filteredOptions.map((option: SessionTypographyOption): string => option.text),
                       )
                     }
                     data-testid={testid ? testid + "-search" : undefined}
@@ -411,7 +434,7 @@ function SessionTypographyPopup({
                   }
                 >
                   {filteredOptions.map(
-                    (option?: Dynamic, index?: Dynamic) => {
+                    (option: SessionTypographyOption, index: number) => {
                       let startsGroup =
                           option.group !== undefined &&
                           option.group !== filteredOptions[index - 1]?.group,
@@ -494,7 +517,7 @@ function SessionTypographyPopup({
     </span>
   );
 }
-function CustomTypographyEditor({ c: c }: Dynamic) {
+function CustomTypographyEditor({ c: c }: { c: CustomTypographyView }) {
   useUiLocale();
   return (
     <div className={"flex flex-col gap-2"} aria-label={uiMessage("inspector.popups.customTextStyle")}>
@@ -553,16 +576,17 @@ function CustomTypographyEditor({ c: c }: Dynamic) {
     </div>
   );
 }
+// 调用方以 Record<string, unknown> 传入颜色配置；保持动态边界并记录原因。
 function SessionActionsPopover(source?: Dynamic) {
   useUiLocale();
-  let [isOpen, setIsOpen]: Dynamic = (0,
+  let [isOpen, setIsOpen] = (0,
     reactForSessionTypographyPopup.useState)(false),
-    onOpenChangeRef: Dynamic = (0, reactForSessionTypographyPopup.useRef)(
+    onOpenChangeRef = (0, reactForSessionTypographyPopup.useRef)(
       source.onOpenChange,
     );
   onOpenChangeRef.current = source.onOpenChange;
   (0, reactForSessionTypographyPopup.useEffect)(
-    (): Dynamic => onOpenChangeRef.current?.(isOpen),
+    (): void => onOpenChangeRef.current?.(isOpen),
     [isOpen],
   );
   let {
@@ -570,11 +594,11 @@ function SessionActionsPopover(source?: Dynamic) {
       body: bodyRef,
       initialFocus: initialFocus,
       keyed: keyedProps,
-    }: Dynamic = useSessionPopupFocus(isOpen, (): Dynamic => setIsOpen(true)),
-    hasCustomSwatches: Dynamic =
+    } = useSessionPopupFocus(isOpen, (): void => setIsOpen(true)),
+    hasCustomSwatches: boolean =
       source.custom !== undefined &&
       source.swatches.some(
-        (swatch?: Dynamic) =>
+        (swatch: { name: string; empty?: boolean }): boolean =>
           swatch.empty !== true && swatch.name !== "default",
       ),
     trigger = (
@@ -591,8 +615,8 @@ function SessionActionsPopover(source?: Dynamic) {
     <span className={"relative inline-flex"}>
       <EditorPopover
         open={isOpen}
-        onOpen={(): Dynamic => setIsOpen(true)}
-        onClose={(): Dynamic => setIsOpen(false)}
+        onOpen={(): void => setIsOpen(true)}
+        onClose={(): void => setIsOpen(false)}
         trigger={trigger}
         align={"left"}
         focusOnOpen={usesKeyboard}
@@ -618,20 +642,20 @@ function SessionActionsPopover(source?: Dynamic) {
             title={source.title}
             swatches={source.swatches}
             current={source.value}
-            onSwatch={(swatchName?) => {
+            onSwatch={(swatchName?: string): void => {
               source.onSwatch(swatchName);
-              let contrastBase: Dynamic = source.custom?.contrast;
+              let contrastBase: unknown = source.custom?.contrast;
               if (
                 contrastBase === undefined ||
                 source.custom?.quietSwatch === true
               )
                 return;
-              let swatchColor: Dynamic = source.swatches.find(
-                (swatch?: Dynamic) => swatch.name === swatchName,
+              let swatchColor: string | undefined = source.swatches.find(
+                (swatch: { name: string; color: string }): boolean => swatch.name === swatchName,
               )?.color;
               swatchColor !== undefined &&
-                announce((): Dynamic => {
-                  let contrastResults: Dynamic = evaluateColorContrast(
+                announce((): string | null => {
+                  let contrastResults = evaluateColorContrast(
                     swatchColor,
                     contrastBase,
                   );
@@ -640,7 +664,7 @@ function SessionActionsPopover(source?: Dynamic) {
                     : summarizeContrastResults(contrastResults).spoken;
                 });
             }}
-            onPicked={(): Dynamic => setIsOpen(false)}
+            onPicked={(): void => setIsOpen(false)}
             fold={true}
             color={
               source.custom !== undefined
@@ -662,7 +686,7 @@ function SessionActionsPopover(source?: Dynamic) {
     </span>
   );
 }
-function SessionColorSwatch({ css: css }: Dynamic) {
+function SessionColorSwatch({ css: css }: { css?: string }) {
   useUiLocale();
   return (
     <span
@@ -676,8 +700,9 @@ function SessionColorSwatch({ css: css }: Dynamic) {
     />
   );
 }
-function isScrollbarPointer(event?: Dynamic) {
-  let target: Dynamic = event.target;
+function isScrollbarPointer(event: React.MouseEvent<HTMLElement>): boolean {
+  // 原实现直接把事件目标按元素读取；缺失时与原来一样抛错。
+  let target: HTMLElement = event.target as HTMLElement;
   return (
     target.scrollHeight > target.clientHeight &&
     event.nativeEvent.offsetX >= target.clientWidth
@@ -688,7 +713,12 @@ function SessionImageReplaceButton({
   title: title,
   onClick: onClick,
   disabled: isDisabled,
-}: Dynamic) {
+}: {
+  src?: string;
+  title: string;
+  onClick?(event: React.MouseEvent<HTMLElement>): void;
+  disabled?: boolean;
+}) {
   useUiLocale();
   return (
     <SessionStripButton
@@ -748,11 +778,11 @@ export function installEditorSessionStripPopups(): () => void {
       1,
     );
     SessionStripPopupsJoinValue = SessionStripPopupsItems.map(
-      (selector?) =>
+      (selector: string): string =>
         selector + '[aria-pressed="true"]:not(:disabled)',
     ).join(", ");
     enabledPopupControlSelector = SessionStripPopupsItems.map(
-      (selector?) => selector + ":not(:disabled)",
+      (selector: string): string => selector + ":not(:disabled)",
     ).join(", ");
   };
 }

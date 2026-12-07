@@ -1,27 +1,25 @@
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type * as ReactTypes from "react";
 import { canvasShapeReact as React, reactDomForAnchoredDesignProperties } from "../canvas/shape";
 import { activeDesignColorTokens } from "../canvas/working-state";
 import { cn } from "@minedesign/cds/theme/class-names";
 import { InspectorPanelShell, useInspectorPosture } from "./chrome/inspector-sheet";
-import { usePanelWidth } from "./chrome/panel-width";
+import { usePanelWidth, type PanelWidthState } from "./chrome/panel-width";
 import { PanelWidthGrip } from "./chrome/resize-grip";
 import { ChromeScrollbarLabel } from "./chrome/scrollbar";
 import { useDesignColorTokens } from "./code/design-color-tokens";
 import { useElementById } from "./hooks/element-and-dismissal";
 import { AnnotationInspector } from "./inspector/annotation";
-import { InspectorContext } from "./inspector/context-part-2";
+import { InspectorContext, type InspectorScrubContextValue } from "./inspector/context-part-2";
 import { inspectorPanelId, useInspectorOpen } from "./inspector/context";
 import { noDesignColorTokens, emptyArtboardColors } from "./inspector/editor";
 import { CdsIsland } from "../platform/cds-island";
 
-function DesignPropertiesSidebar({ children: children }: Dynamic): Dynamic {
+function DesignPropertiesSidebar({ children: children }: { children?: ReactTypes.ReactNode }): ReactTypes.ReactNode {
   useUiLocale();
-  let panelWidth: Dynamic = usePanelWidth(312);
+  let panelWidth: PanelWidthState = usePanelWidth(312);
   return (
     <div
       data-testid={"dc-edit-side-panel"}
@@ -41,14 +39,17 @@ function DesignPropertiesSidebar({ children: children }: Dynamic): Dynamic {
 function AnchoredDesignProperties({
   settings: settings,
   readOnly = false,
-}: Dynamic): Dynamic {
+}: {
+  settings: Record<string, unknown>;
+  readOnly?: boolean;
+}): ReactTypes.ReactNode {
   useUiLocale();
-  let inspectorPosture: Dynamic = useInspectorPosture(),
-    panelHost: Dynamic = useElementById(inspectorPanelId),
-    [isInspectorOpen]: Dynamic = useInspectorOpen(),
-    colorTokenSet: Dynamic = useDesignColorTokens("appifact"),
-    inspectorContextValue: Dynamic = (0, React.useMemo)(
-      (): Dynamic => ({
+  let inspectorPosture: "sheet" | "wide" = useInspectorPosture(),
+    panelHost: HTMLElement | null = useElementById(inspectorPanelId),
+    [isInspectorOpen] = useInspectorOpen(),
+    colorTokenSet: { tokens: unknown; themes: unknown } = useDesignColorTokens("appifact"),
+    inspectorContextValue: InspectorScrubContextValue = (0, React.useMemo)(
+      (): InspectorScrubContextValue => ({
         dsColorTokens: activeDesignColorTokens(
           colorTokenSet.tokens,
           colorTokenSet.themes,
@@ -56,14 +57,14 @@ function AnchoredDesignProperties({
         ),
         artboardColors: emptyArtboardColors,
         designColorTokens: noDesignColorTokens,
-        setOverlayHidden: (): Dynamic => {},
-        setScrubbing: (): Dynamic => {},
+        setOverlayHidden: (): void => {},
+        setScrubbing: (): void => {},
         editsAreUndoSteps: true,
       }),
       [colorTokenSet],
     );
   if (panelHost == null || !isInspectorOpen) return null;
-  let inspectorContent: Dynamic = (
+  let inspectorContent: ReactTypes.ReactNode = (
     <InspectorContext.Provider value={inspectorContextValue}>
       <div
         data-testid={"dc-anchored-content"}

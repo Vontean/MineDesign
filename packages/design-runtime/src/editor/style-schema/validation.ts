@@ -1,11 +1,21 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { StyleSchemaNodeTypesStartsWith } from "./node-types";
-import { supportedStyleProperties, StyleSchemaValuesRegistry, effectProperties, animatableProperties, hoverProperties } from "./values";
+import { supportedStyleProperties, StyleSchemaValuesRegistry, effectProperties, animatableProperties, hoverProperties, type StyleSchemaValueSpec, type StyleSchemaRangeSpec } from "./values";
 
-var styleSchema: Dynamic;
+/** 生成后的样式表条目；与注册表配置一一对应。 */
+interface StyleSchemaEntry {
+  value: StyleSchemaValueSpec;
+  slidesValue?: StyleSchemaValueSpec;
+  shapeValue?: StyleSchemaValueSpec;
+  applies: readonly string[];
+  routed: readonly string[];
+  effect: boolean;
+  hover: boolean;
+  animatable: boolean;
+  [key: string]: unknown;
+}
+
+var styleSchema: Record<string, StyleSchemaEntry>;
 const StyleSchemaValidationTableTableCellTableHeaderValues = [
   "table",
   "tableCell",
@@ -173,10 +183,10 @@ var rgbStyleColorPattern: RegExp;
 var hslStyleColorPattern: RegExp;
 var oklchStyleColorPattern: RegExp;
 var labStyleColorPattern: RegExp;
-function buildStyleSchema(): Dynamic {
-  let value: Dynamic = Object.create(null);
+function buildStyleSchema(): Record<string, StyleSchemaEntry> {
+  let value: Record<string, StyleSchemaEntry> = Object.create(null);
   for (let propertyName of supportedStyleProperties) {
-    let propertyConfig: Dynamic = StyleSchemaValuesRegistry[propertyName];
+    let propertyConfig = StyleSchemaValuesRegistry[propertyName];
     value[propertyName] = {
       value: propertyConfig.v,
       slidesValue: propertyConfig.slides,
@@ -190,17 +200,19 @@ function buildStyleSchema(): Dynamic {
   }
   return value;
 }
-function propertyAppliesToNode(propertyName?: Dynamic, nodeType?: Dynamic): Dynamic {
+function propertyAppliesToNode(propertyName: string, nodeType?: string): boolean {
   return propertyName === "transform" &&
-    StyleSchemaValidationTableTableCellTableHeaderValues.includes(nodeType)
+    // 保持原实现：缺失时与原来一样按 undefined 读取。
+    StyleSchemaValidationTableTableCellTableHeaderValues.includes(nodeType!)
     ? false
-    : styleSchema[propertyName].applies.includes(nodeType);
+// 保持原实现：缺失时与原来一样抛错。
+    : styleSchema[propertyName].applies.includes(nodeType!);
 }
 function getPropertyValidationClass(
-  propertyName?: Dynamic,
-  nodeType?: string | undefined,
-): Dynamic {
-  let value: Dynamic = styleSchema[propertyName];
+  propertyName: string,
+  nodeType?: string,
+): StyleSchemaValueSpec {
+  let value = styleSchema[propertyName];
   return nodeType === "slides-shape" && value.shapeValue !== undefined
     ? value.shapeValue
     : nodeType !== undefined &&
@@ -209,7 +221,7 @@ function getPropertyValidationClass(
       ? value.slidesValue
       : value.value;
 }
-function validateSimpleStyleString(text: string) {
+function validateSimpleStyleString(text?: unknown): string | undefined {
   if (typeof text != "string") return;
   let value = text.trim();
   if (
@@ -218,13 +230,17 @@ function validateSimpleStyleString(text: string) {
   )
     return value;
 }
-function isStyleObject(candidate?: Dynamic) {
+function isStyleObject(candidate?: unknown): candidate is Record<string, unknown> {
   return typeof candidate == "object" && candidate !== null && !Array.isArray(candidate);
 }
-function validateStyleNumber(source?: Dynamic, numberValue?: Dynamic) {
+function validateStyleNumber(
+  source: StyleSchemaRangeSpec,
+  numberValue?: unknown,
+): number | undefined {
   if (typeof numberValue != "number" || !Number.isFinite(numberValue)) return;
   if (source.kind === "int") {
-    let roundedValue = Math.round(numberValue / source.step) * source.step;
+    // kind 为 int 的规则由 integerRangeSpec 生成，step 必然存在。
+    let roundedValue = Math.round(numberValue / source.step!) * source.step!;
     return Math.min(source.hi, Math.max(source.lo, roundedValue));
   }
   let value = Math.min(source.hi, Math.max(source.lo, numberValue));
@@ -233,15 +249,18 @@ function validateStyleNumber(source?: Dynamic, numberValue?: Dynamic) {
     : Math.round(value * 1e4) / 1e4;
 }
 function validateOptionalStyleNumber(
-  bounds?: Dynamic,
-  numberValue?: Dynamic,
+  bounds: StyleSchemaRangeSpec,
+  numberValue?: unknown,
   fallback?: number,
-) {
+): number | undefined {
   return numberValue === undefined
     ? fallback
     : validateStyleNumber(bounds, numberValue);
 }
-function validateStyleEnum(allowedValues?: Dynamic, enumValue?: Dynamic) {
+function validateStyleEnum(
+  allowedValues: readonly string[],
+  enumValue?: unknown,
+): string | undefined {
   if (typeof enumValue != "string") return;
   let value = enumValue.trim();
   if (!(value.length === 0 || value.length > StyleSchemaValidationLimit))

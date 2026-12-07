@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { emitEditorEvent } from "../events/runtime";
 
 const feedbackControlCharacterPattern = new RegExp(
@@ -9,31 +6,31 @@ const feedbackControlCharacterPattern = new RegExp(
 \x85\u2028\u2029]`,
   "g",
 );
-var FeedbackAttachmentsCache: Dynamic;
-function escapeFeedbackHtml(text: string): Dynamic {
+var FeedbackAttachmentsCache: Map<string, string>;
+function escapeFeedbackHtml(text: string): string {
   return String(text ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 }
-function normalizeFeedbackText(text: string): Dynamic {
+function normalizeFeedbackText(text: string): string {
   return String(text ?? "").replace(feedbackControlCharacterPattern, "?");
 }
 function rememberFeedbackLabel(
-  label?: Dynamic,
-  cacheKey?: Dynamic,
-  labelOptions?: Dynamic,
-): Dynamic {
+  label: string,
+  cacheKey: string | undefined,
+  labelOptions: { delegated?: boolean },
+): void {
   if (labelOptions.delegated) return;
-  let normalizedLabel: Dynamic = normalizeFeedbackText(label.trim());
+  let normalizedLabel: string = normalizeFeedbackText(label.trim());
   normalizedLabel && FeedbackAttachmentsCache.set(cacheKey ?? normalizedLabel, normalizedLabel);
 }
 function sendEditorAttachments(
-  label?: Dynamic,
-  attachments?: Dynamic,
-  attachmentKind?: Dynamic,
-  sendOptions?: Dynamic,
-): Dynamic {
+  label: string,
+  attachments: readonly unknown[],
+  attachmentKind: string,
+  sendOptions: { via?: string; queueOnly?: boolean },
+): void {
   emitEditorEvent("autosend-attachments", {
     label: label,
     attachments: attachments,

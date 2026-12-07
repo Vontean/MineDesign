@@ -1,47 +1,60 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { blockingOverlaySelector } from "../chrome/overlay-state";
 import { isApplePlatform } from "./shortcuts";
+
+/** 键盘事件的元素目标；Document 目标在读取 tagName 等字段时与原来一样为 undefined。 */
+type FindKeyboardTarget = EventTarget & Partial<Element> & {
+  readonly isContentEditable?: boolean;
+  readonly type?: string;
+};
+/** 查找框元素注册的键盘处理函数。 */
+type FindOwnerHandler = (event: KeyboardEvent) => unknown;
+/** 当前获得焦点的 outline 行。 */
+export interface FocusedOutlineRow {
+  readonly name: string;
+  readonly onRow: boolean;
+}
 
 const DataPropertyRowDataTweaksSurfaceRoleSeparatorValue = '[data-property-row],[data-tweaks-surface],[role="separator"]';
 const McFindAttribute = "data-mc-find";
 const KeyboardFindXCVValues = ["x", "c", "v", "z", "y", "a", "d"];
-var KeyboardFindElementCache: Dynamic;
-const KeyboardFindObservedElements = new WeakSet();
+var KeyboardFindElementCache: WeakMap<Element, FindOwnerHandler>;
+const KeyboardFindObservedElements = new WeakSet<EventTarget>();
 const KeyboardFindRangeCheckboxPattern = /^(range|checkbox|radio|button|submit|reset|color|file|image)$/;
 const DcKeyBrowsedAttribute = "data-dc-key-browsed";
-function isPropertyEditorTarget(eventTarget?: Dynamic): Dynamic {
-  let targetElement: Dynamic = eventTarget;
+function isPropertyEditorTarget(eventTarget?: FindKeyboardTarget | null): boolean {
+  let targetElement: FindKeyboardTarget | null | undefined = eventTarget;
   return (
     targetElement != null &&
     typeof targetElement.closest == "function" &&
     targetElement.closest(DataPropertyRowDataTweaksSurfaceRoleSeparatorValue) != null
   );
 }
-function shortcutMatchesLetter(event?: Dynamic, letter?: Dynamic): Dynamic {
+function shortcutMatchesLetter(event: KeyboardEvent, letter: string): boolean {
   return event.key.toLowerCase() === letter
     ? true
     : event.code === "Key" + letter.toUpperCase() &&
         /^[\p{L}\p{M}]$/u.test(event.key) &&
         !/\p{Script=Latin}/u.test(event.key);
 }
-function registerFindOwner(element?: Element, handler?: Dynamic): Dynamic {
+function registerFindOwner(
+  element: Element,
+  handler: FindOwnerHandler,
+): () => void {
   KeyboardFindElementCache.set(element, handler);
-  return (): Dynamic => {
+  return (): void => {
     KeyboardFindElementCache.delete(element);
   };
 }
-function handleFindKeyboardEvent(event?: Dynamic): Dynamic {
-  let target: Dynamic = event.target,
-    findRoot: Dynamic =
+function handleFindKeyboardEvent(event: KeyboardEvent): void {
+  let target: FindKeyboardTarget | null = event.target,
+    findRoot: Element | null =
       typeof target?.closest == "function"
         ? target.closest("[" + McFindAttribute + "]")
         : null;
   if (findRoot === null || target === null || event.key === "F6") return;
-  let handledByOwner: Dynamic = false;
+  let handledByOwner: boolean = false;
   try {
     handledByOwner =
       event.type === "keydown" &&
@@ -57,7 +70,7 @@ function handleFindKeyboardEvent(event?: Dynamic): Dynamic {
   )
     return;
   event.stopImmediatePropagation();
-  let isPlainTyping: Dynamic =
+  let isPlainTyping: boolean =
       !event.ctrlKey &&
       !event.metaKey &&
       !event.altKey &&
@@ -65,35 +78,37 @@ function handleFindKeyboardEvent(event?: Dynamic): Dynamic {
       event.key !== "Tab" &&
       event.key !== "Enter" &&
       event.key !== " ",
-    isEditShortcut: Dynamic =
+    isEditShortcut: boolean =
       (event.ctrlKey || event.metaKey) &&
       !event.altKey &&
       KeyboardFindXCVValues.some(
-        (letter?: Dynamic): Dynamic => shortcutMatchesLetter(event, letter),
+        (letter: string): boolean => shortcutMatchesLetter(event, letter),
       );
   !handledByOwner &&
     event.type === "keydown" &&
     (isPlainTyping || isEditShortcut) &&
     event.preventDefault();
 }
-function handleFindClipboardEvent(event?: Dynamic): Dynamic {
-  let target: Dynamic = event.target;
+function handleFindClipboardEvent(event: ClipboardEvent): void {
+  let target: FindKeyboardTarget | null = event.target;
   target === null ||
     typeof target.closest != "function" ||
     target.tagName === "INPUT" ||
     (target.closest("[" + McFindAttribute + "]") !== null &&
       (event.stopImmediatePropagation(), event.preventDefault()));
 }
-function installFindKeyboardHandlers(target?: Dynamic): Dynamic {
+function installFindKeyboardHandlers(target: EventTarget): void {
   if (!KeyboardFindObservedElements.has(target)) {
     KeyboardFindObservedElements.add(target);
-    for (let eventName of ["keydown", "keyup", "keypress"] as Dynamic)
-      target.addEventListener(eventName, handleFindKeyboardEvent, true);
-    for (let eventName of ["cut", "copy", "paste"] as Dynamic)
-      target.addEventListener(eventName, handleFindClipboardEvent, true);
+    for (let eventName of ["keydown", "keyup", "keypress"])
+      // 事件名已限定为键盘事件，监听器收到的是 KeyboardEvent。
+      target.addEventListener(eventName, handleFindKeyboardEvent as EventListener, true);
+    for (let eventName of ["cut", "copy", "paste"])
+      // 事件名已限定为剪贴板事件，监听器收到的是 ClipboardEvent。
+      target.addEventListener(eventName, handleFindClipboardEvent as EventListener, true);
   }
 }
-function isPlatformModifier(event?: Dynamic, isApple?: Dynamic): Dynamic {
+function isPlatformModifier(event: KeyboardEvent, isApple: boolean): boolean {
   return (
     !event.altKey &&
     (isApple
@@ -102,9 +117,9 @@ function isPlatformModifier(event?: Dynamic, isApple?: Dynamic): Dynamic {
   );
 }
 function isFindShortcut(
-  event?: Dynamic,
-  isApple: Dynamic = isApplePlatform(),
-): Dynamic {
+  event: KeyboardEvent,
+  isApple: boolean = isApplePlatform(),
+): boolean {
   return (
     isPlatformModifier(event, isApple) &&
     !event.shiftKey &&
@@ -112,12 +127,12 @@ function isFindShortcut(
   );
 }
 function addNativeEventListener(
-  target?: Dynamic,
-  eventName?: Dynamic,
-  listener?: Dynamic,
-  listenerOptions?: Dynamic,
-): Dynamic {
-  let boundListener: Dynamic = listener;
+  target: EventTarget,
+  eventName: string,
+  listener: EventListener,
+  listenerOptions?: boolean | AddEventListenerOptions,
+): () => void {
+  let boundListener: EventListener = listener;
   try {
     EventTarget.prototype.addEventListener.call(
       target,
@@ -125,7 +140,7 @@ function addNativeEventListener(
       boundListener,
       listenerOptions,
     );
-    return (): Dynamic =>
+    return (): void =>
       EventTarget.prototype.removeEventListener.call(
         target,
         eventName,
@@ -134,17 +149,22 @@ function addNativeEventListener(
       );
   } catch {
     target.addEventListener(eventName, boundListener, listenerOptions);
-    return (): Dynamic => target.removeEventListener(eventName, boundListener, listenerOptions);
+    return (): void => target.removeEventListener(eventName, boundListener, listenerOptions);
   }
 }
 function guardedNativeEventHandler(
-  findController?: Dynamic,
-  isEventAllowed: Dynamic = (event?: Dynamic): Dynamic => event.isTrusted,
-  isBubbleOwner: Dynamic = (): Dynamic => true,
-): Dynamic {
-  return (event?: Dynamic): Dynamic => {
+  findController: {
+    findKey(): unknown;
+    isOpen(): boolean;
+    step(direction: number, event: KeyboardEvent): unknown;
+    ownsStepChord?(event: KeyboardEvent): unknown;
+  },
+  isEventAllowed: (event: KeyboardEvent) => unknown = (event: KeyboardEvent): unknown => event.isTrusted,
+  isBubbleOwner: () => unknown = (): unknown => true,
+): (event: KeyboardEvent) => void {
+  return (event: KeyboardEvent): void => {
     try {
-      let isBubbling: Dynamic = !isBubbleOwner();
+      let isBubbling: boolean = !isBubbleOwner();
       if (
         (event.eventPhase === 1) !== isBubbling ||
         !isEventAllowed(event) ||
@@ -157,7 +177,7 @@ function guardedNativeEventHandler(
           event.preventDefault();
         return;
       }
-      let consumeEvent: Dynamic = (): Dynamic => {
+      let consumeEvent: () => void = (): void => {
         event.preventDefault();
         isBubbling && event.stopImmediatePropagation();
       };
@@ -165,7 +185,7 @@ function guardedNativeEventHandler(
         findController.findKey() && consumeEvent();
         return;
       }
-      let direction: Dynamic = findDirectionShortcut(event);
+      let direction = findDirectionShortcut(event);
       if (
         direction === undefined ||
         (event.key !== "F3" && findController.ownsStepChord?.(event) === true)
@@ -183,9 +203,9 @@ function guardedNativeEventHandler(
   };
 }
 function findDirectionShortcut(
-  event?: Dynamic,
-  isApple: Dynamic = isApplePlatform(),
-): Dynamic {
+  event: KeyboardEvent,
+  isApple: boolean = isApplePlatform(),
+): -1 | 1 | undefined {
   if (
     event.key === "F3"
       ? !event.altKey && !event.metaKey && !event.ctrlKey
@@ -194,21 +214,23 @@ function findDirectionShortcut(
   )
     return event.shiftKey ? -1 : 1;
 }
-function isTextEditableTarget(element?: Dynamic): Dynamic {
-  let tagName: Dynamic = element.tagName;
+function isTextEditableTarget(element: HTMLElement): boolean {
+  let tagName: string = element.tagName;
   return (
     tagName === "TEXTAREA" ||
     element.isContentEditable === true ||
     (tagName === "INPUT" &&
-      !KeyboardFindRangeCheckboxPattern.test(element.type))
+      // tagName 已限定为 INPUT，运行时元素是输入框。
+      !KeyboardFindRangeCheckboxPattern.test((element as HTMLInputElement).type))
   );
 }
 function blurTextOutsideFind(
-  root: Dynamic = document,
-  exemptSelector?: Dynamic,
-  extraBlurSelector?: Dynamic,
-): Dynamic {
-  let activeElement: Dynamic = root.activeElement;
+  root: Document = document,
+  exemptSelector?: string,
+  extraBlurSelector?: string,
+): void {
+  // activeElement 来自文档焦点；保持原实现，非 HTMLElement 时与原来一样抛错。
+  let activeElement: HTMLElement | null = root.activeElement as HTMLElement | null;
   activeElement === null ||
     activeElement.closest("[" + McFindAttribute + "]") !== null ||
     (!isTextEditableTarget(activeElement) &&
@@ -216,11 +238,12 @@ function blurTextOutsideFind(
     ((exemptSelector === undefined || activeElement.closest(exemptSelector) === null) &&
       activeElement.blur());
 }
-function isEditingInputTarget(target?: Dynamic): Dynamic {
-  let targetElement: Dynamic = target;
+function isEditingInputTarget(target?: FindKeyboardTarget | null): boolean {
+  let targetElement: FindKeyboardTarget | null | undefined = target;
   return targetElement == null || typeof targetElement.closest != "function"
     ? false
-    : /^(INPUT|TEXTAREA|SELECT)$/.test(targetElement.tagName) ||
+    // 保持原实现：非元素目标缺失 tagName 时与原来一样按 undefined 读取。
+    : /^(INPUT|TEXTAREA|SELECT)$/.test(targetElement.tagName!) ||
         targetElement.isContentEditable === true ||
         targetElement.closest(
           DataPropertyRowDataTweaksSurfaceRoleSeparatorValue +
@@ -230,10 +253,12 @@ function isEditingInputTarget(target?: Dynamic): Dynamic {
             blockingOverlaySelector,
         ) != null;
 }
-function focusedOutlineRow(target?: Dynamic): Dynamic {
-  let targetElement: Dynamic = target;
+function focusedOutlineRow(
+  target?: FindKeyboardTarget | null,
+): FocusedOutlineRow | null {
+  let targetElement: FindKeyboardTarget | null | undefined = target;
   if (targetElement == null || typeof targetElement.closest != "function") return null;
-  let ancestor: Dynamic = targetElement.closest('[role="treeitem"]');
+  let ancestor: Element | null = targetElement.closest('[role="treeitem"]');
   return ancestor == null ||
     ancestor.getAttribute("aria-selected") === "true" ||
     ancestor.closest("[" + DcKeyBrowsedAttribute + "]") == null

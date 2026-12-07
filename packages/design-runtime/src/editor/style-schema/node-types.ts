@@ -1,9 +1,5 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-
-const StyleSchemaNodeTypesStartsWith = (nodeType?: Dynamic): Dynamic =>
+const StyleSchemaNodeTypesStartsWith = (nodeType: string): boolean =>
   nodeType.startsWith("slides-");
 const StyleSchemaNodeTypesParagraphHeadingCodeBlockValues = [
   "paragraph",
@@ -23,12 +19,12 @@ const StyleSchemaNodeTypesSlidesIconValues = ["slides-icon"];
 const StyleSchemaNodeTypesSlidesStackValues = ["slides-stack"];
 const StyleSchemaNodeTypesSlidesTableValues = ["slides-table"];
 const StyleSchemaNodeTypesSlidesShapeValues = ["slides-shape"];
-const StyleSchemaNodeTypesFlat = (...nodeTypes: Dynamic[]): Dynamic => nodeTypes.flat();
-var StyleSchemaNodeTypesFlatValue: Dynamic;
-var nodesSupportingBorderSidesAndTransform: Dynamic;
-var typographyNodes: Dynamic;
-var effectNodes: Dynamic;
-var richDocumentLayoutNodes: Dynamic;
+const StyleSchemaNodeTypesFlat = (...nodeTypes: string[][]): string[] => nodeTypes.flat();
+var StyleSchemaNodeTypesFlatValue: string[];
+var nodesSupportingBorderSidesAndTransform: string[];
+var typographyNodes: string[];
+var effectNodes: string[];
+var richDocumentLayoutNodes: string[];
 const StyleSchemaNodeTypesNormalItalicValues = ["normal", "italic"];
 const StyleSchemaNodeTypesLeftCenterRightValues = [
   "left",

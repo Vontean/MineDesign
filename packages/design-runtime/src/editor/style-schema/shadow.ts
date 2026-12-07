@@ -1,55 +1,72 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { StyleSchemaValuesHandlerValue, shadowBlurRange, shadowSpreadRange, validateStyleColor } from "./color-and-font";
 import { isStyleObject, validateOptionalStyleNumber } from "./validation";
-import { StyleSchemaValuesItems, transformFieldSpecs, StyleSchemaValuesLimit } from "./values";
+import { StyleSchemaValuesItems, transformFieldSpecs, StyleSchemaValuesLimit, type StyleSchemaFieldSpec, type StyleSchemaRangeSpec } from "./values";
 
-var StyleSchemaShadowXYBlurConfig: Dynamic;
-var styleFieldBoundsValue: Dynamic;
-var transformFieldBounds: Dynamic;
-function numericStyleBounds(bounds?: Dynamic): Dynamic {
+/** 数值上下界。 */
+export interface StyleSchemaNumericBounds {
+  min: number;
+  max: number;
+}
+/** 阴影的校验结果。 */
+export interface StyleSchemaShadowValue {
+  x: number;
+  y: number;
+  blur: number;
+  color: string;
+  spread?: number;
+  inset?: boolean;
+}
+
+var StyleSchemaShadowXYBlurConfig: Record<string, StyleSchemaNumericBounds>;
+var styleFieldBoundsValue: Record<string, StyleSchemaNumericBounds>;
+var transformFieldBounds: Record<string, StyleSchemaNumericBounds>;
+function numericStyleBounds(bounds: StyleSchemaRangeSpec): StyleSchemaNumericBounds {
   return {
     min: bounds.lo,
     max: bounds.hi,
   };
 }
-function styleFieldBounds(fields?: Dynamic): Dynamic {
-  let state: Dynamic = {};
-  for (let value of fields as Dynamic)
+function styleFieldBounds(
+  fields: readonly StyleSchemaFieldSpec[],
+): Record<string, StyleSchemaNumericBounds> {
+  let state: Record<string, StyleSchemaNumericBounds> = {};
+  for (let value of fields)
     state[value.field] = numericStyleBounds(value.cls);
   return state;
 }
-function shadowFieldBounds(shadow?: Dynamic): Dynamic {
+function shadowFieldBounds(
+  shadow?: { kind?: string; blur?: unknown },
+): Record<string, StyleSchemaNumericBounds> {
   return shadow?.kind === "shadow" && shadow.blur !== undefined
     ? {
         ...StyleSchemaShadowXYBlurConfig,
-        blur: numericStyleBounds(shadow.blur),
+        // 注册表里 shadow 的 blur 是 range 规则；缺失时与原来一样按对象读取。
+        blur: numericStyleBounds(shadow.blur as StyleSchemaRangeSpec),
       }
     : StyleSchemaShadowXYBlurConfig;
 }
 function validateStyleShadows(
-  shadows?: Dynamic,
-  includeSpread?: Dynamic,
-  blurBounds?: Dynamic,
-): Dynamic {
-  let value: Dynamic = Array.isArray(shadows) ? shadows : [shadows];
+  shadows?: unknown,
+  includeSpread?: boolean,
+  blurBounds?: StyleSchemaRangeSpec,
+): StyleSchemaShadowValue[] | undefined {
+  let value: unknown[] = Array.isArray(shadows) ? shadows : [shadows];
   if (value.length === 0 || value.length > StyleSchemaValuesLimit)
     return;
-  let items = [];
-  for (let shadowValue of value as Dynamic) {
-    let validatedShadow: Dynamic = validateStyleShadow(shadowValue, includeSpread, blurBounds);
+  let items: StyleSchemaShadowValue[] = [];
+  for (let shadowValue of value) {
+    let validatedShadow = validateStyleShadow(shadowValue, includeSpread, blurBounds);
     if (validatedShadow === undefined) return;
     items.push(validatedShadow);
   }
   return items;
 }
 function validateStyleShadow(
-  shadow?: Dynamic,
-  includeSpread?: Dynamic,
-  blurBounds = shadowBlurRange,
-): Dynamic {
+  shadow?: unknown,
+  includeSpread?: boolean,
+  blurBounds: StyleSchemaRangeSpec = shadowBlurRange,
+): StyleSchemaShadowValue | undefined {
   if (!isStyleObject(shadow)) return;
   let value = validateOptionalStyleNumber(
       StyleSchemaValuesHandlerValue,

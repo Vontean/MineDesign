@@ -49,10 +49,10 @@ interface EditorRoundtripRequest {
 }
 
 /** 宿主事件桥：编辑器里的遥测与宿主调用都走这里。 */
-interface EditorEventBridge {
+export interface EditorEventBridge {
   isWorker: boolean;
   emitOmEvent(eventName: string, eventDetail: unknown): void;
-  onOmEvent(eventName: string, handler: (detail: unknown) => void): () => void;
+  onOmEvent<Detail>(eventName: string, handler: (detail: Detail) => void): () => void;
   roundtrip(request: EditorRoundtripRequest): Promise<unknown>;
   execToolInTab(...args: unknown[]): Promise<unknown>;
   mirrorPreviewFile(...args: unknown[]): void;
@@ -80,10 +80,11 @@ const OutlineAnnotationsIsWorkerConfig: EditorEventBridge = {
       }),
     );
   },
-  onOmEvent(eventName: string, handler: (detail: unknown) => void): () => void {
-    // 运行时保证：编辑器事件都以 CustomEvent 派发，detail 承载数据。
+  // 运行时保证：编辑器事件都以 CustomEvent 派发，detail 承载数据；类型由频道调用方声明。
+  onOmEvent<Detail>(eventName: string, handler: (detail: Detail) => void): () => void {
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
     let handleEvent = (event: Event): void =>
-      handler((event as CustomEvent).detail);
+      handler((event as CustomEvent).detail as Detail);
     window.addEventListener(eventName, handleEvent);
     return (): void =>
       window.removeEventListener(eventName, handleEvent);

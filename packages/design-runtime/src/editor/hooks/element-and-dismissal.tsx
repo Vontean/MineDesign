@@ -1,39 +1,38 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { initializeNpm_usehooks_ts_p0, load_react, npm_useEventListener_bc } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactHooksElementAndDismissal: Dynamic;
-var reactForUseLiveDismissalGuard: Dynamic;
-const HooksElementAndDismissalSubscribers = new Set();
-function useElementById(elementId?: Dynamic): Dynamic {
-  let [element, setElement]: Dynamic = (0, reactHooksElementAndDismissal.useState)(
-    (): Dynamic => (document as Dynamic).getElementById(elementId),
+var reactHooksElementAndDismissal: typeof import("react") & { default: typeof import("react") };
+var reactForUseLiveDismissalGuard: typeof import("react") & { default: typeof import("react") };
+const HooksElementAndDismissalSubscribers = new Set<() => unknown>();
+function useElementById(elementId: string): HTMLElement | null {
+  let [element, setElement] = (0, reactHooksElementAndDismissal.useState)(
+    (): HTMLElement | null => document.getElementById(elementId),
   );
-  (0, reactHooksElementAndDismissal.useLayoutEffect)((): Dynamic => {
-    let foundElement: Dynamic = (document as Dynamic).getElementById(elementId);
+  (0, reactHooksElementAndDismissal.useLayoutEffect)((): void => {
+    let foundElement: HTMLElement | null = document.getElementById(elementId);
     setElement(
-      (previousElement?: Dynamic): Dynamic => (previousElement === foundElement ? previousElement : foundElement),
+      (previousElement?: HTMLElement | null): HTMLElement | null => (previousElement === foundElement ? previousElement : foundElement),
     );
   });
   return element;
 }
-function useLiveDismissalGuard(dismissalGuard?: Dynamic): Dynamic {
-  let guardRef: Dynamic = (0, reactForUseLiveDismissalGuard.useRef)(dismissalGuard);
+function useLiveDismissalGuard(
+  dismissalGuard?: boolean | (() => unknown),
+): void {
+  let guardRef = (0, reactForUseLiveDismissalGuard.useRef)(dismissalGuard);
   guardRef.current = dismissalGuard;
-  (0, reactForUseLiveDismissalGuard.useEffect)((): Dynamic => {
-    let callback: Dynamic = (): Dynamic =>
+  (0, reactForUseLiveDismissalGuard.useEffect)((): () => void => {
+    let callback: () => unknown = (): unknown =>
       typeof guardRef.current == "function" ? guardRef.current() : guardRef.current;
     HooksElementAndDismissalSubscribers.add(callback);
-    return (): Dynamic => {
+    return (): void => {
       HooksElementAndDismissalSubscribers.delete(callback);
     };
   }, []);
   npm_useEventListener_bc(
     "beforeunload",
-    (event?: Dynamic): Dynamic => {
+    (event: BeforeUnloadEvent): void => {
       (typeof dismissalGuard == "function" ? dismissalGuard() : dismissalGuard) &&
         (event.preventDefault(), (event.returnValue = ""));
     },

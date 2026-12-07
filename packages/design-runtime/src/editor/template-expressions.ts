@@ -1,6 +1,6 @@
 /** Restored application module; prepare first, initialize in original order. */
 /** 模板表达式可读取的作用域：按属性路径逐级取值。 */
-type TemplateScope = Readonly<Record<string, unknown>>;
+export type TemplateScope = Readonly<Record<string, unknown>>;
 // 路径上的中间值可能是任意类型；?. 读取原始值的属性只会得到 undefined 或原型属性，与原逻辑一致
 type PathValue = Readonly<Record<string, unknown>> | null | undefined;
 

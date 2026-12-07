@@ -1,10 +1,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-import { Icon } from "@minedesign/cds/components/icon";
+import type * as React from "react";
+import { Icon, type CustomIconData } from "@minedesign/cds/components/icon";
 import { npm_useEventListener_bc } from "../dependencies";
 import { ChromeToolIconsRectOvalConfig } from "./chrome/tool-icons";
 import { CanvasToolSelector } from "./chrome/tool-selector";
@@ -20,24 +18,24 @@ import { hasBlockingEditorOverlay } from "./text/typing-target";
 import { toolbarDensity } from "./toolbar/layout";
 import { CdsIsland } from "../platform/cds-island";
 
-const isHostOnlyDesignTool = (tool?: Dynamic): Dynamic =>
+const isHostOnlyDesignTool = (tool?: string): boolean =>
   tool === "frame" || tool === "note" || tool === "hand";
-const runtimeDesignTool = (tool?: Dynamic): Dynamic =>
+const runtimeDesignTool = (tool: string): string =>
   tool === "note" || tool === "hand" ? "select" : tool;
 const shapeDesignTools = ["rect", "oval", "arrow", "line"];
-var insertDesignTools: Dynamic;
-var designToolLabels: Dynamic;
-var ShapeToolGlyph: Dynamic;
+var insertDesignTools: string[];
+var designToolLabels: Record<string, string>;
+var ShapeToolGlyph: (iconName: CustomIconData) => React.ReactElement;
 const shapesMenuIcon = {
   icon: "Shapes",
 };
-var insertMenuIcon: Dynamic;
-var designToolIcons: Dynamic;
+var insertMenuIcon: { icon: string };
+var designToolIcons: Record<string, { icon?: string; glyph?: React.ReactNode }>;
 const defaultRectangleSize = 120;
 const defaultOvalSize = 96;
 const defaultLineLength = 160;
 const drawToolExitGracePeriodMs = 5e3;
-var defaultToolTemplates: Dynamic;
+var defaultToolTemplates: Record<string, string>;
 const passiveEditorEvents = new Set([
   "select",
   "chrome",
@@ -51,17 +49,23 @@ const passiveEditorEvents = new Set([
   "contextMenu",
 ]);
 const clickPlacementTools = new Set(["text", "rect", "oval", "arrow", "line"]);
-var defaultClickPlacementSizes: Dynamic;
-function DesignToolToolbar({ tool: tool, onTool: onTool }: Dynamic): Dynamic {
+var defaultClickPlacementSizes: Record<string, number[]>;
+function DesignToolToolbar({
+  tool: tool,
+  onTool: onTool,
+}: {
+  tool: string | null;
+  onTool(tool: string): void;
+}): React.ReactNode {
   useUiLocale();
-  let value: Dynamic = toolbarDensity(),
-    pickTool: Dynamic = useLatestCallback(
-      (nextTool?: Dynamic): Dynamic =>
+  let value: Parameters<typeof CdsIsland>[0]["density"] = toolbarDensity(),
+    pickTool = useLatestCallback(
+      (nextTool: string): void =>
         onTool(nextTool === tool && nextTool !== "select" ? "select" : nextTool),
     );
   npm_useEventListener_bc(
     "keydown",
-    (event?: Dynamic): Dynamic => {
+    (event: KeyboardEvent): void => {
       if (
         event.defaultPrevented ||
         event.repeat ||
@@ -70,7 +74,7 @@ function DesignToolToolbar({ tool: tool, onTool: onTool }: Dynamic): Dynamic {
         event.altKey
       )
         return;
-      let eventTarget: Dynamic =
+      let eventTarget: HTMLElement | null =
         event.target instanceof HTMLElement ? event.target : null;
       if (
         eventTarget !== null &&
@@ -92,7 +96,7 @@ function DesignToolToolbar({ tool: tool, onTool: onTool }: Dynamic): Dynamic {
         hasBlockingEditorOverlay()
       )
         return;
-      let shortcutTool: Dynamic = designToolForShortcut(event.key, event.shiftKey);
+      let shortcutTool: string | null = designToolForShortcut(event.key, event.shiftKey);
       shortcutTool === "note" && setNoteVariant("note");
       shortcutTool !== null && (event.preventDefault(), pickTool(shortcutTool));
     },
@@ -103,8 +107,8 @@ function DesignToolToolbar({ tool: tool, onTool: onTool }: Dynamic): Dynamic {
     </CdsIsland>
   );
 }
-function designToolForShortcut(key?: Dynamic, shiftKey?: Dynamic): Dynamic {
-  let value: Dynamic = key.toLowerCase();
+function designToolForShortcut(key: string, shiftKey?: boolean): string | null {
+  let value: string = key.toLowerCase();
   if (shiftKey) return value === "l" ? "arrow" : null;
   switch (value) {
     case "h":
@@ -127,12 +131,12 @@ function designToolForShortcut(key?: Dynamic, shiftKey?: Dynamic): Dynamic {
       return null;
   }
 }
-function supportsClickPlacement(tool?: Dynamic): Dynamic {
+function supportsClickPlacement(tool?: string | null): boolean {
   return tool != null && clickPlacementTools.has(tool);
 }
-function focusProModeButton(editorRoot?: Dynamic): Dynamic {
-  (document as Dynamic).hasFocus() &&
-    editorRoot?.querySelector('[data-testid="dc-mode-pro"]')?.focus({
+function focusProModeButton(editorRoot?: Element | null): void {
+  document.hasFocus() &&
+    editorRoot?.querySelector<HTMLElement>('[data-testid="dc-mode-pro"]')?.focus({
       preventScroll: true,
     });
 }
@@ -180,7 +184,7 @@ export function installEditorTools(): () => void {
       get arrow() { return uiMessage("inspector.tools.arrow"); },
       get line() { return uiMessage("inspector.tools.line"); },
     };
-    ShapeToolGlyph = (iconName?: Dynamic): Dynamic => (
+    ShapeToolGlyph = (iconName: CustomIconData): React.ReactElement => (
       <Icon customIcon={iconName} size={"auto"} className={"shrink-0"} />
     );
     insertMenuIcon = {

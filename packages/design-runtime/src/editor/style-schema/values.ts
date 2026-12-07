@@ -1,41 +1,79 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { StyleSchemaNodeTypesAutoNoneValues, StyleSchemaNodeTypesBlockInlineBlockFlexValues, StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues, StyleSchemaNodeTypesDefaultPointerTextValues, StyleSchemaNodeTypesFlat, StyleSchemaNodeTypesFlatValue, nodesSupportingBorderSidesAndTransform, typographyNodes, effectNodes, richDocumentLayoutNodes, StyleSchemaNodeTypesItems, StyleSchemaNodeTypesLeftCenterRightValues, StyleSchemaNodeTypesNoneLeftRightValues, StyleSchemaNodeTypesNoneSolidDashedValues, StyleSchemaNodeTypesNoneUnderlineLineThroughValues, StyleSchemaNodeTypesNoneUppercaseLowercaseValues, StyleSchemaNodeTypesNormalItalicValues, StyleSchemaNodeTypesNormalMultiplyScreenValues, StyleSchemaNodeTypesNormalTabularNumsValues, StyleSchemaNodeTypesParagraphHeadingCodeBlockValues, StyleSchemaNodeTypesSansSerifMonoValues, StyleSchemaNodeTypesSlidesIconValues, StyleSchemaNodeTypesSlidesImgValues, StyleSchemaNodeTypesSlidesShapeValues, StyleSchemaNodeTypesSlidesStackValues, StyleSchemaNodeTypesSlidesTableValues, StyleSchemaNodeTypesSlidesTextValues, StyleSchemaNodeTypesSolidDoubleDottedValues, StyleSchemaNodeTypesStaticRelativeAbsoluteValues, StyleSchemaNodeTypesTableTableCellTableHeaderValues, StyleSchemaNodeTypesVisibleHiddenClipValues, StyleSchemaNodeTypesVisibleHiddenValues } from "./node-types";
 
-var StyleSchemaValuesSansSerifMonoConfig: Dynamic;
+/** 数值范围规则：len/num/int 三种，lo/hi 为闭区间。 */
+export interface StyleSchemaRangeSpec {
+  kind: "len" | "num" | "int";
+  lo: number;
+  hi: number;
+  step?: number;
+  [key: string]: unknown;
+}
+/** 取值规则保留索引签名，属性面板按字段名读取校验器。 */
+interface StyleSchemaValueSpecBase {
+  [key: string]: unknown;
+}
+/** 样式属性的取值规则；按 kind 区分范围、枚举与结构化值。 */
+export type StyleSchemaValueSpec =
+  | StyleSchemaRangeSpec
+  | ({ kind: "enum"; values: readonly string[] } & StyleSchemaValueSpecBase)
+  | ({ kind: "color" } & StyleSchemaValueSpecBase)
+  | ({ kind: "fontFamily" } & StyleSchemaValueSpecBase)
+  | ({ kind: "shadow"; spread: boolean; blur?: StyleSchemaRangeSpec } & StyleSchemaValueSpecBase)
+  | ({ kind: "gradient"; repeat?: boolean } & StyleSchemaValueSpecBase)
+  | ({ kind: "filter" } & StyleSchemaValueSpecBase)
+  | ({ kind: "transform" } & StyleSchemaValueSpecBase)
+  | ({ kind: "size" } & StyleSchemaValueSpecBase)
+  | ({ kind: "transition" } & StyleSchemaValueSpecBase)
+  | ({ kind: "animation" } & StyleSchemaValueSpecBase);
+/** styled 字段的校验规格。 */
+export interface StyleSchemaFieldSpec {
+  field: string;
+  cls: StyleSchemaRangeSpec;
+  fn?: string;
+  unit?: string;
+}
+/** 注册表里单个样式属性的配置。 */
+export interface StyleSchemaPropertyConfig {
+  v: StyleSchemaValueSpec;
+  slides?: StyleSchemaValueSpec;
+  shape?: StyleSchemaValueSpec;
+  on: readonly string[];
+  routed?: readonly string[];
+}
+
+var StyleSchemaValuesSansSerifMonoConfig: Record<string, string>;
 const StyleSchemaValuesHandler = (
-  minValue?: number,
-  maxValue?: number,
-) => ({
+  minValue: number,
+  maxValue: number,
+): StyleSchemaRangeSpec => ({
   kind: "len",
   lo: minValue,
   hi: maxValue,
 });
 const numberRangeSpec = (
-  minValue?: number,
-  maxValue?: number,
-) => ({
+  minValue: number,
+  maxValue: number,
+): StyleSchemaRangeSpec => ({
   kind: "num",
   lo: minValue,
   hi: maxValue,
 });
 const integerRangeSpec = (
-  minValue?: number,
-  maxValue?: number,
-  stepValue?: number,
-) => ({
+  minValue: number,
+  maxValue: number,
+  stepValue: number,
+): StyleSchemaRangeSpec => ({
   kind: "int",
   lo: minValue,
   hi: maxValue,
   step: stepValue,
 });
-const enumSpec = (enumValues?: string[]) => ({
+const enumSpec = (enumValues: readonly string[]): StyleSchemaValueSpec => ({
   kind: "enum",
   values: enumValues,
 });
-const StyleSchemaValuesKindConfig = {
+const StyleSchemaValuesKindConfig: StyleSchemaValueSpec = {
   kind: "color",
 };
 const StyleSchemaValuesLimit = 8;
@@ -44,8 +82,8 @@ const StyleSchemaValuesClosestSideClosestCornerFarthestSideValues = [
   "closest-corner",
   "farthest-side",
 ];
-var StyleSchemaValuesItems: { field: string; cls: { kind: string; lo: number | undefined; hi: number | undefined; }; fn: string; unit: string; }[];
-var transformFieldSpecs: { field: string; cls: { kind: string; lo: number | undefined; hi: number | undefined; }; }[];
+var StyleSchemaValuesItems: StyleSchemaFieldSpec[];
+var transformFieldSpecs: StyleSchemaFieldSpec[];
 const supportedStyleProperties = [
   "fontSize",
   "fontWeight",
@@ -152,7 +190,7 @@ const animatableProperties = new Set(
 const hoverProperties = new Set(
   StyleSchemaValuesColorBackgroundColorBackgroundGradientValues,
 );
-var StyleSchemaValuesRegistry: Dynamic;
+var StyleSchemaValuesRegistry: Record<string, StyleSchemaPropertyConfig>;
 export {
   StyleSchemaValuesBoxShadowTextShadowFilterValues,
   StyleSchemaValuesClosestSideClosestCornerFarthestSideValues,

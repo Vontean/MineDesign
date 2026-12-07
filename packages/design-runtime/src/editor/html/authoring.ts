@@ -1,13 +1,11 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { parseUtilityClasses } from "../css/rules";
 import { HtmlTagNormalizationFromEntriesValue, HtmlTagNormalizationSubscribers, kebabToCamelCase, ScCamelValue, toParserHtml } from "./tag-normalization";
 import { builtInUtilityCss } from "../../fonts/font-catalog";
+import type { UtilityRule } from "../../contracts/editor-model";
 
-var parseUtilityClassesValue: Dynamic;
-var HtmlAuthoringSubscribers: Dynamic;
+var parseUtilityClassesValue: UtilityRule[];
+var HtmlAuthoringSubscribers: Set<string>;
 const DcTplAttribute = "data-dc-tpl";
 const HtmlAuthoringCss = `
 /*sheet*/
@@ -48,53 +46,53 @@ const nonContainerTags = new Set([
 ]);
 const HtmlAuthoringTextTspanTextpathSet = new Set(["text", "tspan", "textpath"]);
 const HtmlAuthoringFFFFDFFFDPattern = /[\uE000-\uF8FF\u{F0000}-\u{FFFFD}\u{100000}-\u{10FFFD}]/gu;
-var blockTags: Dynamic;
-var HtmlAuthoringH1H2H3Set: Dynamic;
-var HtmlAuthoringTrTdThConfig: Dynamic;
-var HtmlAuthoringTableTheadTbodyConfig: Dynamic;
-var phrasingParentTags: Dynamic;
-var HtmlAuthoringLiDtDdSet: Dynamic;
-function stripLeadingCssAtRules(css?: Dynamic): Dynamic {
-  let strippedCss: Dynamic = css.replace(/\/\*[\s\S]*?\*\//g, "").trim(),
-    atRulePattern: Dynamic =
+var blockTags: Set<string>;
+var HtmlAuthoringH1H2H3Set: Set<string>;
+var HtmlAuthoringTrTdThConfig: Record<string, Set<string>>;
+var HtmlAuthoringTableTheadTbodyConfig: Record<string, Set<string>>;
+var phrasingParentTags: Set<string>;
+var HtmlAuthoringLiDtDdSet: Set<string>;
+function stripLeadingCssAtRules(css: string): boolean {
+  let strippedCss: string = css.replace(/\/\*[\s\S]*?\*\//g, "").trim(),
+    atRulePattern: RegExp =
       /^@(import|charset)\b(?:[^;{}"'(]|"[^"]*"|'[^']*'|\([^)]*\))*;\s*/i;
   for (
-    let atRuleMatch: Dynamic = atRulePattern.exec(strippedCss);
+    let atRuleMatch: RegExpExecArray | null = atRulePattern.exec(strippedCss);
     atRuleMatch;
     atRuleMatch = atRulePattern.exec(strippedCss)
   )
     strippedCss = strippedCss.slice(atRuleMatch[0].length);
   return !/@(import|charset|namespace)\b/i.test(strippedCss);
 }
-function fromParserHtml(html: string): Dynamic {
+function fromParserHtml(html: string): string {
   html = html.replace(
     new RegExp("(\\s)" + ScCamelValue + "([a-z0-9-]+)(\\s*=)", "g"),
     (
-      matchedText?: Dynamic,
-      leadingSpace?: Dynamic,
-      attributeName?: Dynamic,
-      equalsPart?: Dynamic,
-    ): Dynamic => leadingSpace + kebabToCamelCase(attributeName) + equalsPart,
+      matchedText: string,
+      leadingSpace: string,
+      attributeName: string,
+      equalsPart: string,
+    ): string => leadingSpace + kebabToCamelCase(attributeName) + equalsPart,
   );
   html = html.replace(/<sc-helmet(\s|>)/gi, "<helmet$1");
   html = html.replace(/<\/sc-helmet\s*>/gi, "</helmet>");
   for (let [parserTag, authoredTag] of Object.entries(
     HtmlTagNormalizationFromEntriesValue,
-  ) as Dynamic)
+  ))
     html = html.replace(
       new RegExp("(</?)" + parserTag + "(?=[\\s>])", "gi"),
       "$1" + authoredTag,
     );
   return html;
 }
-function normalizeAuthoredHtml(html: string): Dynamic {
-  let template: Dynamic = (document as Dynamic).createElement("template");
+function normalizeAuthoredHtml(html: string): string {
+  let template: HTMLTemplateElement = (document).createElement("template");
   template.innerHTML = toParserHtml(html);
   return fromParserHtml(template.innerHTML);
 }
-function isInlineTextContainer(element: Element | DocumentFragment): Dynamic {
+function isInlineTextContainer(element: Element | DocumentFragment): boolean {
   if ((element.textContent ?? "").trim() === "") return false;
-  for (let descendant of element.querySelectorAll("*") as Dynamic)
+  for (let descendant of element.querySelectorAll("*"))
     if (
       !HtmlTagNormalizationSubscribers.has(
         descendant.tagName.toLowerCase(),
@@ -103,19 +101,19 @@ function isInlineTextContainer(element: Element | DocumentFragment): Dynamic {
       return false;
   return true;
 }
-function isIconOnlyElement(element: Element): Dynamic {
+function isIconOnlyElement(element: Element): boolean {
   if (
     element.closest("pre, code") ||
     [...element.childNodes].some(
-      (childNode?: Dynamic): Dynamic =>
+      (childNode: ChildNode): boolean =>
         childNode.nodeType === 3 && (childNode.nodeValue ?? "").trim() !== "",
     )
   )
     return false;
-  let visibleChildren: Dynamic = [...element.children].filter(
-      (child?: Dynamic): Dynamic => !/^w?br$/i.test(child.tagName),
+  let visibleChildren: Element[] = [...element.children].filter(
+      (child: Element): boolean => !/^w?br$/i.test(child.tagName),
     ),
-    hasVisibleText: Dynamic = (child?: Dynamic): Dynamic =>
+    hasVisibleText = (child: Element): boolean =>
       (child.textContent ?? "")
         .replace(HtmlAuthoringFFFFDFFFDPattern, "")
         .trim() !== "";
@@ -124,12 +122,12 @@ function isIconOnlyElement(element: Element): Dynamic {
     visibleChildren.some(isIconOnlyElement)
   );
 }
-function canContainHtmlChildren(tagName?: Dynamic): Dynamic {
+function canContainHtmlChildren(tagName: string): boolean {
   return !nonContainerTags.has(tagName.toLowerCase());
 }
-function canContainHtmlTag(parentTag?: Dynamic, childTag?: Dynamic): Dynamic {
-  let lowerParentTag: Dynamic = parentTag.toLowerCase(),
-    lowerChildTag: Dynamic = childTag.toLowerCase();
+function canContainHtmlTag(parentTag: string, childTag: string): boolean {
+  let lowerParentTag: string = parentTag.toLowerCase(),
+    lowerChildTag: string = childTag.toLowerCase();
   return !(
     !canContainHtmlChildren(lowerParentTag) ||
     (lowerParentTag === "p" && blockTags.has(lowerChildTag)) ||
@@ -177,7 +175,7 @@ export function installEditorHtmlAuthoring(): () => void {
     );
     HtmlAuthoringSubscribers = new Set(
       parseUtilityClassesValue.map(
-        (utilityRule?: Dynamic): Dynamic => utilityRule.className,
+        (utilityRule: UtilityRule): string => utilityRule.className,
       ),
     );
     blockTags = new Set(

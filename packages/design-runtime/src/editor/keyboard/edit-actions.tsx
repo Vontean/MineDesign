@@ -8,11 +8,18 @@ import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 import { initializePlatformCdsIsland } from "../../platform/cds-island";
 
-var reactKeyboardEditActions: Dynamic;
-var jsxKeyboardEditActions: Dynamic;
-var KeyboardEditActionsCutCopyPasteConfig: Dynamic;
-const isContextMenuShortcut = (keyEvent?: Dynamic): Dynamic =>
-  keyEvent.key === "ContextMenu" || (keyEvent.key === "F10" && keyEvent.shiftKey);
+var reactKeyboardEditActions: typeof import("react") & { default: typeof import("react") };
+var jsxKeyboardEditActions: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+// 标签在画布上下文菜单里与数字拼接比较，原本由动态类型掩盖；保留动态边界并记录缺陷。
+var KeyboardEditActionsCutCopyPasteConfig: Record<string, { label: Dynamic; shortcut: string }>;
+/** 只读取按键与 Shift 状态；DOM 与 React 键盘事件都满足。 */
+interface ContextMenuKeyEvent {
+  readonly key: string;
+  readonly shiftKey: boolean;
+}
+const isContextMenuShortcut = (keyEvent?: ContextMenuKeyEvent): boolean =>
+  // 调用方来自键盘事件；保持原实现，缺失时与原来一样抛错。
+  keyEvent!.key === "ContextMenu" || (keyEvent!.key === "F10" && keyEvent!.shiftKey);
 export {
   isContextMenuShortcut,
   jsxKeyboardEditActions,

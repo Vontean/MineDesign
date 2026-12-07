@@ -1,27 +1,35 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { StyleSchemaColorAndFontCall, validateFontFamily, validateStyleColor } from "./color-and-font";
 import { validateStyleGradient } from "./gradient";
 import { StyleSchemaNodeTypesLinearEaseEaseInValues } from "./node-types";
 import { validateStyleShadows } from "./shadow";
 import { getPropertyValidationClass, isStyleObject, validateOptionalStyleNumber, validateStyleEnum, validateStyleNumber } from "./validation";
-import { StyleSchemaValuesHandler, numberRangeSpec, integerRangeSpec, StyleSchemaValuesItems, transformFieldSpecs, StyleSchemaValuesTransformOpacityColorValues } from "./values";
+import { StyleSchemaValuesHandler, numberRangeSpec, integerRangeSpec, StyleSchemaValuesItems, transformFieldSpecs, StyleSchemaValuesTransformOpacityColorValues, type StyleSchemaFieldSpec, type StyleSchemaRangeSpec } from "./values";
 
-var pixelLengthRange: { kind: string; lo: number | undefined; hi: number | undefined; };
-var percentLengthRange: { kind: string; lo: number | undefined; hi: number | undefined; };
-var transitionDurationRange: { kind: string; lo: number | undefined; hi: number | undefined; };
-var transitionDelayRange: { kind: string; lo: number | undefined; hi: number | undefined; };
-var range200To10000: { kind: string; lo: number | undefined; hi: number | undefined; };
-var range0To5000: { kind: string; lo: number | undefined; hi: number | undefined; };
-var integerRange1To1000: { kind: string; lo: number | undefined; hi: number | undefined; step: number | undefined; };
-var range0To100: { kind: string; lo: number | undefined; hi: number | undefined; };
-function validateStyleFields(fieldDefinitions?: Dynamic, styleObject?: Dynamic): Dynamic {
+/** 过渡值的校验结果。 */
+interface StyleSchemaTransitionValue {
+  properties: string[];
+  duration: number;
+  delay: number;
+  easing: string;
+}
+
+var pixelLengthRange: StyleSchemaRangeSpec;
+var percentLengthRange: StyleSchemaRangeSpec;
+var transitionDurationRange: StyleSchemaRangeSpec;
+var transitionDelayRange: StyleSchemaRangeSpec;
+var range200To10000: StyleSchemaRangeSpec;
+var range0To5000: StyleSchemaRangeSpec;
+var integerRange1To1000: StyleSchemaRangeSpec;
+var range0To100: StyleSchemaRangeSpec;
+function validateStyleFields(
+  fieldDefinitions: readonly StyleSchemaFieldSpec[],
+  styleObject?: unknown,
+): Record<string, number> | undefined {
   if (!isStyleObject(styleObject)) return;
-  let value: Dynamic = Object.create(null),
+  let value: Record<string, number> = Object.create(null),
     index = 0;
-  for (let fieldDefinition of fieldDefinitions as Dynamic) {
+  for (let fieldDefinition of fieldDefinitions) {
     if (!StyleSchemaColorAndFontCall(styleObject, fieldDefinition.field))
       continue;
     let fieldValue = validateStyleNumber(
@@ -34,7 +42,9 @@ function validateStyleFields(fieldDefinitions?: Dynamic, styleObject?: Dynamic):
   }
   return index > 0 ? value : undefined;
 }
-function validateStyleLength(lengthValue?: Dynamic) {
+function validateStyleLength(
+  lengthValue?: unknown,
+): { px: number } | { pct: number } | undefined {
   if (!isStyleObject(lengthValue)) return;
   let value = StyleSchemaColorAndFontCall(lengthValue, "px"),
     hasPercent = StyleSchemaColorAndFontCall(lengthValue, "pct");
@@ -60,14 +70,16 @@ function validateStyleLength(lengthValue?: Dynamic) {
         pct: percentValue,
       };
 }
-function validateStyleTransition(transition?: Dynamic): Dynamic {
+function validateStyleTransition(
+  transition?: unknown,
+): StyleSchemaTransitionValue | undefined {
   if (!isStyleObject(transition)) return;
-  let value: Dynamic,
-    properties: Dynamic = transition.properties;
+  let value: string[],
+    properties: unknown = transition.properties;
   if (properties === undefined || properties === "all")
     value = [...StyleSchemaValuesTransformOpacityColorValues];
   else {
-    let propertyNames: Dynamic = Array.isArray(properties)
+    let propertyNames: unknown[] = Array.isArray(properties)
       ? properties
       : [properties];
     if (
@@ -76,8 +88,8 @@ function validateStyleTransition(transition?: Dynamic): Dynamic {
         StyleSchemaValuesTransformOpacityColorValues.length
     )
       return;
-    let items: Dynamic = [];
-    for (let propertyName of propertyNames as Dynamic) {
+    let items: string[] = [];
+    for (let propertyName of propertyNames) {
       let validatedProperty = validateStyleEnum(
         StyleSchemaValuesTransformOpacityColorValues,
         propertyName,
@@ -113,11 +125,11 @@ function validateStyleTransition(transition?: Dynamic): Dynamic {
     };
 }
 function validateStyleValue(
-  propertyName?: string,
-  propertyValue?: Dynamic,
-  nodeType?: string | undefined,
-): Dynamic {
-  let value: Dynamic = getPropertyValidationClass(
+  propertyName: string,
+  propertyValue?: unknown,
+  nodeType?: string,
+): unknown {
+  let value = getPropertyValidationClass(
     propertyName,
     nodeType,
   );

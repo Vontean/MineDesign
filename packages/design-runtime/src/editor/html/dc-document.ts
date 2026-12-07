@@ -1,14 +1,23 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { HtmlTagNormalizationFromEntriesValue, HtmlTagNormalizationSelectTableTbodyConfig, toParserHtml } from "./tag-normalization";
+import type { ParsedDcDocument } from "../../contracts/editor-model";
 
-const SupportJsValue: Dynamic = "support.js";
-const HtmlDcDocumentXImportDcImportPattern: Dynamic = /<(x-import|dc-import)((?:[^>"']|"[^"]*"|'[^']*')*)\/>/gi;
-const TextXDcValue: Dynamic = "text/x-dc";
-const HtmlDcDocumentScriptBdataDcScriptPattern: Dynamic = /<script[^>]*\bdata-dc-script\b[^>]*>([\s\S]*?)<\/script>/;
-const HtmlDcDocumentScriptStyleTextareaValues: Dynamic = [
+/** 偏移校验用的插入标记。 */
+interface DcOffsetMark {
+  at: number;
+  holds(node: Element): boolean;
+}
+/** 偏移校验结果缓存项。 */
+interface DcOffsetCacheEntry {
+  src: string;
+  ok: boolean;
+}
+
+const SupportJsValue = "support.js";
+const HtmlDcDocumentXImportDcImportPattern = /<(x-import|dc-import)((?:[^>"']|"[^"]*"|'[^']*')*)\/>/gi;
+const TextXDcValue = "text/x-dc";
+const HtmlDcDocumentScriptBdataDcScriptPattern = /<script[^>]*\bdata-dc-script\b[^>]*>([\s\S]*?)<\/script>/;
+const HtmlDcDocumentScriptStyleTextareaValues = [
   "script",
   "style",
   "textarea",
@@ -19,29 +28,31 @@ const HtmlDcDocumentScriptStyleTextareaValues: Dynamic = [
   "noframes",
   "noscript",
 ];
-const HtmlDcDocumentJoin: Dynamic = (elements: Element[]): Dynamic =>
+const HtmlDcDocumentJoin = (elements: Iterable<Element>): string =>
   [...elements]
     .map(
-      (element: Element): Dynamic =>
+      (element: Element): string =>
         HtmlTagNormalizationFromEntriesValue[element.localName] ??
         (element.localName === "sc-helmet" ? "helmet" : element.localName),
     )
     .join(" ");
-const HtmlDcDocumentLocalName: Dynamic = (node?: Dynamic): Dynamic =>
+const HtmlDcDocumentLocalName = (node?: Node | null): boolean =>
   node?.nodeType === 1 &&
-  node.localName === "script" &&
-  node.hasAttribute("data-dc-script");
-const HtmlDcDocumentNextSibling: Dynamic = (node: Node): Dynamic =>
+  // nodeType 为 1 的元素才有 localName 与属性。
+  (node as Element).localName === "script" &&
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+  (node as Element).hasAttribute("data-dc-script");
+const HtmlDcDocumentNextSibling = (node: Node): boolean =>
   HtmlDcDocumentLocalName(node.nextSibling);
-const HtmlDcDocumentClosest: Dynamic = (node?: Dynamic): Dynamic => {
-  let ancestor: Dynamic = node.closest("x-dc");
+const HtmlDcDocumentClosest = (node: Element): boolean => {
+  let ancestor: Element | null = node.closest("x-dc");
   for (
-    let currentNode: Dynamic = node;
+    let currentNode: Node | null = node;
     currentNode && currentNode !== ancestor;
     currentNode = currentNode.parentNode
   )
     for (
-      let nextSibling: Dynamic = currentNode.nextSibling;
+      let nextSibling: Node | null = currentNode.nextSibling;
       nextSibling;
       nextSibling = nextSibling.nextSibling
     )
@@ -52,33 +63,33 @@ const HtmlDcDocumentClosest: Dynamic = (node?: Dynamic): Dynamic => {
         return false;
   return !!ancestor;
 };
-const HtmlDcDocumentItems: Dynamic = [];
-function isDcHtmlDocument(source?: Dynamic): Dynamic {
+const HtmlDcDocumentItems: DcOffsetCacheEntry[] = [];
+function isDcHtmlDocument(source: string): boolean {
   return (
     /<script[^>]*\bsrc\s*=\s*["'](?:\.\/)?support\.js["']/i.test(source) &&
     /<x-dc[\s>]/i.test(source)
   );
 }
-function expandSelfClosingImports(html: string): Dynamic {
+function expandSelfClosingImports(html: string): string {
   return html.replace(
     HtmlDcDocumentXImportDcImportPattern,
-    (matchedText?: Dynamic, tagName?: Dynamic, attributes?: Dynamic): Dynamic =>
+    (matchedText: string, tagName: string, attributes: string): string =>
       `<${tagName}${attributes}></${tagName}>`,
   );
 }
-function normalizeDcScriptType(source?: Dynamic): Dynamic {
-  let document: Dynamic = parseDcHtmlDocument(source);
+function normalizeDcScriptType(source: string): string {
+  let document: ParsedDcDocument | null = parseDcHtmlDocument(source);
   if (!document?.jsMatch) return source;
-  let index: Dynamic = document.jsMatch.index,
-    insertAt: Dynamic = index + 7,
-    tagEnd: Dynamic = findHtmlTagEnd(source, index);
+  let index: number = document.jsMatch.index,
+    insertAt: number = index + 7,
+    tagEnd: number = findHtmlTagEnd(source, index);
   if (
     index < document.templateEnd ||
     tagEnd === -1 ||
     !/[\s/]/.test(source[insertAt] ?? "")
   )
     return source;
-  let tagWithoutQuotedValues: Dynamic = source
+  let tagWithoutQuotedValues: string = source
     .slice(insertAt, tagEnd)
     .replace(/"[^"]*"|'[^']*'/g, '""');
   return /\stype\s*=/i.test(tagWithoutQuotedValues)
@@ -87,25 +98,26 @@ function normalizeDcScriptType(source?: Dynamic): Dynamic {
         ` type="${TextXDcValue}"` +
         source.slice(insertAt);
 }
-function artboardComponentName(path: string): Dynamic {
+function artboardComponentName(path: string): string {
   return (path.split("/").pop() || path).replace(/\.dc\.html$/, "");
 }
-function findHtmlTagEnd(source?: Dynamic, startIndex?: Dynamic): Dynamic {
-  let openQuote: Dynamic = null;
-  for (let position: Dynamic = startIndex; position < source.length; position++) {
-    let character: Dynamic = source[position];
+function findHtmlTagEnd(source: string, startIndex: number): number {
+  let openQuote: string | null = null;
+  for (let position: number = startIndex; position < source.length; position++) {
+    let character: string = source[position];
     if (openQuote) character === openQuote && (openQuote = null);
     else if (character === '"' || character === "'") openQuote = character;
     else if (character === ">") return position;
   }
   return -1;
 }
-function findDcScriptStart(source?: Dynamic, minIndex?: Dynamic): Dynamic {
-  let lastScriptIndex: Dynamic = -1;
-  for (let scriptTag of source.matchAll(/<script/gi) as Dynamic)
-    lastScriptIndex = scriptTag.index;
-  let tagEnd: Dynamic = lastScriptIndex < minIndex ? -1 : findHtmlTagEnd(source, lastScriptIndex),
-    markerIndex: Dynamic = source.search(/data-dc-script/i);
+function findDcScriptStart(source: string, minIndex: number): RegExpExecArray | null {
+  let lastScriptIndex = -1;
+  for (let scriptTag of source.matchAll(/<script/gi))
+    // matchAll 的匹配项一定有 index。
+    lastScriptIndex = scriptTag.index!;
+  let tagEnd: number = lastScriptIndex < minIndex ? -1 : findHtmlTagEnd(source, lastScriptIndex),
+    markerIndex: number = source.search(/data-dc-script/i);
   if (
     tagEnd === -1 ||
     source.indexOf(">", lastScriptIndex) !== tagEnd ||
@@ -116,71 +128,75 @@ function findDcScriptStart(source?: Dynamic, minIndex?: Dynamic): Dynamic {
     source.lastIndexOf("<\!--", lastScriptIndex) > source.lastIndexOf("-->", lastScriptIndex)
   )
     return null;
-  let scriptPattern: Dynamic = new RegExp(
+  let scriptPattern: RegExp = new RegExp(
     HtmlDcDocumentScriptBdataDcScriptPattern.source,
     "iy",
   );
   scriptPattern.lastIndex = lastScriptIndex;
-  let scriptMatch: Dynamic = scriptPattern.exec(source),
-    textAfterScript: Dynamic = source.slice(lastScriptIndex + (scriptMatch?.[0].length ?? 0));
+  let scriptMatch: RegExpExecArray | null = scriptPattern.exec(source),
+    textAfterScript: string = source.slice(lastScriptIndex + (scriptMatch?.[0].length ?? 0));
   return scriptMatch && /^\s*(<\/body\s*>\s*)?(<\/html\s*>\s*)?$/i.test(textAfterScript)
     ? scriptMatch
     : null;
 }
-function isSourceOffsetCompatible(html: string): Dynamic {
+function isSourceOffsetCompatible(html: string): boolean {
   if (
     /<plaintext[\s/>]/i.test(html) ||
     Object.keys(HtmlTagNormalizationSelectTableTbodyConfig).some(
-      (tagName?: Dynamic): Dynamic =>
+      (tagName: string): boolean =>
         new RegExp("<" + tagName + "[\\s/>]", "i").test(html),
     )
   )
     return false;
-  let countOccurrences: Dynamic = (name: string): Dynamic =>
+  let countOccurrences = (name: string): number =>
     html.match(new RegExp(name + "[\\s/>]", "gi"))?.length ?? 0;
   return HtmlDcDocumentScriptStyleTextareaValues.every(
-    (tagName?: Dynamic): Dynamic =>
+    (tagName: string): boolean =>
       countOccurrences("<" + tagName) === countOccurrences("</" + tagName),
   );
 }
-function sameDcScriptContent(xDcElement?: Dynamic, scriptMatch?: Dynamic): Dynamic {
-  let normalizeNewlines: Dynamic = (text: string): Dynamic =>
+function sameDcScriptContent(
+  xDcElement: Element,
+  scriptMatch: RegExpExecArray,
+): boolean {
+  let normalizeNewlines = (text: string): string =>
       text.replace(
         /\r\n?/g,
         `
 `,
       ),
-    nextElementSibling: Dynamic = xDcElement.nextElementSibling;
+    nextElementSibling: Element | null = xDcElement.nextElementSibling;
   return (
     HtmlDcDocumentLocalName(nextElementSibling) &&
-    normalizeNewlines(nextElementSibling.textContent ?? "") === normalizeNewlines(scriptMatch[1])
+    // 上一个判断已确认 nextElementSibling 是脚本元素。
+    normalizeNewlines(nextElementSibling!.textContent ?? "") === normalizeNewlines(scriptMatch[1])
   );
 }
 function verifyTemplateOffset(
-  source?: Dynamic,
-  doc?: Dynamic,
-  marks?: Dynamic,
-): Dynamic {
-  let lowerSource: Dynamic = source.toLowerCase(),
-    markerTag: Dynamic = [
+  source: string,
+  doc: Document,
+  marks: DcOffsetMark[],
+): boolean {
+  let lowerSource: string = source.toLowerCase(),
+    markerTag: string | undefined = [
       "x-dc-offset-mark",
       "x-dc-offset-mark-a",
       "x-dc-offset-mark-b",
-    ].find((candidate?: Dynamic): Dynamic => !lowerSource.includes(candidate));
+    ].find((candidate: string): boolean => !lowerSource.includes(candidate));
   if (markerTag === undefined) return false;
-  let markedSource: Dynamic = source,
-    insertions: Dynamic = marks
+  let markedSource: string = source,
+    insertions: { at: number; i: number }[] = marks
       .map(
-        (mark?: Dynamic, markIndex?: Dynamic): Dynamic => ({
+        (mark: DcOffsetMark, markIndex: number): { at: number; i: number } => ({
           at: mark.at,
           i: markIndex,
         }),
       )
       .sort(
-        (left?: Dynamic, right?: Dynamic): Dynamic =>
+        (left: { at: number; i: number }, right: { at: number; i: number }): number =>
           right.at - left.at,
       );
-  for (let insertion of insertions as Dynamic)
+  for (let insertion of insertions)
     markedSource =
       markedSource.slice(0, insertion.at) +
       "<" +
@@ -191,35 +207,35 @@ function verifyTemplateOffset(
       markerTag +
       ">" +
       markedSource.slice(insertion.at);
-  let markedDocument: Dynamic = new DOMParser().parseFromString(markedSource, "text/html");
+  let markedDocument: Document = new DOMParser().parseFromString(markedSource, "text/html");
   if (
-    !marks.every((mark?: Dynamic, markIndex?: Dynamic): Dynamic => {
-      let foundMarkers: Dynamic = markedDocument.querySelectorAll(
+    !marks.every((mark: DcOffsetMark, markIndex: number): boolean => {
+      let foundMarkers: NodeListOf<Element> = markedDocument.querySelectorAll(
         markerTag + '[data-n="' + markIndex + '"]',
       );
       return foundMarkers.length === 1 && mark.holds(foundMarkers[0]);
     })
   )
     return false;
-  for (let marker of markedDocument.querySelectorAll(markerTag) as Dynamic)
+  for (let marker of markedDocument.querySelectorAll(markerTag))
     marker.remove();
   markedDocument.normalize();
   doc.normalize();
   return markedDocument.documentElement.outerHTML === doc.documentElement.outerHTML;
 }
 function validateSourceOffset(
-  source?: Dynamic,
-  templateStart?: Dynamic,
-  template?: Dynamic,
-  scriptMatch?: Dynamic,
-  isUnclosed?: Dynamic,
-): Dynamic {
+  source: string,
+  templateStart: number,
+  template: string,
+  scriptMatch: RegExpExecArray,
+  isUnclosed: boolean,
+): boolean {
   if (typeof DOMParser === "undefined" || typeof document === "undefined")
     return false;
-  let cachedIndex: Dynamic = HtmlDcDocumentItems.findIndex(
-      (entry?: Dynamic): Dynamic => entry.src === source,
+  let cachedIndex: number = HtmlDcDocumentItems.findIndex(
+      (entry: DcOffsetCacheEntry): boolean => entry.src === source,
     ),
-    cacheEntry: Dynamic =
+    cacheEntry: DcOffsetCacheEntry =
       cachedIndex === -1
         ? {
             src: source,
@@ -229,12 +245,12 @@ function validateSourceOffset(
   HtmlDcDocumentItems.unshift(cacheEntry);
   HtmlDcDocumentItems.length = Math.min(HtmlDcDocumentItems.length, 8);
   return cacheEntry.ok;
-  function checkOffsets(): Dynamic {
-    let parseHtml: Dynamic = (html: string): Dynamic =>
+  function checkOffsets(): boolean {
+    let parseHtml = (html: string): Document =>
         new DOMParser().parseFromString(html, "text/html"),
-      sourceDocument: Dynamic = parseHtml(source),
-      sourceXDcElements: Dynamic = [...sourceDocument.querySelectorAll("x-dc")],
-      xDcElements: Dynamic = isUnclosed
+      sourceDocument: Document = parseHtml(source),
+      sourceXDcElements: Element[] = [...sourceDocument.querySelectorAll("x-dc")],
+      xDcElements: Element[] = isUnclosed
         ? [
             ...parseHtml(
               source.slice(0, scriptMatch.index) +
@@ -250,33 +266,33 @@ function validateSourceOffset(
       !sameDcScriptContent(xDcElements[0], scriptMatch)
     )
       return false;
-    let templateElement: Dynamic = (document as Dynamic).createElement("template");
+    let templateElement: HTMLTemplateElement = (document).createElement("template");
     templateElement.innerHTML = toParserHtml(template);
-    let parsedElements: Dynamic = [...xDcElements[0].querySelectorAll("*")];
+    let parsedElements: Element[] = [...xDcElements[0].querySelectorAll("*")];
     if (
       HtmlDcDocumentJoin(templateElement.content.querySelectorAll("*")) !==
       HtmlDcDocumentJoin(parsedElements)
     )
       return false;
     if (isUnclosed) {
-      let sourceElements: Dynamic = [...sourceXDcElements[0].querySelectorAll("*")];
+      let sourceElements: Element[] = [...sourceXDcElements[0].querySelectorAll("*")];
       if (
         !HtmlDcDocumentLocalName(sourceElements.at(-1)) ||
         HtmlDcDocumentJoin(sourceElements.slice(0, -1)) !== HtmlDcDocumentJoin(parsedElements)
       )
         return false;
     }
-    let state: Dynamic = {
+    let state: DcOffsetMark = {
         at: templateStart,
-        holds: (node: Node): Dynamic =>
+        holds: (node: Element): boolean =>
           node.parentElement?.localName === "x-dc" &&
           node.previousSibling === null,
       },
-      otherMarks: Dynamic = isUnclosed
+      otherMarks: DcOffsetMark[] = isUnclosed
         ? [
             {
               at: scriptMatch.index,
-              holds: (node?: Dynamic): Dynamic =>
+              holds: (node: Element): boolean =>
                 !!node.closest("x-dc") && HtmlDcDocumentNextSibling(node),
             },
           ]
@@ -287,7 +303,7 @@ function validateSourceOffset(
             },
             {
               at: scriptMatch.index,
-              holds: (node?: Dynamic): Dynamic =>
+              holds: (node: Element): boolean =>
                 HtmlDcDocumentNextSibling(node) &&
                 node.previousElementSibling?.localName === "x-dc",
             },
@@ -295,21 +311,28 @@ function validateSourceOffset(
     return verifyTemplateOffset(source, sourceDocument, [state, ...otherMarks]);
   }
 }
-function parseDcHtmlDocument(source?: Dynamic): Dynamic {
-  let xDcStart: Dynamic = source.search(/<x-dc[\s>]/i);
+function parseDcHtmlDocument(source: string): ParsedDcDocument | null;
+function parseDcHtmlDocument(source?: string): ParsedDcDocument | null;
+function parseDcHtmlDocument(source?: string): ParsedDcDocument | null {
+  // 保持原实现：缺失 source 时与原来一样在读取时抛错。
+  let xDcStart: number = source!.search(/<x-dc[\s>]/i);
   if (xDcStart === -1) return null;
-  let xDcTagEnd: Dynamic = findHtmlTagEnd(source, xDcStart);
+// 保持原实现：缺失时与原来一样抛错。
+  let xDcTagEnd: number = findHtmlTagEnd(source!, xDcStart);
   if (xDcTagEnd === -1) return null;
-  let templateStart: Dynamic = xDcTagEnd + 1,
-    xDcCloseIndex: Dynamic = source.lastIndexOf("</x-dc>"),
-    parseClosedTemplate: Dynamic = (): Dynamic => {
+  let templateStart: number = xDcTagEnd + 1,
+// 保持原实现：缺失时与原来一样抛错。
+    xDcCloseIndex: number = source!.lastIndexOf("</x-dc>"),
+    parseClosedTemplate = (): ParsedDcDocument | null => {
       if (xDcCloseIndex < xDcTagEnd) return null;
-      let closedScriptMatch: Dynamic = new RegExp(
+      let closedScriptMatch: RegExpExecArray | null = new RegExp(
         HtmlDcDocumentScriptBdataDcScriptPattern.source,
         "i",
-      ).exec(source);
+// 保持原实现：缺失时与原来一样抛错。
+      ).exec(source!);
       return {
-        template: source.slice(templateStart, xDcCloseIndex),
+// 保持原实现：缺失时与原来一样抛错。
+        template: source!.slice(templateStart, xDcCloseIndex),
         templateStart: templateStart,
         templateEnd: xDcCloseIndex,
         unclosed: false,
@@ -317,18 +340,22 @@ function parseDcHtmlDocument(source?: Dynamic): Dynamic {
         jsMatch: closedScriptMatch,
       };
     },
-    scriptMatch: Dynamic =
-      xDcCloseIndex < xDcTagEnd || /<script/i.test(source.slice(xDcTagEnd, xDcCloseIndex))
-        ? findDcScriptStart(source, xDcTagEnd)
+    // 保持原实现：缺失时与原来一样抛错。
+    scriptMatch: RegExpExecArray | null =
+      xDcCloseIndex < xDcTagEnd || /<script/i.test(source!.slice(xDcTagEnd, xDcCloseIndex))
+        ? findDcScriptStart(source!, xDcTagEnd)
         : null;
   if (!scriptMatch || (xDcCloseIndex >= xDcTagEnd && xDcCloseIndex < scriptMatch.index))
     return parseClosedTemplate();
-  let textAfterTag: Dynamic = source.slice(xDcTagEnd, scriptMatch.index),
-    closeIndexInText: Dynamic = textAfterTag.lastIndexOf("</x-dc>");
+// 保持原实现：缺失时与原来一样抛错。
+  let textAfterTag: string = source!.slice(xDcTagEnd, scriptMatch.index),
+    closeIndexInText: number = textAfterTag.lastIndexOf("</x-dc>");
   if (closeIndexInText !== -1) {
-    let closedTemplate: Dynamic = source.slice(templateStart, xDcTagEnd + closeIndexInText);
+// 保持原实现：缺失时与原来一样抛错。
+    let closedTemplate: string = source!.slice(templateStart, xDcTagEnd + closeIndexInText);
     return !(textAfterTag.match(/<\/x-dc[\s/>]/gi)?.length === 1) ||
-      !validateSourceOffset(source, templateStart, closedTemplate, scriptMatch, false)
+// 保持原实现：缺失时与原来一样抛错。
+      !validateSourceOffset(source!, templateStart, closedTemplate, scriptMatch, false)
       ? parseClosedTemplate()
       : {
           template: closedTemplate,
@@ -339,19 +366,22 @@ function parseDcHtmlDocument(source?: Dynamic): Dynamic {
           jsMatch: scriptMatch,
         };
   }
-  let xDcOpenCount: Dynamic = source
+  // 保持原实现：缺失时与原来一样抛错。
+  let xDcOpenCount: number | undefined = source!
       .slice(0, scriptMatch.index)
       .match(/<x-dc[\s/>]/gi)?.length,
-    isInComment: Dynamic =
-      source.lastIndexOf("<\!--", xDcStart) > source.lastIndexOf("-->", xDcStart),
-    hasStructuralTag: Dynamic = /<\/head[\s/>]|<body[\s/>]|<\/x-dc[\s/>]/i.test(
+    isInComment: boolean =
+      source!.lastIndexOf("<\!--", xDcStart) > source!.lastIndexOf("-->", xDcStart),
+    hasStructuralTag: boolean = /<\/head[\s/>]|<body[\s/>]|<\/x-dc[\s/>]/i.test(
       textAfterTag,
     ),
-    shouldFallBack: Dynamic =
+    shouldFallBack: boolean =
       xDcOpenCount !== 1 || isInComment || hasStructuralTag || !isSourceOffsetCompatible(textAfterTag),
-    unclosedTemplate: Dynamic = source.slice(templateStart, scriptMatch.index);
+// 保持原实现：缺失时与原来一样抛错。
+    unclosedTemplate: string = source!.slice(templateStart, scriptMatch.index);
   return shouldFallBack ||
-    !validateSourceOffset(source, templateStart, unclosedTemplate, scriptMatch, true)
+// 保持原实现：缺失时与原来一样抛错。
+    !validateSourceOffset(source!, templateStart, unclosedTemplate, scriptMatch, true)
     ? parseClosedTemplate()
     : {
         template: unclosedTemplate,
@@ -362,11 +392,11 @@ function parseDcHtmlDocument(source?: Dynamic): Dynamic {
         jsMatch: scriptMatch,
       };
 }
-function sameDcTemplate(current?: Dynamic, previous?: Dynamic): Dynamic {
+function sameDcTemplate(current: string, previous?: string): boolean {
   if (current === previous) return true;
   if (previous === undefined) return false;
-  let currentDocument: Dynamic = parseDcHtmlDocument(current),
-    previousDocument: Dynamic = parseDcHtmlDocument(previous);
+  let currentDocument: ParsedDcDocument | null = parseDcHtmlDocument(current),
+    previousDocument: ParsedDcDocument | null = parseDcHtmlDocument(previous);
   return (
     currentDocument != null &&
     previousDocument != null &&
@@ -375,10 +405,10 @@ function sameDcTemplate(current?: Dynamic, previous?: Dynamic): Dynamic {
   );
 }
 function replaceDcTemplate(
-  source?: Dynamic,
-  document?: Dynamic,
-  template?: Dynamic,
-): Dynamic {
+  source: string,
+  document: ParsedDcDocument,
+  template: string,
+): string {
   return document.unclosed && template === document.template
     ? source
     : source.slice(0, document.templateStart) +

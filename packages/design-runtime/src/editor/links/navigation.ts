@@ -1,24 +1,27 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { isApplePlatform } from "../keyboard/shortcuts";
 
 const linkUrlPattern = /^https?:\/\/[^\s)\[]*$/;
 const storedLinkUrlPattern = /^https?:\/\/\S*$/;
 var modifierKeyLabel: string;
 var openLinkHint: string;
-const createOpenLinkKeyHandler = (requiresModifier?: boolean): Dynamic =>
-  (event?: Dynamic) => {
+const createOpenLinkKeyHandler = (
+  requiresModifier?: boolean,
+): ((event: React.KeyboardEvent<Element>) => void) =>
+  (event: React.KeyboardEvent<Element>) => {
     event.key !== "Enter" ||
       event.nativeEvent?.isComposing ||
       (requiresModifier && !(event.metaKey || event.ctrlKey)) ||
       (event.preventDefault(),
       openValidatedLink(getElementLinkHref(event.currentTarget)));
   };
-var openLinkWithModifierKeyHandler: Dynamic;
-var openLinkKeyHandler: Dynamic;
-function validateNavigableUrl(url?: Dynamic, validationOptions?: Dynamic): Dynamic {
+var openLinkWithModifierKeyHandler: (event: React.KeyboardEvent<Element>) => void;
+var openLinkKeyHandler: (event: React.KeyboardEvent<Element>) => void;
+function validateNavigableUrl(
+  url: string,
+  validationOptions?: { storedUrl?: boolean },
+): string | null {
   if (
     !(
       validationOptions?.storedUrl === true
@@ -54,9 +57,12 @@ function getElementLinkHref(element: Element) {
     element.getAttribute("href") || element.getAttribute("data-href") || "";
   return linkUrlPattern.test(href) ? href : "";
 }
-function openValidatedLink(url?: string, validationOptions?: Dynamic) {
+function openValidatedLink(
+  url: string,
+  validationOptions?: { storedUrl?: boolean },
+): void {
   if (validateNavigableUrl(url, validationOptions) === null) return;
-  let anchor: Dynamic = (document).createElement("a");
+  let anchor: HTMLAnchorElement = (document).createElement("a");
   anchor.href = url;
   anchor.target = "_blank";
   anchor.rel = "noopener noreferrer";

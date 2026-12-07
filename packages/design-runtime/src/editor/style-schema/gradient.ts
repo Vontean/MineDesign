@@ -1,21 +1,34 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { validateStyleColor } from "./color-and-font";
 import { isStyleObject, validateOptionalStyleNumber, validateStyleNumber } from "./validation";
-import { StyleSchemaValuesClosestSideClosestCornerFarthestSideValues, StyleSchemaValuesHandler, numberRangeSpec } from "./values";
+import { StyleSchemaValuesClosestSideClosestCornerFarthestSideValues, StyleSchemaValuesHandler, numberRangeSpec, type StyleSchemaRangeSpec } from "./values";
 
-var gradientAngleRange: { kind: string; lo: number | undefined; hi: number | undefined; };
-var gradientStopPositionRange: { kind: string; lo: number | undefined; hi: number | undefined; };
-var radialCenterRange: { kind: string; lo: number | undefined; hi: number | undefined; };
-var gradientRepeatRange: { kind: string; lo: number | undefined; hi: number | undefined; };
+/** 渐变停靠点。 */
+export interface StyleSchemaGradientStop {
+  color: string;
+  pos: number;
+}
+/** 渐变值的校验结果。 */
+export interface StyleSchemaGradientValue {
+  angle: number;
+  radial?: true;
+  shape?: "ellipse";
+  extent?: string;
+  at?: { x: number; y: number };
+  repeat?: number;
+  stops: StyleSchemaGradientStop[];
+}
+
+var gradientAngleRange: StyleSchemaRangeSpec;
+var gradientStopPositionRange: StyleSchemaRangeSpec;
+var radialCenterRange: StyleSchemaRangeSpec;
+var gradientRepeatRange: StyleSchemaRangeSpec;
 const StyleSchemaGradientLimit = 2;
 const maxGradientStops = 8;
 function validateStyleGradient(
-  gradient?: Dynamic,
+  gradient?: unknown,
   allowRepeat = false,
-): Dynamic {
+): StyleSchemaGradientValue | undefined {
   if (!isStyleObject(gradient)) return;
   let value = validateOptionalStyleNumber(
     gradientAngleRange,
@@ -23,7 +36,7 @@ function validateStyleGradient(
     180,
   );
   if (value === undefined) return;
-  let stops: Dynamic = gradient.stops;
+  let stops: unknown = gradient.stops;
   if (
     !Array.isArray(stops) ||
     stops.length < StyleSchemaGradientLimit ||
@@ -31,9 +44,9 @@ function validateStyleGradient(
   )
     return;
   let length = stops.length,
-    items = [];
+    items: StyleSchemaGradientStop[] = [];
   for (let index = 0; index < length; index += 1) {
-    let stop: Dynamic = stops[index];
+    let stop: unknown = stops[index];
     if (!isStyleObject(stop)) return;
     let stopColor = validateStyleColor(stop.color),
       stopPosition = validateOptionalStyleNumber(
@@ -48,7 +61,7 @@ function validateStyleGradient(
     });
   }
   items.sort(
-    (leftStop?: Dynamic, rightStop?: Dynamic) =>
+    (leftStop: StyleSchemaGradientStop, rightStop: StyleSchemaGradientStop): number =>
       leftStop.pos - rightStop.pos,
   );
   let hasRepeat = allowRepeat && gradient.repeat !== undefined,
@@ -59,7 +72,7 @@ function validateStyleGradient(
         )
       : undefined;
   if (hasRepeat && repeatValue === undefined) return;
-  let lastStop: Dynamic = items[length - 1];
+  let lastStop: StyleSchemaGradientStop = items[length - 1];
   repeatValue !== undefined &&
     gradient.radial !== true &&
     lastStop.pos < 100 &&
@@ -72,7 +85,7 @@ function validateStyleGradient(
           color: lastStop.color,
           pos: 100,
         }));
-  let radialCenter: Dynamic;
+  let radialCenter: { x: number; y: number } | undefined;
   if (isStyleObject(gradient.at)) {
     let centerX = validateStyleNumber(
         radialCenterRange,
@@ -90,11 +103,14 @@ function validateStyleGradient(
         y: centerY,
       });
   }
-  let extent: Dynamic =
+  // extent 原样交给 includes；非字符串与原来一样不匹配。
+  let extent: string | undefined =
     StyleSchemaValuesClosestSideClosestCornerFarthestSideValues.includes(
-      gradient.extent,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+      gradient.extent as string,
     )
-      ? gradient.extent
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+      ? (gradient.extent as string)
       : undefined;
   return {
     angle: value,
@@ -126,12 +142,12 @@ function validateStyleGradient(
     stops: items,
   };
 }
-function radialGradientPrefix(gradient?: Dynamic) {
+function radialGradientPrefix(gradient: StyleSchemaGradientValue): string {
   let value =
       StyleSchemaValuesClosestSideClosestCornerFarthestSideValues.find(
-        (extentValue?) => extentValue === gradient.extent,
+        (extentValue: string): boolean => extentValue === gradient.extent,
       ),
-    at: Dynamic = gradient.at,
+    at = gradient.at,
     position =
       isStyleObject(at) &&
       typeof at.x == "number" &&
@@ -144,7 +160,7 @@ function radialGradientPrefix(gradient?: Dynamic) {
     .filter((filteredValue?) => filteredValue !== undefined)
     .join(" ");
 }
-function radialGradientFunction(gradient?: Dynamic) {
+function radialGradientFunction(gradient: StyleSchemaGradientValue): string {
   let value = radialGradientPrefix(gradient);
   return value === "ellipse"
     ? "radial-gradient("

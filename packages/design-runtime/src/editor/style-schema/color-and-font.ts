@@ -1,23 +1,27 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { StyleSchemaNodeTypesAZaZAZaZPattern, StyleSchemaNodeTypesSansSerifMonoValues, StyleSchemaNodeTypesSubscribers } from "./node-types";
 import { hslStyleColorPattern, isStyleObject, labStyleColorPattern, oklchStyleColorPattern, rgbStyleColorPattern, StyleSchemaValidationPattern, StyleSchemaValidationSubscribers, validateSimpleStyleString, validateStyleEnum } from "./validation";
-import { StyleSchemaValuesHandler } from "./values";
+import { StyleSchemaValuesHandler, type StyleSchemaRangeSpec } from "./values";
 
-const StyleSchemaColorAndFontTest = (familyValue?: Dynamic) =>
+/** 字体族的校验结果。 */
+export interface StyleSchemaFontFamilyValue {
+  family: string;
+  fallback: string;
+  webSafe?: string;
+}
+
+const StyleSchemaColorAndFontTest = (familyValue?: unknown): boolean =>
   typeof familyValue == "string" &&
   StyleSchemaNodeTypesAZaZAZaZPattern.test(familyValue) &&
   !StyleSchemaNodeTypesSubscribers.has(familyValue.toLowerCase());
 const StyleSchemaColorAndFontCall = (
-  objectValue?: Dynamic,
-  propertyName?: Dynamic,
-) => Object.prototype.hasOwnProperty.call(objectValue, propertyName);
-var StyleSchemaValuesHandlerValue: { kind: string; lo: number | undefined; hi: number | undefined; };
-var shadowBlurRange: { kind: string; lo: number | undefined; hi: number | undefined; };
-var shadowSpreadRange: { kind: string; lo: number | undefined; hi: number | undefined; };
-function validateStyleColor(colorInput?: Dynamic) {
+  objectValue: unknown,
+  propertyName: string,
+): boolean => Object.prototype.hasOwnProperty.call(objectValue, propertyName);
+var StyleSchemaValuesHandlerValue: StyleSchemaRangeSpec;
+var shadowBlurRange: StyleSchemaRangeSpec;
+var shadowSpreadRange: StyleSchemaRangeSpec;
+function validateStyleColor(colorInput?: unknown): string | undefined {
   let value = validateSimpleStyleString(colorInput);
   if (value === undefined) return;
   let normalizedColor = value.toLowerCase();
@@ -42,29 +46,38 @@ function validateStyleColor(colorInput?: Dynamic) {
   )
     return normalizedColor;
 }
-function validateFontFamily(fontInput?: Dynamic): Dynamic {
+function validateFontFamily(
+  fontInput?: unknown,
+): StyleSchemaFontFamilyValue | string | undefined {
   let value = validateStyleEnum(
     StyleSchemaNodeTypesSansSerifMonoValues,
     fontInput,
   );
   if (value !== undefined) return value;
   if (!isStyleObject(fontInput)) return;
-  let { family: fontFamily, webSafe: webSafeFamily }: Dynamic = fontInput,
+  let { family: fontFamily, webSafe: webSafeFamily }: {
+    family?: unknown;
+    webSafe?: unknown;
+  } = fontInput,
     fallbackFamily = validateStyleEnum(
       StyleSchemaNodeTypesSansSerifMonoValues,
       fontInput.fallback,
     );
   if (!(!StyleSchemaColorAndFontTest(fontFamily) || fallbackFamily === undefined))
+    // 上方测试已确认 family 与 webSafe 是合法字符串。
     return webSafeFamily === undefined
       ? {
-          family: fontFamily,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+          family: fontFamily as string,
           fallback: fallbackFamily,
         }
       : StyleSchemaColorAndFontTest(webSafeFamily)
         ? {
-            family: fontFamily,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+            family: fontFamily as string,
             fallback: fallbackFamily,
-            webSafe: webSafeFamily,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+            webSafe: webSafeFamily as string,
           }
         : undefined;
 }

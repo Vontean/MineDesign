@@ -1,15 +1,41 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { StyleSchemaColorAndFontCall } from "./color-and-font";
-import { radialGradientFunction } from "./gradient";
+import { radialGradientFunction, type StyleSchemaGradientValue } from "./gradient";
 import { validateStyleValue } from "./structured-values";
 import { propertyAppliesToNode } from "./validation";
 import { StyleSchemaValuesItems, supportedStyleProperties as StyleProperties, StyleSchemaValuesSansSerifMonoConfig } from "./values";
+import type { StyleSchemaShadowValue } from "./shadow";
 
-const pixelsCss: Dynamic = (pixels?: Dynamic): Dynamic => `${pixels}px`;
-const StyleSchemaCssTransformOpacityColorConfig: Dynamic = {
+/** 长度值的序列化输入。 */
+export interface StyleSchemaLengthValue {
+  px?: number;
+  pct?: number;
+}
+/** 过渡值的序列化输入。 */
+export interface StyleSchemaTransitionValue {
+  properties: readonly string[];
+  duration: number;
+  easing: string;
+  delay: number;
+}
+/** 变换值的序列化输入。 */
+export interface StyleSchemaTransformValue {
+  translateX?: number;
+  translateY?: number;
+  rotate?: number;
+  scale?: number;
+  skewX?: number;
+  skewY?: number;
+}
+/** 字体族值的序列化输入。 */
+interface StyleSchemaFontFamilyValue {
+  family: string;
+  fallback: string;
+  webSafe?: string;
+}
+
+const pixelsCss = (pixels?: unknown): string => `${pixels}px`;
+const StyleSchemaCssTransformOpacityColorConfig: Record<string, string> = {
   transform: "transform",
   opacity: "opacity",
   color: "color",
@@ -26,46 +52,51 @@ const StyleSchemaCssPositionTopRightValues = [
   "zIndex",
   "float",
 ];
-var StyleSchemaCssSupportsValue: Dynamic;
-function serializeStyleShadows(shadows?: Dynamic, includeInset?: boolean): Dynamic {
+var StyleSchemaCssSupportsValue: boolean | undefined;
+function serializeStyleShadows(
+  shadows: readonly StyleSchemaShadowValue[],
+  includeInset?: boolean,
+): string {
   return shadows
     .map(
-      (shadow?: Dynamic) =>
+      (shadow: StyleSchemaShadowValue) =>
         includeInset
           ? `${shadow.inset === true ? "inset " : ""}${pixelsCss(shadow.x)} ${pixelsCss(shadow.y)} ${pixelsCss(shadow.blur)} ${pixelsCss(shadow.spread ?? 0)} ${shadow.color}`
           : `${pixelsCss(shadow.x)} ${pixelsCss(shadow.y)} ${pixelsCss(shadow.blur)} ${shadow.color}`,
     )
     .join(", ");
 }
-function serializeStyleGradient(gradient?: Dynamic) {
+function serializeStyleGradient(gradient: StyleSchemaGradientValue): string {
   if (gradient.repeat !== undefined && gradient.radial !== true) {
-    let callback: Dynamic = (percentage?: Dynamic) =>
-        `${Math.round((percentage / 100) * gradient.repeat * 100) / 100}px`,
-      serializedStops: Dynamic = gradient.stops
+    // 上一个条件已确认 repeat 存在。
+// 保持原实现：缺失时与原来一样抛错。
+    let callback = (percentage: number): string =>
+        `${Math.round((percentage / 100) * gradient.repeat! * 100) / 100}px`,
+      serializedStops: string = gradient.stops
         .map(
-          (stop?: Dynamic) =>
+          (stop) =>
             `${stop.color} ${callback(stop.pos)}`,
         )
         .join(", ");
     return `repeating-linear-gradient(${gradient.angle}deg, ${serializedStops})`;
   }
-  let value: Dynamic = gradient.stops
-    .map((stop?: Dynamic) => `${stop.color} ${stop.pos}%`)
+  let value: string = gradient.stops
+    .map((stop) => `${stop.color} ${stop.pos}%`)
     .join(", ");
   return gradient.radial === true
     ? `${radialGradientFunction(gradient)}${value})`
     : `linear-gradient(${gradient.angle}deg, ${value})`;
 }
-function serializeStyleFilter(filter?: Dynamic): Dynamic {
-  let items = [];
+function serializeStyleFilter(filter: Record<string, number | undefined>): string {
+  let items: string[] = [];
   for (let value of StyleSchemaValuesItems) {
-    let filterValue: Dynamic = filter[value.field];
+    let filterValue: number | undefined = filter[value.field];
     filterValue !== undefined && items.push(`${value.fn}(${filterValue}${value.unit})`);
   }
   return items.length > 0 ? items.join(" ") : "none";
 }
-function serializeStyleTransform(transform?: Dynamic): Dynamic {
-  let items = [];
+function serializeStyleTransform(transform: StyleSchemaTransformValue): string {
+  let items: string[] = [];
   (transform.translateX !== undefined || transform.translateY !== undefined) &&
     items.push(
       `translate(${pixelsCss(transform.translateX ?? 0)}, ${pixelsCss(transform.translateY ?? 0)})`,
@@ -76,22 +107,22 @@ function serializeStyleTransform(transform?: Dynamic): Dynamic {
     items.push(`skew(${transform.skewX ?? 0}deg, ${transform.skewY ?? 0}deg)`);
   return items.length > 0 ? items.join(" ") : "none";
 }
-function serializeStyleLength(length?: Dynamic): Dynamic {
+function serializeStyleLength(length: StyleSchemaLengthValue): string {
   return "px" in length ? pixelsCss(length.px) : `${length.pct}%`;
 }
-function serializeStyleTransition(transition?: Dynamic): Dynamic {
+function serializeStyleTransition(transition: StyleSchemaTransitionValue): string {
   return transition.properties
     .map(
-      (property?: Dynamic) =>
+      (property: string) =>
         `${StyleSchemaCssTransformOpacityColorConfig[property]} ${transition.duration}ms ${transition.easing} ${transition.delay}ms`,
     )
     .join(", ");
 }
 function serializeStyleValue(
-  styleObject?: Dynamic,
-  propertyName?: Dynamic,
-  propertyValue?: Dynamic,
-): Dynamic {
+  styleObject: Record<string, unknown>,
+  propertyName: string,
+  propertyValue: unknown,
+): void {
   switch (propertyName) {
     case "fontSize":
     case "letterSpacing":
@@ -118,7 +149,8 @@ function serializeStyleValue(
       styleObject[propertyName] = propertyValue;
       return;
     case "fontFamily": {
-      let value: Dynamic = propertyValue;
+      // 调用方传入已校验的字体族对象；非对象时与原来一样抛错。
+      let value: string | StyleSchemaFontFamilyValue = propertyValue as string | StyleSchemaFontFamilyValue;
       styleObject.fontFamily =
         typeof value == "string"
           ? StyleSchemaValuesSansSerifMonoConfig[value]
@@ -130,19 +162,24 @@ function serializeStyleValue(
       return;
     }
     case "backgroundGradient":
-      styleObject.backgroundImage = serializeStyleGradient(propertyValue);
+      // 校验后的渐变值；缺失时与原来一样按对象读取。
+      styleObject.backgroundImage = serializeStyleGradient(propertyValue as StyleSchemaGradientValue);
       return;
     case "boxShadow":
-      styleObject.boxShadow = serializeStyleShadows(propertyValue, true);
+      // 校验后的阴影数组；缺失时与原来一样按数组读取。
+      styleObject.boxShadow = serializeStyleShadows(propertyValue as StyleSchemaShadowValue[], true);
       return;
     case "textShadow":
-      styleObject.textShadow = serializeStyleShadows(propertyValue, false);
+      // 校验后的阴影数组；缺失时与原来一样按数组读取。
+      styleObject.textShadow = serializeStyleShadows(propertyValue as StyleSchemaShadowValue[], false);
       return;
     case "filter":
-      styleObject.filter = serializeStyleFilter(propertyValue);
+      // 校验后的滤镜字段表；缺失时与原来一样按对象读取。
+      styleObject.filter = serializeStyleFilter(propertyValue as Record<string, number | undefined>);
       return;
     case "backdropFilter": {
-      let value: Dynamic = serializeStyleFilter(propertyValue);
+      // 校验后的滤镜字段表；缺失时与原来一样按对象读取。
+      let value: string = serializeStyleFilter(propertyValue as Record<string, number | undefined>);
       styleObject.backdropFilter = value;
       styleObject.WebkitBackdropFilter = value;
       return;
@@ -155,11 +192,13 @@ function serializeStyleValue(
       styleObject.WebkitTextStrokeColor = propertyValue;
       return;
     case "borderSides": {
-      let value: Dynamic = styleObject.borderWidth ?? "medium",
-        classNames: Dynamic = " " + propertyValue + " ";
+      // borderSides 校验结果是字符串；缺失时与原来一样按字符串拼接。
+      let value: unknown = styleObject.borderWidth ?? "medium",
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+        classNames: string = " " + (propertyValue as string) + " ";
       styleObject.borderWidth = ["top", "right", "bottom", "left"]
         .map(
-          (className?: Dynamic): Dynamic =>
+          (className: string): unknown =>
             classNames.includes(" " + className + " ") ? value : "0",
         )
         .join(" ");
@@ -169,26 +208,26 @@ function serializeStyleValue(
     case "borderRightWidth":
     case "borderBottomWidth":
     case "borderLeftWidth": {
-      let value: Dynamic = (
+      let value: string[] = (
           styleObject.borderWidth === undefined
             ? ["0"]
             : String(styleObject.borderWidth).split(" ")
         ).map(
-          (size?: Dynamic): Dynamic => (size === "medium" ? "0" : size),
+          (size: string): string => (size === "medium" ? "0" : size),
         ),
-        borderValues: Dynamic =
+        borderValues: string[] =
           value.length === 4
             ? value
             : [value[0], value[0], value[0], value[0]];
       borderValues[
-        (
-          {
+        // 四个角/边宽度与索引固定对应。
+        ({
             borderTopWidth: 0,
             borderRightWidth: 1,
             borderBottomWidth: 2,
             borderLeftWidth: 3,
-          } as Dynamic
-        )[propertyName]
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+          } as Record<string, number>)[propertyName]
       ] = pixelsCss(propertyValue);
       styleObject.borderWidth = borderValues.join(" ");
       return;
@@ -197,29 +236,30 @@ function serializeStyleValue(
     case "borderTopRightRadius":
     case "borderBottomRightRadius":
     case "borderBottomLeftRadius": {
-      let value: Dynamic =
+      let value: string[] =
           styleObject.borderRadius === undefined
             ? ["0"]
             : String(styleObject.borderRadius).split(" "),
-        radiusValues: Dynamic =
+        radiusValues: string[] =
           value.length === 4
             ? value
             : [value[0], value[0], value[0], value[0]];
       radiusValues[
-        (
-          {
+        // 四个圆角与索引固定对应。
+        ({
             borderTopLeftRadius: 0,
             borderTopRightRadius: 1,
             borderBottomRightRadius: 2,
             borderBottomLeftRadius: 3,
-          } as Dynamic
-        )[propertyName]
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+          } as Record<string, number>)[propertyName]
       ] = pixelsCss(propertyValue);
       styleObject.borderRadius = radiusValues.join(" ");
       return;
     }
     case "transform":
-      styleObject.transform = serializeStyleTransform(propertyValue);
+      // 校验后的变换值；缺失时与原来一样按对象读取。
+      styleObject.transform = serializeStyleTransform(propertyValue as StyleSchemaTransformValue);
       return;
     case "width":
     case "height":
@@ -227,10 +267,12 @@ function serializeStyleValue(
     case "minHeight":
     case "maxWidth":
     case "maxHeight":
-      styleObject[propertyName] = serializeStyleLength(propertyValue);
+      // 校验后的长度值；缺失时与原来一样按对象读取。
+      styleObject[propertyName] = serializeStyleLength(propertyValue as StyleSchemaLengthValue);
       return;
     case "transition":
-      styleObject.transition = serializeStyleTransition(propertyValue);
+      // 校验后的过渡值；缺失时与原来一样按对象读取。
+      styleObject.transition = serializeStyleTransition(propertyValue as StyleSchemaTransitionValue);
       return;
     case "animation":
       return;
@@ -239,16 +281,19 @@ function serializeStyleValue(
       return;
   }
 }
-function supportsPaintContainment(): Dynamic {
+function supportsPaintContainment(): boolean {
   let cssApi = (globalThis).CSS;
   return cssApi === undefined || typeof cssApi.supports != "function"
     ? true
     : ((StyleSchemaCssSupportsValue ??= cssApi.supports("contain", "paint")),
       StyleSchemaCssSupportsValue);
 }
-function styleObjectToCss(styleObject?: { [x: string]: {} | null; }, nodeType?: string): Dynamic {
-  let state = {},
-    value: Dynamic = styleObject;
+function styleObjectToCss(
+  styleObject: Record<string, unknown>,
+  nodeType?: string,
+): Record<string, unknown> {
+  let state: Record<string, unknown> = {},
+    value = styleObject;
   for (let propertyName of StyleProperties) {
     if (
       propertyName === "animation" ||
@@ -258,7 +303,7 @@ function styleObjectToCss(styleObject?: { [x: string]: {} | null; }, nodeType?: 
         !supportsPaintContainment())
     )
       continue;
-    let propertyValue: Dynamic = validateStyleValue(
+    let propertyValue: unknown = validateStyleValue(
       propertyName,
       value[propertyName],
       nodeType,

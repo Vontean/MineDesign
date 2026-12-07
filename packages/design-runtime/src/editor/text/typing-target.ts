@@ -1,26 +1,23 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { blockingOverlaySelector, heldUndoStepOverlayAttribute, isClosedOverlay, isUndoBlockedByOverlay } from "../chrome/overlay-state";
 
-var blockingOverlaySelectorAlias: Dynamic;
+var blockingOverlaySelectorAlias: string;
 const TextTypingTargetRangeCheckboxPattern = /^(range|checkbox|radio|button|submit|reset|color|file|image)$/;
-function hasBlockingEditorOverlay(): Dynamic {
-  for (let value of (document as Dynamic).querySelectorAll(
+function hasBlockingEditorOverlay(): boolean {
+  for (let value of document.querySelectorAll(
     blockingOverlaySelectorAlias,
-  ) as Dynamic)
+  ))
     if (!isClosedOverlay(value)) return true;
   return false;
 }
-function hasHeldUndoOverlay(element: Dynamic = document): Dynamic {
+function hasHeldUndoOverlay(element: Element | Document = document): boolean {
   return (
     element.querySelector(
       "[" + heldUndoStepOverlayAttribute + "]",
     ) !== null
   );
 }
-function isCanvasTypingTarget(target?: Dynamic): Dynamic {
+function isCanvasTypingTarget(target?: EventTarget | null): boolean {
   if (target instanceof HTMLElement) {
     if (target.closest("[data-tweak-popup],[data-tweaks-surface]") != null)
       return false;
@@ -35,9 +32,9 @@ function isCanvasTypingTarget(target?: Dynamic): Dynamic {
   }
   if (!isUndoBlockedByOverlay()) return false;
   if (hasHeldUndoOverlay()) return true;
-  for (let value of (document as Dynamic).querySelectorAll(
+  for (let value of document.querySelectorAll(
     blockingOverlaySelectorAlias,
-  ) as Dynamic)
+  ))
     if (
       !(
         value.matches("[data-tweak-popup]") ||
