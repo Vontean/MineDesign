@@ -13,7 +13,6 @@ import { installEditorChromePopover } from "./editor/chrome/popover";
 import { installEditorChromeToast } from "./editor/chrome/toast";
 import { installPlatformPublish } from "./platform/publish";
 import { installPlatformFileContent } from "./platform/file-content";
-import { installPlatformRateLimiter } from "./platform/rate-limiter";
 import { installEditorAccessibilityAnnouncer } from "./editor/accessibility/announcer";
 import { installEditorColorContrastCopy } from "./editor/color/contrast-copy";
 import { installEditorColorContrastUi } from "./editor/color/contrast-ui";
@@ -197,7 +196,6 @@ import { installAssetsImagePlacement } from "./canvas/image-placement";
 import { installCanvasDesignCanvas } from "./canvas/design-canvas";
 import { installApplicationDesignCover } from "./application/design-cover";
 import { installApplicationBootstrap } from "./application/bootstrap";
-import { installPlatformBootReader } from "./platform/boot-reader";
 import { installPlatformSnapshotDatabase } from "./platform/snapshot-database";
 import { installPlatformDesignFilesPort } from "./platform/design-files-port";
 import { installPlatformDesignIndex } from "./platform/design-index";
@@ -246,7 +244,6 @@ export function createDesignRuntime(
     installEditorChromeToast(),
     installPlatformPublish(),
     installPlatformFileContent(),
-    installPlatformRateLimiter(),
     installEditorAccessibilityAnnouncer(),
     installEditorColorContrastCopy(),
     installEditorColorContrastUi(),
@@ -430,7 +427,6 @@ export function createDesignRuntime(
     installCanvasDesignCanvas(),
     installApplicationDesignCover(),
     installApplicationBootstrap(),
-    installPlatformBootReader(),
     installPlatformSnapshotDatabase(),
     installPlatformDesignFilesPort(),
     installPlatformDesignIndex(),

@@ -5,15 +5,15 @@ import {
 
 const PlatformRateLimiterResolvedValue = 2 * 1024 * 1024;
 const TokenBucket = class {
-  constructor(capacity: Dynamic, tokensPerSecond: Dynamic) {
+  constructor(capacity: number, tokensPerSecond: number) {
     this.cap = capacity;
     this.refillPerSec = tokensPerSecond;
     this.tokens = capacity;
   }
-  cap: Dynamic;
-  refillPerSec: Dynamic;
-  tokens: Dynamic;
-  last: Dynamic = performance.now();
+  cap: number;
+  refillPerSec: number;
+  tokens: number;
+  last: number = performance.now();
   take() {
     let value = performance.now();
     this.tokens = Math.min(
@@ -24,7 +24,7 @@ const TokenBucket = class {
     return this.tokens < 1 ? false : ((this.tokens -= 1), true);
   }
 };
-var externalLinkLimiter: Dynamic;
+const externalLinkLimiter = new TokenBucket(1, 1);
 function errorMessage(error?: Dynamic) {
   return error instanceof Error ? error.message : String(error);
 }
@@ -34,8 +34,3 @@ export {
   PlatformRateLimiterResolvedValue,
   TokenBucket,
 };
-export function installPlatformRateLimiter(): () => void {
-  return () => {
-    externalLinkLimiter = new TokenBucket(1, 1);
-  };
-}

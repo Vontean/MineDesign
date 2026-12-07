@@ -8,7 +8,27 @@ import { PlatformFilesHotReloadItems } from "./files-hot-reload";
 import { getHotReloadController } from "./hot-reload";
 import { IndexFileError } from "./index-state";
 
-var BootReadError: Dynamic;
+const BootReadError = class extends Error {
+  declare name: string;
+  code: string;
+  path: string | undefined;
+  status: number | undefined;
+  narrowed: boolean | undefined;
+  constructor(
+    code: string,
+    path: string | undefined,
+    message: string,
+    status?: number,
+    narrowed?: boolean,
+  ) {
+    super(message);
+    this.name = "BootReadError";
+    this.code = code;
+    this.path = path;
+    this.status = status;
+    this.narrowed = narrowed;
+  }
+};
 const BOOT_READ_MAX_PASSES = 6;
 const getErrorHttpStatus = (error?: Dynamic) => {
   let value: Dynamic = error?.status;
@@ -362,28 +382,3 @@ export {
   isPermanentBootstrapFailure,
   readBootFiles,
 };
-export function installPlatformBootReader(): () => void {
-  return () => {
-    BootReadError = class extends Error {
-      declare name: Dynamic;
-      code: Dynamic;
-      path: Dynamic;
-      status: Dynamic;
-      narrowed: Dynamic;
-      constructor(
-        code: Dynamic,
-        path: Dynamic,
-        message: Dynamic,
-        status: Dynamic,
-        narrowed: Dynamic,
-      ) {
-        super(message);
-        this.name = "BootReadError";
-        this.code = code;
-        this.path = path;
-        this.status = status;
-        this.narrowed = narrowed;
-      }
-    };
-  };
-}
