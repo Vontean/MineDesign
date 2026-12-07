@@ -30,7 +30,7 @@ function readMoveBounds(value: unknown): PickerRect | null {
 }
 
 /** 一次移动起点：模板序号、起点矩形、放置模式与成员。 */
-interface PickerMoveStart {
+export interface PickerMoveStart {
   tids: number[];
   rect: PickerRect;
   mode: "abs" | "flow";
