@@ -1,8 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-
 const projectMetadataPaths = {
   design: "project/canvas.json",
   slides: "project/deck.json",
@@ -13,7 +9,7 @@ const legacyMetadataPaths = {
 };
 const projectPathPrefix = "project/";
 const migrationMetadataPath = "project/migration.json";
-const projectReservedPaths: Dynamic = {
+const projectReservedPaths: Readonly<Record<string, readonly string[]>> = {
   design: ["canvas.json", "migration.json"],
   slides: ["deck.json", "migration.json", "store-meta.json"],
   design_system: [
@@ -25,12 +21,12 @@ const projectReservedPaths: Dynamic = {
   ],
   migrated_design: ["compat.json", "publish-progress.json"],
 };
-const isReservedProjectPath: Dynamic = (projectType?: Dynamic, path?: Dynamic): Dynamic =>
+const isReservedProjectPath = (projectType: string, path: string): boolean =>
   path.startsWith(projectPathPrefix) &&
   projectReservedPaths[projectType].includes(
     path.slice(projectPathPrefix.length),
   );
-const toProjectContentPath: Dynamic = (relativePath?: Dynamic, projectType?: Dynamic) => {
+const toProjectContentPath = (relativePath: string, projectType?: string): string => {
   let absolutePath = projectPathPrefix + relativePath;
   if (projectType !== undefined && isReservedProjectPath(projectType, absolutePath))
     throw new Error(
@@ -40,16 +36,16 @@ const toProjectContentPath: Dynamic = (relativePath?: Dynamic, projectType?: Dyn
     );
   return absolutePath;
 };
-const isApplicationCodeFile: Dynamic = (path?: Dynamic): Dynamic =>
+const isApplicationCodeFile = (path: string): boolean =>
   path === "index.html" ||
   path === "SKILL.md" ||
   path.startsWith("artifact-type/");
-const fromProjectContentPath: Dynamic = (absolutePath?: Dynamic, projectType?: string): Dynamic =>
+const fromProjectContentPath = (absolutePath: string, projectType?: string): string | undefined =>
   !absolutePath.startsWith(projectPathPrefix) ||
   (projectType !== undefined && isReservedProjectPath(projectType, absolutePath))
     ? undefined
     : absolutePath.slice(projectPathPrefix.length);
-const isProjectMetadataFile: Dynamic = (path?: Dynamic) =>
+const isProjectMetadataFile = (path: string): boolean =>
   path === projectMetadataPaths.design ||
   path === projectMetadataPaths.slides ||
   path === projectMetadataPaths.designSystem ||
