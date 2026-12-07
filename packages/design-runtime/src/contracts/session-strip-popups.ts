@@ -1,6 +1,6 @@
 import type * as React from "react";
 import type { CustomIconData } from "@minedesign/cds/components/icon";
-import type { ColorKindConfig, ColorPickerConfig } from "../editor/properties/color-swatches";
+import type { ColorKindConfig, ColorPickerConfig, ColorSwatch } from "../editor/properties/color-swatches";
 import type { NumericInputProps } from "../editor/properties/numeric-input";
 import type { PropertySelectOption } from "../editor/properties/select";
 
@@ -8,7 +8,7 @@ import type { PropertySelectOption } from "../editor/properties/select";
 export interface SessionPopupProps {
   testid?: string;
   title: string;
-  icon: string | CustomIconData;
+  icon: string | CustomIconData | React.ReactElement;
   readout?: React.ReactNode;
   disabled?: boolean;
   align?: "left" | "right";
@@ -73,13 +73,13 @@ export interface SessionTypographyPopupProps {
 export interface SessionActionsPopoverProps {
   testid?: string;
   title: string;
-  paint?: unknown;
-  swatches: Array<{ name: string; color: string; empty?: boolean; label?: string; [key: string]: unknown }>;
+  paint?: string;
+  swatches: readonly ColorSwatch[];
   value?: string | null;
   kind?: ColorKindConfig;
-  face?: string;
+  face?: React.ReactNode;
   editsAreUndoSteps?: boolean;
   custom?: ColorPickerConfig & { quietSwatch?: boolean; seed?: string };
-  onSwatch(name?: string): void;
+  onSwatch(name: string): void;
   onOpenChange?(open: boolean): void;
 }

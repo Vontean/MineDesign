@@ -1,9 +1,6 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import type * as React from "react";
 import { Icon } from "@minedesign/cds/components/icon";
 import { load_react_jsx_runtime } from "../../dependencies";
@@ -155,7 +152,7 @@ function SessionPopup({
       keyed: keyedProps,
     } = useSessionPopupFocus(isOpen, (): void => setIsOpen(true)),
     iconElement: React.ReactNode =
-      typeof icon == "string" ? (
+      typeof icon === "string" || reactForSessionTypographyPopup.isValidElement(icon) ? (
         icon
       ) : (
         <Icon
@@ -575,9 +572,7 @@ function CustomTypographyEditor({ c: c }: { c: CustomTypographyView }) {
     </div>
   );
 }
-// 保留动态类型（spec 例外，缺陷 #95）：face 在调用方是 React 元素，SessionPopup 却把非字符串值当 CustomIconData
-// 交给 CDS Icon，两者无法同时成立。
-function SessionActionsPopover(source?: Dynamic) {
+function SessionActionsPopover(source: SessionActionsPopoverProps) {
   useUiLocale();
   let [isOpen, setIsOpen] = (0,
     reactForSessionTypographyPopup.useState)(false),
@@ -642,16 +637,16 @@ function SessionActionsPopover(source?: Dynamic) {
             title={source.title}
             swatches={source.swatches}
             current={source.value}
-            onSwatch={(swatchName?: string): void => {
+            onSwatch={(swatchName: string): void => {
               source.onSwatch(swatchName);
-              let contrastBase: unknown = source.custom?.contrast;
+              let contrastBase = source.custom?.contrast;
               if (
                 contrastBase === undefined ||
                 source.custom?.quietSwatch === true
               )
                 return;
               let swatchColor: string | undefined = source.swatches.find(
-                (swatch: { name: string; color: string }): boolean => swatch.name === swatchName,
+                (swatch): boolean => swatch.name === swatchName,
               )?.color;
               swatchColor !== undefined &&
                 announce((): string | null => {
