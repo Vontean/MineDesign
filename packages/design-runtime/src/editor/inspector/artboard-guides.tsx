@@ -1,36 +1,79 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as ReactTypes from "react";
 import { Button } from "@minedesign/cds/button/button";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { reactChromeInspectorSheet } from "../chrome/inspector-sheet";
 import { joinClassNames } from "../chrome/overlay-state";
 import { ColorEffectButton, PropertyEditorPopover, PropertyPopupBody, RemovePropertyButton } from "../properties/effect-popup";
 import { PropertyActions } from "../properties/primitives";
+import type { PropertyActionItem } from "../properties/primitives";
 import { PropertyRow } from "../properties/row";
 import { PropertyHexRow, PropertyNumberRow, PropertySelectRow } from "../properties/rows";
 import { PropertySection } from "../properties/section";
 import { toModuleNamespace } from "../../module-helpers";
 import { PlatformFileContentGridSizeCountSizeConfig, resolveArtboardGuide } from "../../platform/file-content";
+import type { ArtboardGuideRecord, ResolvedArtboardGuide } from "../../platform/file-content";
+import type { GuideAlignment } from "../../contracts/canvas";
 
-var jsxInspectorArtboardGuides: Dynamic;
-var InspectorArtboardGuidesColumnsRowsGridConfig: Dynamic;
-var InspectorArtboardGuidesColumnsRowsConfig: Dynamic;
-var InspectorArtboardGuidesStretchStartCenterValues: Dynamic;
-var ArtboardGuidesPanel: Dynamic;
-function artboardGuideDescription(source?: Dynamic): Dynamic {
+/** 画板参考线设置面板从画板设置里读取的字段。 */
+interface ArtboardGuidesSettings {
+  readonly [key: string]: unknown;
+  guides: ArtboardGuideRecord[];
+  onSetGuides(guides: ArtboardGuideRecord[]): void;
+  onLiveGuides(guides: ArtboardGuideRecord[]): void;
+  onLiveEnd(): void;
+  w: number;
+  h: number;
+}
+/** 面板入参；settings 由画布侧合成。 */
+interface ArtboardGuidesPanelProps {
+  settings: { readonly frameless?: boolean; readonly [key: string]: unknown };
+}
+/** 单条参考线行的入参。 */
+interface ArtboardGuideRowProps {
+  index: number;
+  guide: ArtboardGuideRecord;
+  frame: { w: number; h: number };
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  onRemove(): void;
+  onChange(guide: ArtboardGuideRecord): void;
+  onLive(guide: ArtboardGuideRecord): void;
+  onLiveEnd(): void;
+}
+/** 参考线编辑弹层的入参。 */
+interface ArtboardGuideEditorProps {
+  guide: ArtboardGuideRecord;
+  r: ResolvedArtboardGuide;
+  onChange(guide: ArtboardGuideRecord): void;
+  onLive(guide: ArtboardGuideRecord): void;
+  onLiveEnd(): void;
+  onClose(): void;
+}
+/** 数字属性行生成的回调组。 */
+interface ArtboardGuideNumberRowHandlers {
+  onValue(value?: number): void;
+  onScrub(value?: number): void;
+  onScrubEnd(): void;
+}
+var jsxInspectorArtboardGuides: typeof import("react/jsx-runtime");
+var InspectorArtboardGuidesColumnsRowsGridConfig: Record<string, string>;
+var InspectorArtboardGuidesColumnsRowsConfig: Record<string, Record<GuideAlignment, string>>;
+var InspectorArtboardGuidesStretchStartCenterValues: GuideAlignment[];
+var ArtboardGuidesPanel: ReactTypes.MemoExoticComponent<ReactTypes.ComponentType<ArtboardGuidesPanelProps>>;
+function artboardGuideDescription(source: ResolvedArtboardGuide): string {
   if (source.kind === "grid") return `${source.size}px`;
-  let alignLabel: Dynamic =
-      InspectorArtboardGuidesColumnsRowsConfig[source.kind][source.align],
-    countLabel: Dynamic = source.auto ? "Auto" : String(source.count);
+  let alignLabel: string =
+      // resolveArtboardGuide 会为 columns/rows 补齐 align。
+      InspectorArtboardGuidesColumnsRowsConfig[source.kind][source.align!],
+    countLabel: string = source.auto ? "Auto" : String(source.count);
   return source.align === "stretch"
     ? `${countLabel} \xB7 ${alignLabel}`
     : `${countLabel} \xD7 ${source.size} \xB7 ${alignLabel}`;
 }
-function defaultArtboardGuide(kind?: Dynamic, frameWidth?: Dynamic): Dynamic {
+function defaultArtboardGuide(kind: string, frameWidth: number): ArtboardGuideRecord {
   return kind === "grid"
     ? {
         kind: "grid",
@@ -72,15 +115,15 @@ function ArtboardGuideRow({
   onOpenChange: onOpenChange,
   onRemove: onRemove,
   ...props
-}: Dynamic): Dynamic {
+}: ArtboardGuideRowProps): ReactTypes.JSX.Element {
   useUiLocale();
-  let [shouldFocusOnOpen, setShouldFocusOnOpen]: Dynamic = (0,
+  let [shouldFocusOnOpen, setShouldFocusOnOpen]: [boolean, ReactTypes.Dispatch<ReactTypes.SetStateAction<boolean>>] = (0,
     reactChromeInspectorSheet.useState)(false),
-    anchorRef: Dynamic = (0, reactChromeInspectorSheet.useRef)(null),
-    kindLabel: Dynamic =
+    anchorRef: ReactTypes.RefObject<HTMLSpanElement | null> = (0, reactChromeInspectorSheet.useRef)(null),
+    kindLabel: string =
       InspectorArtboardGuidesColumnsRowsGridConfig[guide.kind],
-    isHidden: Dynamic = guide.hidden === true,
-    resolvedGuide: Dynamic = resolveArtboardGuide(guide, frame);
+    isHidden: boolean = guide.hidden === true,
+    resolvedGuide: ResolvedArtboardGuide = resolveArtboardGuide(guide, frame);
   return (
     <PropertyRow
       label={kindLabel}
@@ -101,12 +144,12 @@ function ArtboardGuideRow({
               label={uiMessage("inspector.artboardGuides.guide", { kind: String(kindLabel) })}
               color={resolvedGuide.color}
               text={artboardGuideDescription(resolvedGuide)}
-              onClick={(clickEvent?: Dynamic): Dynamic =>
+              onClick={(clickEvent) =>
                 setShouldFocusOnOpen(clickEvent.detail === 0)
               }
             />
           }
-          anchor={(): Dynamic =>
+          anchor={(): Element | null =>
             anchorRef.current?.closest("[data-property-row]") ?? null
           }
           focusOnOpen={shouldFocusOnOpen}
@@ -114,7 +157,7 @@ function ArtboardGuideRow({
           <ArtboardGuideEditor
             guide={guide}
             r={resolvedGuide}
-            onClose={(): Dynamic => onOpenChange(false)}
+            onClose={(): void => onOpenChange(false)}
             {...props}
           />
         </PropertyEditorPopover>
@@ -132,8 +175,8 @@ function ArtboardGuideRow({
           isHidden && "text-muted",
         )}
         data-testid={"dc-guide-eye-" + String(index)}
-        onClick={(): Dynamic => {
-          let { hidden: hiddenFlag, ...guideWithoutHidden }: Dynamic = guide;
+        onClick={(): void => {
+          let { hidden: hiddenFlag, ...guideWithoutHidden } = guide;
           props.onChange(
             isHidden
               ? guideWithoutHidden
@@ -158,27 +201,27 @@ function ArtboardGuideEditor({
   onLive: onLive,
   onLiveEnd: onLiveEnd,
   onClose: onClose,
-}: Dynamic): Dynamic {
+}: ArtboardGuideEditorProps): ReactTypes.JSX.Element {
   useUiLocale();
-  let numberRowHandlers: Dynamic = (guideKey?: Dynamic, toGuideValue?: Dynamic): Dynamic => ({
-      onValue: (nextValue?: Dynamic): Dynamic =>
+  let numberRowHandlers = (guideKey: string, toGuideValue: (nextValue?: number) => number | "auto"): ArtboardGuideNumberRowHandlers => ({
+      onValue: (nextValue?: number): void =>
         onChange({
           ...guide,
           [guideKey]: toGuideValue(nextValue),
         }),
-      onScrub: (nextValue?: Dynamic): Dynamic =>
+      onScrub: (nextValue?: number): void =>
         onLive({
           ...guide,
           [guideKey]: toGuideValue(nextValue),
         }),
       onScrubEnd: onLiveEnd,
     }),
-    colorRow: Dynamic = (
+    colorRow: ReactTypes.JSX.Element = (
       <PropertyHexRow
         label={uiMessage("inspector.artboardGuides.color")}
         value={r8.color}
-        onChange={(nextColor?: Dynamic): Dynamic => {
-          let { color: previousColor, ...guideWithoutColor }: Dynamic = guide;
+        onChange={(nextColor) => {
+          let { color: previousColor, ...guideWithoutColor } = guide;
           onChange(
             nextColor === undefined
               ? guideWithoutColor
@@ -188,7 +231,7 @@ function ArtboardGuideEditor({
                 },
           );
         }}
-        onLive={(liveColor?: Dynamic): Dynamic =>
+        onLive={(liveColor) =>
           onLive({
             ...guide,
             color: liveColor,
@@ -209,52 +252,59 @@ function ArtboardGuideEditor({
           unit={"px"}
           {...numberRowHandlers(
             "size",
-            (nextValue?: Dynamic): Dynamic => nextValue ?? r8.size,
+            (nextValue: number | undefined): number | "auto" => nextValue ?? r8.size,
           )}
         />
         {colorRow}
       </PropertyPopupBody>
     );
-  let isStretch: Dynamic = r8.align === "stretch";
+  let isStretch: boolean = r8.align === "stretch";
   return (
     <PropertyPopupBody
       title={InspectorArtboardGuidesColumnsRowsGridConfig[r8.kind]}
       onClose={onClose}
     >
+      {/* 解析后的 count 为数字，auto 由单独标记表达。 */}
       <PropertyNumberRow
         label={uiMessage("inspector.artboardGuides.count")}
-        value={r8.auto ? undefined : r8.count}
+        /* 解析后的 count 为数字，auto 由单独标记表达。 */
+        value={r8.auto ? undefined : r8.count as number | undefined}
         placeholder={isStretch ? (undefined) : (uiMessage("inspector.artboardGuides.auto"))}
-        emptyStepFrom={r8.count}
+        /* 同一份解析结果，count 必为数字。 */
+        emptyStepFrom={r8.count as number | undefined}
         clearable={!isStretch}
         {...PlatformFileContentGridSizeCountSizeConfig.count}
         step={1}
         smallStep={1}
-        {...numberRowHandlers("count", (nextValue?: Dynamic): Dynamic => nextValue ?? "auto")}
+        {...numberRowHandlers("count", (nextValue: number | undefined): number | "auto" => nextValue ?? "auto")}
       />
+      {/* r8.kind 已排除 grid，这里构造的是轨道参考线。 */}
       <PropertySelectRow
         label={uiMessage("inspector.artboardGuides.type")}
         value={r8.align}
         options={InspectorArtboardGuidesStretchStartCenterValues.map(
-          (alignKey?: Dynamic): Dynamic => ({
+          (alignKey: GuideAlignment): { value: string; label: string } => ({
             value: alignKey,
             label: InspectorArtboardGuidesColumnsRowsConfig[r8.kind][alignKey],
           }),
         )}
-        onChange={(nextAlign?: Dynamic): Dynamic =>
+        onChange={(nextAlign: string): void =>
           onChange({
             ...guide,
-            align: nextAlign,
+            // 下拉项只来自 stretch/start/center/end 四个对齐值。
+            align: nextAlign as GuideAlignment,
             ...(nextAlign === "stretch" && r8.auto
               ? {
                   count: Math.min(
-                    r8.count,
+                    // 轨道参考线解析后 count 一定已补齐为数字。
+                    r8.count as number,
                     PlatformFileContentGridSizeCountSizeConfig.count
                       .max,
                   ),
                 }
               : {}),
-          })
+            // 构造的是轨道参考线，与 r8.kind 一致。
+          } as ArtboardGuideRecord)
         }
       />
       {isStretch ? (<PropertyNumberRow
@@ -264,7 +314,7 @@ function ArtboardGuideEditor({
           step={1}
           smallStep={1}
           unit={"px"}
-          {...numberRowHandlers("margin", (nextValue?: Dynamic): Dynamic => nextValue ?? 0)}
+          {...numberRowHandlers("margin", (nextValue: number | undefined): number | "auto" => nextValue ?? 0)}
         />) : (<jsxInspectorArtboardGuides.Fragment>
           <PropertyNumberRow
             label={r8.kind === "columns" ? (uiMessage("inspector.artboardGuides.width")) : (uiMessage("inspector.artboardGuides.height"))}
@@ -275,7 +325,7 @@ function ArtboardGuideEditor({
             unit={"px"}
             {...numberRowHandlers(
               "size",
-              (nextValue?: Dynamic): Dynamic => nextValue ?? r8.size,
+              (nextValue: number | undefined): number | "auto" => nextValue ?? r8.size,
             )}
           />
           {r8.align !== "center" && (<PropertyNumberRow
@@ -287,7 +337,7 @@ function ArtboardGuideEditor({
               unit={"px"}
               {...numberRowHandlers(
                 "offset",
-                (nextValue?: Dynamic): Dynamic => nextValue ?? 0,
+                (nextValue: number | undefined): number | "auto" => nextValue ?? 0,
               )}
             />)}
         </jsxInspectorArtboardGuides.Fragment>)}
@@ -298,7 +348,7 @@ function ArtboardGuideEditor({
         step={1}
         smallStep={1}
         unit={"px"}
-        {...numberRowHandlers("gutter", (nextValue?: Dynamic): Dynamic => nextValue ?? 0)}
+        {...numberRowHandlers("gutter", (nextValue: number | undefined): number | "auto" => nextValue ?? 0)}
       />
       {colorRow}
     </PropertyPopupBody>
@@ -347,7 +397,8 @@ export function installEditorInspectorArtboardGuides(): () => void {
       "end",
     ];
     ArtboardGuidesPanel = (0, reactChromeInspectorSheet.memo)(
-      function ({ settings: settings }: Dynamic): Dynamic {
+      function ({ settings: settings }: ArtboardGuidesPanelProps): ReactTypes.JSX.Element {
+        // 画板设置由 useCanvasArtboardSettings 生成，参考线字段齐全，这里按面板视图收窄。
         let {
             guides: guides,
             onSetGuides: setGuides,
@@ -355,29 +406,30 @@ export function installEditorInspectorArtboardGuides(): () => void {
             onLiveEnd: endLiveGuides,
             w: frameWidth,
             h: frameHeight,
-          }: Dynamic = settings,
-          [openIndex, setOpenIndex]: Dynamic = (0,
+            // 画板设置由 useCanvasArtboardSettings 生成，字段齐全。
+          }: ArtboardGuidesSettings = settings as ArtboardGuidesSettings,
+          [openIndex, setOpenIndex]: [number | null, ReactTypes.Dispatch<ReactTypes.SetStateAction<number | null>>] = (0,
           reactChromeInspectorSheet.useState)(null),
-          limitReachedProps: Dynamic =
+          limitReachedProps: { disabled?: boolean; description?: string } =
             guides.length >= 6
               ? {
                   disabled: true,
                   description: uiMessage("inspector.artboardGuides.atMostPerArtboard", { limit: String(6) }),
                 }
               : {},
-          addGuideItems: Dynamic = ["columns", "rows", "grid"].map(
-            (kind?: Dynamic): Dynamic => ({
+          addGuideItems: PropertyActionItem[] = ["columns", "rows", "grid"].map(
+            (kind: string): PropertyActionItem => ({
               label: InspectorArtboardGuidesColumnsRowsGridConfig[kind],
-              onSelect: (): Dynamic => {
+              onSelect: (): void => {
                 setOpenIndex(guides.length);
                 setGuides([...guides, defaultArtboardGuide(kind, frameWidth)]);
               },
               ...limitReachedProps,
             }),
           ),
-          replaceGuideAt: Dynamic = (index?: number, nextGuide?: Dynamic): Dynamic =>
+          replaceGuideAt = (index: number, nextGuide: ArtboardGuideRecord): ArtboardGuideRecord[] =>
             guides.map(
-              (guide?: Dynamic, guideIndex?: Dynamic): Dynamic =>
+              (guide: ArtboardGuideRecord, guideIndex: number): ArtboardGuideRecord =>
                 guideIndex === index ? nextGuide : guide,
             );
         return (
@@ -391,7 +443,7 @@ export function installEditorInspectorArtboardGuides(): () => void {
             }
           >
             {guides.map(
-              (guideItem?: Dynamic, index?: Dynamic): Dynamic => (
+              (guideItem: ArtboardGuideRecord, index: number): ReactTypes.JSX.Element => (
                 <ArtboardGuideRow
                   key={index}
                   index={index}
@@ -401,22 +453,22 @@ export function installEditorInspectorArtboardGuides(): () => void {
                     h: frameHeight,
                   }}
                   open={openIndex === index}
-                  onOpenChange={(isOpen?: Dynamic): Dynamic =>
+                  onOpenChange={(isOpen: boolean): void =>
                     setOpenIndex(
-                      (currentIndex?: Dynamic): Dynamic =>
+                      (currentIndex: number | null): number | null =>
                         isOpen ? index : currentIndex === index ? null : currentIndex,
                     )
                   }
-                  onChange={(nextGuide?: Dynamic): Dynamic =>
+                  onChange={(nextGuide: ArtboardGuideRecord): void =>
                     setGuides(replaceGuideAt(index, nextGuide))
                   }
-                  onLive={(nextGuide?: Dynamic): Dynamic =>
+                  onLive={(nextGuide: ArtboardGuideRecord): void =>
                     setLiveGuides(replaceGuideAt(index, nextGuide))
                   }
                   onLiveEnd={endLiveGuides}
-                  onRemove={(): Dynamic => {
+                  onRemove={(): void => {
                     setOpenIndex(
-                      (currentIndex?: Dynamic): Dynamic =>
+                      (currentIndex: number | null): number | null =>
                         currentIndex === null || currentIndex === index
                           ? null
                           : currentIndex > index
@@ -425,7 +477,7 @@ export function installEditorInspectorArtboardGuides(): () => void {
                     );
                     setGuides(
                       guides.filter(
-                        (guide?: Dynamic, guideIndex?: Dynamic): Dynamic =>
+                        (guide: ArtboardGuideRecord, guideIndex: number): boolean =>
                           guideIndex !== index,
                       ),
                     );

@@ -589,7 +589,7 @@ function PropertyGridTracks({
     </PropertyRow>
   );
 }
-interface InspectorLayoutSectionConfig {
+export interface InspectorLayoutSectionConfig {
   id: string;
   title: string;
   mode?: "grid" | "flex";

@@ -1,12 +1,28 @@
 import { uiPropertyLabel } from '@minedesign/contracts/ui-value';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { normalizeCssUnit, parseCssNumber } from "../css/values";
 
-var InspectorPropertySchemaBackgroundFontWeightFontStyleConfig: Dynamic;
+/** 属性行规范；extraSpec 可追加任意展示或拖动配置。 */
+export interface PropertySpecification {
+  prop: string;
+  label: string;
+  editor: string;
+  section?: string;
+  unit?: string;
+  options?: string[];
+  optionLabels?: Record<string, string>;
+  defaultValue?: string;
+  hint?: string;
+  longTail?: boolean;
+  min?: number;
+  max?: number;
+  step?: number;
+  scrub?: number;
+  scrubFrom?: number;
+  [extra: string]: unknown;
+}
+var InspectorPropertySchemaBackgroundFontWeightFontStyleConfig: Record<string, string>;
 const InspectorPropertySchemaItems = [
   "background-image",
   "background-size",
@@ -17,13 +33,13 @@ const InspectorPropertySchemaItems = [
   "-webkit-text-fill-color",
 ];
 const InspectorPropertySchemaTextPattern = /^\s*text\s*$/i;
-var InspectorPropertySchemaBackdropFilterConfig: Dynamic;
+var InspectorPropertySchemaBackdropFilterConfig: Record<string, string>;
 const InspectorPropertySchemaHandler = (
-  prop?: Dynamic,
-  defaultLabel?: Dynamic,
-  section?: Dynamic,
-  extraSpec: Dynamic = {},
-): Dynamic => Object.defineProperties({
+  prop: string,
+  defaultLabel: string | (() => string),
+  section: string,
+  extraSpec: Partial<PropertySpecification> = {},
+): PropertySpecification => Object.defineProperties({
   prop: prop,
   get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
   editor: "number",
@@ -31,20 +47,20 @@ const InspectorPropertySchemaHandler = (
   unit: "px",
 }, Object.getOwnPropertyDescriptors(extraSpec));
 const selectPropertySpec = (
-  prop?: Dynamic,
-  defaultLabel?: Dynamic,
-  section?: Dynamic,
-  choices?: Dynamic,
-  extraSpec: Dynamic = {},
-): Dynamic => Object.defineProperties({
+  prop: string,
+  defaultLabel: string | (() => string),
+  section: string,
+  choices: string[],
+  extraSpec: Partial<PropertySpecification> = {},
+): PropertySpecification => Object.defineProperties({
   prop: prop,
   get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
   editor: "select",
   section: section,
   options: choices,
 }, Object.getOwnPropertyDescriptors(extraSpec));
-var propertySpecifications: Dynamic;
-var InspectorPropertySchemaCache: Dynamic;
+var propertySpecifications: PropertySpecification[];
+var InspectorPropertySchemaCache: Map<string, PropertySpecification>;
 const InspectorPropertySchemaCursorPointerEventsObjectFitValues = [
   "cursor",
   "pointer-events",
@@ -65,7 +81,7 @@ const InspectorPropertySchemaCursorPointerEventsObjectFitValues = [
   "bottom",
   "left",
 ];
-function hasTextBackgroundClip(getValue?: Dynamic): Dynamic {
+function hasTextBackgroundClip(getValue: (name: string) => string | undefined): boolean {
   return (
     InspectorPropertySchemaTextPattern.test(getValue("background-clip") ?? "") ||
     InspectorPropertySchemaTextPattern.test(
@@ -73,15 +89,16 @@ function hasTextBackgroundClip(getValue?: Dynamic): Dynamic {
     )
   );
 }
-function getPropertySpecification(prop?: Dynamic): Dynamic {
-  return InspectorPropertySchemaCache.get(prop.toLowerCase());
+function getPropertySpecification(prop: string): PropertySpecification {
+  // 缓存只登记安装后的已知属性；未知属性仍返回 undefined，由调用方的假值判断兜底。
+  return InspectorPropertySchemaCache.get(prop.toLowerCase())!;
 }
 function normalizePropertyNumber(
-  prop?: Dynamic,
-  rawValue?: Dynamic,
-): Dynamic {
-  let trimmedValue: Dynamic = rawValue.trim(),
-    parsedNumber: Dynamic = parseCssNumber(trimmedValue);
+  prop: string,
+  rawValue: string,
+): string {
+  let trimmedValue = rawValue.trim(),
+    parsedNumber = parseCssNumber(trimmedValue);
   return !parsedNumber ||
     prop.startsWith("@") ||
     /^(line-height|opacity|font-weight|z-index|order|flex|flex-grow|flex-shrink)$/.test(
@@ -596,7 +613,7 @@ export function installEditorInspectorPropertySchema(): () => void {
     ];
     InspectorPropertySchemaCache = new Map(
       propertySpecifications.map(
-        (spec?: Dynamic): Dynamic => [spec.prop, spec],
+        (spec: PropertySpecification): [string, PropertySpecification] => [spec.prop, spec],
       ),
     );
   };

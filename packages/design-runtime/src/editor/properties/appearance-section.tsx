@@ -940,7 +940,7 @@ function useVisibleInspectorProperties(config: VisibleInspectorPropertiesConfig)
     },
   };
 }
-interface InspectorAppearanceSectionConfig {
+export interface InspectorAppearanceSectionConfig {
   id: string;
   title: string;
   rows: readonly AppearanceRow[];

@@ -1,37 +1,112 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { parseStyleDeclarations } from "../css/declarations";
 import { expandCssDeclarations } from "../css/shorthand";
 import { classifyStyleValue, replaceCssVariables } from "../css/values";
 import { getPropertySpecification, hasTextBackgroundClip, InspectorPropertySchemaBackgroundFontWeightFontStyleConfig, InspectorPropertySchemaCursorPointerEventsObjectFitValues, InspectorPropertySchemaItems, propertySpecifications as propertySpecs } from "./property-schema";
+import type { PropertySpecification } from "./property-schema";
 import { orderInspectorSections, resolveInspectorInheritedValues } from "./selection";
 import { cssPropertyToComputedKey, formatPropertyKey, hasVisiblePaint, InspectorStyleMetadataBackgroundColorPattern, InspectorStyleMetadataDataDcTplStyleSet, InspectorStyleMetadataInputTextareaButtonSet, InspectorStyleMetadataLabel, InspectorStyleMetadataLineHeightTextAlignSet, InspectorStyleMetadataStrokeStrokeWidthFillValues, InspectorStyleMetadataSubscribers, intrinsicContentTags as nonContainerTags, InspectorStyleMetadataTextTspanTextpathSet, isTransparentColor, svgShapeTags } from "./style-metadata";
 import { arrowHeadPropertyRows } from "../svg/arrow-properties";
 import { firstFontFamily } from "../typography/font-family";
 import { getAvailableFontVariants, resolveFontVariants } from "../typography/font-variants";
 import { sanitizeCssBackground } from "../../platform/css-sanitization";
+import type { AppearanceEdit, AppearanceRow } from "../properties/appearance-section";
+
+/** 属性面板读取的一条样式声明。 */
+interface ElementStyleDeclaration {
+  prop: string;
+  value: string;
+}
+/** 解析 CSS 变量后的值。 */
+interface ResolvedCssValue {
+  value: string | null | undefined;
+  varSource?: string;
+}
+/** 文字填充状态。 */
+export interface ElementInspectorTextFill {
+  clipped?: boolean;
+  inlineClip?: boolean;
+  transparentInk?: string;
+  layer?: string | null;
+  computedLayer?: string;
+}
+/** 属性面板的一行；spec 保留属性规范形状。 */
+export interface ElementInspectorRow extends AppearanceRow {
+  spec?: PropertySpecification;
+  varSource?: string;
+  companionVarSource?: string;
+  companionFallback?: string | null;
+  noHug?: boolean;
+  varPartial?: boolean;
+  companionVarPartial?: boolean;
+  stale?: boolean;
+  faces?: unknown;
+  flexDirection?: string;
+  textFill?: ElementInspectorTextFill;
+  alsoCommitOnClear?: AppearanceEdit[];
+}
+/** 属性面板的一个分区。 */
+export interface ElementInspectorSection {
+  id: string;
+  title: string;
+  rows: ElementInspectorRow[];
+  mode?: "grid" | "flex" | "block";
+  shadowTarget?: "text" | "shape";
+  dropShadowReason?: string;
+}
+/** getElementInspector 读取的元素信息。 */
+export interface ElementInspectorInput {
+  tag: string;
+  authoredStyle?: string;
+  computed: Record<string, string | undefined>;
+  varValues?: Record<string, string>;
+  attrs: Record<string, string | undefined>;
+  disabled?: boolean;
+  text?: string | null;
+  canvasEditable?: boolean;
+  textual?: boolean;
+  parentDisplay?: string;
+  hiddenSizingAxis?: string;
+  textLeaf?: boolean;
+  rendered?: boolean;
+  classSources?: Record<string, string>;
+  fontFaces?: unknown[];
+  heads?: {
+    start?: string;
+    end?: string;
+    width?: number;
+  } | null;
+}
+/** getElementInspector 的可选项。 */
+export interface ElementInspectorOptions {
+  cssPaint?: ReadonlySet<string>;
+  forMulti?: boolean;
+}
+/** getElementInspector 的结果。 */
+export interface ElementInspectorResult {
+  sections: ElementInspectorSection[];
+  advanced: ElementInspectorRow[];
+}
 
 function getElementInspector(
-  element?: Dynamic,
-  inspectorOptions: Dynamic = {},
-): Dynamic {
-  let declarations: Dynamic = expandCssDeclarations(
+  element: ElementInspectorInput,
+  inspectorOptions: ElementInspectorOptions = {},
+): ElementInspectorResult {
+  let declarations: ElementStyleDeclaration[] = expandCssDeclarations(
       parseStyleDeclarations(element.authoredStyle),
     ),
-    authoredValues: Dynamic = new Map();
-  for (let declaration of declarations as Dynamic)
+    authoredValues: Map<string, string> = new Map();
+  for (let declaration of declarations)
     authoredValues.set(declaration.prop, declaration.value);
-  let computedValue: Dynamic = (propName?: Dynamic): Dynamic =>
+  let computedValue = (propName: string): string =>
       element.computed[cssPropertyToComputedKey(propName)] ?? "",
-    resolveCssVariables: Dynamic = (rawValue?: Dynamic): Dynamic => {
+    resolveCssVariables = (rawValue?: string | null): ResolvedCssValue => {
       if (!rawValue || !rawValue.includes("var("))
         return {
           value: rawValue,
         };
-      let resolvedValue: Dynamic = replaceCssVariables(
+      let resolvedValue: string = replaceCssVariables(
         rawValue,
         element.varValues ?? {},
       );
@@ -44,8 +119,8 @@ function getElementInspector(
             value: rawValue,
           };
     },
-    buildPropertyRow: Dynamic = (propName?: Dynamic): Dynamic => {
-      let propertySpec: Dynamic = getPropertySpecification(propName);
+    buildPropertyRow = (propName: string): ElementInspectorRow => {
+      let propertySpec = getPropertySpecification(propName);
       return {
         prop: propName,
         label: propertySpec?.label ?? propName,
@@ -55,8 +130,8 @@ function getElementInspector(
         disabled: element.disabled,
       };
     },
-    sections = [],
-    objectFitRow: Dynamic = {
+    sections: ElementInspectorSection[] = [],
+    objectFitRow: ElementInspectorRow = {
       prop: "object-fit",
       get label() { return uiMessage("inspector.element.fit"); },
       spec: {
@@ -90,12 +165,12 @@ function getElementInspector(
         objectFitRow,
       ],
     });
-  let buildAttributeRow: Dynamic = (
-      attrName?: Dynamic,
-      label?: Dynamic,
-      editor?: Dynamic,
-      attrConfig?: Dynamic,
-    ): Dynamic => ({
+  let buildAttributeRow = (
+      attrName: string,
+      label: string,
+      editor: string,
+      attrConfig?: { options?: string[]; placeholder?: string },
+    ): ElementInspectorRow => ({
       prop: `@${attrName}`,
       label: label,
       spec: {
@@ -113,31 +188,31 @@ function getElementInspector(
       hint: attrConfig?.placeholder,
       disabled: element.disabled,
     }),
-    opensInNewTab: Dynamic = false;
+    opensInNewTab = false;
   if (element.tag === "a") {
-    let isDynamicValue: Dynamic = (rawValue?: Dynamic) => {
-        let kind: Dynamic = classifyStyleValue(rawValue).kind;
+    let isDynamicValue = (rawValue: unknown): boolean => {
+        let kind: string = classifyStyleValue(rawValue).kind;
         return kind === "template" || kind === "var";
       },
-      target: Dynamic = element.attrs.target,
+      target = element.attrs.target,
       canEditTarget = !isDynamicValue(target),
-      rel: Dynamic = element.attrs.rel,
+      rel = element.attrs.rel,
       canEditRel = !isDynamicValue(rel),
       securityRelTokens = ["noopener", "noreferrer"],
-      relTokens: Dynamic = (rel ?? "").trim().split(/\s+/).filter(Boolean),
-      lowerRelTokens: Dynamic = relTokens.map(
-        (token?: Dynamic): Dynamic => token.toLowerCase(),
+      relTokens: string[] = (rel ?? "").trim().split(/\s+/).filter(Boolean),
+      lowerRelTokens: string[] = relTokens.map(
+        (token: string): string => token.toLowerCase(),
       ),
       relWithSecurity = [
         ...relTokens,
         ...securityRelTokens.filter(
-          (token?) => !lowerRelTokens.includes(token),
+          (token: string) => !lowerRelTokens.includes(token),
         ),
       ].join(" "),
-      relWithoutSecurity: Dynamic = relTokens.filter(
-        (token?: Dynamic) => !securityRelTokens.includes(token.toLowerCase()),
+      relWithoutSecurity: string[] = relTokens.filter(
+        (token: string) => !securityRelTokens.includes(token.toLowerCase()),
       ),
-      linkRows: Dynamic = [
+      linkRows: ElementInspectorRow[] = [
         buildAttributeRow("href", "Destination", "string", {
           placeholder: "https://\u2026",
         }),
@@ -236,12 +311,12 @@ function getElementInspector(
     });
   }
   if (element.tag === "hr") {
-    let buildBorderRow: Dynamic = (
-      propName?: string,
-      label?: string,
-      editor?: string,
-      extraSpec = {},
-    ): Dynamic => ({
+    let buildBorderRow = (
+      propName: string,
+      label: string,
+      editor: string,
+      extraSpec: Record<string, unknown> = {},
+    ): ElementInspectorRow => ({
       prop: propName,
       label: label,
       spec: {
@@ -270,7 +345,7 @@ function getElementInspector(
       ],
     });
   }
-  let containerTags: Dynamic = new Set([
+  let containerTags: Set<string> = new Set([
       "ul",
       "ol",
       "dl",
@@ -280,11 +355,11 @@ function getElementInspector(
       "tfoot",
       "tr",
     ]),
-    hasEditableText: Dynamic =
+    hasEditableText: boolean =
       element.text != null &&
       !containerTags.has(element.tag) &&
       element.tag !== "textarea",
-    contentRow: Dynamic =
+    contentRow: ElementInspectorRow | null =
       hasEditableText && element.canvasEditable === false
         ? {
             prop: "__text",
@@ -293,30 +368,30 @@ function getElementInspector(
             disabled: element.disabled,
           }
         : null,
-    isSvgShape: Dynamic = svgShapeTags.has(element.tag),
-    isUnfilledSvg: Dynamic =
+    isSvgShape: boolean = svgShapeTags.has(element.tag),
+    isUnfilledSvg: boolean =
       (element.tag === "svg" &&
         (authoredValues.get("fill") ?? computedValue("fill")) === "none") ||
       (isSvgShape &&
         (element.attrs.fill ?? element.computed.fill ?? "").toLowerCase() ===
           "none"),
-    isSvgText: Dynamic = InspectorStyleMetadataTextTspanTextpathSet.has(
+    isSvgText: boolean = InspectorStyleMetadataTextTspanTextpathSet.has(
       element.tag,
     ),
-    isSvgPaintTarget: Dynamic = isUnfilledSvg || isSvgShape || isSvgText,
-    svgPaintProp: Dynamic = (propName?: Dynamic): Dynamic =>
+    isSvgPaintTarget: boolean = isUnfilledSvg || isSvgShape || isSvgText,
+    svgPaintProp = (propName: string): string =>
       inspectorOptions.cssPaint?.has(propName)
         ? propName
         : formatPropertyKey(
             propName,
-            (attrName?: Dynamic): Dynamic => authoredValues.get(attrName),
+            (attrName: string): string | undefined => authoredValues.get(attrName),
           );
   if (element.tag === "svg") {
-    let buildStrokeRow: Dynamic = (
-      propName?: string,
-      label?: string,
-      editor?: string,
-    ): Dynamic => ({
+    let buildStrokeRow = (
+      propName: string,
+      label: string,
+      editor: string,
+    ): ElementInspectorRow => ({
       prop: propName,
       label: label,
       spec: {
@@ -348,7 +423,7 @@ function getElementInspector(
   }
   let isFormControl =
       InspectorStyleMetadataInputTextareaButtonSet.has(element.tag),
-    inputType: Dynamic = (element.attrs.type ?? "text").toLowerCase(),
+    inputType: string = (element.attrs.type ?? "text").toLowerCase(),
     isCheckable =
       element.tag === "input" && (inputType === "checkbox" || inputType === "radio"),
     isTextLikeInput =
@@ -367,14 +442,14 @@ function getElementInspector(
         "month",
         "week",
       ].includes(inputType),
-    handledAttrs = new Set();
+    handledAttrs: Set<string> = new Set();
   if (isFormControl) {
-    let buildControlRow: Dynamic = (
-        attrName?: Dynamic,
-        label?: string,
-        editor?: string,
+    let buildControlRow = (
+        attrName: string,
+        label: string,
+        editor: string,
         choices?: string[] | undefined,
-      ): Dynamic => (
+      ): ElementInspectorRow => (
         handledAttrs.add(attrName),
         {
           prop: `@${attrName}`,
@@ -394,7 +469,7 @@ function getElementInspector(
           disabled: element.disabled,
         }
       ),
-      controlRows = [];
+      controlRows: ElementInspectorRow[] = [];
     ((element.tag === "input" && !isCheckable) || element.tag === "textarea") &&
       controlRows.push(buildControlRow("placeholder", "Placeholder", "string"));
     element.tag === "input" &&
@@ -402,8 +477,8 @@ function getElementInspector(
         "literal" &&
       handledAttrs.add("type");
     if (isCheckable) {
-      let checked: Dynamic = element.attrs.checked,
-        isCheckedLiteral =
+      let checked = element.attrs.checked,
+        isCheckedLiteral: boolean =
           checked == null ||
           checked === "" ||
           classifyStyleValue(checked).kind === "literal";
@@ -443,15 +518,15 @@ function getElementInspector(
         rows: controlRows,
       });
   }
-  let strokeRows: Dynamic = [];
+  let strokeRows: ElementInspectorRow[] = [];
   if (svgShapeTags.has(element.tag)) {
-    let buildShapeStrokeRow: Dynamic = (
-        propName?: Dynamic,
-        label?: Dynamic,
-        editor?: Dynamic,
-        choices?: Dynamic,
-      ): Dynamic => {
-        let resolvedProp: Dynamic = svgPaintProp(propName);
+    let buildShapeStrokeRow = (
+        propName: string,
+        label: string,
+        editor: string,
+        choices?: string[],
+      ): ElementInspectorRow => {
+        let resolvedProp: string = svgPaintProp(propName);
         return {
           prop: resolvedProp,
           label: label,
@@ -493,11 +568,11 @@ function getElementInspector(
           disabled: element.disabled,
         };
       },
-      fillValueRaw: Dynamic = resolveCssVariables(authoredValues.get("fill") ?? null).value,
-      fillValue: Dynamic = fillValueRaw?.includes("var(")
+      fillValueRaw: string | null | undefined = resolveCssVariables(authoredValues.get("fill") ?? null).value,
+      fillValue: string | undefined = fillValueRaw?.includes("var(")
         ? element.computed.fill
         : (fillValueRaw ?? element.attrs.fill ?? element.computed.fill),
-      hasVisibleFill = !/^none\b/i.test((fillValue ?? "").trim());
+      hasVisibleFill: boolean = !/^none\b/i.test((fillValue ?? "").trim());
     strokeRows = [
       buildShapeStrokeRow("stroke", hasVisibleFill ? "Stroke" : "Color", "color"),
       buildShapeStrokeRow("stroke-width", "Thickness", "number"),
@@ -515,19 +590,19 @@ function getElementInspector(
       rows: strokeRows,
     });
   }
-  let position: Dynamic = (
+  let position: string = (
       authoredValues.get("position") ||
       element.computed.position ||
       "static"
     ).toLowerCase(),
-    display: Dynamic = (
+    display: string = (
       authoredValues.get("display") ||
       element.computed.display ||
       ""
     ).toLowerCase(),
-    isFlex: Dynamic = display.includes("flex"),
-    isGrid: Dynamic = display.includes("grid"),
-    valueOnlyProps = new Set([
+    isFlex: boolean = display.includes("flex"),
+    isGrid: boolean = display.includes("grid"),
+    valueOnlyProps: Set<string> = new Set([
       "background",
       "border-radius",
       "border-top-left-radius",
@@ -544,19 +619,19 @@ function getElementInspector(
       "min-height",
       "max-height",
     ]),
-    hasInlineTextClip: Dynamic = hasTextBackgroundClip(
-      (propName?: Dynamic): Dynamic => authoredValues.get(propName),
+    hasInlineTextClip: boolean = hasTextBackgroundClip(
+      (propName: string): string | undefined => authoredValues.get(propName),
     ),
-    isTextClipped: Dynamic =
+    isTextClipped: boolean =
       !isSvgText &&
       (hasInlineTextClip ||
         hasTextBackgroundClip(
-          (propName?: Dynamic): Dynamic =>
+          (propName: string): string | undefined =>
             propName === "background-clip"
               ? element.computed.backgroundClip
               : element.computed.webkitBackgroundClip,
         )),
-    inlineColor: Dynamic = (authoredValues.get("color") ?? "").trim().toLowerCase(),
+    inlineColor: string = (authoredValues.get("color") ?? "").trim().toLowerCase(),
     backgroundImage = isTextClipped
       ? sanitizeCssBackground(
           element.computed.backgroundImage ?? "",
@@ -566,7 +641,7 @@ function getElementInspector(
       /^(?:repeating-)?(?:linear|radial|conic)-gradient\(/i.test(backgroundImage)
         ? backgroundImage
         : undefined,
-    textFillState: Dynamic = {
+    textFillState: Record<string, unknown> = {
       clipped: isTextClipped,
       inlineClip: hasInlineTextClip,
       layer: resolveCssVariables(
@@ -590,8 +665,8 @@ function getElementInspector(
             }
           : {}),
     },
-    buildInspectorRow: Dynamic = (propertySpec?: Dynamic): Dynamic => {
-      let row: Dynamic = buildPropertyRow(propertySpec.prop);
+    buildInspectorRow = (propertySpec: PropertySpecification): ElementInspectorRow => {
+      let row: ElementInspectorRow = buildPropertyRow(propertySpec.prop);
       propertySpec.prop === "color" &&
         (isTextClipped ||
           (element.textual ??
@@ -604,13 +679,13 @@ function getElementInspector(
         (row.whyDisabled = InspectorStyleMetadataLabel));
       propertySpec.prop === "width" && isTextLikeInput && (row.noHug = true);
       if (propertySpec.prop === "backdrop-filter" && !row.value) {
-        let webkitBackdropFilter: Dynamic = resolveCssVariables(
+        let webkitBackdropFilter = resolveCssVariables(
           authoredValues.get("-webkit-backdrop-filter") ?? null,
         );
         webkitBackdropFilter.value && Object.assign(row, webkitBackdropFilter);
       }
       if (propertySpec.prop === "background") {
-        let backgroundColorValue: Dynamic = resolveCssVariables(
+        let backgroundColorValue = resolveCssVariables(
           authoredValues.get("background-color") ?? null,
         );
         row.companionValue = backgroundColorValue.value;
@@ -633,16 +708,16 @@ function getElementInspector(
           authoredValues.get("font-style") ?? null,
         ).value;
         row.companionFallback = element.computed.fontStyle ?? "";
-        let fontFamilyValue: Dynamic =
+        let fontFamilyValue: string =
             resolveCssVariables(authoredValues.get("font-family") ?? null).value ?? "",
-          literalFontFamily: Dynamic =
+          literalFontFamily: string =
             classifyStyleValue(fontFamilyValue).kind === "literal" &&
             !/^(?:inherit|initial|unset|revert|revert-layer)\b/i.test(
               fontFamilyValue.trim(),
             )
               ? fontFamilyValue
               : "",
-          primaryFontFamily: Dynamic = firstFontFamily(
+          primaryFontFamily = firstFontFamily(
             literalFontFamily || element.computed.fontFamily || "",
           );
         row.faces = resolveFontVariants(
@@ -680,37 +755,42 @@ function getElementInspector(
         ]);
       return row;
     },
-    rowsForSection: Dynamic = (sectionName?: string): Dynamic =>
+    rowsForSection = (sectionName?: string): ElementInspectorRow[] =>
       propertySpecs.filter(
-        (propertySpec?: Dynamic) => propertySpec.section === sectionName,
+        (propertySpec: PropertySpecification): boolean => propertySpec.section === sectionName,
       ).map(buildInspectorRow),
-    hasValue: Dynamic = (row?: Dynamic) =>
+    hasValue = (row?: ElementInspectorRow | null): boolean =>
       !!row && row.value != null && row.value !== "",
-    staleRows: Dynamic = [],
-    addStaleRow: Dynamic = (row?: Dynamic) => {
-      let companionProp: Dynamic = Object.hasOwn(
+    staleRows: ElementInspectorRow[] = [],
+    addStaleRow = (row?: ElementInspectorRow): void => {
+      // 调用方只传入已存在的行。
+      let companionProp: string | undefined = Object.hasOwn(
           InspectorPropertySchemaBackgroundFontWeightFontStyleConfig,
-          row.prop,
+          // 调用方只传入已存在的行。
+          row!.prop,
         )
           ? InspectorPropertySchemaBackgroundFontWeightFontStyleConfig[
-              row.prop
+              // 同一行，键必存在。
+              row!.prop
             ]
           : undefined,
         hasOrphanCompanionValue =
-          row.companionValue != null &&
-          row.companionValue !== "" &&
+          // 同一行的 companionValue 可安全读取。
+          row!.companionValue != null &&
+          row!.companionValue !== "" &&
           !(companionProp && getPropertySpecification(companionProp));
       (hasValue(row) || hasOrphanCompanionValue) &&
         staleRows.push({
-          ...row,
+          // 已确认 row 存在。
+          ...row!,
           stale: true,
         });
     },
-    isPlainTextTag: Dynamic =
+    isPlainTextTag: boolean =
       !(sections.length > 0) &&
       InspectorStyleMetadataSubscribers.has(element.tag),
-    inlineDisplay: Dynamic = (authoredValues.get("display") ?? "").trim().toLowerCase(),
-    showsLayoutControls: Dynamic =
+    inlineDisplay: string = (authoredValues.get("display") ?? "").trim().toLowerCase(),
+    showsLayoutControls: boolean =
       !nonContainerTags.has(element.tag) &&
       (!isPlainTextTag ||
         isFlex ||
@@ -718,12 +798,12 @@ function getElementInspector(
         inlineDisplay === "block" ||
         inlineDisplay === "flex" ||
         inlineDisplay === "grid"),
-    isTextual: Dynamic =
+    isTextual: boolean =
       element.textual ??
       InspectorStyleMetadataSubscribers.has(element.tag),
-    typographyRows: Dynamic = isSvgText
-      ? ((rows?: Dynamic): Dynamic =>
-          rows.flatMap((row?: Dynamic): Dynamic => {
+    typographyRows: ElementInspectorRow[] = isSvgText
+      ? ((rows: ElementInspectorRow[]): ElementInspectorRow[] =>
+          rows.flatMap((row: ElementInspectorRow): ElementInspectorRow[] => {
             if (
               row.prop !== "color" &&
               !InspectorStyleMetadataLineHeightTextAlignSet.has(
@@ -731,7 +811,7 @@ function getElementInspector(
               )
             )
               return [row];
-            let rowWithoutTextFill: Dynamic = {
+            let rowWithoutTextFill: ElementInspectorRow = {
               ...row,
             };
             delete rowWithoutTextFill.textFill;
@@ -767,18 +847,18 @@ function getElementInspector(
       (isFormControl && element.tag !== "button") ||
       (element.tag === "hr" ? false : typographyRows.some(hasValue)))
   ) {
-    let textSection: Dynamic = {
+    let textSection: ElementInspectorSection = {
       id: "text",
       get title() { return uiMessage("inspector.element.text"); },
       rows: [...(contentRow ? [contentRow] : []), ...typographyRows],
     };
     isPlainTextTag ? sections.unshift(textSection) : sections.push(textSection);
   } else
-    for (let row of rowsForSection("typography") as Dynamic)
+    for (let row of rowsForSection("typography"))
       addStaleRow(row);
   {
-    let sizingRows: Dynamic = rowsForSection("sizing"),
-      spacingRows: Dynamic =
+    let sizingRows: ElementInspectorRow[] = rowsForSection("sizing"),
+      spacingRows: ElementInspectorRow[] =
         isSvgPaintTarget ||
         (element.tag === "hr" && !rowsForSection("padding").some(hasValue))
           ? isSvgPaintTarget
@@ -789,83 +869,96 @@ function getElementInspector(
       for (let row of [
         ...rowsForSection("padding"),
         ...rowsForSection("margin"),
-      ] as Dynamic)
+      ])
         addStaleRow(row);
-    let positionRows: Dynamic = rowsForSection("position"),
-      rowsByProp = new Map(
+    let positionRows: ElementInspectorRow[] = rowsForSection("position"),
+      rowsByProp: Map<string, ElementInspectorRow> = new Map(
         [...sizingRows, ...positionRows].map(
-          (row?: Dynamic): Dynamic => [row.prop, row],
+          (row: ElementInspectorRow): [string, ElementInspectorRow] => [row.prop, row],
         ),
       ),
-      sizeRows: Dynamic = sizingRows.filter(
-        (row?: Dynamic) =>
+      sizeRows: ElementInspectorRow[] = sizingRows.filter(
+        (row: ElementInspectorRow): boolean =>
           row.prop === "width" || row.prop === "height",
       ),
-      minMaxRows: Dynamic = sizingRows.filter(
-        (row?: Dynamic) => /^(min|max)-/.test(row.prop),
+      minMaxRows: ElementInspectorRow[] = sizingRows.filter(
+        (row: ElementInspectorRow): boolean => /^(min|max)-/.test(row.prop),
       ),
-      layoutRows: Dynamic = rowsForSection("layout"),
-      pickedLayoutRows = [],
-      layoutMode: Dynamic;
+      layoutRows: ElementInspectorRow[] = rowsForSection("layout"),
+      pickedLayoutRows: ElementInspectorRow[] = [],
+      layoutMode: "grid" | "flex" | "block" | undefined;
     if (showsLayoutControls) {
       let layoutRowsByProp = new Map(
-        layoutRows.map((row?: Dynamic): Dynamic => [row.prop, row]),
+        layoutRows.map((row: ElementInspectorRow): [string, ElementInspectorRow] => [row.prop, row]),
       );
       layoutMode = isGrid ? "grid" : isFlex ? "flex" : "block";
-      let entry: Dynamic = layoutRowsByProp.get("display");
+      // display/layout 行由属性规范保证存在。
+      let entry = layoutRowsByProp.get("display");
+      // display 行由属性规范登记，必定存在。
       hasValue(entry) &&
-        !(entry.spec?.options ?? []).includes(
-          entry.value.trim().toLowerCase(),
+        // display 行由属性规范登记，必定存在。
+        !(entry!.spec?.options ?? []).includes(
+          // hasValue(entry) 已确认 value 非空。
+          entry!.value!.trim().toLowerCase(),
         ) &&
         (addStaleRow({
-          ...entry,
+          // 同上，display 行存在。
+          ...entry!,
           get label() { return uiMessage("inspector.element.display"); },
         }),
         (entry = {
-          ...entry,
+          // display 行已确认存在。
+          ...entry!,
           value: null,
-          fallback: entry.value,
+          // 已确认 entry 存在，value 可能为 null。
+          fallback: entry!.value,
           varSource: undefined,
         }));
       let directionRows =
           layoutMode === "flex"
-            ? [layoutRowsByProp.get("flex-direction"), layoutRowsByProp.get("flex-wrap")]
+            // 布局行由属性规范登记，必定存在。
+            ? [layoutRowsByProp.get("flex-direction")!, layoutRowsByProp.get("flex-wrap")!]
             : layoutMode === "grid"
               ? [
-                  layoutRowsByProp.get("grid-template-columns"),
-                  layoutRowsByProp.get("grid-template-rows"),
+                  // 同上，网格轨道行必定存在。
+                  layoutRowsByProp.get("grid-template-columns")!,
+                  layoutRowsByProp.get("grid-template-rows")!,
                 ]
               : [],
-        markLongTail: Dynamic = (row?: Dynamic): Dynamic => ({
+        markLongTail = (row: ElementInspectorRow): ElementInspectorRow => ({
           ...row,
           spec: {
-            ...row.spec,
+            // 行规范在构建时必已写入。
+            ...row.spec!,
             longTail: true,
           },
         }),
-        spacingLayoutRows: Dynamic =
+        spacingLayoutRows: ElementInspectorRow[] =
           layoutMode === "block"
             ? []
             : layoutMode === "grid"
               ? [
-                  layoutRowsByProp.get("gap"),
-                  markLongTail(layoutRowsByProp.get("justify-items")),
-                  markLongTail(layoutRowsByProp.get("align-items")),
+                  // 间距行由属性规范登记，必定存在。
+                  layoutRowsByProp.get("gap")!,
+                  markLongTail(layoutRowsByProp.get("justify-items")!),
+                  markLongTail(layoutRowsByProp.get("align-items")!),
                 ]
               : [
-                  layoutRowsByProp.get("justify-content"),
-                  layoutRowsByProp.get("align-items"),
-                  layoutRowsByProp.get("gap"),
+                  // 弹性布局行由属性规范登记，必定存在。
+                  layoutRowsByProp.get("justify-content")!,
+                  layoutRowsByProp.get("align-items")!,
+                  layoutRowsByProp.get("gap")!,
                 ];
-      pickedLayoutRows.push(entry, ...directionRows, ...spacingLayoutRows);
-      for (let row of layoutRows as Dynamic)
+      // entry 已确认存在，方向与间距行也来自上面的集合。
+      pickedLayoutRows.push(entry!, ...directionRows, ...spacingLayoutRows);
+      for (let row of layoutRows)
         row.prop !== "display" &&
           !pickedLayoutRows.some(
-            (pickedRow?: Dynamic) => pickedRow.prop === row.prop,
+            (pickedRow: ElementInspectorRow) => pickedRow.prop === row.prop,
           ) &&
           addStaleRow(row);
     } else
-      for (let row of layoutRows as Dynamic)
+      for (let row of layoutRows)
         addStaleRow(
           row.prop === "display"
             ? {
@@ -874,10 +967,10 @@ function getElementInspector(
               }
             : row,
         );
-    let parentDisplay: Dynamic = (element.parentDisplay ?? "").toLowerCase(),
-      parentIsFlexOrUnknown: Dynamic =
+    let parentDisplay: string = (element.parentDisplay ?? "").toLowerCase(),
+      parentIsFlexOrUnknown: boolean =
         element.parentDisplay === undefined || parentDisplay.includes("flex"),
-      childLayoutProps = parentDisplay.includes("grid")
+      childLayoutProps: string[] = parentDisplay.includes("grid")
         ? ["grid-column", "grid-row"]
         : parentIsFlexOrUnknown
           ? ["flex-grow"]
@@ -890,37 +983,40 @@ function getElementInspector(
       "justify-self",
     ])
       childLayoutProps.includes(childProp) || addStaleRow(rowsByProp.get(childProp));
-    let paddingRows: Dynamic = spacingRows.filter(
-        (row?: Dynamic): Dynamic => row.prop.startsWith("padding-"),
+    let paddingRows: ElementInspectorRow[] = spacingRows.filter(
+        (row: ElementInspectorRow): boolean => row.prop.startsWith("padding-"),
       ),
-      marginRows: Dynamic = spacingRows.filter(
-        (row?: Dynamic): Dynamic => row.prop.startsWith("margin-"),
+      marginRows: ElementInspectorRow[] = spacingRows.filter(
+        (row: ElementInspectorRow): boolean => row.prop.startsWith("margin-"),
       ),
-      sizeSectionRows: Dynamic = [
+      sizeSectionRows: ElementInspectorRow[] = [
         ...sizeRows,
         ...minMaxRows,
-        rowsByProp.get("position"),
-        rowsByProp.get("top"),
-        rowsByProp.get("left"),
-        rowsByProp.get("bottom"),
-        rowsByProp.get("right"),
-        ...childLayoutProps.map((propName?) => rowsByProp.get(propName)),
+        // 尺寸与位置行由属性规范保证存在。
+        rowsByProp.get("position")!,
+        rowsByProp.get("top")!,
+        rowsByProp.get("left")!,
+        rowsByProp.get("bottom")!,
+        rowsByProp.get("right")!,
+        // 子布局属性同样来自上面的行表。
+        ...childLayoutProps.map((propName: string) => rowsByProp.get(propName)!),
       ],
-      layoutSectionRows: Dynamic = [...pickedLayoutRows, ...paddingRows, ...marginRows];
+      layoutSectionRows: ElementInspectorRow[] = [...pickedLayoutRows, ...paddingRows, ...marginRows];
     if (
       isSvgPaintTarget &&
       ((layoutSectionRows = layoutSectionRows.filter(
-        (row?: Dynamic): Dynamic =>
+        (row: ElementInspectorRow): boolean =>
           hasValue(row) || !valueOnlyProps.has(row.prop),
       )),
       (sizeSectionRows = sizeSectionRows
         .map(
-          (row?: Dynamic): Dynamic =>
+          (row: ElementInspectorRow): ElementInspectorRow =>
             row.prop === "width" || row.prop === "height"
               ? {
                   ...row,
                   spec: {
-                    ...row.spec,
+                    // 行规范在构建时必已写入。
+                    ...row.spec!,
                     editor: "number",
                     unit: "px",
                   },
@@ -928,7 +1024,7 @@ function getElementInspector(
               : row,
         )
         .filter(
-          (row?: Dynamic) =>
+          (row: ElementInspectorRow): boolean =>
             row.prop === element.hiddenSizingAxis
               ? false
               : hasValue(row)
@@ -937,17 +1033,17 @@ function getElementInspector(
         )),
       isSvgShape || isSvgText)
     ) {
-      let isEmptyRow: Dynamic = (row?: Dynamic): Dynamic =>
+      let isEmptyRow = (row: ElementInspectorRow): boolean =>
         !hasValue(row);
       if (inspectorOptions.forMulti) sizeSectionRows.every(isEmptyRow) && (sizeSectionRows = []);
       else
         for (let axisName of ["sizing", "position"]) {
-          let belongsToAxis: Dynamic = (row?: Dynamic): Dynamic =>
+          let belongsToAxis = (row: ElementInspectorRow): boolean =>
             (row.spec?.section === "position" ? "position" : "sizing") ===
             axisName;
           sizeSectionRows.filter(belongsToAxis).every(isEmptyRow) &&
             (sizeSectionRows = sizeSectionRows.filter(
-              (row?: Dynamic) => !belongsToAxis(row),
+              (row: ElementInspectorRow): boolean => !belongsToAxis(row),
             ));
         }
     }
@@ -970,7 +1066,7 @@ function getElementInspector(
       });
   }
   {
-    let borderRows: Dynamic =
+    let borderRows: ElementInspectorRow[] =
       element.tag === "hr"
         ? []
         : [...rowsForSection("border"), ...rowsForSection("borderSides")];
@@ -978,15 +1074,15 @@ function getElementInspector(
       for (let row of [
         ...rowsForSection("border"),
         ...rowsForSection("borderSides"),
-      ] as Dynamic)
+      ])
         row.prop !== "border-top-width" && addStaleRow(row);
-    let appearanceRows: Dynamic = [
+    let appearanceRows: ElementInspectorRow[] = [
       ...rowsForSection("appearance"),
       ...rowsForSection("radius"),
       ...borderRows,
     ];
     isSvgPaintTarget &&
-      (appearanceRows = appearanceRows.filter((row?: Dynamic) => {
+      (appearanceRows = appearanceRows.filter((row: ElementInspectorRow): boolean => {
         if (hasValue(row)) return true;
         let isPlainAppearanceRow =
           row.spec?.section !== "border" &&
@@ -1007,15 +1103,15 @@ function getElementInspector(
       });
   }
   {
-    let effectRows: Dynamic = rowsForSection("effects");
+    let effectRows: ElementInspectorRow[] = rowsForSection("effects");
     isSvgPaintTarget &&
       !isSvgText &&
       (effectRows = effectRows.filter(
-        (row?: Dynamic): Dynamic =>
+        (row: ElementInspectorRow): boolean =>
           hasValue(row) || !valueOnlyProps.has(row.prop),
       ));
-    let computed: Dynamic = element.computed,
-      hasVisibleBoxPaint: Dynamic =
+    let computed = element.computed,
+      hasVisibleBoxPaint: boolean =
         [
           ...(isTextClipped
             ? []
@@ -1026,24 +1122,24 @@ function getElementInspector(
           computed.borderLeftWidth,
         ].some(hasVisiblePaint) ||
         [...authoredValues].some(
-          ([propName, propValue]: Dynamic): Dynamic =>
+          ([propName, propValue]: [string, string]): boolean =>
             InspectorStyleMetadataBackgroundColorPattern.test(
               propName,
             ) &&
             !(isTextClipped && /^background(?:-color|-image)?$/.test(propName)) &&
             hasVisiblePaint(resolveCssVariables(propValue).value),
         ),
-      isTextLeaf: Dynamic = element.textLeaf ?? element.text != null,
-      shadowTargetsText: Dynamic =
+      isTextLeaf: boolean = element.textLeaf ?? element.text != null,
+      shadowTargetsText: boolean =
         isSvgText ||
         (isTextual &&
           isTextLeaf &&
           !isSvgPaintTarget &&
           !hasVisibleBoxPaint &&
           (element.rendered ?? true)),
-      dropShadowReason: Dynamic =
+      dropShadowReason: string | undefined =
         shadowTargetsText && isTextClipped ? InspectorStyleMetadataLabel : undefined,
-      isShapeShadowRow: Dynamic = (row?: Dynamic): Dynamic =>
+      isShapeShadowRow = (row: ElementInspectorRow): boolean =>
         isSvgShape &&
         !inspectorOptions.forMulti &&
         (row.prop === "box-shadow" || row.prop === "backdrop-filter");
@@ -1052,7 +1148,7 @@ function getElementInspector(
       id: "effects",
       get title() { return uiMessage("inspector.element.effects"); },
       rows: effectRows.filter(
-        (row?: Dynamic) => !isShapeShadowRow(row),
+        (row: ElementInspectorRow): boolean => !isShapeShadowRow(row),
       ),
       ...(shadowTargetsText
         ? {
@@ -1071,9 +1167,9 @@ function getElementInspector(
         : {}),
     });
   }
-  let knownProps = new Set(
+  let knownProps: Set<string> = new Set(
     propertySpecs.map(
-      (propertySpec?: Dynamic): Dynamic => propertySpec.prop,
+      (propertySpec: PropertySpecification): string => propertySpec.prop,
     ),
   );
   for (let prop of Object.values(
@@ -1087,7 +1183,7 @@ function getElementInspector(
   isFormControl && knownProps.add("appearance");
   element.tag === "svg" &&
     (knownProps.add("fill"), knownProps.add("stroke"), knownProps.add("stroke-width"));
-  for (let prop of strokeRows as Dynamic)
+  for (let prop of strokeRows)
     prop.prop.startsWith("@") || knownProps.add(prop.prop);
   isSvgText && knownProps.add("fill");
   (element.tag === "ul" || element.tag === "ol") &&
@@ -1099,17 +1195,17 @@ function getElementInspector(
       "border-top-style",
     ])
       knownProps.add(prop);
-  let passthroughProps = new Set(
+  let passthroughProps: Set<string> = new Set(
       InspectorPropertySchemaCursorPointerEventsObjectFitValues,
     ),
-    advancedRows: Dynamic = [
+    advancedRows: ElementInspectorRow[] = [
       ...staleRows,
       ...rowsForSection("advanced").filter(
-        (propertySpec?: Dynamic) =>
+        (propertySpec: ElementInspectorRow): boolean =>
           !(isSvgPaintTarget && !isSvgText && propertySpec.prop === "overflow"),
       ),
     ];
-  for (let declaration of declarations as Dynamic)
+  for (let declaration of declarations)
     knownProps.has(declaration.prop) ||
       passthroughProps.has(declaration.prop) ||
       advancedRows.push({
@@ -1128,10 +1224,10 @@ function getElementInspector(
         fallback: computedValue(prop),
         disabled: element.disabled,
       });
-  let specialAttrs = new Set(
+  let specialAttrs: Set<string> = new Set(
     svgShapeTags.has(element.tag)
       ? InspectorStyleMetadataStrokeStrokeWidthFillValues.filter(
-          (prop?) => !authoredValues.has(prop),
+          (prop: string): boolean => !authoredValues.has(prop),
         )
       : element.tag === "svg"
         ? ["preserveAspectRatio"]

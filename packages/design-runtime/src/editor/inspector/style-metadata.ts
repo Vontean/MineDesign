@@ -1,15 +1,12 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { InspectorPropertySchemaCursorPointerEventsObjectFitValues, propertySpecifications as propertySpecs } from "./property-schema";
 
-const cssPropertyToComputedKey = (cssProperty?: Dynamic): Dynamic =>
+const cssPropertyToComputedKey = (cssProperty: string): string =>
   cssProperty.replace(
     /-([a-z])/g,
-    (matchText?: Dynamic, letter?: Dynamic): Dynamic => letter.toUpperCase(),
+    (matchText: string, letter: string): string => letter.toUpperCase(),
   );
-var InspectorStyleMetadataItems: Dynamic;
+var InspectorStyleMetadataItems: string[];
 const InspectorStyleMetadataDataDcTplStyleSet = new Set(["data-dc-tpl", "style"]);
 const InspectorStyleMetadataInputTextareaButtonSet = new Set([
   "input",
@@ -41,15 +38,15 @@ const InspectorStyleMetadataLineHeightTextAlignSet = new Set([
   "line-height",
   "text-align",
 ]);
-var InspectorStyleMetadataSubscribers: Dynamic;
-var intrinsicContentTags: Dynamic;
+var InspectorStyleMetadataSubscribers: Set<string>;
+var intrinsicContentTags: Set<string>;
 const InspectorStyleMetadataBackgroundColorPattern = /^(?:background(?:-color|-image)?|border(?:-(?:top|right|bottom|left))?(?:-width)?)$/;
 const InspectorStyleMetadataLabel = "A shadow would paint over gradient or image text \u2014 switch Text \u203A Color back to a plain colour first";
-function formatPropertyKey(prop?: Dynamic, getAuthoredValue?: Dynamic): Dynamic {
+function formatPropertyKey(prop: string, getAuthoredValue: (prop: string) => unknown): string {
   return getAuthoredValue(prop) != null ? prop : `@${prop}`;
 }
-function hasVisiblePaint(paint?: Dynamic): Dynamic {
-  let normalizedPaint: Dynamic = (paint ?? "").trim().toLowerCase();
+function hasVisiblePaint(paint?: string | null): boolean {
+  let normalizedPaint = (paint ?? "").trim().toLowerCase();
   return (
     normalizedPaint !== "" &&
     normalizedPaint !== "none" &&
@@ -58,7 +55,7 @@ function hasVisiblePaint(paint?: Dynamic): Dynamic {
     !/^0+(?:\.0+)?[a-z%]*$/.test(normalizedPaint)
   );
 }
-function isTransparentColor(color?: Dynamic): Dynamic {
+function isTransparentColor(color: string): boolean {
   return (
     color === "transparent" ||
     /^(?:rgb|hsl)a?\([^,)]+,[^,)]+,[^,)]+,\s*(?:0+(?:\.0+)?|\.0+)%?\s*\)$/.test(
@@ -90,10 +87,10 @@ export function installEditorInspectorStyleMetadata(): () => void {
     InspectorStyleMetadataItems = [
       ...new Set([
         ...propertySpecs.map(
-          (propertySpec?: Dynamic): Dynamic => cssPropertyToComputedKey(propertySpec.prop),
+          (propertySpec: { prop: string }): string => cssPropertyToComputedKey(propertySpec.prop),
         ),
         ...InspectorPropertySchemaCursorPointerEventsObjectFitValues.map(
-          (cssProperty?: Dynamic): Dynamic => cssPropertyToComputedKey(cssProperty),
+          (cssProperty: string): string => cssPropertyToComputedKey(cssProperty),
         ),
         "backgroundColor",
         "backgroundClip",

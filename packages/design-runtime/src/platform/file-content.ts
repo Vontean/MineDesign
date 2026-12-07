@@ -169,7 +169,7 @@ interface AnnotationBoxSource {
   fill?: string;
 }
 /** 未补默认值的布局参考线；数值缺省由 resolveArtboardGuide 补齐。 */
-type ArtboardGuideRecord =
+export type ArtboardGuideRecord =
   | { kind: "grid"; size?: number; color?: string; hidden?: boolean }
   | {
       kind: "columns" | "rows";
@@ -183,7 +183,7 @@ type ArtboardGuideRecord =
       hidden?: boolean;
     };
 /** resolveArtboardGuide 补齐后的参考线。 */
-interface ResolvedArtboardGuide {
+export interface ResolvedArtboardGuide {
   kind: "grid" | "columns" | "rows";
   size: number;
   color: string;

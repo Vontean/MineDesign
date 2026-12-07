@@ -1,33 +1,40 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
+import type { ArtboardRadius } from "../../contracts/canvas";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { ViewOnlyYouCanInspectThisMessage } from "../outline/annotations";
 import { PropertyCornersRow } from "../properties/sides";
+import type { SideValue } from "../properties/sides";
 import { toModuleNamespace } from "../../module-helpers";
 import { artboardRadiusCorners, maxArtboardRadius as maxCornerRadius } from "../../platform/file-content";
 
-var jsxInspectorArtboardRadius: Dynamic;
-const InspectorArtboardRadiusItems = [undefined, undefined, undefined, undefined];
+/** 画板圆角行的参数。 */
+interface ArtboardRadiusRowProps {
+  radius?: ArtboardRadius;
+  readOnly?: boolean;
+  onSetRadius(radius: ArtboardRadius | undefined, scrubbing: boolean): void;
+}
+var jsxInspectorArtboardRadius: typeof import("react/jsx-runtime");
+const InspectorArtboardRadiusItems: (number | undefined)[] = [undefined, undefined, undefined, undefined];
 const radiusPlaceholders = ["0", "0", "0", "0"];
-var reactInspectorArtboardRadius: Dynamic;
-var reactForSessionTypographyPopup: Dynamic;
+var reactInspectorArtboardRadius: typeof import("react");
+var reactForSessionTypographyPopup: typeof import("react");
 function ArtboardRadiusRow({
   radius: radius,
   readOnly = false,
   onSetRadius: onSetRadius,
-}: Dynamic) {
+}: ArtboardRadiusRowProps): React.JSX.Element {
   useUiLocale();
   let corners = artboardRadiusCorners(radius),
-    applyChanges: Dynamic = (changes?: Dynamic) => {
+    applyChanges = (changes: SideValue[]): ArtboardRadius => {
       let nextCorners = [...corners];
-      for (let change of changes as Dynamic)
+      for (let change of changes)
         nextCorners[change.side] = change.value ?? 0;
-      return nextCorners;
+      // artboardRadiusCorners 恒返回 4 个角，展开后仍是四元组。
+      return nextCorners as [number, number, number, number];
     };
   return (
     <PropertyCornersRow
@@ -40,18 +47,18 @@ function ArtboardRadiusRow({
       min={0}
       max={maxCornerRadius}
       disabled={readOnly}
-      onSides={(changes?): Dynamic =>
+      onSides={(changes: SideValue[]): void =>
         onSetRadius(applyChanges(changes), false)
       }
-      onScrubSides={(changes?: Dynamic): Dynamic =>
+      onScrubSides={(changes: SideValue[]): void =>
         onSetRadius(applyChanges(changes), true)
       }
-      onScrubEnd={(changes?: Dynamic): Dynamic =>
+      onScrubEnd={(changes: SideValue[]): void =>
         onSetRadius(applyChanges(changes), false)
       }
       onReset={
         radius !== undefined && !readOnly
-          ? (): Dynamic => onSetRadius(undefined, false)
+          ? (): void => onSetRadius(undefined, false)
           : undefined
       }
     />

@@ -1,9 +1,7 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as ReactTypes from "react";
 import { Button } from "@minedesign/cds/button/button";
 import { TextInput } from "@minedesign/cds/components/text-input";
 import { FieldExports } from "@minedesign/cds/field/field";
@@ -15,10 +13,34 @@ import { initializeInspectorContext, linkPopoverAttribute } from "./context";
 import { defineLiveExports, initializeOnce, toModuleNamespace } from "../../module-helpers";
 import { CdsIsland, initializePlatformCdsIsland } from "../../platform/cds-island";
 
-var linkPopoverExports: Dynamic;
-var reactInspectorLinkPopover: Dynamic;
-var jsxInspectorLinkPopover: Dynamic;
-var initializeInspectorLinkPopover: Dynamic;
+/** 链接编辑弹层的入参。 */
+export interface DcLinkPopoverProps {
+  open: boolean;
+  href: string;
+  collapsed: boolean;
+  isElementLink?: boolean;
+  anchorPosition?: {
+    x: number;
+    y: number;
+  };
+  anchorTop?: number;
+  canvasTop?: number;
+  onApply(href: string | null): void;
+  onCancel(): void;
+  onActivity?(): void;
+}
+/** 供懒加载模块读取的虚拟锚点。 */
+interface LinkPopoverVirtualAnchor {
+  getBoundingClientRect(): DOMRect;
+}
+/** 供懒加载模块读取的导出表。 */
+export interface LinkPopoverExports {
+  DcLinkPopover?: ReactTypes.ComponentType<DcLinkPopoverProps>;
+}
+var linkPopoverExports: LinkPopoverExports;
+var reactInspectorLinkPopover: typeof import("react");
+var jsxInspectorLinkPopover: typeof import("react/jsx-runtime");
+var initializeInspectorLinkPopover: () => void;
 function DcLinkPopover({
   open: open,
   href: href,
@@ -30,22 +52,22 @@ function DcLinkPopover({
   onApply: onApply,
   onCancel: onCancel,
   onActivity: onActivity,
-}: Dynamic): Dynamic {
+}: DcLinkPopoverProps): ReactTypes.JSX.Element | null {
   useUiLocale();
-  let [linkText, setLinkText]: Dynamic = (0, reactInspectorLinkPopover.useState)(
+  let [linkText, setLinkText]: [string, ReactTypes.Dispatch<ReactTypes.SetStateAction<string>>] = (0, reactInspectorLinkPopover.useState)(
       href,
     ),
-    [hasError, setHasError]: Dynamic = (0, reactInspectorLinkPopover.useState)(
+    [hasError, setHasError]: [boolean, ReactTypes.Dispatch<ReactTypes.SetStateAction<boolean>>] = (0, reactInspectorLinkPopover.useState)(
       false,
     ),
-    inputRef: Dynamic = (0, reactInspectorLinkPopover.useRef)(null),
-    popoverBodyRef: Dynamic = (0, reactInspectorLinkPopover.useRef)(null),
-    anchorX: Dynamic = anchorPosition?.x ?? 0,
-    anchorY: Dynamic = anchorPosition?.y ?? 0,
-    anchorTopY: Dynamic = Math.min(anchorTop ?? anchorY, anchorY),
-    virtualAnchor: Dynamic = (0, reactInspectorLinkPopover.useMemo)(
-      (): Dynamic => ({
-        getBoundingClientRect: (): Dynamic =>
+    inputRef: ReactTypes.RefObject<HTMLInputElement | null> = (0, reactInspectorLinkPopover.useRef)(null),
+    popoverBodyRef: ReactTypes.RefObject<HTMLDivElement | null> = (0, reactInspectorLinkPopover.useRef)(null),
+    anchorX: number = anchorPosition?.x ?? 0,
+    anchorY: number = anchorPosition?.y ?? 0,
+    anchorTopY: number = Math.min(anchorTop ?? anchorY, anchorY),
+    virtualAnchor: LinkPopoverVirtualAnchor = (0, reactInspectorLinkPopover.useMemo)(
+      (): LinkPopoverVirtualAnchor => ({
+        getBoundingClientRect: (): DOMRect =>
           DOMRect.fromRect({
             x: anchorX,
             y: anchorTopY,
@@ -55,17 +77,17 @@ function DcLinkPopover({
       }),
       [anchorX, anchorY, anchorTopY],
     );
-  (0, reactInspectorLinkPopover.useEffect)((): Dynamic => {
+  (0, reactInspectorLinkPopover.useEffect)((): void => {
     open && (setLinkText(href), setHasError(false));
   }, [open, href]);
   if (!open) return null;
-  let hasExistingLink: Dynamic = href.trim() !== "",
-    normalizedLink: Dynamic = hasExistingLink
+  let hasExistingLink: boolean = href.trim() !== "",
+    normalizedLink: string | null = hasExistingLink
       ? sanitizeEditableLink(linkText)
       : normalizeLinkInput(linkText),
-    isApplyDisabled: Dynamic = collapsed && !hasExistingLink,
-    canClearLink: Dynamic = isElementLink || hasExistingLink,
-    isRelativeLink: Dynamic =
+    isApplyDisabled: boolean = collapsed && !hasExistingLink,
+    canClearLink: boolean = isElementLink || hasExistingLink,
+    isRelativeLink: boolean =
       hasExistingLink &&
       !hasError &&
       normalizedLink != null &&
@@ -73,7 +95,7 @@ function DcLinkPopover({
       !/^[a-z][a-z0-9+.-]*:/i.test(linkText.trim()) &&
       !linkText.trim().startsWith("//") &&
       !linkText.trim().startsWith("#"),
-    applyLink: Dynamic = (): Dynamic => {
+    applyLink = (): void => {
       if (!isApplyDisabled) {
         if (canClearLink && linkText.trim() === "") {
           onApply(null);
@@ -87,17 +109,17 @@ function DcLinkPopover({
         onApply(normalizedLink);
       }
     },
-    trapTabFocus: Dynamic = (event?: Dynamic): Dynamic => {
+    trapTabFocus = (event: ReactTypes.KeyboardEvent<HTMLDivElement>): void => {
       if (event.key !== "Tab") return;
-      let current: Dynamic = popoverBodyRef.current;
+      let current = popoverBodyRef.current;
       if (!current) return;
-      let focusableElements: Dynamic = Array.from(
-        current.querySelectorAll("input, button:not([disabled])"),
+      let focusableElements: HTMLElement[] = Array.from(
+        current.querySelectorAll<HTMLElement>("input, button:not([disabled])"),
       );
       if (focusableElements.length === 0) return;
-      let firstFocusable: Dynamic = focusableElements[0],
-        lastFocusable: Dynamic = focusableElements[focusableElements.length - 1],
-        activeElement: Dynamic = (document as Dynamic).activeElement;
+      let firstFocusable = focusableElements[0],
+        lastFocusable = focusableElements[focusableElements.length - 1],
+        activeElement = document.activeElement;
       event.shiftKey &&
       (activeElement === firstFocusable || !current.contains(activeElement))
         ? (event.preventDefault(), lastFocusable.focus())
@@ -110,7 +132,7 @@ function DcLinkPopover({
       <PopoverPopoverRootTriggerPopupConfig.Root
         open={true}
         modal={true}
-        onOpenChange={(isOpen?: Dynamic, changeDetails?: Dynamic): Dynamic => {
+        onOpenChange={(isOpen, changeDetails) => {
           isOpen ||
             (changeDetails.reason === "escape-key" &&
               changeDetails.event.preventDefault(),
@@ -138,7 +160,7 @@ function DcLinkPopover({
         >
           <div
             ref={popoverBodyRef}
-            onKeyDown={(keyEvent?: Dynamic): Dynamic => {
+            onKeyDown={(keyEvent) => {
               onActivity?.();
               trapTabFocus(keyEvent);
             }}
@@ -154,15 +176,15 @@ function DcLinkPopover({
                   placeholder={"https://\u2026"}
                   aria-label={uiMessage("inspector.linkPopover.linkURL")}
                   autoFocus={true}
-                  onFocus={(focusEvent?: Dynamic): Dynamic =>
+                  onFocus={(focusEvent) =>
                     focusEvent.currentTarget.select()
                   }
-                  onChange={(changeEvent?: Dynamic): Dynamic => {
+                  onChange={(changeEvent) => {
                     onActivity?.();
                     setLinkText(changeEvent.currentTarget.value);
                     setHasError(false);
                   }}
-                  onKeyDown={(event?: Dynamic): Dynamic => {
+                  onKeyDown={(event) => {
                     event.key === "Enter" &&
                       (event.preventDefault(), applyLink());
                   }}
@@ -197,7 +219,7 @@ function DcLinkPopover({
                   variant={"ghost"}
                   size={"sm"}
                   className={"text-danger hover:underline"}
-                  onClick={(): Dynamic => onApply(null)}
+                  onClick={(): void => onApply(null)}
                   data-testid={"dc-link-remove"}
                 >
                   {uiMessage("inspector.linkPopover.removeLink")}
@@ -220,10 +242,10 @@ export function installEditorInspectorLinkPopover(): () => void {
   return () => {
     linkPopoverExports = {};
     defineLiveExports(linkPopoverExports, {
-      DcLinkPopover: (): Dynamic => DcLinkPopover,
+      DcLinkPopover: (): typeof DcLinkPopover => DcLinkPopover,
     });
     initializeInspectorLinkPopover = initializeOnce(
-      (): Dynamic => {
+      (): void => {
         "use strict";
 
         reactInspectorLinkPopover = toModuleNamespace(

@@ -1,11 +1,10 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as ReactTypes from "react";
 import { Button } from "@minedesign/cds/button/button";
 import { Icon } from "@minedesign/cds/components/icon";
+import type { CustomIconData } from "@minedesign/cds/components/icon";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { normalizeCssColor } from "../../design-system/type-declarations";
 import { ChromeToolIconsColumnRowTextConfig } from "../chrome/tool-icons";
@@ -15,34 +14,71 @@ import { EditorTooltip } from "../properties/tooltip";
 import { toModuleNamespace } from "../../module-helpers";
 import { CdsIsland } from "../../platform/cds-island";
 
+/** 模型返回的一条继承文字样式声明。 */
+export interface InspectorInheritedTextDeclaration {
+  prop: string;
+  value: string;
+  from: string;
+  fromTid?: number;
+}
+/** 按来源分组的继承声明。 */
+export interface InspectorInheritedTextGroup {
+  from: string;
+  fromTid?: number;
+  decls: Array<{ prop: string; value: string }>;
+}
+/** 大纲节点里本面板需要的字段。 */
+export interface InspectorOutlineNode {
+  tid: number;
+  glyph?: string;
+  children?: InspectorOutlineNode[];
+}
+/** 继承来源图标配置。 */
+interface InspectorGlyphIcon {
+  custom?: CustomIconData;
+  name?: string;
+}
+/** 继承来源分组组件的入参。 */
+interface ClassStyleTargetsProps {
+  groups: InspectorInheritedTextGroup[];
+  outline: InspectorOutlineNode[] | undefined;
+  many?: boolean;
+  lockFor(prop: string, value: string): string | undefined;
+  onSet(prop: string, value: string): void;
+  onSelectTid?: (tid: number | undefined) => void;
+  onHoverTid?: (tid: number | null | undefined) => void;
+}
 const InspectorClassTargetsLimit = 20;
 const InspectorClassTargetsLabel = "pointer-coarse:h-10 pointer-coarse:min-w-10";
-var jsxInspectorClassTargets: Dynamic;
+var jsxInspectorClassTargets: typeof import("react/jsx-runtime");
 const InspectorClassTargetsDataDcDataScPattern = /^(data-dc-|data-sc-|sc-camel-|style$)/;
-function isTextStyleProperty(propName?: Dynamic, propValue?: Dynamic) {
+function isTextStyleProperty(propName: string, propValue: string): boolean {
   return (
     InspectorAnnotationFontFontSizeFontWeightSet.has(propName) &&
     InspectorAnnotationLargerSmallerPattern.test(propValue)
   );
 }
-function sharedInheritedTextStyle(model?: Dynamic, tids?: Dynamic): Dynamic {
+function sharedInheritedTextStyle(
+  model: { inheritedTextStyle?(tid: number): InspectorInheritedTextDeclaration[] },
+  tids: readonly number[],
+): InspectorInheritedTextGroup[] {
   if (tids.length === 0 || tids.length > InspectorClassTargetsLimit)
     return [];
-  let styleLists: Dynamic = tids.map(
-      (tid: number): Dynamic => model.inheritedTextStyle?.(tid) ?? [],
+  let styleLists: InspectorInheritedTextDeclaration[][] = tids.map(
+      (tid: number): InspectorInheritedTextDeclaration[] => model.inheritedTextStyle?.(tid) ?? [],
     ),
-    firstStyleList: Dynamic = styleLists[0];
+    firstStyleList = styleLists[0];
   if (
     styleLists.some(
-      (styleList?: Dynamic) =>
+      (styleList: InspectorInheritedTextDeclaration[]): boolean =>
         JSON.stringify(styleList) !== JSON.stringify(firstStyleList),
     )
   )
     return [];
-  let groups = [];
-  for (let declaration of firstStyleList as Dynamic) {
-    let lastGroup: Dynamic = groups.at(-1),
-      cleanValue: Dynamic = declaration.value
+  let groups: InspectorInheritedTextGroup[] = [];
+  for (let declaration of firstStyleList) {
+    let lastGroup = groups.at(-1),
+      cleanValue = declaration.value
         .replace(/\s+/g, " ")
         .replace(/\s*!\s*important\s*$/i, "");
     lastGroup && lastGroup.from === declaration.from && lastGroup.fromTid === declaration.fromTid
@@ -64,12 +100,12 @@ function sharedInheritedTextStyle(model?: Dynamic, tids?: Dynamic): Dynamic {
   return groups;
 }
 function findInspectorOutlineNode(
-  nodes?: Dynamic,
-  tid?: Dynamic,
-): Dynamic {
-  for (let value of (nodes ?? []) as Dynamic) {
+  nodes: InspectorOutlineNode[] | undefined,
+  tid: number,
+): InspectorOutlineNode | null {
+  for (let value of (nodes ?? [])) {
     if (value.tid === tid) return value;
-    let found: Dynamic = findInspectorOutlineNode(value.children, tid);
+    let found = findInspectorOutlineNode(value.children, tid);
     if (found) return found;
   }
   return null;
@@ -82,14 +118,14 @@ function ClassStyleTargets({
   onSet: onSet,
   onSelectTid: onSelectTid,
   onHoverTid: onHoverTid,
-}: Dynamic) {
+}: ClassStyleTargetsProps): ReactTypes.JSX.Element | null {
   useUiLocale();
-  let hoverCallbackRef: Dynamic = (0, reactForClassStyleTargets.useRef)(
+  let hoverCallbackRef: { current: ((tid: number | null | undefined) => void) | undefined } = (0, reactForClassStyleTargets.useRef)(
     onHoverTid,
   );
   hoverCallbackRef.current = onHoverTid;
   (0, reactForClassStyleTargets.useEffect)(
-    (): Dynamic => (): Dynamic => hoverCallbackRef.current?.(null),
+    (): (() => void) => (): void => hoverCallbackRef.current?.(null),
     [],
   );
   if (groups.length === 0) return null;
@@ -101,7 +137,7 @@ function ClassStyleTargets({
         className={
           "flex flex-col gap-2 border-t px-3.5 pt-2.5 pb-3 text-footnote"
         }
-        onKeyDown={(keyEvent?: Dynamic) => {
+        onKeyDown={(keyEvent: ReactTypes.KeyboardEvent<HTMLDivElement>): void => {
           !keyEvent.metaKey &&
             !keyEvent.ctrlKey &&
             !keyEvent.altKey &&
@@ -110,15 +146,15 @@ function ClassStyleTargets({
             keyEvent.stopPropagation();
         }}
       >
-        {groups.map((group?: Dynamic) => {
-          let sourceNode: Dynamic =
+        {groups.map((group: InspectorInheritedTextGroup) => {
+          let sourceNode =
               group.fromTid != null
                 ? findInspectorOutlineNode(outline, group.fromTid)
                 : null,
-            glyphIcon: Dynamic = sourceNode?.glyph
+            glyphIcon: InspectorGlyphIcon | undefined = sourceNode?.glyph
               ? ChromeToolIconsColumnRowTextConfig[sourceNode.glyph]
               : undefined,
-            iconElement = glyphIcon ? (
+            iconElement: ReactTypes.ReactNode = glyphIcon ? (
               glyphIcon.custom ? (
                 <Icon customIcon={glyphIcon.custom} size={"sm"} />
               ) : (
@@ -150,12 +186,12 @@ function ClassStyleTargets({
                           onHoverTid?.(null);
                           onSelectTid(group.fromTid);
                         }}
-                        onMouseEnter={(): Dynamic =>
+                        onMouseEnter={(): void =>
                           onHoverTid?.(group.fromTid)
                         }
-                        onMouseLeave={(): Dynamic => onHoverTid?.(null)}
-                        onFocus={(): Dynamic => onHoverTid?.(group.fromTid)}
-                        onBlur={(): Dynamic => onHoverTid?.(null)}
+                        onMouseLeave={(): void => onHoverTid?.(null)}
+                        onFocus={(): void => onHoverTid?.(group.fromTid)}
+                        onBlur={(): void => onHoverTid?.(null)}
                       >
                         {group.from}
                       </Button>
@@ -167,12 +203,12 @@ function ClassStyleTargets({
                       {group.from}
                     </span>)}
                 </div>,
-                group.decls.map((declaration?: Dynamic) => {
-                  let colorHex: Dynamic =
+                group.decls.map((declaration: { prop: string; value: string }) => {
+                  let colorHex: string | undefined =
                       declaration.prop === "color"
                         ? normalizeCssColor(declaration.value)
                         : undefined,
-                    lockReason: Dynamic = lockFor(declaration.prop, declaration.value);
+                    lockReason = lockFor(declaration.prop, declaration.value);
                   return (() => {
                     const DeclarationComponent = "div";
                     const declarationProps = {
@@ -216,7 +252,7 @@ function ClassStyleTargets({
                           disabled={lockReason !== undefined}
                           disabledReason={(lockReason) ?? (uiMessage("inspector.classTargets.setOnTarget", { target: String(targetLabel) }))}
                           className={"shrink-0 " + InspectorClassTargetsLabel}
-                          onClick={(): Dynamic =>
+                          onClick={(): void =>
                             onSet(declaration.prop, declaration.value)
                           }
                         />,
