@@ -31,7 +31,6 @@ import { installPlatformDesignSource } from "./platform/design-source";
 import { installEditorChromePendingToasts } from "./editor/chrome/pending-toasts";
 import { installPlatformMigrationInput } from "./platform/migration-input";
 import { installPlatformDesignDocumentAdapter } from "./platform/design-document-adapter";
-import { installPlatformIdleScheduler } from "./platform/idle-scheduler";
 import { installEditorChromeSaveStatus } from "./editor/chrome/save-status";
 import { installCollaborationPeerCursors } from "./collaboration/peer-cursors";
 import { installCollaborationPeerSelections } from "./collaboration/peer-selections";
@@ -262,7 +261,6 @@ export function createDesignRuntime(
     installEditorChromePendingToasts(),
     installPlatformMigrationInput(),
     installPlatformDesignDocumentAdapter(),
-    installPlatformIdleScheduler(),
     installEditorChromeSaveStatus(),
     installCollaborationPeerCursors(),
     installCollaborationPeerSelections(),

@@ -3,7 +3,31 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var defaultIdleTimers: Dynamic;
+interface IdleTimers {
+  requestIdleCallback: ((run: IdleRequestCallback, idleOptions?: IdleRequestOptions) => number) | undefined;
+  cancelIdleCallback: (idleCallbackId: number) => void;
+  immediate: ((run: () => void) => () => void) | undefined;
+  setTimeout: (run: () => void, delayMs: number) => ReturnType<typeof setTimeout>;
+  clearTimeout: (timeoutId: ReturnType<typeof setTimeout>) => void;
+}
+// 求值时只读取全局计时 API 与本文件的函数声明
+const defaultIdleTimers: IdleTimers = {
+  requestIdleCallback:
+    typeof globalThis.requestIdleCallback == "function"
+      ? (run: IdleRequestCallback, idleOptions?: IdleRequestOptions) =>
+          globalThis.requestIdleCallback(run, idleOptions)
+      : undefined,
+  cancelIdleCallback: (idleCallbackId: number) =>
+    globalThis.cancelIdleCallback?.(idleCallbackId),
+  immediate:
+    typeof MessageChannel == "function"
+      ? scheduleMessageChannelTask
+      : undefined,
+  setTimeout: (run: () => void, delayMs: number) =>
+    globalThis.setTimeout(run, delayMs),
+  clearTimeout: (timeoutId: ReturnType<typeof setTimeout>) =>
+    globalThis.clearTimeout(timeoutId),
+};
 const idleTaskScheduler = class IdleTaskScheduler {
   constructor(
     work: Dynamic,
@@ -111,25 +135,3 @@ export {
   defaultIdleTimers as PlatformIdleSchedulerRequestIdleCallbackCancelIdleCallbackImmediateConfig,
   scheduleMessageChannelTask,
 };
-export function installPlatformIdleScheduler(): () => void {
-  return () => {
-    defaultIdleTimers =
-      {
-        requestIdleCallback:
-          typeof (globalThis).requestIdleCallback == "function"
-            ? (run?: Dynamic, idleOptions?: Dynamic) =>
-                (globalThis).requestIdleCallback(run, idleOptions)
-            : undefined,
-        cancelIdleCallback: (idleCallbackId?: Dynamic) =>
-          (globalThis).cancelIdleCallback?.(idleCallbackId),
-        immediate:
-          typeof MessageChannel == "function"
-            ? scheduleMessageChannelTask
-            : undefined,
-        setTimeout: (run?: Dynamic, delayMs?: Dynamic) =>
-          (globalThis).setTimeout(run, delayMs),
-        clearTimeout: (timeoutId?: Dynamic) =>
-          (globalThis).clearTimeout(timeoutId),
-      };
-  };
-}
