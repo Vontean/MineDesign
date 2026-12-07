@@ -6,7 +6,16 @@ import { sendStaggeredAnalytics } from "./health-and-analytics";
 import { isLoadingArtboardHtml } from "./design-document-adapter";
 import { isArtboardFile } from "./file-content";
 
-var DESIGN_OPEN_METRIC_EVENTS: { opened: string; tokens: string; bundle: string; use: { low: string; mid: string; high: string; }; };
+const DESIGN_OPEN_METRIC_EVENTS: { opened: string; tokens: string; bundle: string; use: { low: string; mid: string; high: string; }; } = {
+  opened: "frame_design_opened",
+  tokens: "frame_design_ds_tokens",
+  bundle: "frame_design_ds_bundle",
+  use: {
+    low: "frame_design_ds_use_low",
+    mid: "frame_design_ds_use_mid",
+    high: "frame_design_ds_use_high",
+  },
+};
 const DESIGN_SYSTEM_MID_USAGE_RATIO = 0.1;
 const DESIGN_SYSTEM_HIGH_USAGE_RATIO = 0.3;
 const NON_CONTENT_HTML_TAGS = new Set([
@@ -277,17 +286,3 @@ export {
   whenDocumentLive,
   whenPublishedBoardsReady,
 };
-export function installPlatformDesignMetrics(): () => void {
-  return () => {
-    DESIGN_OPEN_METRIC_EVENTS = {
-      opened: "frame_design_opened",
-      tokens: "frame_design_ds_tokens",
-      bundle: "frame_design_ds_bundle",
-      use: {
-        low: "frame_design_ds_use_low",
-        mid: "frame_design_ds_use_mid",
-        high: "frame_design_ds_use_high",
-      },
-    };
-  };
-}

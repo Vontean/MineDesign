@@ -3,9 +3,41 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var SYNC_FAILURE_CODE_CATEGORIES: Dynamic;
-var FILES_SYNC_FAILURE_CODE_CATEGORIES: Dynamic;
-var INDEX_USER_ERROR_CATEGORIES: Dynamic;
+const SYNC_FAILURE_CODE_CATEGORIES: Readonly<Record<PropertyKey, string>> = {
+  refused: "too_large",
+  quota_exceeded: "too_large",
+  invalid_argument: "invalid_content",
+  transform_error: "invalid_content",
+  resource_exhausted: "backpressure",
+  unavailable: "transient",
+  timeout: "timeout",
+  revoked: "capability_denied",
+  not_granted: "capability_denied",
+  capability_disabled: "capability_denied",
+  capability_removed: "capability_denied",
+};
+const FILES_SYNC_FAILURE_CODE_CATEGORIES: Readonly<Record<PropertyKey, string>> = {
+  conflict: "conflict",
+  too_large: "too_large",
+  invalid_content: "invalid_content",
+  index_damaged: "invalid_content",
+  index_newer_build: "internal",
+  upstream_error: "transient",
+  rate_limited: "backpressure",
+  read_only_path: "internal",
+  not_writer: "capability_denied",
+  not_declared: "capability_denied",
+  capability_disabled: "capability_denied",
+};
+const INDEX_USER_ERROR_CATEGORIES: Readonly<Record<string, string>> = {
+  size: "too_large",
+  kind: "validation",
+  name: "user_error",
+  damaged_text: "user_error",
+  gone: "internal",
+  unreadable: "internal",
+  other: "invalid_content",
+};
 const UNSAVED_SYNC_STATUSES = new Set(["dirty", "saving", "error"]);
 const ACTIVE_SYNC_STATUSES = new Set(["ready", "dirty", "saving"]);
 function classifySyncFailure(code?: PropertyKey | undefined): Dynamic {
@@ -135,42 +167,3 @@ export {
   SYNC_FAILURE_CODE_CATEGORIES,
   UNSAVED_SYNC_STATUSES,
 };
-export function installPlatformSyncHealth(): () => void {
-  return () => {
-    SYNC_FAILURE_CODE_CATEGORIES = {
-      refused: "too_large",
-      quota_exceeded: "too_large",
-      invalid_argument: "invalid_content",
-      transform_error: "invalid_content",
-      resource_exhausted: "backpressure",
-      unavailable: "transient",
-      timeout: "timeout",
-      revoked: "capability_denied",
-      not_granted: "capability_denied",
-      capability_disabled: "capability_denied",
-      capability_removed: "capability_denied",
-    };
-    FILES_SYNC_FAILURE_CODE_CATEGORIES = {
-      conflict: "conflict",
-      too_large: "too_large",
-      invalid_content: "invalid_content",
-      index_damaged: "invalid_content",
-      index_newer_build: "internal",
-      upstream_error: "transient",
-      rate_limited: "backpressure",
-      read_only_path: "internal",
-      not_writer: "capability_denied",
-      not_declared: "capability_denied",
-      capability_disabled: "capability_denied",
-    };
-    INDEX_USER_ERROR_CATEGORIES = {
-      size: "too_large",
-      kind: "validation",
-      name: "user_error",
-      damaged_text: "user_error",
-      gone: "internal",
-      unreadable: "internal",
-      other: "invalid_content",
-    };
-  };
-}

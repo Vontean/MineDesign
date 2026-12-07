@@ -8,7 +8,7 @@ const documentDataElementId = "appifact-doc";
 const documentAppElementId = "appifact-app";
 const documentStyleElementId = "appifact-style";
 const documentModeElementId = "appifact-mode";
-var emulatorShimMetaName: string;
+const emulatorShimMetaName: string = ["appifact", "emulator", "shim"].join("-");
 const capabilityMetaName = "appifact-capabilities";
 const defaultCapabilitiesJson = '{"self":{}}';
 const maxCompiledDocumentBytes = 16 * 1024 * 1024;
@@ -229,8 +229,3 @@ export {
   readEmbeddedDocument,
   safeInlineJson,
 };
-export function installPlatformDocumentCompilation(): () => void {
-  return () => {
-    emulatorShimMetaName = ["appifact", "emulator", "shim"].join("-");
-  };
-}

@@ -22,8 +22,29 @@ const downsampleUploadImage = (image?: Dynamic): Dynamic =>
     maxEdge: maxImageUploadEdge,
     maxBytes: maxDownsampledImageBytes,
   });
-var expectedUploadFailureReasons: Set<string>;
-var uploadFailureCodeMap: Dynamic;
+const expectedUploadFailureReasons: Set<string> = new Set([
+  "unavailable",
+  "unsupported_type",
+  "old_quicktime",
+  "unplayable",
+  "too_large",
+  "not_granted",
+  "capability_disabled",
+  "capability_removed",
+]);
+const uploadFailureCodeMap: Readonly<Record<string, string>> = {
+  downsize_failed: "invalid_content",
+  bad_result: "capability_error",
+  upload_failed: "unknown",
+  probe_timeout: "transient",
+  invalid_request: "internal",
+  quota_or_state: "too_large",
+  rate_limited: "backpressure",
+  store_unavailable: "transient",
+  upstream_auth: "capability_error",
+  upstream_error: "capability_error",
+  transform_error: "capability_error",
+};
 async function getAssetsCapability(): Promise<Dynamic> {
   // MineDesign: the host is globalThis.designHost (packages/design/src/editor/design-host.ts), not globalThis.claude.
   let designHost: Dynamic = (globalThis).designHost;
@@ -161,30 +182,3 @@ export {
   uploadImageMimeTypes,
   uploadImageWithFallback,
 };
-export function installPlatformImageUpload(): () => void {
-  return () => {
-    expectedUploadFailureReasons = new Set([
-      "unavailable",
-      "unsupported_type",
-      "old_quicktime",
-      "unplayable",
-      "too_large",
-      "not_granted",
-      "capability_disabled",
-      "capability_removed",
-    ]);
-    uploadFailureCodeMap = {
-      downsize_failed: "invalid_content",
-      bad_result: "capability_error",
-      upload_failed: "unknown",
-      probe_timeout: "transient",
-      invalid_request: "internal",
-      quota_or_state: "too_large",
-      rate_limited: "backpressure",
-      store_unavailable: "transient",
-      upstream_auth: "capability_error",
-      upstream_error: "capability_error",
-      transform_error: "capability_error",
-    };
-  };
-}

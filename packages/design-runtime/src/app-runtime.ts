@@ -12,10 +12,6 @@ import { installEditorChromeFocus } from "./editor/chrome/focus";
 import { installEditorChromePopover } from "./editor/chrome/popover";
 import { installEditorChromeToast } from "./editor/chrome/toast";
 import { installPlatformPublish } from "./platform/publish";
-import { installPlatformDocumentCompilation } from "./platform/document-compilation";
-import { installPlatformImageUpload } from "./platform/image-upload";
-import { installPlatformBlobCache } from "./platform/blob-cache";
-import { installPlatformSha256 } from "./platform/sha256";
 import { installPlatformFileContent } from "./platform/file-content";
 import { installPlatformRateLimiter } from "./platform/rate-limiter";
 import { installEditorAccessibilityAnnouncer } from "./editor/accessibility/announcer";
@@ -27,7 +23,6 @@ import { installEditorTypographyCensusStore } from "./editor/typography/census-s
 import { installCanvasViewportMemory } from "./canvas/viewport-memory";
 import { installPlatformHealthAndAnalytics } from "./platform/health-and-analytics";
 import { installExportPdfTextEncoding } from "./export/pdf/text-encoding";
-import { installPlatformDocumentValues } from "./platform/document-values";
 import { installDesignSystemPaths } from "./design-system/paths";
 import { installDesignSystemPublishedFiles } from "./design-system/published-files";
 import { installPlatformExternalFiles } from "./platform/external-files";
@@ -201,10 +196,7 @@ import { installCanvasPhoneVisibility } from "./canvas/phone-visibility";
 import { installAssetsImagePlacement } from "./canvas/image-placement";
 import { installCanvasDesignCanvas } from "./canvas/design-canvas";
 import { installApplicationDesignCover } from "./application/design-cover";
-import { installPlatformDesignMetrics } from "./platform/design-metrics";
-import { installPlatformSyncHealth } from "./platform/sync-health";
 import { installApplicationBootstrap } from "./application/bootstrap";
-import { installPlatformIndexState } from "./platform/index-state";
 import { installPlatformBootReader } from "./platform/boot-reader";
 import { installPlatformSnapshotDatabase } from "./platform/snapshot-database";
 import { installPlatformDesignFilesPort } from "./platform/design-files-port";
@@ -253,10 +245,6 @@ export function createDesignRuntime(
     installEditorChromePopover(),
     installEditorChromeToast(),
     installPlatformPublish(),
-    installPlatformDocumentCompilation(),
-    installPlatformImageUpload(),
-    installPlatformBlobCache(),
-    installPlatformSha256(),
     installPlatformFileContent(),
     installPlatformRateLimiter(),
     installEditorAccessibilityAnnouncer(),
@@ -268,7 +256,6 @@ export function createDesignRuntime(
     installCanvasViewportMemory(),
     installPlatformHealthAndAnalytics(),
     installExportPdfTextEncoding(),
-    installPlatformDocumentValues(),
     installDesignSystemPaths(),
     installDesignSystemPublishedFiles(),
     installPlatformExternalFiles(),
@@ -442,10 +429,7 @@ export function createDesignRuntime(
     installAssetsImagePlacement(),
     installCanvasDesignCanvas(),
     installApplicationDesignCover(),
-    installPlatformDesignMetrics(),
-    installPlatformSyncHealth(),
     installApplicationBootstrap(),
-    installPlatformIndexState(),
     installPlatformBootReader(),
     installPlatformSnapshotDatabase(),
     installPlatformDesignFilesPort(),

@@ -4,12 +4,12 @@ import {
 } from "../runtime-types";
 import { isBlobAssetUrl } from "./image-upload";
 
-var blobFetchPromises: Dynamic;
-var blobObjectUrls: Dynamic;
-var blobCacheSizes: Dynamic;
+const blobFetchPromises: Map<string, Promise<string>> = new Map();
+const blobObjectUrls: Map<string, string> = new Map();
+const blobCacheSizes: Map<string, number> = new Map();
 let blobCacheBytes = 0;
 const maxBlobCacheBytes = 48 * 1024 * 1024;
-var blobFetchFailures: Dynamic;
+const blobFetchFailures: Map<string, number> = new Map();
 const blobFailureCooldownMs = 3e4;
 function recordBlobCacheSize(assetUrl?: Dynamic, byteSize?: Dynamic) {
   blobCacheSizes.set(assetUrl, byteSize);
@@ -99,11 +99,3 @@ export {
   maxBlobCacheBytes,
   recordBlobCacheSize,
 };
-export function installPlatformBlobCache(): () => void {
-  return () => {
-    blobFetchPromises = new Map();
-    blobObjectUrls = new Map();
-    blobCacheSizes = new Map();
-    blobFetchFailures = new Map();
-  };
-}
