@@ -1,8 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
@@ -10,9 +7,7 @@ import { initializePlatformCdsIsland } from "../../platform/cds-island";
 
 var reactKeyboardEditActions: typeof import("react") & { default: typeof import("react") };
 var jsxKeyboardEditActions: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
-// 保留动态类型（spec 例外，缺陷 #95）：context-menus.ts 用 `label + objectCount > 1` 把标签与数字拼接后比较，
-// 收紧为 string 会产生 TS2365。
-const KeyboardEditActionsCutCopyPasteConfig: Record<string, { label: Dynamic; shortcut: string }> = {
+const KeyboardEditActionsCutCopyPasteConfig: Record<string, { label: string; shortcut: string }> = {
   cut: {
     get label() { return uiMessage("inspector.editActions.cut"); },
     shortcut: "cmd+x",

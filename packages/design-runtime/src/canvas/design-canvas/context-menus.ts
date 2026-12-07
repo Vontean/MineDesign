@@ -248,7 +248,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile: strin
       }
 
 /** 打开画布说明或图形右键菜单时运行：生成复制、水平/垂直翻转与删除等菜单项，只读时禁用。 */
-function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId: string): OutlineMenuSourceItem[] {
+export function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId: string): OutlineMenuSourceItem[] {
         let selection: CanvasSelection = deps.selection.current,
           isInSelection: boolean = selection.notes.has(annotationId),
           targetSelection: BoardSelection = {
@@ -285,7 +285,7 @@ function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId: s
           },
           deps.pasteMenuItem(),
           {
-            get label() { return KeyboardEditActionsCutCopyPasteConfig.duplicate.label + objectCount > 1 ? " " + String(objectCount) + " objects" : ""; },
+            get label() { return KeyboardEditActionsCutCopyPasteConfig.duplicate.label + (objectCount > 1 ? " " + String(objectCount) + " objects" : ""); },
             hotkey:
               KeyboardEditActionsCutCopyPasteConfig.duplicate
                 .shortcut,
