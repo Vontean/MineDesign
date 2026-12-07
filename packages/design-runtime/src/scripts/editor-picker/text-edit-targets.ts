@@ -1,13 +1,13 @@
 import type { Dynamic } from "../../runtime-types";
 
-interface ScriptTextTarget {
+export interface ScriptTextTarget {
   start: number;
   end: number;
   quote: string;
   value: string;
 }
 
-interface ReopenedScript {
+export interface ReopenedScript {
   start: number;
   end: number;
   text: string;

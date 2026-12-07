@@ -1,7 +1,7 @@
-import type { Dynamic } from "../../runtime-types";
 import { ancestorTransformSigns } from "./element-transform-geometry";
 import { canBreakFromFlow, readEmptyElementHeight, readInitialWidth } from "./layout-insertion";
 import { dragExitPayload } from "./source-drag-release";
+import type { ElementScale } from "./viewport-scale";
 
 export const DRAG_PROXY_CAPTURE_BUDGET_MS = 24;
 const MAX_DRAG_FOLLOWERS = 500;
@@ -44,13 +44,89 @@ interface BreakoutFollower {
   startW: number;
   startH: number;
   startLines: ReturnType<typeof gridLines>;
-  freezeStyle: Dynamic;
-  absStyles: Dynamic;
+  freezeStyle: unknown;
+  absStyles: unknown;
+}
+
+interface DragProxyCapture {
+  wrap: HTMLDivElement;
+  s: number;
+  ox: number;
+  oy: number;
+}
+
+interface DragGroupProxy {
+  p: DragProxyCapture;
+  tid: number;
+  dx: number;
+  dy: number;
+}
+
+interface DragGroupItem {
+  tid: number;
+  freezeStyle?: unknown;
+}
+
+interface SourceDragGesture {
+  tid: number;
+  name: string | null;
+  alt: boolean;
+  followers: ReturnType<typeof findPositionedFollowers>;
+  el: HTMLElement | SVGElement;
+  tag: string;
+  fromDrawing: boolean;
+  mode: "abs" | "flow";
+  flatten: ReturnType<typeof snapshotFlowSiblings>;
+  startRect: DOMRect;
+  gestureKey: string;
+  scl: number;
+  am: { x: number; y: number };
+  startX: number;
+  startY: number;
+  grabDx: number;
+  grabDy: number;
+  origParent: ParentNode | null;
+  origNext: ChildNode | null;
+  origParentStamped: Element | null;
+  origAncestorEls: Element[];
+  peerParent: Element | null;
+  peerTid: number | null;
+  origStyle: string;
+  canBreak: boolean;
+  startW: number;
+  startH: number;
+  startLines: ReturnType<typeof gridLines>;
+  brkFollowers: BreakoutFollower[] | null;
+  freezeStyle: unknown;
+  useRight: boolean;
+  useBottom: boolean;
+  bothX: boolean;
+  bothY: boolean;
+  fixed: boolean;
+  startLeft: number;
+  startTop: number;
+  startRight: number;
+  startBottom: number;
+  commit: unknown;
+  absStyles: unknown;
+  previewKey: string;
+  previewActive: boolean;
+  epoch: number;
+  slotPt: unknown;
+  previewParentEl: Element | null;
+  absParent: Element | null;
+  maskX: boolean;
+  maskY: boolean;
+  group?: DragGroupItem[] | null;
+  proxy?: DragProxyCapture | null;
+  groupProxies?: DragGroupProxy[];
+  lift?: ElementScale;
+  hostKey?: string;
 }
 
 interface StartOptions {
   createKey(): string;
-  activate(gesture: Dynamic): void;
+  activate(gesture: SourceDragGesture): void;
   clearPress(): void;
   finishPress(): void;
   hostKey(): string | null;
@@ -64,23 +140,23 @@ interface StartOptions {
     isUneditable(element: Element): boolean;
     isDeckManaged(element: Element): boolean;
     isRepeated(element: Element): boolean;
-    enclosingDirective(id: number, name: string | null): Dynamic;
+    enclosingDirective(id: number, name: string | null): string | null;
     componentName(element: Element): string | null;
     id(element: Element): number;
     isDrawing(element: Element): boolean;
     outerHost(): Element | null;
     clearAttribute(attribute: string): void;
-    lift(element: Element, deadline?: number): Dynamic;
+    lift(element: Element, deadline?: number): DragProxyCapture | null;
   };
   layout: {
     parentScale(element: Element): number;
-    elementScale(element: Element, bounds: DOMRect): Dynamic;
+    elementScale(element: Element, bounds: DOMRect): ElementScale;
     dropAncestors(element: Element): Element[];
   };
   styles: {
     clearForeignSelection(): void;
     authoredPosition(element: Element, style: CSSStyleDeclaration): AuthoredPosition;
-    inheritedText(element: Element): Dynamic;
+    inheritedText(element: Element): unknown;
   };
   selection: {
     read(): DragSelection;
@@ -284,7 +360,7 @@ export function createSourceDragStart(options: StartOptions) {
     const flowFollowers = dragAsGroup && !isAbsolutelyPositioned && parentComponent
       ? findFlowFollowers(pendingDrag, selection, options)
       : null;
-    const gesture: Dynamic = {
+    const gesture: SourceDragGesture = {
       tid: pendingDrag.tid,
       name: pendingDrag.name,
       alt: dragFollowers || flowFollowers ? false : pointer.altKey,
@@ -349,7 +425,7 @@ export function createSourceDragStart(options: StartOptions) {
         const followerTid = options.elements.id(followerElement);
         const followerTextStyle = options.styles.inheritedText(followerElement);
         const followerRecord = (gesture.brkFollowers || []).find(
-          (candidate: Dynamic) => candidate.tid === followerTid,
+          (candidate: BreakoutFollower) => candidate.tid === followerTid,
         );
         if (followerRecord) {
           followerRecord.freezeStyle = followerTextStyle;
