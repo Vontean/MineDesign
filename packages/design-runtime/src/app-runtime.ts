@@ -195,9 +195,7 @@ import { installAssetsImagePlacement } from "./canvas/image-placement";
 import { installCanvasDesignCanvas } from "./canvas/design-canvas";
 import { installApplicationDesignCover } from "./application/design-cover";
 import { installApplicationBootstrap } from "./application/bootstrap";
-import { installPlatformSnapshotDatabase } from "./platform/snapshot-database";
 import { installPlatformDesignFilesPort } from "./platform/design-files-port";
-import { installPlatformDesignIndex } from "./platform/design-index";
 import { installPlatformFilesDesignDocument } from "./platform/files-design-document";
 import { installPlatformDatabaseCodec } from "./platform/database-codec";
 import { installApplicationDesignBootstrap } from "./application/design-bootstrap";
@@ -425,9 +423,7 @@ export function createDesignRuntime(
     installCanvasDesignCanvas(),
     installApplicationDesignCover(),
     installApplicationBootstrap(),
-    installPlatformSnapshotDatabase(),
     installPlatformDesignFilesPort(),
-    installPlatformDesignIndex(),
     installPlatformFilesDesignDocument(),
     installPlatformDatabaseCodec(),
     installApplicationDesignBootstrap(),

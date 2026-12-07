@@ -1,5 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import type { MergePolicy } from "../contracts/storage";
 import type { Artboard, CanvasAnnotation, CanvasMetadata, CanvasPage } from "../contracts/canvas";
 import { isDesignSystemFile, parseCanvasMetadata, PlatformFileContentBackgroundBackgroundColorOpacityValues, PlatformFileContentRectOvalLineConfig, PlatformFileContentTest, PlatformFileContentXYWValues, serializeCanvasMetadata } from "./file-content";
 import { DESIGN_INDEX_MERGE_POLICY } from "./index-state";
@@ -52,7 +51,6 @@ const INDEX_SOURCE_KEY = "source";
 const INDEX_DESIGN_SYSTEM_TOKENS_KEY = "designSystemTokens";
 const INDEX_LEFT_OUT_KEY = "leftOut";
 const MAX_NOTE_INLINE_PATH_CHARS = 16e3;
-var FILES_INDEX_MERGE_POLICY: MergePolicy;
 const isPlainDesignIndexObject = (candidate?: unknown): candidate is DataRecord =>
   typeof candidate == "object" && candidate !== null && !Array.isArray(candidate);
 const isPrototypeProperty = (property: string) =>
@@ -580,7 +578,8 @@ export {
   CURRENT_DESIGN_INDEX_VERSION,
   deserializeIndexAnnotation,
   equalDesignIndexJson,
-  FILES_INDEX_MERGE_POLICY,
+  // 文件型作品沿用设计稿索引的合并策略；导出别名，不在求值时读取 index-state
+  DESIGN_INDEX_MERGE_POLICY as FILES_INDEX_MERGE_POLICY,
   INDEX_ANNOTATION_PROPERTIES,
   INDEX_DESIGN_SYSTEM_TOKENS_KEY,
   INDEX_LEFT_OUT_KEY,
@@ -599,8 +598,3 @@ export {
   updateIndexArtboard,
   updateIndexProperty,
 };
-export function installPlatformDesignIndex(): () => void {
-  return () => {
-    FILES_INDEX_MERGE_POLICY = DESIGN_INDEX_MERGE_POLICY;
-  };
-}

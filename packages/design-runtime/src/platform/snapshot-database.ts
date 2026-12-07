@@ -16,7 +16,6 @@ import { sha256 } from "./sha256";
 const MAX_PUBLISH_BUNDLE_BYTES = 15 * 1024 * 1024;
 const PUBLISH_BUNDLE_EXPIRY_MS = 5 * 6e4;
 const MAX_SNAPSHOT_COLLECTION_DOCS = 1e3;
-var readPortVersion: string;
 const SNAPSHOT_MAX_CACHE_RETRIES = 5;
 const SNAPSHOT_CACHE_RETRY_DELAY_MS = 400;
 /** 发布索引里记录的元数据：版本与按路径索引的文档、文件哈希。 */
@@ -187,13 +186,9 @@ export {
   MAX_SNAPSHOT_COLLECTION_DOCS,
   parsePublishedIndexMetadata,
   PUBLISH_BUNDLE_EXPIRY_MS,
-  readPortVersion,
+  // 迁移元数据文件路径；导出别名，不在求值时读取 project-paths
+  migrationMetadataPath as readPortVersion,
   readServerSnapshot,
   SNAPSHOT_CACHE_RETRY_DELAY_MS,
   SNAPSHOT_MAX_CACHE_RETRIES,
 };
-export function installPlatformSnapshotDatabase(): () => void {
-  return () => {
-    readPortVersion = migrationMetadataPath;
-  };
-}
