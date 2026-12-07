@@ -1,26 +1,38 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { ContrastResult, ReadableShade, RgbaColor } from "../../contracts/color";
 import { clampColorChannel, evaluateColorContrast, parseRgbaColor, rgbaToHex, worstContrastResult } from "./contrast";
 
-const srgbToLinear: Dynamic = (channel?: Dynamic) =>
+/** OKLCH 颜色：亮度、色度与弧度制的色相。 */
+interface OklchColor {
+  l: number;
+  c: number;
+  h: number;
+}
+
+/** 搜索可读色阶时的候选结果。 */
+interface ShadeCandidate {
+  rgba: RgbaColor;
+  worst: ContrastResult;
+  moved: number;
+}
+
+const srgbToLinear = (channel: number): number =>
   channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-const linearToSrgb: Dynamic = (channel?: Dynamic) =>
+const linearToSrgb = (channel: number): number =>
   channel <= 0.0031308
     ? 12.92 * channel
     : 1.055 * channel ** (1 / 2.4) - 0.055;
 const ColorOklchResolvedValue = 1 / 512;
-const isInRgbGamut: Dynamic = (rgb?: Dynamic): Dynamic =>
+const isInRgbGamut = (rgb: number[]): boolean =>
   rgb.every(
-    (channel?: Dynamic) =>
+    (channel: number): boolean =>
       channel >= -ColorOklchResolvedValue &&
       channel <= 1 + ColorOklchResolvedValue,
   );
-function rgbToOklch(color?: Dynamic) {
-  let linearRed: Dynamic = srgbToLinear(color.r),
-    linearGreen: Dynamic = srgbToLinear(color.g),
-    linearBlue: Dynamic = srgbToLinear(color.b),
+function rgbToOklch(color: RgbaColor): OklchColor {
+  let linearRed: number = srgbToLinear(color.r),
+    linearGreen: number = srgbToLinear(color.g),
+    linearBlue: number = srgbToLinear(color.b),
     lmsL = Math.cbrt(
       0.4122214708 * linearRed +
         0.5363325363 * linearGreen +
@@ -49,10 +61,10 @@ function rgbToOklch(color?: Dynamic) {
   };
 }
 function oklchToRgb(
-  lightness?: Dynamic,
-  chroma?: Dynamic,
-  hue?: Dynamic,
-): Dynamic {
+  lightness: number,
+  chroma: number,
+  hue: number,
+): number[] {
   let labA = chroma * Math.cos(hue),
     labB = chroma * Math.sin(hue),
     lmsL =
@@ -74,13 +86,13 @@ function oklchToRgb(
   ];
 }
 function oklchToGamutMappedRgba(
-  lightness?: Dynamic,
-  chroma?: number,
-  hue?: number,
-  alpha = 1,
-): Dynamic {
+  lightness: number,
+  chroma: number,
+  hue: number,
+  alpha: number = 1,
+): RgbaColor {
   let lowChroma = 0,
-    currentChroma: Dynamic = chroma;
+    currentChroma: number = chroma;
   if (!isInRgbGamut(oklchToRgb(lightness, chroma, hue))) {
     for (let iteration = 0; iteration < 18; iteration++) {
       let midChroma = (lowChroma + currentChroma) / 2;
@@ -90,8 +102,8 @@ function oklchToGamutMappedRgba(
     }
     currentChroma = lowChroma;
   }
-  let [red, green, blue]: Dynamic = oklchToRgb(lightness, currentChroma, hue),
-    toByteChannel: Dynamic = (channel?: Dynamic) =>
+  let [red, green, blue]: number[] = oklchToRgb(lightness, currentChroma, hue),
+    toByteChannel = (channel: number): number =>
       Math.round(clampColorChannel(channel) * 255) / 255;
   return {
     r: toByteChannel(red),
@@ -100,19 +112,19 @@ function oklchToGamutMappedRgba(
     a: toByteChannel(alpha),
   };
 }
-function findReadableShade(color?: string, settings?: Dynamic): Dynamic {
-  let parsed: Dynamic =
+function findReadableShade(color: string | RgbaColor, settings: unknown): ReadableShade | undefined {
+  let parsed: RgbaColor | undefined =
     typeof color == "string" ? parseRgbaColor(color) : color;
   if (parsed === undefined) return;
-  let evaluateShade: Dynamic = (candidate?: Dynamic): Dynamic => {
-    let results: Dynamic = evaluateColorContrast(
+  let evaluateShade = (candidate: RgbaColor): { passes: boolean; worst: ContrastResult } | undefined => {
+    let results: ContrastResult[] | undefined = evaluateColorContrast(
       candidate,
       settings,
     );
     return results === undefined
       ? undefined
       : {
-          passes: results.every((result?: Dynamic): Dynamic => result.passes),
+          passes: results.every((result: ContrastResult): boolean => result.passes),
           worst: worstContrastResult(results),
         };
   };
@@ -121,8 +133,9 @@ function findReadableShade(color?: string, settings?: Dynamic): Dynamic {
     effectiveChroma = chroma < 1e-4 ? 0 : chroma,
     lightnessStep = 1 / 256,
     hasSingleGround =
-      (Array.isArray(settings.against) ? settings.against.length : 1) === 1,
-    searchTowards: Dynamic = (targetLightness?: Dynamic): Dynamic => {
+      // 运行时保证：对比度设置由调用方按约定传入，against 是底色对象或对象清单。
+      (Array.isArray((settings as { against?: unknown }).against) ? (settings as { against: unknown[] }).against.length : 1) === 1,
+    searchTowards = (targetLightness: number): ShadeCandidate | undefined => {
       if (
         hasSingleGround &&
         evaluateShade(oklchToGamutMappedRgba(targetLightness, effectiveChroma, hue, parsed.a))
@@ -130,29 +143,29 @@ function findReadableShade(color?: string, settings?: Dynamic): Dynamic {
       )
         return;
       let previousLightness = lightness;
-      for (let stepLightness: Dynamic = lightness; stepLightness !== targetLightness; ) {
+      for (let stepLightness: number = lightness; stepLightness !== targetLightness; ) {
         previousLightness = stepLightness;
         stepLightness =
           Math.abs(targetLightness - stepLightness) <= lightnessStep
             ? targetLightness
             : stepLightness + Math.sign(targetLightness - lightness) * lightnessStep;
-        let candidateRgba: Dynamic = oklchToGamutMappedRgba(
+        let candidateRgba: RgbaColor = oklchToGamutMappedRgba(
             stepLightness,
             effectiveChroma,
             hue,
             parsed.a,
           ),
-          candidateEval: Dynamic = evaluateShade(candidateRgba);
+          candidateEval = evaluateShade(candidateRgba);
         if (candidateEval?.passes === true) {
           for (let index = 0; index < 12; index++) {
             let midLightness = (previousLightness + stepLightness) / 2,
-              midRgba: Dynamic = oklchToGamutMappedRgba(
+              midRgba: RgbaColor = oklchToGamutMappedRgba(
                 midLightness,
                 effectiveChroma,
                 hue,
                 parsed.a,
               ),
-              midEval: Dynamic = evaluateShade(midRgba);
+              midEval = evaluateShade(midRgba);
             midEval?.passes === true
               ? ((stepLightness = midLightness),
                 (candidateRgba = midRgba),
@@ -167,9 +180,9 @@ function findReadableShade(color?: string, settings?: Dynamic): Dynamic {
         }
       }
     },
-    towardsWhite: Dynamic = searchTowards(1),
-    towardsBlack: Dynamic = searchTowards(0),
-    best: Dynamic =
+    towardsWhite: ShadeCandidate | undefined = searchTowards(1),
+    towardsBlack: ShadeCandidate | undefined = searchTowards(0),
+    best: ShadeCandidate | undefined =
       towardsWhite === undefined
         ? towardsBlack
         : towardsBlack === undefined

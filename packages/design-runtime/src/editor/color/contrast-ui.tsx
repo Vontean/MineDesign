@@ -1,9 +1,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
+import type { ContrastResult, ContrastSummary, RgbaColor, SummarizedContrastState } from "../../contracts/color";
 import { Button } from "@minedesign/cds/button/button";
 import { Icon } from "@minedesign/cds/components/icon";
 import { load_react_jsx_runtime } from "../../dependencies";
@@ -13,38 +12,39 @@ import { ColorContrastCopyPoorContrastLabel as poorContrastLabel, ColorContrastC
 import { formatContrastRatio, formatSpokenContrastRatio, parseRgbaColor, worstContrastResult } from "./contrast";
 import { toModuleNamespace } from "../../module-helpers";
 
-var jsxColorContrastUi: Dynamic;
-const withoutAlpha = (rgba?: Dynamic): Dynamic =>
+var jsxColorContrastUi: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+const withoutAlpha = (rgba?: RgbaColor): RgbaColor | undefined =>
   rgba === undefined
     ? undefined
     : {
         ...rgba,
         a: 1,
       };
-const contrastVerdictClassName = (passes?: Dynamic) =>
+const contrastVerdictClassName = (passes: boolean): string =>
   passes ? "text-secondary" : "text-warning";
-function summarizeContrastResults(results?: Dynamic): Dynamic {
-  let worst: Dynamic = worstContrastResult(results),
-    others: Dynamic = results.filter(
-      (result?: Dynamic) => result !== worst,
+function summarizeContrastResults(results: unknown): ContrastSummary {
+  // 运行时保证：调用方传入 evaluateColorContrast 的结果清单。
+  let worst: ContrastResult = worstContrastResult(results as ContrastResult[]),
+    others: ContrastResult[] = (results as ContrastResult[]).filter(
+      (result: ContrastResult): boolean => result !== worst,
     ),
-    ordered: Dynamic = [
+    ordered: ContrastResult[] = [
       worst,
       ...others.sort(
-        (result?: Dynamic, otherResult?: Dynamic) =>
+        (result: ContrastResult, otherResult: ContrastResult): number =>
           result.ratio - otherResult.ratio,
       ),
     ],
-    state: Dynamic = {
+    state: SummarizedContrastState = {
       ratio: formatSpokenContrastRatio(worst.ratio),
       ground: worst.ground.label,
       passes: worst.passes,
       min: formatSpokenContrastRatio(worst.min),
-      alsoPassing: others.filter((result?: Dynamic): Dynamic => result.passes)
+      alsoPassing: others.filter((result: ContrastResult): boolean => result.passes)
         .length,
     },
-    failing: Dynamic = others.filter(
-      (result?: Dynamic) => !result.passes,
+    failing: ContrastResult[] = others.filter(
+      (result: ContrastResult): boolean => !result.passes,
     ),
     spoken = summarizedContrastSentence({
       ...state,
@@ -52,7 +52,7 @@ function summarizeContrastResults(results?: Dynamic): Dynamic {
     }),
     overflow = spoken.length - AccessibilityAnnouncerLimit;
   if (overflow > 0) {
-    let truncatedGround: Dynamic = state.ground
+    let truncatedGround: string = state.ground
       .slice(0, Math.max(1, state.ground.length - overflow - 1))
       .replace(/[\uD800-\uDBFF]$/, "");
     spoken = summarizedContrastSentence({
@@ -65,7 +65,7 @@ function summarizeContrastResults(results?: Dynamic): Dynamic {
     worst: worst,
     title: ordered
       .map(
-        (result?: Dynamic) =>
+        (result: ContrastResult): string =>
           formatContrastRatio(result.ratio) +
           " " +
           OnValue +
@@ -76,15 +76,15 @@ function summarizeContrastResults(results?: Dynamic): Dynamic {
     sentence: detailedContrastSentence({
       ...state,
       alsoFailing: failing.map(
-        (result?: Dynamic): Dynamic => result.ground.label,
+        (result: ContrastResult): string => result.ground.label,
       ),
     }),
     spoken: spoken,
   };
 }
-function rgbaCssValue(rgba?: Dynamic) {
+function rgbaCssValue(rgba?: RgbaColor): string | undefined {
   if (rgba === undefined) return;
-  let callback: Dynamic = (channel?: Dynamic) =>
+  let callback = (channel: number): number =>
     Math.round(channel * 255);
   return (
     "rgb(" +
@@ -98,14 +98,20 @@ function rgbaCssValue(rgba?: Dynamic) {
     ")"
   );
 }
+/** 对比度标记：显示最差底色的判定与比值。 */
+interface ContrastMarkProps {
+  results: unknown;
+  sentence?: boolean;
+  className?: string;
+}
 function ContrastMark({
   results: results,
   sentence = true,
   className: className,
-}: Dynamic) {
+}: ContrastMarkProps) {
   useUiLocale();
-  let summary: Dynamic = summarizeContrastResults(results),
-    worst: Dynamic = summary.worst;
+  let summary: ContrastSummary = summarizeContrastResults(results),
+    worst: ContrastResult = summary.worst;
   return (
     <span
       data-kit={"contrast-mark"}
@@ -128,14 +134,20 @@ function ContrastMark({
     </span>
   );
 }
+/** 对比度色块与判定文案；fg 是前景色。 */
+interface ContrastLockupProps {
+  fg: string | RgbaColor | undefined;
+  results: unknown;
+  className?: string;
+}
 function ContrastLockup({
   fg: fg2,
   results: results,
   className: className,
-}: Dynamic) {
+}: ContrastLockupProps) {
   useUiLocale();
-  let summary: Dynamic = summarizeContrastResults(results),
-    worst: Dynamic = summary.worst;
+  let summary: ContrastSummary = summarizeContrastResults(results),
+    worst: ContrastResult = summary.worst;
   return (
     <span
       data-kit={"contrast-lockup"}
@@ -169,6 +181,24 @@ function ContrastLockup({
     </span>
   );
 }
+/** 可读色阶修正建议的数据。 */
+interface ContrastFix {
+  css: string;
+  ratio: number;
+  ground: string;
+  onUse(restore?: boolean): void;
+}
+
+/** 对比度建议：标记、读屏句子与可选的修正按钮。 */
+interface ContrastAdviceProps {
+  fg: string | RgbaColor;
+  results: unknown;
+  sentenceId: string;
+  fix?: ContrastFix;
+  fixHeld?: boolean;
+  fixRef?: { current: Element | null } | ((element: Element | null) => void);
+  onFixGoneFocused?(): void;
+}
 function ContrastAdvice({
   fg: fg2,
   results: results,
@@ -177,10 +207,10 @@ function ContrastAdvice({
   fixHeld = false,
   fixRef: fixRef,
   onFixGoneFocused: onFixGoneFocused,
-}: Dynamic) {
+}: ContrastAdviceProps) {
   useUiLocale();
-  let summary: Dynamic = summarizeContrastResults(results),
-    worst: Dynamic = summary.worst;
+  let summary: ContrastSummary = summarizeContrastResults(results),
+    worst: ContrastResult = summary.worst;
   return (
     <div
       className={
@@ -206,18 +236,25 @@ function ContrastAdvice({
     </div>
   );
 }
+/** 修正按钮：套用可读色阶并在移走后把焦点交回输入框。 */
+interface ReadableShadeButtonProps {
+  fix: ContrastFix;
+  held?: boolean;
+  rootRef?: { current: Element | null } | ((element: Element | null) => void);
+  onGoneFocused?(): void;
+}
 function ReadableShadeButton({
   fix: fix,
   held = false,
   rootRef: rootRef,
   onGoneFocused: onGoneFocused,
-}: Dynamic) {
+}: ReadableShadeButtonProps) {
   useUiLocale();
-  let descriptionId: Dynamic = (0, reactColorContrastCopy.useId)(),
-    isTouchRef: Dynamic = (0, reactColorContrastCopy.useRef)(false),
-    rootElementRef: Dynamic = (0, reactColorContrastCopy.useRef)(null),
-    setRootRef: Dynamic = (0, reactColorContrastCopy.useCallback)(
-      (element: Element) => {
+  let descriptionId: string = (0, reactColorContrastCopy.useId)(),
+    isTouchRef: { current: boolean } = (0, reactColorContrastCopy.useRef)(false),
+    rootElementRef: { current: Element | null } = (0, reactColorContrastCopy.useRef)(null),
+    setRootRef = (0, reactColorContrastCopy.useCallback)(
+      (element: Element | null): void => {
         rootElementRef.current = element;
         typeof rootRef == "function"
           ? rootRef(element)
@@ -225,10 +262,10 @@ function ReadableShadeButton({
       },
       [rootRef],
     ),
-    wasClickedRef: Dynamic = (0, reactColorContrastCopy.useRef)(false),
-    heldRef: Dynamic = (0, reactColorContrastCopy.useRef)(held);
+    wasClickedRef: { current: boolean } = (0, reactColorContrastCopy.useRef)(false),
+    heldRef: { current: boolean } = (0, reactColorContrastCopy.useRef)(held);
   heldRef.current = held;
-  let onGoneFocusedRef: Dynamic = (0, reactColorContrastCopy.useRef)(
+  let onGoneFocusedRef: { current: (() => void) | undefined } = (0, reactColorContrastCopy.useRef)(
     onGoneFocused,
   );
   onGoneFocusedRef.current = onGoneFocused;
@@ -260,11 +297,11 @@ function ReadableShadeButton({
         }
         aria-describedby={descriptionId}
         disabled={held}
-        onPointerDown={(event?: Dynamic) => {
+        onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => {
           isTouchRef.current = event.pointerType === "touch";
         }}
         onClick={() => {
-          let current: Dynamic = isTouchRef.current;
+          let current: boolean = isTouchRef.current;
           isTouchRef.current = false;
           wasClickedRef.current = current;
           fix.onUse(current);

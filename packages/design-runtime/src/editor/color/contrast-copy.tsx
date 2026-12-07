@@ -1,13 +1,11 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { ContrastSentenceState, DetailedContrastState, SummarizedContrastState } from "../../contracts/color";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactColorContrastCopy: Dynamic;
+var reactColorContrastCopy: typeof import("react") & { default: typeof import("react") };
 const ResetValue = "Reset";
 const ColorContrastCopyLabel = (): string => uiMessage("inspector.contrastCopy.moreActions");
 const ColorContrastCopyHandler = (section?: string): string =>
@@ -53,7 +51,7 @@ function additionalPassingGroundsMessage(count: number) {
         (count === 1 ? " more ground passes" : " more grounds pass")
     : "";
 }
-function contrastSentence(result?: Dynamic) {
+function contrastSentence(result: ContrastSentenceState): string {
   return (
     (result.passes ? ColorContrastCopyGoodContrastLabel() : ColorContrastCopyPoorContrastLabel()) +
     ", " +
@@ -65,15 +63,15 @@ function contrastSentence(result?: Dynamic) {
     (result.passes ? "" : ", below " + result.min)
   );
 }
-function detailedContrastSentence(result?: Dynamic) {
+function detailedContrastSentence(result: DetailedContrastState): string {
   let sentence = contrastSentence(result),
-    failingGrounds: Dynamic = result.alsoFailing ?? [];
+    failingGrounds: string[] = result.alsoFailing ?? [];
   failingGrounds.length > 0 &&
     (sentence += "; also below " + result.min + " on " + failingGrounds.join(" and "));
   return sentence + additionalPassingGroundsMessage(result.alsoPassing ?? 0);
 }
-function summarizedContrastSentence(result?: Dynamic) {
-  let failingCount: Dynamic = result.alsoFailing ?? 0;
+function summarizedContrastSentence(result: SummarizedContrastState): string {
+  let failingCount: number = result.alsoFailing ?? 0;
   return (
     contrastSentence(result) +
     (failingCount > 0
@@ -84,7 +82,7 @@ function summarizedContrastSentence(result?: Dynamic) {
     additionalPassingGroundsMessage(result.alsoPassing ?? 0)
   );
 }
-function readableShadeDescription(shade?: Dynamic) {
+function readableShadeDescription(shade: { hex: string; ratio: string; ground: string }): string {
   return (
     uiMessage("inspector.contrastCopy.changesTheColorTo") +
     shade.hex +

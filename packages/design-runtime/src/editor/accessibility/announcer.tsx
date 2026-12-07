@@ -1,43 +1,54 @@
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactAccessibilityAnnouncer: Dynamic;
-var reactForScreenReaderAnnouncer: Dynamic;
-var jsxAccessibilityAnnouncer: Dynamic;
-const AccessibilityAnnouncerSubscribers = new Set();
+/** 读屏消息：字符串或延迟取值的回调。 */
+type AnnouncementSource = string | (() => string | null);
+/** announce 的选项：只在空闲时播报。 */
+interface AnnounceOptions {
+  ifIdle?: boolean;
+}
+var reactAccessibilityAnnouncer: typeof import("react") & { default: typeof import("react") };
+var reactForScreenReaderAnnouncer: typeof import("react") & { default: typeof import("react") };
+var jsxAccessibilityAnnouncer: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+const AccessibilityAnnouncerSubscribers = new Set<(message: AnnouncementSource, options: AnnounceOptions) => void>();
 const AccessibilityAnnouncerConstant = 350;
 const defaultClearMs = 5e3;
 const AccessibilityAnnouncerLimit = 120;
-function announce(message?: Dynamic, announceOptions: Dynamic = {}): Dynamic {
-  for (let subscriber of AccessibilityAnnouncerSubscribers as Dynamic)
-    subscriber(message, announceOptions);
+function announce(message?: unknown, announceOptions: unknown = {}): void {
+  // 运行时保证：订阅方按约定接收字符串/函数与选项对象。
+  for (let subscriber of AccessibilityAnnouncerSubscribers)
+    subscriber(message as AnnouncementSource, announceOptions as AnnounceOptions);
 }
-function subscribeAnnouncements(subscriber?: Dynamic): Dynamic {
-  AccessibilityAnnouncerSubscribers.add(subscriber);
-  return (): Dynamic => {
-    AccessibilityAnnouncerSubscribers.delete(subscriber);
+function subscribeAnnouncements(subscriber?: (message: AnnouncementSource, options: AnnounceOptions) => void): () => void {
+  // 保持原实现：调用方总传入订阅函数，缺失时与原来一样存下 undefined。
+  AccessibilityAnnouncerSubscribers.add(subscriber!);
+  return (): void => {
+    AccessibilityAnnouncerSubscribers.delete(subscriber!);
   };
+}
+/** 读屏播报区域的属性。 */
+interface ScreenReaderAnnouncerProps {
+  settleMs?: number;
+  clearMs?: number;
 }
 function ScreenReaderAnnouncer({
   settleMs = AccessibilityAnnouncerConstant,
   clearMs = defaultClearMs,
-}: Dynamic): Dynamic {
+}: ScreenReaderAnnouncerProps): React.JSX.Element {
   useUiLocale();
-  let [announcement, setAnnouncement]: Dynamic = (0, reactForScreenReaderAnnouncer.useState)(
+  let [announcement, setAnnouncement]: [string, React.Dispatch<React.SetStateAction<string>>] = (0, reactForScreenReaderAnnouncer.useState)(
     "",
   );
-  (0, reactForScreenReaderAnnouncer.useEffect)((): Dynamic => {
-    let settleTimer: Dynamic,
-      isIdleOnlyPending: Dynamic = false,
-      clearTimer: Dynamic,
-      unsubscribe: Dynamic = subscribeAnnouncements(
-        (message?: Dynamic, announceOptions?: Dynamic): Dynamic => {
+  (0, reactForScreenReaderAnnouncer.useEffect)((): (() => void) => {
+    let settleTimer: ReturnType<typeof setTimeout> | undefined,
+      isIdleOnlyPending: boolean = false,
+      clearTimer: ReturnType<typeof setTimeout> | undefined,
+      unsubscribe: () => void = subscribeAnnouncements(
+        (message: AnnouncementSource, announceOptions: AnnounceOptions): void => {
           if (settleTimer !== undefined) {
             if (announceOptions.ifIdle && !isIdleOnlyPending) return;
             clearTimeout(settleTimer);
@@ -46,26 +57,26 @@ function ScreenReaderAnnouncer({
           clearTimer !== undefined && clearTimeout(clearTimer);
           clearTimer = undefined;
           setAnnouncement("");
-          settleTimer = setTimeout((): Dynamic => {
+          settleTimer = setTimeout((): void => {
             settleTimer = undefined;
-            let messageText: Dynamic =
+            let messageText: string | null =
               typeof message == "function" ? message() : message;
             if (messageText == null || messageText === "") return;
-            let displayText: Dynamic =
+            let displayText: string =
               messageText.length > AccessibilityAnnouncerLimit
                 ? messageText
                     .slice(0, AccessibilityAnnouncerLimit - 1)
                     .replace(/[\uD800-\uDBFF]$/, "") + "\u2026"
                 : messageText;
             setAnnouncement(displayText);
-            clearTimer = setTimeout((): Dynamic => {
+            clearTimer = setTimeout((): void => {
               clearTimer = undefined;
               setAnnouncement("");
             }, clearMs);
           }, settleMs);
         },
       );
-    return (): Dynamic => {
+    return (): void => {
       unsubscribe();
       settleTimer !== undefined && clearTimeout(settleTimer);
       clearTimer !== undefined && clearTimeout(clearTimer);

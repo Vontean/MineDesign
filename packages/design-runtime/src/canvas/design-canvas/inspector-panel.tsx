@@ -151,7 +151,7 @@ export function InspectorPanelToggle({ open, toggle }: { open: boolean; toggle(m
       shortcut={"cmd+\\"}
       pressed={open}
       id={inspectorToggleId}
-      onClick={(event: MouseEvent) => toggle(event.detail === 0)}
+      onClick={(event: React.MouseEvent<HTMLElement>) => toggle(event.detail === 0)}
     />
   );
 }

@@ -1,8 +1,6 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { ElementSelectionEntry } from "../selection/canvas-selection";
 import { cssVariableName } from "../../canvas/working-state";
 import { normalizeCssColor } from "../../design-system/type-declarations";
 import { summarizeContrastResults } from "../color/contrast-ui";
@@ -12,8 +10,47 @@ import { isApplePlatform } from "../keyboard/shortcuts";
 import { isEmptyCanvasSelection } from "../selection/canvas-selection";
 import { isShapeAnnotation } from "../../platform/file-content";
 
+
+/** 大纲里的一个节点；announcements 只读取展示字段。 */
+interface OutlineNode {
+  tid: number;
+  label: string;
+  detail?: string;
+  hidden?: boolean;
+  children: OutlineNode[];
+}
+
+/** findOutlineLocation 的结果：节点及其在兄弟里的位置。 */
+interface OutlineLocation {
+  node: OutlineNode;
+  level: number;
+  index: number;
+  siblings: OutlineNode[];
+  parent: OutlineNode | null;
+}
+
+/** 选区视图：元素带可选的 text/part 标记。 */
+interface CanvasSelectionView {
+  readonly artboards: ReadonlySet<string>;
+  readonly notes: ReadonlySet<string>;
+  readonly elements: ReadonlyMap<string, ElementSelectionEntry & { part?: string }>;
+  readonly primary: string | null;
+}
+
+/** 一条属性改动。 */
+interface PropertyEditView {
+  prop: string;
+  value?: string | null;
+}
+
+/** 设计变量条目。 */
+interface ColorTokenView {
+  name: string;
+  value: string;
+}
+
 const AccessibilityAnnouncementsLabel = (): string => uiMessage("inspector.announcements.backgroundColor");
-var AccessibilityAnnouncementsUndoRedoConfig: Dynamic;
+var AccessibilityAnnouncementsUndoRedoConfig: Record<string, string>;
 const NothingChangedThatStepNoLongerMessage = (): string => uiMessage("inspector.announcements.nothingChangedThatStepNo");
 const undoRedoPastTense = {
   undo: "Undone",
@@ -40,7 +77,7 @@ const PressReturnToGoIntoThisMessage = (): string => uiMessage("inspector.announ
 const ThisIsTheFirstArtboardMessage = (): string => uiMessage("inspector.announcements.thisIsTheFirstArtboard");
 const ThisIsTheLastArtboardMessage = (): string => uiMessage("inspector.announcements.thisIsTheLastArtboard");
 const ThisIsTheOnlyArtboardMessage = (): string => uiMessage("inspector.announcements.thisIsTheOnlyArtboard");
-var AccessibilityAnnouncementsResolvedValue: Dynamic;
+var AccessibilityAnnouncementsResolvedValue: string;
 const layerNavigationHintMessage = (): string => uiMessage("inspector.announcements.tabNextReturnDeeperEscape");
 const AccessibilityAnnouncementsConstant = 120;
 const NoLayersInsideThisOneMessage = (): string => uiMessage("inspector.announcements.noLayersInsideThisOne");
@@ -54,10 +91,10 @@ const pictureDeletedMessage = (): string => uiMessage("inspector.announcements.p
 const videoDeletedMessage = (): string => uiMessage("inspector.announcements.videoDeleted");
 const linkRemovedMessage = (): string => uiMessage("inspector.announcements.linkRemoved");
 const emptyTextBoxRemovedMessage = (): string => uiMessage("inspector.announcements.emptyTextBoxRemoved");
-var AccessibilityAnnouncementsHrefSrcAltConfig: Dynamic;
+var AccessibilityAnnouncementsHrefSrcAltConfig: Record<string, string>;
 const AccessibilityAnnouncementsPattern = /^-?\d+(\.\d+)?\s?(px|%|em|rem|pt|vw|vh|ch|deg|ms|s|fr)?$/;
-var AccessibilityAnnouncementsPaddingMarginConfig: Dynamic;
-var AccessibilityAnnouncementsUnexpectedUnexpectedUnexpectedConfig: Dynamic;
+var AccessibilityAnnouncementsPaddingMarginConfig: Record<string, string | undefined>;
+var AccessibilityAnnouncementsUnexpectedUnexpectedUnexpectedConfig: Record<string, string>;
 const commentModePausedMessage = (): string => uiMessage("inspector.announcements.commentModePaused");
 // 画板数量的完整短语；单复数由语言决定
 const AccessibilityAnnouncementsHandler = (count: number): string =>
@@ -74,22 +111,24 @@ const AccessibilityAnnouncementsReadyUpdatedChangedConfig = {
       ? uiMessage("inspector.announcements.designUpdatedNoArtboards")
       : uiMessage("inspector.announcements.designUpdatedInAll", { artboards: AccessibilityAnnouncementsHandler(count) }),
 };
-function resolveColorTokenValue(colorReference?: Dynamic, tokens?: Dynamic): Dynamic {
-  let tokenName: Dynamic = cssVariableName(colorReference);
+function resolveColorTokenValue(colorReference: string | null | undefined, tokens: unknown): string | undefined {
+  // 运行时保证：颜色引用为空时 cssVariableName 返回 null，与原来一致。
+  let tokenName = cssVariableName(colorReference as string);
   if (!tokenName) return;
-  let visitedNames: Dynamic = new Set();
+  let visitedNames = new Set<string>();
   for (; !visitedNames.has(tokenName); ) {
     visitedNames.add(tokenName);
-    let token: Dynamic = tokens.find(
-      (candidate?: Dynamic): Dynamic => candidate.name === tokenName,
+    // 运行时保证：调用方传入含 name/value 的设计变量清单。
+    let token = (tokens as readonly ColorTokenView[]).find(
+      (candidate: ColorTokenView): boolean => candidate.name === tokenName,
     );
     if (!token) return;
-    let nextName: Dynamic = cssVariableName(token.value);
+    let nextName = cssVariableName(token.value);
     if (!nextName) return token.value;
     tokenName = nextName;
   }
 }
-function contrastTextRole(fontSizePx?: Dynamic, fontWeight?: Dynamic): Dynamic {
+function contrastTextRole(fontSizePx: number | null, fontWeight: number | null): "text" | "largeText" {
   return fontSizePx === null
     ? "text"
     : fontSizePx >= 24 || (fontSizePx >= 18.66 && (fontWeight ?? 400) >= 700)
@@ -97,32 +136,34 @@ function contrastTextRole(fontSizePx?: Dynamic, fontWeight?: Dynamic): Dynamic {
       : "text";
 }
 function textContrastContext(
-  cssColor?: Dynamic,
-  fontSize?: Dynamic,
-  fontWeight?: Dynamic,
-): Dynamic {
+  cssColor: string | undefined,
+  fontSize: number | null,
+  fontWeight: number | null,
+): { against: { css: string; label: string }; role: "text" | "largeText" } {
   return {
     against: {
-      css: cssColor,
+      // 运行时保证：调用方传入解析后的背景色字符串。
+      css: cssColor as string,
       label: AccessibilityAnnouncementsLabel(),
     },
     role: contrastTextRole(fontSize, fontWeight),
   };
 }
-function resolvedContrastColor(colorValue?: Dynamic, tokens?: Dynamic): Dynamic {
-  let resolvedColor: Dynamic = resolveColorTokenValue(colorValue, tokens) ?? colorValue;
+function resolvedContrastColor(colorValue: unknown, tokens: unknown): string {
+  // 运行时保证：调用方传入 CSS 颜色字符串，缺失时与原来一样由后续解析兜底。
+  let resolvedColor: string = (resolveColorTokenValue(colorValue as string, tokens) ?? colorValue) as string;
   return parseRgbaColor(resolvedColor) !== undefined
     ? resolvedColor
     : normalizeCssColor(resolvedColor);
 }
-function findOutlineLocation(outline?: Dynamic, targetTid?: Dynamic): Dynamic {
-  let searchLevel: Dynamic = (
-    nodes?: Dynamic,
-    level?: Dynamic,
-    parent?: Dynamic,
-  ): Dynamic => {
-    for (let index: Dynamic = 0; index < nodes.length; index++) {
-      let node: Dynamic = nodes[index];
+function findOutlineLocation(outline: OutlineNode[], targetTid: number): OutlineLocation {
+  let searchLevel = (
+    nodes: OutlineNode[],
+    level: number,
+    parent: OutlineNode | null,
+  ): OutlineLocation => {
+    for (let index = 0; index < nodes.length; index++) {
+      let node = nodes[index];
       if (node.tid === targetTid)
         return {
           node: node,
@@ -131,47 +172,48 @@ function findOutlineLocation(outline?: Dynamic, targetTid?: Dynamic): Dynamic {
           siblings: nodes,
           parent: parent,
         };
-      let found: Dynamic = searchLevel(node.children, level + 1, node);
+      let found: OutlineLocation | null = searchLevel(node.children, level + 1, node);
       if (found) return found;
     }
-    return null;
+    // 保持原实现：调用方只在找到时取用，未找到与原来一样是 null。
+    return null!;
   };
   return searchLevel(outline, 1, null);
 }
 function adjacentOutlineNode(
-  outline?: Dynamic,
-  currentTid?: Dynamic,
-  direction?: Dynamic,
-): Dynamic {
-  let currentLocation: Dynamic =
+  outline: OutlineNode[],
+  currentTid: number | null | undefined,
+  direction: string,
+): OutlineNode | null {
+  let currentLocation =
       currentTid == null ? null : findOutlineLocation(outline, currentTid),
-    siblings: Dynamic = currentLocation ? currentLocation.siblings : outline;
+    siblings = currentLocation ? currentLocation.siblings : outline;
   if (siblings.length === 0) return null;
   if (direction === "first") return siblings[0];
   if (direction === "last") return siblings[siblings.length - 1];
   if (!currentLocation)
     return direction === "next" ? siblings[0] : siblings[siblings.length - 1];
-  let length: Dynamic = siblings.length;
+  let length = siblings.length;
   return siblings[
     (currentLocation.index + (direction === "next" ? 1 : length - 1)) % length
   ];
 }
-function deepestSingleOutlineNode(nodes?: Dynamic): Dynamic {
-  let currentNodes: Dynamic = nodes,
-    deepestNode: Dynamic = null;
+function deepestSingleOutlineNode(nodes: OutlineNode[]): OutlineNode | null {
+  let currentNodes = nodes,
+    deepestNode = null;
   for (; currentNodes.length > 0 && ((deepestNode = currentNodes[0]), !(currentNodes.length > 1)); )
     currentNodes = deepestNode.children;
   return deepestNode;
 }
-function firstNestedOutlineNode(node?: Dynamic): Dynamic {
+function firstNestedOutlineNode(node: OutlineNode): OutlineNode | null {
   return node.children.length === 0
     ? null
     : deepestSingleOutlineNode(node.children);
 }
-function outlineSiblingPosition(location?: Dynamic): Dynamic {
+function outlineSiblingPosition(location: OutlineLocation): string {
   return String(location.index + 1) + " of " + String(location.siblings.length);
 }
-function pageUndoFailureMessage(direction?: Dynamic, isPageRestored?: Dynamic): Dynamic {
+function pageUndoFailureMessage(direction: string, isPageRestored?: boolean): string {
   return direction === "redo"
     ? uiMessage("inspector.announcements.couldnTDeleteThePage")
     : isPageRestored
@@ -179,13 +221,13 @@ function pageUndoFailureMessage(direction?: Dynamic, isPageRestored?: Dynamic): 
       : uiMessage("inspector.announcements.couldnTBringThePage");
 }
 function clipboardActionFailureMessage(
-  direction?: Dynamic,
-  canvasLimit?: Dynamic,
-  sourceElement?: Dynamic,
-  customMessage?: Dynamic,
-  isPartial: Dynamic = false,
-): Dynamic {
-  let elementKind: Dynamic =
+  direction: string,
+  canvasLimit: number,
+  sourceElement?: { kind?: unknown; video?: unknown },
+  customMessage?: string,
+  isPartial: boolean = false,
+): string {
+  let elementKind =
     sourceElement === undefined
       ? undefined
       : sourceElement.kind === "image"
@@ -213,15 +255,15 @@ function clipboardActionFailureMessage(
     ")."
   );
 }
-function undoTargetAnnouncement(direction?: Dynamic, changeLabel?: Dynamic): Dynamic {
+function undoTargetAnnouncement(direction: string, changeLabel: string): string {
   return direction === "undo"
     ? uiMessage("inspector.announcements.theChangeToUndoIs") + changeLabel + ". Undo again to take it back."
     : uiMessage("inspector.announcements.theChangeToRedoIs") + changeLabel + ". Redo again to apply it.";
 }
 function pendingUndoAnnouncement(
-  direction?: Dynamic,
-  changeLabel?: Dynamic,
-): Dynamic {
+  direction: string,
+  changeLabel: string,
+): string {
   return (
     uiMessage("inspector.announcements.stillLoading") +
     changeLabel +
@@ -231,11 +273,11 @@ function pendingUndoAnnouncement(
   );
 }
 function changedArtboardsMessage(
-  artboardNames?: Dynamic,
-  isOnOtherPage?: Dynamic,
-): Dynamic {
-  let isSingle: Dynamic = artboardNames.length === 1,
-    text: Dynamic = " can\u2019t be undone or redone.";
+  artboardNames: string[],
+  isOnOtherPage?: boolean,
+): string {
+  let isSingle = artboardNames.length === 1,
+    text = " can\u2019t be undone or redone.";
   return isOnOtherPage
     ? (isSingle ? String(artboardNames[0]) : String(artboardNames.length) + " artboards") +
         " changed while you were on another page, so your earlier changes to " +
@@ -251,13 +293,13 @@ function changedArtboardsMessage(
         text;
 }
 function summarizeChangedArtboards(
-  changedOnOtherPage?: Dynamic,
-  clearedHistory?: Dynamic,
-): Dynamic {
-  let [message = "", description]: Dynamic = [
+  changedOnOtherPage: string[],
+  clearedHistory: string[],
+): { message: string; description?: string } {
+  let [message = "", description]: Array<string | null> = [
     changedOnOtherPage.length > 0 ? changedArtboardsMessage(changedOnOtherPage, true) : null,
     clearedHistory.length > 0 ? changedArtboardsMessage(clearedHistory, false) : null,
-  ].filter((entry?: Dynamic): Dynamic => entry !== null);
+  ].filter((entry: string | null): entry is string => entry !== null);
   return description === undefined
     ? {
         message: message,
@@ -267,10 +309,10 @@ function summarizeChangedArtboards(
         description: description,
       };
 }
-function pngCopyFailureMessage(elementName?: Dynamic, reason?: Dynamic): Dynamic {
+function pngCopyFailureMessage(elementName: string, reason?: string | null): string {
   return pictureCopyFailureMessage(uiMessage("inspector.announcements.aPNG"), elementName, reason);
 }
-function svgCopyFailureMessage(elementName?: Dynamic, reason?: Dynamic): Dynamic {
+function svgCopyFailureMessage(elementName: string, reason?: string | null): string {
   return (
     uiMessage("inspector.announcements.couldnTCopyThis") +
     elementName +
@@ -280,10 +322,10 @@ function svgCopyFailureMessage(elementName?: Dynamic, reason?: Dynamic): Dynamic
   );
 }
 function pictureCopyFailureMessage(
-  formatLabel?: Dynamic,
-  elementName?: Dynamic,
-  reason?: Dynamic,
-): Dynamic {
+  formatLabel: string,
+  elementName: string,
+  reason?: string | null,
+): string {
   return (
     uiMessage("inspector.announcements.couldnTCopyThis") +
     elementName +
@@ -295,7 +337,7 @@ function pictureCopyFailureMessage(
     "."
   );
 }
-function clippedSvgCopyMessage(elementName?: Dynamic, isFlowPrintMode?: Dynamic): Dynamic {
+function clippedSvgCopyMessage(elementName: string, isFlowPrintMode?: boolean): string {
   return (
     elementName +
     " runs past its frame, so the SVG stops at the frame" +
@@ -304,19 +346,19 @@ function clippedSvgCopyMessage(elementName?: Dynamic, isFlowPrintMode?: Dynamic)
       : " \u2014 set Print mode to Flow to copy its full length.")
   );
 }
-function missingSvgImagesMessage(count: number): Dynamic {
+function missingSvgImagesMessage(count: number): string {
   return count === 1
     ? uiMessage("inspector.announcements.onePictureCouldnTBe")
     : String(count) +
         " pictures couldn\u2019t be copied into the SVG and are left empty.";
 }
-function missingCopiedImagesMessage(count: number): Dynamic {
+function missingCopiedImagesMessage(count: number): string {
   return count === 1
     ? uiMessage("inspector.announcements.oneImageCouldnTBe")
     : String(count) +
         " images couldn\u2019t be drawn and are blank in the copied picture.";
 }
-function emptyClipboardMessage(pasteShortcut?: Dynamic): Dynamic {
+function emptyClipboardMessage(pasteShortcut: string | null): string {
   return (
     uiMessage("inspector.announcements.nothingCopiedInThisDesign") +
     pasteShortcut +
@@ -324,20 +366,20 @@ function emptyClipboardMessage(pasteShortcut?: Dynamic): Dynamic {
   );
 }
 function fitContentResultMessage(
-  fitResults?: Dynamic,
-  artboardNames?: Dynamic,
-): Dynamic {
-  let isFitted: Dynamic = (result?: Dynamic): Dynamic =>
+  fitResults: string[],
+  artboardNames: string[],
+): string | null {
+  let isFitted = (result: string): boolean =>
       result === "grown" || result === "shrunk",
-    fittedCount: Dynamic = fitResults.filter(isFitted).length;
+    fittedCount = fitResults.filter(isFitted).length;
   if (fittedCount > 0 && fitResults.length === 1) return null;
   if (fittedCount === fitResults.length)
     return uiMessage("inspector.announcements.fitted") + String(fittedCount) + " artboards to their content.";
   if (fittedCount > 0) {
-    let remainingMessage: Dynamic = fitContentResultMessage(
-      fitResults.filter((result?: Dynamic): Dynamic => !isFitted(result)),
+    let remainingMessage = fitContentResultMessage(
+      fitResults.filter((result: string): boolean => !isFitted(result)),
       artboardNames.filter(
-        (artboardName?: Dynamic, index?: Dynamic): Dynamic =>
+        (artboardName: string, index: number): boolean =>
           !isFitted(fitResults[index]),
       ),
     );
@@ -352,13 +394,13 @@ function fitContentResultMessage(
         : "; " + remainingMessage.charAt(0).toLowerCase() + remainingMessage.slice(1))
     );
   }
-  let indexOfResult: Dynamic = (result?: Dynamic): Dynamic => fitResults.indexOf(result),
-    artboardLabel: Dynamic = (index: number): Dynamic =>
+  let indexOfResult = (result: string): number => fitResults.indexOf(result),
+    artboardLabel = (index: number) =>
       artboardNames[index] !== undefined
         ? '"' + artboardNames[index] + '"'
         : uiMessage("inspector.announcements.thatArtboard"),
-    hasMultiple: Dynamic = fitResults.length > 1,
-    foundIndex: Dynamic;
+    hasMultiple = fitResults.length > 1,
+    foundIndex;
   return (foundIndex = indexOfResult("unsettled")) >= 0
     ? artboardLabel(foundIndex) +
         " stretches to fill whatever height its frame has, so no frame height will hold all of it."
@@ -388,13 +430,13 @@ function fitContentResultMessage(
                     ? artboardLabel(foundIndex) +
                       " is set to Flow or is page-shaped now, so its frame stays as it is."
                     : fitResults.every(
-                          (result?: Dynamic): Dynamic => result === "gone",
+                          (result?) => result === "gone",
                         )
                       ? hasMultiple
                         ? uiMessage("inspector.announcements.thoseArtboardsArenTOn")
                         : uiMessage("inspector.announcements.thatArtboardIsnTOn")
                       : fitResults.every(
-                            (result?: Dynamic): Dynamic =>
+                            (result?) =>
                               result === "matches" || result === "gone",
                           )
                         ? hasMultiple
@@ -408,13 +450,13 @@ function fitContentResultMessage(
                             artboardLabel(indexOfResult("fits")) +
                             "\u2019s page is no taller than its frame.";
 }
-function zoomAnnouncement(zoomRatio?: Dynamic): Dynamic {
+function zoomAnnouncement(zoomRatio: number): string {
   return uiMessage("inspector.announcements.zoom") + String(Math.round(zoomRatio * 100)) + "%";
 }
-function pageAnnouncement(pageName?: Dynamic): Dynamic {
+function pageAnnouncement(pageName: string): string {
   return "Page: " + pageName;
 }
-function canvasSelectionKey(selection?: Dynamic): Dynamic {
+function canvasSelectionKey(selection: CanvasSelectionView): string {
   return isEmptyCanvasSelection(selection)
     ? "none"
     : "ab:" +
@@ -426,12 +468,12 @@ function canvasSelectionKey(selection?: Dynamic): Dynamic {
         "|el:" +
         [...selection.elements]
           .map(
-            ([artboardId, elementSelection]: Dynamic): Dynamic =>
+            ([artboardId, elementSelection]) =>
               artboardId +
               "#" +
               [...elementSelection.tids]
                 .sort(
-                  (firstTid?: Dynamic, secondTid?: Dynamic): Dynamic =>
+                  (firstTid: number, secondTid: number): number =>
                     firstTid - secondTid,
                 )
                 .join(".") +
@@ -440,45 +482,45 @@ function canvasSelectionKey(selection?: Dynamic): Dynamic {
           .sort().join(`
 `);
 }
-function findOutlineNode(nodes?: Dynamic, tid?: Dynamic): Dynamic {
+function findOutlineNode(nodes: OutlineNode[] | undefined, tid: number): OutlineNode | null {
   if (!nodes) return null;
-  for (let node of nodes as Dynamic) {
+  for (let node of nodes) {
     if (node.tid === tid) return node;
-    let found: Dynamic = findOutlineNode(node.children, tid);
+    let found = findOutlineNode(node.children, tid);
     if (found) return found;
   }
   return null;
 }
-function outlineNodeDescription(node?: Dynamic): Dynamic {
+function outlineNodeDescription(node?: OutlineNode | null): string {
   if (!node) return "Layer";
-  let label: Dynamic =
+  let label =
     node.label.length > AccessibilityAnnouncementsLimit
       ? truncateAccessibleLabel(node.label, AccessibilityAnnouncementsLimit)
       : node.label;
   return node.detail ? label + ", " + node.detail : label;
 }
 function truncateAccessibleLabel(
-  label?: Dynamic,
-  maxLength?: Dynamic,
-): Dynamic {
+  label: string,
+  maxLength: number,
+): string {
   return (
     label.slice(0, maxLength - 1).replace(/[\uD800-\uDBFF]$/, "") + "\u2026"
   );
 }
 function selectionAnnouncement(
-  selection?: Dynamic,
-  outlinesByArtboard?: Dynamic,
-  getArtboardName?: Dynamic,
-  getNoteKind: Dynamic = (): Dynamic => "note",
-): Dynamic {
+  selection: CanvasSelectionView,
+  outlinesByArtboard: Record<string, OutlineNode[] | undefined>,
+  getArtboardName: (artboardId: string) => unknown,
+  getNoteKind: (noteId: string) => string = (): string => "note",
+): string {
   if (isEmptyCanvasSelection(selection))
     return NothingSelectedMessage();
-  let layerCount: Dynamic = 0;
-  for (let elementSelection of selection.elements.values() as Dynamic)
+  let layerCount = 0;
+  for (let elementSelection of selection.elements.values())
     layerCount += elementSelection.tids.length;
   if (selection.artboards.size === 0 && selection.notes.size === 0) {
     if (layerCount !== 1) return String(layerCount) + " layers selected";
-    let [artboardId, elementSelection]: Dynamic = [...selection.elements][0];
+    let [artboardId, elementSelection] = [...selection.elements][0];
     return (
       outlineNodeDescription(
         findOutlineNode(outlinesByArtboard[artboardId], elementSelection.tids[0]),
@@ -487,22 +529,23 @@ function selectionAnnouncement(
   }
   if (selection.notes.size === 0 && layerCount === 0) {
     if (selection.artboards.size === 1) {
-      let [artboards]: Dynamic = selection.artboards;
-      return uiMessage("inspector.announcements.artboard") + getArtboardName(artboards) + "\u201D selected";
+      let [artboards] = selection.artboards;
+      // 运行时保证：调用方返回画板标题字符串。
+      return uiMessage("inspector.announcements.artboard") + (getArtboardName(artboards) as string) + "\u201D selected";
     }
     return String(selection.artboards.size) + " artboards selected";
   }
-  let noteKinds: Dynamic = [...selection.notes].map(getNoteKind),
-    shapeCount: Dynamic = noteKinds.filter(
-      (noteKind?: Dynamic): Dynamic => noteKind === "shape",
+  let noteKinds = [...selection.notes].map(getNoteKind),
+    shapeCount = noteKinds.filter(
+      (noteKind?) => noteKind === "shape",
     ).length,
-    pictureCount: Dynamic = noteKinds.filter(
-      (noteKind?: Dynamic): Dynamic => noteKind === "picture",
+    pictureCount = noteKinds.filter(
+      (noteKind?) => noteKind === "picture",
     ).length,
-    videoCount: Dynamic = noteKinds.filter(
-      (noteKind?: Dynamic): Dynamic => noteKind === "video",
+    videoCount = noteKinds.filter(
+      (noteKind?) => noteKind === "video",
     ).length,
-    noteCount: Dynamic = selection.notes.size - shapeCount - pictureCount - videoCount;
+    noteCount = selection.notes.size - shapeCount - pictureCount - videoCount;
   if (selection.artboards.size === 0 && layerCount === 0 && selection.notes.size === 1)
     return videoCount
       ? videoSelectedMessage()
@@ -511,11 +554,11 @@ function selectionAnnouncement(
         : shapeCount
           ? shapeSelectedMessage()
           : noteSelectedMessage();
-  let countPhrase: Dynamic = (count?: number, noun?: Dynamic): Dynamic =>
+  let countPhrase = (count: number, noun: string): string[] =>
       count === 0
         ? []
         : [String(count) + " " + noun + (count === 1 ? "" : "s")],
-    phrases: Dynamic = [
+    phrases = [
       ...countPhrase(selection.artboards.size, "artboard"),
       ...countPhrase(noteCount, "note"),
       ...countPhrase(shapeCount, "shape"),
@@ -530,10 +573,10 @@ function selectionAnnouncement(
   );
 }
 function artboardPositionAnnouncement(
-  index?: Dynamic,
-  total?: Dynamic,
-  artboardName?: Dynamic,
-): Dynamic {
+  index: number,
+  total: number,
+  artboardName: string,
+): string {
   return (
     uiMessage("inspector.announcements.artboard2") +
     String(index + 1) +
@@ -544,26 +587,26 @@ function artboardPositionAnnouncement(
   );
 }
 function outlineLayerAnnouncement(
-  location?: Dynamic,
-  maxLength: Dynamic = AccessibilityAnnouncementsConstant,
-): Dynamic {
-  let isOnlyLayer: Dynamic = location.siblings.length <= 1,
-    suffix: Dynamic =
+  location: OutlineLocation,
+  maxLength: number = AccessibilityAnnouncementsConstant,
+): string {
+  let isOnlyLayer = location.siblings.length <= 1,
+    suffix =
       " selected, " +
       (isOnlyLayer
         ? uiMessage("inspector.announcements.theOnlyLayerAtThis")
         : outlineSiblingPosition(location)) +
       (location.node.hidden ? ", hidden" : "") +
       (isOnlyLayer && location.node.children.length > 0 ? ". Return goes deeper" : ""),
-    description: Dynamic = outlineNodeDescription(location.node),
-    availableLength: Dynamic = maxLength - suffix.length;
+    description = outlineNodeDescription(location.node),
+    availableLength = maxLength - suffix.length;
   return (
     (description.length > availableLength
       ? truncateAccessibleLabel(description, availableLength)
       : description) + suffix
   );
 }
-function outlineLayerNavigationAnnouncement(location?: Dynamic): Dynamic {
+function outlineLayerNavigationAnnouncement(location: OutlineLocation): string {
   return (
     outlineLayerAnnouncement(
       location,
@@ -575,39 +618,40 @@ function outlineLayerNavigationAnnouncement(location?: Dynamic): Dynamic {
     layerNavigationHintMessage()
   );
 }
-function exitOutlineAnnouncement(artboardName?: Dynamic): Dynamic {
+function exitOutlineAnnouncement(artboardName: string): string {
   return uiMessage("inspector.announcements.outOfTheLayersArtboard") + artboardName + "\u201D selected";
 }
-function artboardNotSelectedAnnouncement(artboardName?: Dynamic): Dynamic {
+function artboardNotSelectedAnnouncement(artboardName: string): string {
   return (
     uiMessage("inspector.announcements.artboard") + artboardName + "\u201D is not selected. Nothing deleted"
   );
 }
 function elementSelectionAnnouncement(
-  nodes?: Dynamic,
-  tids?: Dynamic,
-): Dynamic {
+  nodes: unknown,
+  tids: number[],
+): string {
   return tids.length === 0
     ? NothingSelectedMessage()
     : tids.length === 1
-      ? outlineNodeDescription(findOutlineNode(nodes, tids[0])) + " selected"
+      // 运行时保证：调用方传入大纲节点清单，结构与面板使用的节点一致。
+      ? outlineNodeDescription(findOutlineNode(nodes as OutlineNode[] | undefined, tids[0])) + " selected"
       : String(tids.length) + " layers selected";
 }
 function selectionActionRefusalAnnouncement(
-  layerLabel?: Dynamic,
-  actionDone?: Dynamic,
-  hasSelectableRow?: Dynamic,
-  selectionMessage: Dynamic = NothingSelectedMessage(),
-): Dynamic {
-  let currentSelectionText: Dynamic =
+  layerLabel: string,
+  actionDone: string,
+  hasSelectableRow: boolean,
+  selectionMessage: string = NothingSelectedMessage(),
+): string {
+  let currentSelectionText =
     selectionMessage !== NothingSelectedMessage() && selectionMessage.endsWith(" selected")
       ? selectionMessage
       : "";
   /^(Note|Shape|Picture|Video) selected$/.test(currentSelectionText)
     ? (currentSelectionText = uiMessage("inspector.announcements.a") + currentSelectionText.toLowerCase())
     : currentSelectionText === layerLabel + " selected" && (currentSelectionText = uiMessage("inspector.announcements.another") + currentSelectionText);
-  let refusalText: Dynamic = " is not selected. Nothing " + actionDone + ". ",
-    selectionHint: Dynamic =
+  let refusalText = " is not selected. Nothing " + actionDone + ". ",
+    selectionHint =
       currentSelectionText !== ""
         ? currentSelectionText.length > 56
           ? truncateAccessibleLabel(currentSelectionText.slice(0, -9), 47) + " selected"
@@ -615,7 +659,7 @@ function selectionActionRefusalAnnouncement(
         : hasSelectableRow
           ? uiMessage("inspector.announcements.returnSelectsIt")
           : uiMessage("inspector.announcements.returnOnTheRowItself"),
-    availableLength: Dynamic =
+    availableLength =
       AccessibilityAnnouncementsConstant - refusalText.length - selectionHint.length;
   return (
     (layerLabel.length > availableLength ? truncateAccessibleLabel(layerLabel, availableLength) : layerLabel) +
@@ -623,56 +667,56 @@ function selectionActionRefusalAnnouncement(
     selectionHint
   );
 }
-function emptyArtboardSelectionAnnouncement(artboardName?: Dynamic): Dynamic {
+function emptyArtboardSelectionAnnouncement(artboardName: string): string {
   return uiMessage("inspector.announcements.artboard") + artboardName + "\u201D selected. It has no layers";
 }
-function artboardLoadingAnnouncement(artboardName?: Dynamic): Dynamic {
+function artboardLoadingAnnouncement(artboardName: string): string {
   return uiMessage("inspector.announcements.loadingArtboard") + artboardName + "\u201D\u2026";
 }
-function artboardLoadFailureAnnouncement(artboardName?: Dynamic): Dynamic {
+function artboardLoadFailureAnnouncement(artboardName: string): string {
   return uiMessage("inspector.announcements.couldnTLoadArtboard") + artboardName + "\u201D";
 }
-function selectingAnnouncement(message?: Dynamic): Dynamic {
+function selectingAnnouncement(message: string): string {
   return uiMessage("inspector.announcements.stillSelecting") + message;
 }
-function selectionReadyAnnouncement(message?: Dynamic): Dynamic {
+function selectionReadyAnnouncement(message: string): string {
   return message + ". " + editingTextHintMessage();
 }
-function artboardsDeletedAnnouncement(artboardNames?: Dynamic): Dynamic {
+function artboardsDeletedAnnouncement(artboardNames: string[]): string {
   return artboardNames.length === 1
     ? uiMessage("inspector.announcements.artboard") + artboardNames[0] + "\u201D deleted"
     : String(artboardNames.length) + " artboards deleted";
 }
 function pageDeletedAnnouncement(
-  pageName?: Dynamic,
-  artboardCount?: Dynamic,
-  objectCount?: Dynamic,
-): Dynamic {
-  let contents: Dynamic = [
+  pageName: string,
+  artboardCount: number,
+  objectCount: number,
+): string {
+  let contents = [
       artboardCount > 0
         ? String(artboardCount) + (artboardCount === 1 ? " artboard" : " artboards")
         : "",
       objectCount > 0
         ? String(objectCount) + (objectCount === 1 ? " object" : " objects")
         : "",
-    ].filter((part?: Dynamic): Dynamic => part !== ""),
-    suffix: Dynamic =
+    ].filter((part?) => part !== ""),
+    suffix =
       "\u201D deleted" +
       (contents.length > 0 ? " with its " + contents.join(" and ") : ""),
-    availableLength: Dynamic = AccessibilityAnnouncementsConstant - 6 - suffix.length;
+    availableLength = AccessibilityAnnouncementsConstant - 6 - suffix.length;
   return (
     uiMessage("inspector.announcements.page") +
     (pageName.length > availableLength ? truncateAccessibleLabel(pageName, availableLength) : pageName) +
     suffix
   );
 }
-function objectsDeletedAnnouncement(count: number): Dynamic {
+function objectsDeletedAnnouncement(count: number): string {
   return String(count) + " objects deleted";
 }
 function moveDirectionAnnouncement(
-  dx?: Dynamic,
-  dy?: Dynamic,
-): Dynamic {
+  dx: number,
+  dy: number,
+): string {
   return dx !== 0 && dy === 0
     ? dx < 0
       ? uiMessage("inspector.announcements.movedLeft")
@@ -683,12 +727,12 @@ function moveDirectionAnnouncement(
         : uiMessage("inspector.announcements.movedDown")
       : "Moved";
 }
-function flipDirectionAnnouncement(axis?: Dynamic): Dynamic {
+function flipDirectionAnnouncement(axis: unknown): string {
   return axis === "horizontal"
     ? uiMessage("inspector.announcements.flippedHorizontally")
     : uiMessage("inspector.announcements.flippedVertically");
 }
-function reorderAnnouncement(delta?: Dynamic, isToEnd?: Dynamic): Dynamic {
+function reorderAnnouncement(delta: number, isToEnd?: boolean): string {
   return isToEnd
     ? delta < 0
       ? uiMessage("inspector.announcements.movedToFirst")
@@ -697,7 +741,7 @@ function reorderAnnouncement(delta?: Dynamic, isToEnd?: Dynamic): Dynamic {
       ? uiMessage("inspector.announcements.movedUp")
       : uiMessage("inspector.announcements.movedDown");
 }
-function stackingAnnouncement(side?: Dynamic, didMove?: Dynamic): Dynamic {
+function stackingAnnouncement(side: string, didMove: boolean): string {
   return didMove
     ? side === "front"
       ? uiMessage("inspector.announcements.broughtToTheFront")
@@ -706,55 +750,57 @@ function stackingAnnouncement(side?: Dynamic, didMove?: Dynamic): Dynamic {
       ? uiMessage("inspector.announcements.alreadyAtTheFront")
       : uiMessage("inspector.announcements.alreadyAtTheBack");
 }
-function propertyAnnouncementLabel(property?: Dynamic): Dynamic {
+function propertyAnnouncementLabel(property: string): string {
   if (property === "__text") return "Content";
   if (property.startsWith("@")) {
-    let attributeName: Dynamic = property.slice(1);
+    let attributeName = property.slice(1);
     return (
       AccessibilityAnnouncementsHrefSrcAltConfig[attributeName] ??
       humanizePropertyName(attributeName)
     );
   }
-  let specification: Dynamic = getPropertySpecification(property);
+  let specification = getPropertySpecification(property);
   if (!specification || specification.label === "") return humanizePropertyName(property);
-  let sectionLabel: Dynamic =
-    AccessibilityAnnouncementsPaddingMarginConfig[specification.section];
+  let sectionLabel =
+    // 保持原实现：section 缺失时原代码按 undefined 查表，这里同样查不到。
+    AccessibilityAnnouncementsPaddingMarginConfig[specification.section as string];
   return sectionLabel ? sectionLabel + " " + specification.label.toLowerCase() : specification.label;
 }
-function humanizePropertyName(name: string): Dynamic {
-  let words: Dynamic = name.replace(/^-+/, "").replace(/[-_]+/g, " ").trim();
+function humanizePropertyName(name: string): string {
+  let words = name.replace(/^-+/, "").replace(/[-_]+/g, " ").trim();
   return words === ""
     ? "Property"
     : words.charAt(0).toUpperCase() + words.slice(1);
 }
-function propertyEditAnnouncement(edits?: Dynamic): Dynamic {
+function propertyEditAnnouncement(edits: PropertyEditView[]): string {
   if (edits.length === 0) return "Updated";
-  let label: Dynamic = propertyAnnouncementLabel(edits[0].prop);
+  let label = propertyAnnouncementLabel(edits[0].prop);
   if (edits.length > 1)
-    return edits.every((edit?: Dynamic): Dynamic => edit.value == null)
+    return edits.every((edit: PropertyEditView): boolean => edit.value == null)
       ? label + " reset"
       : label + " updated";
-  let { value: newValue }: Dynamic = edits[0];
+  let { value: newValue } = edits[0];
   if (newValue == null) return label + " reset";
-  let trimmedValue: Dynamic = newValue.trim();
+  let trimmedValue = newValue.trim();
   return AccessibilityAnnouncementsPattern.test(trimmedValue)
     ? label + " " + trimmedValue
     : label + " updated";
 }
 function addContrastToAnnouncement(
-  message?: Dynamic,
-  edits?: Dynamic,
-  background?: Dynamic,
-  resolveValue: Dynamic = (colorValue?: Dynamic): Dynamic => colorValue,
-): Dynamic {
+  message: string,
+  edits: PropertyEditView[],
+  background?: unknown,
+  resolveValue: (colorValue: unknown) => unknown = (colorValue?: unknown): unknown => colorValue,
+): string {
   if (background === undefined) return message;
-  let textColor: Dynamic = edits.find(
-      (edit?: Dynamic): Dynamic => edit.prop === "color",
+  let textColor = edits.find(
+      (edit: PropertyEditView): boolean => edit.prop === "color",
     )?.value,
-    resolvedValue: Dynamic = textColor == null ? undefined : resolveValue(textColor),
-    cssColor: Dynamic =
-      resolvedValue === undefined ? undefined : resolvedContrastColor(resolvedValue, []),
-    contrastResults: Dynamic =
+    resolvedValue = textColor == null ? undefined : resolveValue(textColor),
+    cssColor =
+      // 运行时保证：对比度预览的解析回调返回 CSS 颜色字符串。
+      resolvedValue === undefined ? undefined : resolvedContrastColor(resolvedValue as string, []),
+    contrastResults =
       cssColor === undefined
         ? undefined
         : evaluateColorContrast(cssColor, background);
@@ -763,9 +809,9 @@ function addContrastToAnnouncement(
     : message + ". " + summarizeContrastResults(contrastResults).spoken;
 }
 function sourceLineErrorAnnouncement(
-  line?: Dynamic,
-  errorText?: Dynamic,
-): Dynamic {
+  line: number,
+  errorText: string,
+): string {
   return (
     uiMessage("inspector.announcements.line") +
     String(line) +
@@ -775,13 +821,13 @@ function sourceLineErrorAnnouncement(
     ] ?? errorText.replace(/\s+/g, " "))
   );
 }
-function pausedChangesAnnouncement(message?: Dynamic): Dynamic {
+function pausedChangesAnnouncement(message: string): string {
   return (
     (message.length > 80 ? truncateAccessibleLabel(message, 80) : message) +
     ". Changes are paused until it is fixed"
   );
 }
-function discardedCodeChangesAnnouncement(count: number): Dynamic {
+function discardedCodeChangesAnnouncement(count: number): string {
   return (
     uiMessage("inspector.announcements.unappliedChangesInTheCode") +
     String(count) +
@@ -789,10 +835,10 @@ function discardedCodeChangesAnnouncement(count: number): Dynamic {
   );
 }
 function artboardResizeAnnouncement(
-  before?: Dynamic,
-  after?: Dynamic,
-): Dynamic {
-  let changes: Dynamic = [];
+  before: { w: number; h: number },
+  after: { w: number; h: number },
+): string | null {
+  let changes = [];
   Math.round(before.w) !== Math.round(after.w) &&
     changes.push(uiMessage("inspector.announcements.width") + String(Math.round(after.w)) + "px");
   Math.round(before.h) !== Math.round(after.h) &&
@@ -803,9 +849,9 @@ function artboardResizeAnnouncement(
     );
   return changes.length > 0 ? changes.join(", ") : null;
 }
-function backgroundEditAnnouncement(edits?: Dynamic): Dynamic {
+function backgroundEditAnnouncement(edits: PropertyEditView[]): string {
   return edits.length > 0 &&
-    edits.every((edit?: Dynamic): Dynamic => edit.value == null)
+    edits.every((edit: PropertyEditView): boolean => edit.value == null)
     ? uiMessage("inspector.announcements.backgroundReset")
     : uiMessage("inspector.announcements.backgroundUpdated");
 }

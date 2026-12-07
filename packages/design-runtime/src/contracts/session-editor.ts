@@ -133,7 +133,8 @@ export interface DropContainerView {
 }
 
 export interface EmptyArtboardTargetView {
-  readonly page: number;
+  /** 空画板没有候选页，运行时为 null。 */
+  readonly page: number | null;
   readonly placement: InsertPlacement;
 }
 

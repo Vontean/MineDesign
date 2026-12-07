@@ -1,9 +1,12 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { HtmlTagNormalizationSubscribers } from "../html/tag-normalization";
 import { inspectSvgArrow } from "../svg/arrows";
+
+/** 元素按可编辑内容划分的风格类别。 */
+type ElementStyleKind = "text" | "image" | "line" | "shape" | "box" | "other";
+
+/** 调用方传入标签名；部分调用点把回调参数注解成 Element，运行时仍是标签名。 */
+type ElementKindSource = string | Element;
 
 var InsertElementKindsSubscribers: Set<string>;
 const InsertElementKindsSvgRectCircleSet = new Set([
@@ -41,15 +44,16 @@ const InsertElementKindsPathLinePolylineSet = new Set([
   "polyline",
   "hr",
 ]);
-const InsertElementKindsEvery = (element: Element) =>
+const InsertElementKindsEvery = (element: Element): boolean =>
   [...element.querySelectorAll("*")].every(
-    (descendant?: Dynamic) =>
+    (descendant: Element): boolean =>
       HtmlTagNormalizationSubscribers.has(
         descendant.tagName.toLowerCase(),
       ),
   );
-function classifyElementStyleKind(tagName?: Dynamic) {
-  let lowerTagName: Dynamic = tagName.toLowerCase();
+function classifyElementStyleKind(tagName: ElementKindSource): ElementStyleKind {
+  // 运行时保证：经 pickerElementSignature 回调传入的一直是标签名字符串。
+  let lowerTagName: string = (tagName as string).toLowerCase();
   return InsertElementKindsSubscribers.has(lowerTagName)
     ? "text"
     : lowerTagName === "img"
@@ -62,15 +66,15 @@ function classifyElementStyleKind(tagName?: Dynamic) {
             ? "box"
             : "other";
 }
-function isTextCapableElement(element?: Dynamic, allowContainerText?: Dynamic) {
-  let lowerTagName: Dynamic = element.tagName.toLowerCase();
+function isTextCapableElement(element: Element, allowContainerText?: boolean): ElementStyleKind {
+  let lowerTagName: string = element.tagName.toLowerCase();
   return InsertElementKindsSubscribers.has(lowerTagName) ||
     (containerTags.has(lowerTagName) && allowContainerText) ||
     (lowerTagName === "div" &&
       element.children.length === 1 &&
       /^(ul|ol)$/i.test(element.children[0].tagName) &&
       [...element.children[0].children].every(
-        (listItem?: Dynamic) =>
+        (listItem: Element): boolean =>
           /^li$/i.test(listItem.tagName) && InsertElementKindsEvery(listItem),
       ))
     ? "text"

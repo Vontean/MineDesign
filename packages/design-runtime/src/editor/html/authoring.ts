@@ -92,7 +92,7 @@ function normalizeAuthoredHtml(html: string): Dynamic {
   template.innerHTML = toParserHtml(html);
   return fromParserHtml(template.innerHTML);
 }
-function isInlineTextContainer(element: Element): Dynamic {
+function isInlineTextContainer(element: Element | DocumentFragment): Dynamic {
   if ((element.textContent ?? "").trim() === "") return false;
   for (let descendant of element.querySelectorAll("*") as Dynamic)
     if (

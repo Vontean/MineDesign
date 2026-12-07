@@ -1,9 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Button } from "@minedesign/cds/button/button";
 import { Counter } from "@minedesign/cds/components/counter";
 import { Icon } from "@minedesign/cds/components/icon";
@@ -14,9 +12,71 @@ import { joinClassNames } from "../chrome/overlay-state";
 import { toModuleNamespace } from "../../module-helpers";
 import { reactPlatformFrameHostBridge } from "../../platform/frame-host-bridge";
 
-var jsxToolbarPrimitives: Dynamic;
-var ToolbarPrimitivesContext: Dynamic;
-var toolbarReadOnlyContext: Dynamic;
+/** 工具提示朝向取自 Tooltip 组件。 */
+type ToolbarTipSide = React.ComponentProps<typeof Tooltip>["side"];
+
+/** 工具栏按钮读取的展示字段。 */
+interface ToolbarItemState {
+  label?: string;
+  tip?: string;
+  disabledTip?: string;
+  disabled?: boolean;
+  name?: string;
+  shortcut?: string;
+  reason?: string;
+  pressed?: boolean;
+  expanded?: boolean;
+  hasPopup?: React.AriaAttributes["aria-haspopup"];
+  describedBy?: string;
+  descriptionSuffix?: string;
+}
+
+/** 禁用按钮的替代属性与说明。 */
+interface DisabledToolbarItemResult {
+  props: {
+    role?: "button";
+    "aria-disabled"?: true;
+    "aria-label"?: string;
+    "aria-describedby"?: string;
+    "aria-pressed"?: boolean;
+    "aria-expanded"?: boolean;
+    "aria-haspopup"?: React.AriaAttributes["aria-haspopup"];
+  };
+  inner: { "aria-hidden"?: true };
+  mirror: React.ReactNode;
+}
+
+/** 工具栏按钮的可访问性属性。 */
+interface ToolbarItemAccessibility {
+  describedBy: string | undefined;
+  keyShortcuts: string | undefined;
+  mirror: React.ReactNode;
+}
+
+/** 工具栏按钮组件的属性。 */
+interface ToolbarPrimitivesProps extends React.HTMLAttributes<HTMLElement> {
+  disabled?: boolean;
+  icon?: React.ReactNode;
+  glyph?: React.ReactNode;
+  label: string;
+  tip?: string;
+  disabledTip?: string;
+  shortcut?: string;
+  descriptionSuffix?: string;
+  pressed?: boolean;
+  expanded?: boolean;
+  count?: number;
+  iconOnly?: boolean;
+  caret?: boolean;
+  tipSide?: ToolbarTipSide;
+  variant?: React.ComponentProps<typeof Button>["variant"];
+  "aria-expanded"?: boolean;
+  "aria-describedby"?: string;
+}
+
+var jsxToolbarPrimitives: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+var ToolbarPrimitivesContext: React.Context<boolean>;
+var toolbarReadOnlyContext: React.Context<boolean>;
 const ToolbarPrimitivesCtrlControlAltConfig = {
   get ctrl() { return [uiMessage("inspector.primitives.control"), "Ctrl"]; },
   get control() { return [uiMessage("inspector.primitives.control"), "Ctrl"]; },
@@ -62,9 +122,9 @@ const ToolbarPrimitivesEscEscapeEnterConfig = {
   "[": "Left Bracket",
   "]": "Right Bracket",
 };
-const ToolbarPrimitivesHandler = (dictionary?: Dynamic, key?: Dynamic): Dynamic =>
+const ToolbarPrimitivesHandler = (dictionary: Record<string, string | string[]>, key: string): string | string[] | undefined =>
   Object.hasOwn(dictionary, key) ? dictionary[key] : undefined;
-const ToolbarPrimitivesItems = [
+const ToolbarPrimitivesItems: Array<[RegExp, string, string]> = [
   [/⌘/g, "Command ", "Ctrl "],
   [/⇧/g, "Shift ", "Shift "],
   [/⌥/g, "Option ", "Alt "],
@@ -72,11 +132,11 @@ const ToolbarPrimitivesItems = [
   [/⏎/g, "Return", "Enter"],
   [/⌫/g, "Delete", "Backspace"],
 ];
-var ToolbarPrimitivesComponent: Dynamic;
-var reactToolbarPrimitives: Dynamic;
+var ToolbarPrimitivesComponent: React.ForwardRefExoticComponent<ToolbarPrimitivesProps & React.RefAttributes<HTMLButtonElement>>;
+var reactToolbarPrimitives: typeof import("react") & { default: typeof import("react") };
 const ToolbarPrimitivesMediaQuery = "(pointer: coarse)";
 const ToolbarPrimitivesLabel = "(pointer: coarse) and (max-width: 599px)";
-function ToolbarCaret({ inherit: inheritIcon = false }: Dynamic = {}): Dynamic {
+function ToolbarCaret({ inherit: inheritIcon = false }: { inherit?: boolean } = {}) {
   useUiLocale();
   return (
     <Icon
@@ -89,7 +149,7 @@ function ToolbarCaret({ inherit: inheritIcon = false }: Dynamic = {}): Dynamic {
     />
   );
 }
-function toolbarItemTooltip(item?: Dynamic): Dynamic {
+function toolbarItemTooltip(item: ToolbarItemState): { content: string | undefined; shortcut: string | undefined } {
   return item.disabled
     ? {
         content: item.disabledTip ?? item.tip ?? item.label,
@@ -100,15 +160,15 @@ function toolbarItemTooltip(item?: Dynamic): Dynamic {
         shortcut: item.shortcut,
       };
 }
-function useDisabledToolbarItem(item?: Dynamic): Dynamic {
-  let value: Dynamic = (0, reactPlatformFrameHostBridge.useId)();
+function useDisabledToolbarItem(item: ToolbarItemState): DisabledToolbarItemResult {
+  let value = (0, reactPlatformFrameHostBridge.useId)();
   if (!item.disabled)
     return {
       props: {},
       inner: {},
       mirror: null,
     };
-  let hasReason: Dynamic = !!item.reason && item.reason !== item.name;
+  let hasReason = !!item.reason && item.reason !== item.name;
   return {
     props: {
       role: "button",
@@ -129,21 +189,23 @@ function useDisabledToolbarItem(item?: Dynamic): Dynamic {
     ) : null,
   };
 }
-function useToolbarPress(buttonRef?: Dynamic, pressOptions?: Dynamic): Dynamic {
-  let value: Dynamic = (0, reactPlatformFrameHostBridge.useRef)(
+function useToolbarPress(buttonRef: { current: Element | null }, pressOptions: boolean): void {
+  let value: { current: boolean } = (0, reactPlatformFrameHostBridge.useRef)(
     pressOptions,
   );
   value.current = pressOptions;
-  let focusVisibleRef: Dynamic = (0, reactPlatformFrameHostBridge.useRef)(
+  let focusVisibleRef: { current: boolean | undefined } = (0, reactPlatformFrameHostBridge.useRef)(
       undefined,
     ),
-    isPressedRef: Dynamic = (0, reactPlatformFrameHostBridge.useRef)(false),
-    current: Dynamic = (0, reactPlatformFrameHostBridge.useRef)(
-      (event?: Dynamic): Dynamic => {
-        let currentTarget: Dynamic = event.currentTarget;
+    isPressedRef: { current: boolean } = (0, reactPlatformFrameHostBridge.useRef)(false),
+    current: (event: Event) => void = (0, reactPlatformFrameHostBridge.useRef)(
+      (event: Event): void => {
+        // 运行时保证：监听器挂在元素上，currentTarget 是元素节点。
+        let currentTarget: Node = event.currentTarget as Node;
         if (event.type === "pointerdown") focusVisibleRef.current = false;
         else if (event.type === "focusout") {
-          let relatedTarget: Dynamic = event.relatedTarget;
+          // 运行时保证：focusout 事件带 relatedTarget（FocusEvent）。
+          let relatedTarget: EventTarget | null = (event as FocusEvent).relatedTarget;
           event.target === currentTarget &&
             relatedTarget instanceof Node &&
             relatedTarget.isConnected &&
@@ -160,18 +222,18 @@ function useToolbarPress(buttonRef?: Dynamic, pressOptions?: Dynamic): Dynamic {
         }
       },
     ).current,
-    handleFocusReset: Dynamic = (0, reactPlatformFrameHostBridge.useRef)(
-      (): Dynamic => {
+    handleFocusReset: () => void = (0, reactPlatformFrameHostBridge.useRef)(
+      (): void => {
         isPressedRef.current = false;
       },
     ).current,
-    elementRef: Dynamic = (0, reactPlatformFrameHostBridge.useRef)(null),
-    callback: Dynamic = (element: Element): Dynamic => {
-      let currentElement: Dynamic = elementRef.current;
+    elementRef: { current: Element | null } = (0, reactPlatformFrameHostBridge.useRef)(null),
+    callback = (element: Element | null): void => {
+      let currentElement: Element | null = elementRef.current;
       if (element === currentElement) return;
-      let items: Dynamic = ["focusin", "focusout", "keydown", "pointerdown"];
+      let items: string[] = ["focusin", "focusout", "keydown", "pointerdown"];
       if (currentElement !== null) {
-        for (let eventName of items as Dynamic)
+        for (let eventName of items)
           currentElement.removeEventListener(eventName, current);
         currentElement.ownerDocument.removeEventListener(
           "pointerdown",
@@ -181,28 +243,29 @@ function useToolbarPress(buttonRef?: Dynamic, pressOptions?: Dynamic): Dynamic {
       }
       elementRef.current = element;
       if (element !== null) {
-        for (let eventName of items as Dynamic)
+        for (let eventName of items)
           element.addEventListener(eventName, current);
         element.ownerDocument.addEventListener("pointerdown", handleFocusReset, true);
       }
     };
   (0, reactPlatformFrameHostBridge.useLayoutEffect)(
-    (): Dynamic => callback(buttonRef.current),
+    (): void => callback(buttonRef.current),
   );
   (0, reactPlatformFrameHostBridge.useLayoutEffect)(
-    (): Dynamic => (): Dynamic => callback(null),
+    (): (() => void) => (): void => callback(null),
     [],
   );
-  (0, reactPlatformFrameHostBridge.useLayoutEffect)((): Dynamic => {
-    let currentElement: Dynamic = buttonRef.current;
+  (0, reactPlatformFrameHostBridge.useLayoutEffect)(() => {
+    // 运行时保证：工具栏按钮是 HTMLElement。
+    let currentElement: HTMLElement | null = buttonRef.current as HTMLElement | null;
     if (currentElement === null) return;
-    let ownerDocument: Dynamic = currentElement.ownerDocument,
-      activeElement: Dynamic =
+    let ownerDocument: Document = currentElement.ownerDocument,
+      activeElement: Element | null =
         ownerDocument.activeElement instanceof HTMLElement ||
         ownerDocument.activeElement instanceof SVGElement
           ? ownerDocument.activeElement
           : null,
-      isOutside: Dynamic =
+      isOutside: boolean =
         activeElement === null ||
         activeElement === ownerDocument.body ||
         activeElement === ownerDocument.documentElement;
@@ -210,40 +273,41 @@ function useToolbarPress(buttonRef?: Dynamic, pressOptions?: Dynamic): Dynamic {
       ownerDocument.hasFocus() &&
         !isOutside &&
         activeElement !== currentElement &&
-        currentElement.contains(activeElement) &&
-        (focusVisibleRef.current ?? activeElement.matches(":focus-visible")) &&
+        // 运行时保证：isOutside 为 false 表示存在活动元素。
+        currentElement.contains(activeElement!) &&
+        (focusVisibleRef.current ?? activeElement!.matches(":focus-visible")) &&
         currentElement.focus({
           preventScroll: true,
         });
     else {
-      let isFocused: Dynamic = isPressedRef.current;
+      let isFocused: boolean = isPressedRef.current;
       isPressedRef.current = false;
       isFocused &&
         (activeElement === currentElement || (isOutside && ownerDocument.hasFocus())) &&
-        currentElement.querySelector("button")?.focus({
+        currentElement.querySelector<HTMLButtonElement>("button")?.focus({
           preventScroll: true,
         });
     }
   }, [pressOptions]);
 }
-function formatToolbarShortcut(shortcut?: Dynamic, isApple?: Dynamic): Dynamic {
-  let value: Dynamic = shortcut.trim().replace(/\s*\+\s*/g, "+");
+function formatToolbarShortcut(shortcut: string, isApple?: boolean): string | undefined {
+  let value: string = shortcut.trim().replace(/\s*\+\s*/g, "+");
   if (value === "" || /\s/.test(value)) return;
-  let items: Dynamic = [],
-    secondaryShortcuts: Dynamic = [];
-  for (let shortcutPart of value.split("+") as Dynamic) {
-    let normalizedPart: Dynamic = shortcutPart.toLowerCase();
+  let items: string[] = [],
+    secondaryShortcuts: string[] = [];
+  for (let shortcutPart of value.split("+")) {
+    let normalizedPart: string = shortcutPart.toLowerCase();
     if (normalizedPart === "") continue;
-    let shortcutPair: Dynamic = ToolbarPrimitivesHandler(
+    let shortcutPair: string | string[] | undefined = ToolbarPrimitivesHandler(
       ToolbarPrimitivesCtrlControlAltConfig,
       normalizedPart,
     );
     if (shortcutPair !== undefined) {
-      let displayShortcut: Dynamic = shortcutPair[isApple ? 0 : 1];
+      let displayShortcut: string = shortcutPair[isApple ? 0 : 1];
       items.includes(displayShortcut) || items.push(displayShortcut);
       continue;
     }
-    let fallbackShortcut: Dynamic = ToolbarPrimitivesHandler(
+    let fallbackShortcut: string | string[] | undefined = ToolbarPrimitivesHandler(
       ToolbarPrimitivesEscEscapeEnterConfig,
       normalizedPart,
     );
@@ -259,7 +323,7 @@ function formatToolbarShortcut(shortcut?: Dynamic, isApple?: Dynamic): Dynamic {
   }
   if (secondaryShortcuts.length !== 0) {
     items.sort(
-      (leftShortcut?: Dynamic, rightShortcut?: Dynamic): Dynamic =>
+      (leftShortcut: string, rightShortcut: string): number =>
         ToolbarPrimitivesControlCtrlOptionValues.indexOf(leftShortcut) -
         ToolbarPrimitivesControlCtrlOptionValues.indexOf(rightShortcut),
     );
@@ -267,32 +331,32 @@ function formatToolbarShortcut(shortcut?: Dynamic, isApple?: Dynamic): Dynamic {
   }
 }
 function normalizeToolbarTooltip(
-  tooltip?: Dynamic,
-  isApple?: Dynamic,
-): Dynamic {
-  let value: Dynamic = tooltip;
-  for (let [token, appleLabel, standardLabel] of ToolbarPrimitivesItems as Dynamic)
+  tooltip: string,
+  isApple?: boolean,
+): string {
+  let value: string = tooltip;
+  for (let [token, appleLabel, standardLabel] of ToolbarPrimitivesItems)
     value = value.replace(token, isApple ? appleLabel : standardLabel);
   return value.replace(/ {2,}/g, " ").trim();
 }
-function useToolbarItemAccessibility(item?: Dynamic): Dynamic {
-  let value: Dynamic = (0, reactPlatformFrameHostBridge.useId)(),
-    isAppleKeyboard: Dynamic = useAppleKeyboard(),
-    isEnabled: Dynamic = !item.disabled,
-    hasTip: Dynamic = item.tip !== "" && !item.name.includes(item.tip),
-    descriptionSuffix: Dynamic =
+function useToolbarItemAccessibility(item: ToolbarItemState): ToolbarItemAccessibility {
+  let value: string = (0, reactPlatformFrameHostBridge.useId)(),
+    isAppleKeyboard: boolean = useAppleKeyboard(),
+    isEnabled: boolean = !item.disabled,
+    hasTip: boolean = item.tip !== "" && !item.name!.includes(item.tip!),
+    descriptionSuffix: string | undefined =
       isEnabled && item.shortcut !== undefined
         ? formatToolbarShortcut(item.shortcut, isAppleKeyboard)
         : undefined,
-    keyShortcuts: Dynamic =
+    keyShortcuts: string | undefined =
       isEnabled && item.shortcut !== undefined
         ? parseSingleShortcut(item.shortcut, isAppleKeyboard)
         : undefined,
-    shortcutLabel: Dynamic =
+    shortcutLabel =
       isEnabled && item.descriptionSuffix ? item.descriptionSuffix : undefined,
-    describedById: Dynamic =
+    describedById =
       isEnabled && (hasTip || descriptionSuffix !== undefined || shortcutLabel !== undefined),
-    describedBy: Dynamic =
+    describedBy =
       [item.describedBy, describedById ? value : undefined]
         .filter(Boolean)
         .join(" ") || undefined;
@@ -302,13 +366,14 @@ function useToolbarItemAccessibility(item?: Dynamic): Dynamic {
       keyShortcuts: keyShortcuts,
       mirror: null,
     };
-  let accessibleLabel: Dynamic = [
-      hasTip ? normalizeToolbarTooltip(item.tip, isAppleKeyboard) : undefined,
+  let accessibleLabel: string = [
+      // 运行时保证：tip 非空才会进入提示文案拼接。
+      hasTip ? normalizeToolbarTooltip(item.tip!, isAppleKeyboard) : undefined,
       descriptionSuffix !== undefined ? "Shortcut: " + descriptionSuffix : undefined,
     ]
       .filter(Boolean)
       .join(". "),
-    finalLabel: Dynamic =
+    finalLabel: string =
       shortcutLabel === undefined
         ? accessibleLabel
         : accessibleLabel === ""
@@ -377,23 +442,23 @@ export function installEditorToolbarPrimitives(): () => void {
         "aria-expanded": ariaExpanded,
         "aria-describedby": ariaDescribedby,
         ...props
-      }: Dynamic,
-      buttonRef?: Dynamic,
-    ): Dynamic {
-      let value: Dynamic = (0, reactPlatformFrameHostBridge.useContext)(
+      }: ToolbarPrimitivesProps,
+      buttonRef?: React.ForwardedRef<HTMLButtonElement>,
+    ): React.JSX.Element {
+      let value = (0, reactPlatformFrameHostBridge.useContext)(
           ToolbarPrimitivesContext,
         ),
-        isDisabled: Dynamic = props.disabled === true,
-        buttonLabel: Dynamic = count ? label + " (" + String(count) + ")" : label,
-        buttonIcon: Dynamic = icon ?? glyph,
-        tooltip: Dynamic = toolbarItemTooltip({
+        isDisabled = props.disabled === true,
+        buttonLabel = count ? label + " (" + String(count) + ")" : label,
+        buttonIcon = icon ?? glyph,
+        tooltip = toolbarItemTooltip({
           label: label,
           tip: tip,
           disabledTip: disabledTip,
           shortcut: shortcut,
           disabled: isDisabled,
         }),
-        accessibility: Dynamic = useToolbarItemAccessibility({
+        accessibility = useToolbarItemAccessibility({
           disabled: isDisabled,
           name: buttonLabel,
           tip: tooltip.content,
@@ -401,7 +466,7 @@ export function installEditorToolbarPrimitives(): () => void {
           describedBy: ariaDescribedby,
           descriptionSuffix: descriptionSuffix,
         }),
-        disabledProps: Dynamic = useDisabledToolbarItem({
+        disabledProps = useDisabledToolbarItem({
           disabled: isDisabled,
           name: buttonLabel,
           reason: disabledTip ?? tip,
@@ -409,11 +474,11 @@ export function installEditorToolbarPrimitives(): () => void {
           expanded: expanded ?? ariaExpanded,
           hasPopup: props["aria-haspopup"],
         }),
-        buttonElementRef: Dynamic = (0, reactPlatformFrameHostBridge.useRef)(
+        buttonElementRef = (0, reactPlatformFrameHostBridge.useRef)(
           null,
         );
       useToolbarPress(buttonElementRef, isDisabled);
-      let state: Dynamic = {
+      let state = {
           ...props,
           ref: buttonRef,
           variant: variant,
@@ -425,8 +490,8 @@ export function installEditorToolbarPrimitives(): () => void {
             props["aria-keyshortcuts"] ?? accessibility.keyShortcuts,
           ...disabledProps.inner,
         },
-        isIconOnly: Dynamic = iconOnly === true || (value && variant !== "primary"),
-        showIconOnly: Dynamic = isIconOnly && caret !== true;
+        isIconOnly = iconOnly === true || (value && variant !== "primary"),
+        showIconOnly = isIconOnly && caret !== true;
       return (
         <Tooltip
           content={tooltip.content}

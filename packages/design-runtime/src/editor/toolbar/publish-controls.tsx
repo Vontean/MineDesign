@@ -1,9 +1,8 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
+import type { ToolbarSaveState } from "../../contracts/toolbar";
 import { reactCanvasMeasurements } from "../../canvas/measurements";
 import { Button } from "@minedesign/cds/button/button";
 import { Surface } from "@minedesign/cds/components/surface";
@@ -13,6 +12,15 @@ import { ToolbarPrimitivesComponent, useDisabledToolbarItem, useToolbarPress } f
 import { ToolbarSyncStatus } from "./save-status";
 import { PanelValue } from "../../platform/frame-host-bridge";
 
+/** 发布区控件的属性。 */
+interface ToolbarPublishControlsProps {
+  saveState: ToolbarSaveState;
+  saveMode?: string;
+  onSave?: () => void;
+  syncDot?: boolean;
+  editing?: boolean;
+  onToggleEdit?: () => void;
+}
 function ToolbarPublishControls({
   saveState: saveState,
   saveMode = "manual",
@@ -20,25 +28,25 @@ function ToolbarPublishControls({
   syncDot = false,
   editing: editing,
   onToggleEdit: onToggleEdit,
-}: Dynamic): Dynamic {
+}: ToolbarPublishControlsProps): React.JSX.Element {
   useUiLocale();
-  let value: Dynamic = saveState.status === "readonly",
-    hasChanges: Dynamic =
+  let value: boolean = saveState.status === "readonly",
+    hasChanges =
       saveState.status === "dirty" || saveState.status === "error",
-    isSaveDisabled: Dynamic = !hasChanges || saveState.status === "saving",
-    isSaving: Dynamic = saveState.status === "saving",
-    saveLabel: Dynamic = isSaving ? "Saving\u2026" : "Save",
-    saveDescription: Dynamic = isSaving
+    isSaveDisabled = !hasChanges || saveState.status === "saving",
+    isSaving = saveState.status === "saving",
+    saveLabel = isSaving ? "Saving\u2026" : "Save",
+    saveDescription = isSaving
       ? saveLabel
       : hasChanges
         ? uiMessage("inspector.publishControls.publishYourChangesEveryOpen")
         : uiMessage("inspector.publishControls.everythingIsPublished"),
-    disabledProps: Dynamic = useDisabledToolbarItem({
+    disabledProps = useDisabledToolbarItem({
       disabled: isSaveDisabled,
       name: saveLabel,
       reason: saveDescription,
     }),
-    saveButtonRef: Dynamic = (0, reactCanvasMeasurements.useRef)(null);
+    saveButtonRef: { current: HTMLSpanElement | null } = (0, reactCanvasMeasurements.useRef)(null);
   useToolbarPress(saveButtonRef, isSaveDisabled);
   return (
     <jsxToolbarLayout.Fragment>
@@ -82,7 +90,13 @@ function ToolbarPublishControls({
     </jsxToolbarLayout.Fragment>
   );
 }
-function ToolbarSurface({ floating: floating, ...props }: Dynamic): Dynamic {
+/** 工具栏表面容器的属性。 */
+interface ToolbarSurfaceProps {
+  floating?: boolean;
+  className?: string;
+  children?: React.ReactNode;
+}
+function ToolbarSurface({ floating: floating, ...props }: ToolbarSurfaceProps): React.JSX.Element {
   useUiLocale();
   return floating ? (
     <Surface elevation={PanelValue} {...props} />
