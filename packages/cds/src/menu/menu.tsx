@@ -867,7 +867,8 @@ function ContextMenu(
       <npm_Menu_La.Trigger
         disabled={disabled}
         className={className}
-        style={style}
+        // style 的公开类型来自 MenuPopup；同一函数也直接交给 trigger，Base UI 以 MenuTriggerState 调用（既有行为）。
+        style={style as React.CSSProperties | ((state: import("@base-ui/react/menu").Menu.Trigger.State) => React.CSSProperties | undefined)}
         render={menuProps.renderTrigger}
       />
     );
