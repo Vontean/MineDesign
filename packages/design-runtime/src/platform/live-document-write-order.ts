@@ -1,4 +1,3 @@
-import type { Dynamic } from '../runtime-types';
 import { DELETE_DOCUMENT, dirname } from './document-values';
 import type { PathState } from './live-document-effective';
 

@@ -1,7 +1,6 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import type { Dynamic } from '../runtime-types';
 
-export function formatSyncTime(timestamp?: Dynamic) {
+export function formatSyncTime(timestamp: number | string | Date): string {
   try {
     return new Date(timestamp).toLocaleTimeString([], {
       hour: 'numeric',
@@ -12,7 +11,7 @@ export function formatSyncTime(timestamp?: Dynamic) {
   }
 }
 
-export function pluralizeSyncCount(count?: string | number, noun?: string) {
+export function pluralizeSyncCount(count?: string | number, noun?: string): string {
   return count + ' ' + noun + (count === 1 ? '' : 's');
 }
 
@@ -177,19 +176,31 @@ export function describeSaveState(
   };
 }
 
-export interface SaveStateTimers {
-  setTimeout(run: () => void, delayMs: number): Dynamic;
-  clearTimeout(timer: Dynamic): void;
+/** 延后刷新用的调度端口；定时器句柄的类型随宿主而定。 */
+export interface SaveStateTimers<Timer = number> {
+  setTimeout(run: () => void, delayMs: number): Timer;
+  clearTimeout(timer: Timer): void;
+}
+
+/** 保存状态的读取、通知与定时器回收入口。 */
+export interface SaveStateReporter<Timer = number> {
+  current(): LiveSaveState;
+  notify(): void;
+  subscribe(listener: (state: LiveSaveState) => void): () => boolean;
+  /** 与其他定时器一起在结束同步或释放时回收。 */
+  clearTimer(): void;
+  /** 测试与诊断用：是否有待触发的延后刷新。 */
+  hasPendingRefresh(): boolean;
 }
 
 /**
  * 保存状态的订阅与去重：状态（status 与 message）没变就不通知。
  * 延后刷新只保留一个定时器，已有时不重复安装。
  */
-export function createSaveStateReporter(facts: SaveStateFacts, timers: SaveStateTimers) {
+export function createSaveStateReporter<Timer = number>(facts: SaveStateFacts, timers: SaveStateTimers<Timer>): SaveStateReporter<Timer> {
   const listeners = new Set<(state: LiveSaveState) => void>();
   let lastKey = '';
-  let refreshTimer: Dynamic;
+  let refreshTimer: Timer | undefined;
 
   function scheduleRefresh(delayMs: number) {
     refreshTimer ??= timers.setTimeout((): void => {
@@ -200,7 +211,7 @@ export function createSaveStateReporter(facts: SaveStateFacts, timers: SaveState
   function current(): LiveSaveState {
     return describeSaveState(facts, scheduleRefresh);
   }
-  function notify() {
+  function notify(): void {
     const saveState = current(),
       nextKey = saveState.status + '|' + (saveState.message ?? '');
     if (nextKey !== lastKey) {
