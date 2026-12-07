@@ -17,9 +17,13 @@ const viewportScaleLimits: ViewportScaleLimits = {
   minScale: 0.05,
   maxScale: 8,
 };
-var createViewportMemoryValue: ViewportMemory;
-var recallCanvasView: (expectedPage: string | undefined) => CanvasView | undefined;
-var rememberCanvasView: (page: string, view: CanvasView) => void;
+// createViewportMemory 只返回闭包，调用时不读取其他模块；存储键在 recall/remember 被调用时才计算。
+const createViewportMemoryValue: ViewportMemory = createViewportMemory(
+  (): string => "design-view/" + getViewportMemoryScope(),
+  viewportScaleLimits,
+);
+const recallCanvasView: (expectedPage: string | undefined) => CanvasView | undefined = createViewportMemoryValue.recall;
+const rememberCanvasView: (page: string, view: CanvasView) => void = createViewportMemoryValue.remember;
 function getArtifactMemoryScope(): string {
   let pathname: string =
     typeof location === "undefined" ? "/" : location.pathname;
@@ -99,13 +103,3 @@ export {
   rememberCanvasView,
   viewportScaleLimits,
 };
-export function installCanvasViewportMemory(): () => void {
-  return () => {
-    createViewportMemoryValue = createViewportMemory(
-      (): string => "design-view/" + getViewportMemoryScope(),
-      viewportScaleLimits,
-    );
-    recallCanvasView = createViewportMemoryValue.recall;
-    rememberCanvasView = createViewportMemoryValue.remember;
-  };
-}

@@ -18,7 +18,6 @@ import { installEditorColorContrastCopy } from "./editor/color/contrast-copy";
 import { installEditorColorContrastUi } from "./editor/color/contrast-ui";
 import { installEditorColorPickerPrimitives } from "./editor/color/picker-primitives";
 import { installEditorTypographyCensusStore } from "./editor/typography/census-store";
-import { installCanvasViewportMemory } from "./canvas/viewport-memory";
 import { installPlatformHealthAndAnalytics } from "./platform/health-and-analytics";
 import { installExportPdfTextEncoding } from "./export/pdf/text-encoding";
 import { installDesignSystemPublishedFiles } from "./design-system/published-files";
@@ -205,7 +204,6 @@ export function createDesignRuntime(
     installEditorColorContrastUi(),
     installEditorColorPickerPrimitives(),
     installEditorTypographyCensusStore(),
-    installCanvasViewportMemory(),
     installPlatformHealthAndAnalytics(),
     installExportPdfTextEncoding(),
     installDesignSystemPublishedFiles(),
