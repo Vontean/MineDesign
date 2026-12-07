@@ -261,7 +261,8 @@ function useMenuItemText(
 function menuShortcutClassName(
   keys: string | readonly string[] | undefined,
 ): string {
-  return MenuMenuPattern.test(keys as string) ? "tabular-nums" : "";
+  let text = typeof keys == "string" ? keys : keys?.join(" ");
+  return text !== undefined && MenuMenuPattern.test(text) ? "tabular-nums" : "";
 }
 function MenuShortcut({
   keys: keys,
@@ -271,7 +272,7 @@ function MenuShortcut({
   useUiLocale();
   return (
     <Shortcut
-      keys={keys as string}
+      keys={keys}
       variant={"text"}
       aria-hidden={true}
       className={cn(
@@ -1679,7 +1680,7 @@ export {
           hasDisabledReason(disabledReason),
         state = {
           "aria-keyshortcuts": shortcut
-            ? parseSingleShortcut(shortcut as string, isAppleKeyboard)
+            ? parseSingleShortcut(shortcut, isAppleKeyboard)
             : undefined,
           "data-cds-icon-row":
             icon !== undefined &&
