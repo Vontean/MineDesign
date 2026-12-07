@@ -6,7 +6,6 @@ interface InspectorModeState {
   mode: "pro" | "tweaks" | "code";
   sheetTab: "edit" | "outline" | null;
 }
-import type { Dynamic } from "../../runtime-types";
 const OutlineValue = "outline";
 function getInspectorMode(
   requestedMode?: string,
@@ -21,7 +20,11 @@ function getInspectorMode(
         ? "outline"
         : "pro";
 }
-function inspectorModeState(mode?: string): Dynamic {
+/** 切换检查器分区后要写入的编辑模式与面板分区；未知分区为 undefined。 */
+type InspectorModeChange =
+  | { mode: "tweaks"; sheetTab: null }
+  | { mode: "code" | "pro"; sheetTab: "edit" | "outline" };
+function inspectorModeState(mode?: string): InspectorModeChange | undefined {
   switch (mode) {
     case "tweaks":
       return {

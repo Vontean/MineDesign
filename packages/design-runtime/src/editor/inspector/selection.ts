@@ -1,6 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import { type Dynamic } from "../../runtime-types";
 import { parseStyleDeclarations } from "../css/declarations";
 import { getElementInspector } from "./element";
 import type { ElementInspectorInput, ElementInspectorResult, ElementInspectorRow, ElementInspectorSection, ElementInspectorTextFill } from "./element";
@@ -110,8 +109,7 @@ function filterLayoutInspectorRows(inspector: ElementInspectorResult): ElementIn
     ),
   };
 }
-// session 用 unknown[] 读取合并后的分区行，返回值沿用宽松类型以保持其现有断言。
-function inspectElementSelection(elements: ElementInspectorInput[]): Dynamic {
+function inspectElementSelection(elements: ElementInspectorInput[]): ElementInspectorResult {
   if (elements.length === 0)
     return {
       sections: [],

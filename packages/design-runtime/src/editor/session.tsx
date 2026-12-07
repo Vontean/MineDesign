@@ -793,7 +793,7 @@ function DesignEditorSession({
     selectionScopeKey = selection
       ? `${selection.name}:${selection.tids.join(",")}`
       : "",
-    [storedEditorMode, setStoredEditorMode] = useLocalStorage(
+    [storedEditorMode, setStoredEditorMode] = useLocalStorage<"tweaks" | "code" | "pro" | null>(
       DcEditorModeKey,
       null,
     );
@@ -3225,7 +3225,7 @@ function DesignEditorSession({
       if (readOnly)
         for (let inspectorRow of [
           ...selectionInspector.sections.flatMap(
-            (inspectorSection: { rows: unknown[] }) => inspectorSection.rows,
+            (inspectorSection) => inspectorSection.rows,
           ),
           ...selectionInspector.advanced,
         ])
@@ -4254,7 +4254,8 @@ function DesignEditorSession({
     switchInspectorMode = (nextTab: string) => {
       inspectorComments?.setSelected(nextTab === "comments");
       if (nextTab === "comments") return;
-      let nextMode = inspectorModeState(nextTab);
+      // 分区按钮只传 pro/outline/tweaks/code（comments 已在上方返回）；保持原实现：未知分区时与原来一样抛错
+      let nextMode = inspectorModeState(nextTab)!;
       setStoredEditorMode(nextMode.mode);
       nextMode.sheetTab != null && setInspectorSheetTab(nextMode.sheetTab);
     },
