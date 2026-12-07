@@ -575,6 +575,7 @@ export {
   shallowDocumentEqual,
   shouldStoreArtboardByReference,
 };
+// 保留 install（spec 例外 ② 跨模块读取：存储适配器引用其他模块的集合名与拆分/合成函数）
 export function installPlatformDesignDocumentAdapter(): () => void {
   return () => {
     isSafeProjectPathAlias = isSafeProjectPath;

@@ -3968,6 +3968,7 @@ export {
   parseAnnotationImageUrl,
   parseAnnotationVideoUrl,
 };
+// 保留 install（spec 例外 ④ 宿主 API：创建 TextEncoder；其余赋值随同保留在启动时执行）
 export function installPlatformFileContent(): () => void {
   return () => {
     // TextEncoder/TextDecoder 是宿主 API，保持在启动时创建，不在模块求值时访问

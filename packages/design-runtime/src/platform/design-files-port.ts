@@ -1172,6 +1172,7 @@ export {
   SHA256_PATTERN,
   VERSIONED_ARTIFACT_PATH_PATTERN,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：调用 hasCapabilityMethod；并创建宿主 API TextDecoder）
 export function installPlatformDesignFilesPort(): () => void {
   return () => {
     publishCapabilityName = hasCapabilityMethod("publish");

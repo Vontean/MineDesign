@@ -642,6 +642,7 @@ export {
   useFrameSaveState,
   useHostDrawsClaudeTips,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react 取得 React 命名空间，并在启动时读取 window 宿主来源、初始化 CDS 索引）
 export function installPlatformFrameHostBridge(): () => void {
   return () => {
     // MineDesign: no host frame is trusted by default; the editor talks to MineDesign through its own shim

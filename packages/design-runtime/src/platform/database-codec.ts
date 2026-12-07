@@ -744,6 +744,7 @@ export {
   serializeConvertedArtboard,
   sourceMetadataMatchesDatabase,
 };
+// 保留 install（spec 例外 ② 跨模块读取：路径由其他模块的 DesignValue、DesignSystemsKey 拼成）
 export function installPlatformDatabaseCodec(): () => void {
   return () => {
     DESIGN_SYSTEM_DOCUMENT_PATH =

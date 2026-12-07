@@ -2348,6 +2348,7 @@ export {
   isMissingRequiredDesignFile,
   validateListedDesignFile,
 };
+// 保留 install（spec 例外 ② 跨模块读取：索引路径取自 project-paths 的 projectMetadataPaths）
 export function installPlatformFilesDesignDocument(): () => void {
   return () => {
     DESIGN_INDEX_FILE_PATH = projectMetadataPaths.design;

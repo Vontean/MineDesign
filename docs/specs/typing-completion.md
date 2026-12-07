@@ -92,4 +92,18 @@ A 先做（量小，B 补 cds 类型时就不必绕开这些缺陷）。B 的批
 
 ## 例外
 
-（实施中经用户确认的保留项记录在这里。）
+### 保留的 `installXxx`
+
+用户确认（T1 期间）：属于下列四类的 install 保留并锁定，每个函数上方用一行注释写明类别与原因；不属于这四类的保留项另行确认。
+
+1. **懒加载**：经 `load_react*` 取得 React/ReactDOM 命名空间，或由 `initializeOnce` 包装的延迟初始化。必须在启动注入 React 之后、或首次使用时执行。
+2. **跨模块读取**：赋值需要读取其他模块的常量。提升到顶层会在模块求值时读取对方模块，循环导入下有 TDZ 风险。
+3. **跨模块调用或副作用**：赋值需要调用其他模块的函数，或启动时安装监听、拦截等副作用。
+4. **宿主 API**：创建 `TextEncoder`、`TextDecoder` 等非 JS 内置对象。部分求值环境（如 `tests/preview-origin.test.mjs` 的 vm）没有这些 API。
+
+| 批次 | 类别 | install |
+| --- | --- | --- |
+| T1 platform | 1 懒加载 | `installFrameHostValidation`、`installPlatformCdsIsland`、`installPlatformClaudeActivity`、`installPlatformDesignSource`、`installPlatformFrameHostBridge`、`installPlatformReactRuntime`、`installPlatformTheme` |
+| T1 platform | 2 跨模块读取 | `installPlatformDatabaseCodec`、`installPlatformDesignDocumentAdapter`、`installPlatformExternalFiles`、`installPlatformFilesDesignDocument` |
+| T1 platform | 3 跨模块调用或副作用 | `installPlatformPublish`、`installPlatformDesignFilesPort`、`installPlatformHealthAndAnalytics`、`installPlatformHotReload`、`installPlatformMigrationInput` |
+| T1 platform | 4 宿主 API | `installPlatformSha256`、`installPlatformFileContent` |

@@ -29,6 +29,7 @@ export {
   initializePlatformCdsIsland,
   jsxPlatformCdsIsland,
 };
+// 保留 install（spec 例外 ① 懒加载：initializeOnce 包装的延迟初始化，首次使用时才加载 JSX 运行时）
 export function installPlatformCdsIsland(): () => void {
   return () => {
     initializePlatformCdsIsland = initializeOnce(() => {

@@ -118,6 +118,7 @@ export {
   sha256Fallback,
   sha256RoundConstants,
 };
+// 保留 install（spec 例外 ④ 宿主 API：TextEncoder 不是 JS 内置对象，不在模块求值时创建）
 export function installPlatformSha256(): () => void {
   return () => {
     // TextEncoder/TextDecoder 是宿主 API，保持在启动时创建，不在模块求值时访问

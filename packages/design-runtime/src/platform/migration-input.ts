@@ -81,6 +81,7 @@ export {
   setCanvasLoadFailure,
   subscribeCanvasLoadFailure,
 };
+// 保留 install（spec 例外 ③ 副作用：启动时安装迁移期间的输入拦截）
 export function installPlatformMigrationInput(): () => void {
   return () => {
     installMigrationInputBlocker();

@@ -24,6 +24,7 @@ export const footerGroundColorPattern = /^#[0-9a-f]{6}$/;
 export let hostReact: typeof import("react");
 
 /** 宿主操作与导出注册共用的消息验证规则。 */
+// 保留 install（spec 例外 ① 懒加载：hostReact 经 load_react 取得 React 命名空间，须在启动注入 React 后执行）
 export function installFrameHostValidation(): () => void {
   return () => {
     hostReact = toModuleNamespace(

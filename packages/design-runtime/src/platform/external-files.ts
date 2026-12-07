@@ -240,6 +240,7 @@ export function set_PlatformExternalFilesResolvedValue_2(publishedTypes: any): a
   publishedDeclarationReferences = publishedTypes;
   return publishedTypes;
 }
+// 保留 install（spec 例外 ② 跨模块读取：保留路径由其他模块的 ProjectValue 拼成）
 export function installPlatformExternalFiles(): () => void {
   return () => {
     reservedProjectPaths = new Set([

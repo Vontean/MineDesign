@@ -80,6 +80,7 @@ export {
   updateDesignSourceFile,
   useDesignSource,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react 取得 React 命名空间，并在启动时读取宿主可信来源）
 export function installPlatformDesignSource(): () => void {
   return () => {
     reactPlatformDesignSource = toModuleNamespace(

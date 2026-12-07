@@ -108,6 +108,7 @@ export {
   reactPlatformClaudeActivity,
   useClaudeActivity,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react 取得 React 命名空间）
 export function installPlatformClaudeActivity(): () => void {
   return () => {
     reactPlatformClaudeActivity = toModuleNamespace(

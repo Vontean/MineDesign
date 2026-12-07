@@ -119,6 +119,7 @@ export {
   publishErrorCodes,
   requirePublishCapability,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：调用 host-capabilities 的 hasCapabilityMethod 生成能力判断）
 export function installPlatformPublish(): () => void {
   return () => {
     hasPublishMethod = hasCapabilityMethod("publish");

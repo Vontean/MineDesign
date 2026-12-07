@@ -443,6 +443,7 @@ export {
   isEmbeddedApplication,
   isHotReloadCodeFile,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：创建热更新控制器，并记录启动时间）
 export function installPlatformHotReload(): () => void {
   return () => {
     applicationBootTime =
