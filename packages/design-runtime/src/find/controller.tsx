@@ -1,53 +1,60 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type * as React from "react";
+import type {
+  FindAdapter,
+  FindController,
+  FindPageHandle,
+  FindPageOptions,
+  FindPageState,
+  FindSource,
+  FindStatus,
+} from "../contracts/find";
 import { load_react, load_react_dom } from "../dependencies";
 import { blockingOverlaySelector, hasBlockingOverlay, isClosedOverlay } from "../editor/chrome/overlay-state";
 import { addNativeEventListener, findDirectionShortcut, guardedNativeEventHandler, installFindKeyboardHandlers, isFindShortcut, isTextEditableTarget, McFindAttribute } from "../editor/keyboard/find";
 import { toModuleNamespace } from "../module-helpers";
 import { useFrameFind } from "../platform/frame-host-bridge";
 
-var react_Cl: Dynamic;
-var reactDOM_jCt: Dynamic;
-var emptyFindStatus: Dynamic;
-var blockingFindDialogSelector: Dynamic;
+var react_Cl: typeof import("react");
+var reactDOM_jCt: typeof import("react-dom");
+var emptyFindStatus: FindStatus;
+var blockingFindDialogSelector: string;
 function createFindController(
-  adapter?: Dynamic,
-  controllerOptions: Dynamic = {},
-): Dynamic {
-  let value: Dynamic = controllerOptions.debounceMs ?? 120,
-    values: Dynamic = new Set(),
-    status: Dynamic = emptyFindStatus,
-    items: Dynamic = [],
-    activeIndex: Dynamic = -1,
-    debounceTimer: Dynamic,
-    text: Dynamic = "",
-    pendingQuery: Dynamic,
-    searchAbort: Dynamic,
-    revealAbort: Dynamic,
-    flag: Dynamic = false,
-    callback: Dynamic = (nextStatus?: Dynamic): Dynamic => {
+  adapter: FindAdapter,
+  controllerOptions: { debounceMs?: number } = {},
+): FindController {
+  let value = controllerOptions.debounceMs ?? 120,
+    values: Set<(status: FindStatus) => void> = new Set(),
+    status = emptyFindStatus,
+    items: FindSource[] = [],
+    activeIndex = -1,
+    debounceTimer: ReturnType<typeof setTimeout> | undefined,
+    text = "",
+    pendingQuery: string | undefined,
+    searchAbort: AbortController | undefined,
+    revealAbort: AbortController | undefined,
+    flag = false,
+    callback = (nextStatus: FindStatus): void => {
       status = nextStatus;
-      for (let listener of [...values] as Dynamic) listener(status);
+      for (let listener of [...values]) listener(status);
     },
-    describeItem: Dynamic = (item?: Dynamic): Dynamic =>
+    describeItem = (item: FindSource | undefined): string | undefined =>
       item === undefined ? undefined : adapter.describe?.(item),
-    clearSearch: Dynamic = (): Dynamic => {
+    clearSearch = (): void => {
       debounceTimer !== undefined && clearTimeout(debounceTimer);
       debounceTimer = undefined;
     },
-    runSearch: Dynamic = async (direction: Dynamic = 1): Promise<Dynamic> => {
+    runSearch = async (direction = 1): Promise<void> => {
       revealAbort?.abort();
-      let controller: Dynamic = new AbortController();
+      let controller = new AbortController();
       revealAbort = controller;
-      let seenKeys: Dynamic = new Set();
+      let seenKeys: Set<string> = new Set();
       for (; !controller.signal.aborted && !flag; ) {
-        let resultItem: Dynamic = items[activeIndex];
+        let resultItem = items[activeIndex];
         if (resultItem === undefined || seenKeys.has(resultItem.key)) return;
         seenKeys.add(resultItem.key);
         pendingQuery = resultItem.key;
-        let searchResult: Dynamic;
+        let searchResult: boolean;
         try {
           searchResult = await adapter.reveal(resultItem, controller.signal);
         } catch {
@@ -64,7 +71,7 @@ function createFindController(
           return;
         }
         items = items.filter(
-          (item?: Dynamic): Dynamic => item.key !== resultItem.key,
+          (item: FindSource): boolean => item.key !== resultItem.key,
         );
         activeIndex =
           items.length === 0
@@ -81,30 +88,30 @@ function createFindController(
         adapter.paint(items, activeIndex);
       }
     },
-    refreshResults: Dynamic = async (): Promise<Dynamic> => {
+    refreshResults = async (): Promise<void> => {
       clearSearch();
       searchAbort?.abort();
-      let controller: Dynamic = new AbortController();
+      let controller = new AbortController();
       searchAbort = controller;
-      let query: Dynamic = status.query,
-        resultItems: Dynamic;
+      let query = status.query,
+        resultItems: FindSource[];
       try {
         resultItems = await adapter.search(query, controller.signal);
       } catch {
         resultItems = [];
       }
       if (controller.signal.aborted || flag || query !== status.query) return;
-      let queryChanged: Dynamic = query !== text,
-        previousKey: Dynamic = queryChanged ? undefined : items[activeIndex]?.key,
-        isCapped: Dynamic = resultItems.length > 1e3;
+      let queryChanged = query !== text,
+        previousKey = queryChanged ? undefined : items[activeIndex]?.key,
+        isCapped = resultItems.length > 1e3;
       items = isCapped ? resultItems.slice(0, 1e3) : resultItems;
       (queryChanged || items.length === 0) && (pendingQuery = undefined);
       text = query;
-      let nextIndex: Dynamic =
+      let nextIndex =
         previousKey === undefined
           ? -1
           : items.findIndex(
-              (item?: Dynamic): Dynamic => item.key === previousKey,
+              (item: FindSource): boolean => item.key === previousKey,
             );
       activeIndex =
         items.length === 0
@@ -125,17 +132,17 @@ function createFindController(
       adapter.paint(items, activeIndex);
       queryChanged && runSearch();
     },
-    openSearch: Dynamic = (): Dynamic => {
+    openSearch = (): void => {
       clearSearch();
       if (value <= 0) {
         refreshResults();
         return;
       }
-      debounceTimer = setTimeout((): Dynamic => {
+      debounceTimer = setTimeout((): void => {
         refreshResults();
       }, value);
     },
-    closeSearch: Dynamic = (): Dynamic => {
+    closeSearch = (): void => {
       clearSearch();
       text = "";
       searchAbort?.abort();
@@ -144,11 +151,11 @@ function createFindController(
       activeIndex = -1;
       adapter.clear();
     },
-    unsubscribeAdapter: Dynamic = adapter.subscribe?.((): Dynamic => {
+    unsubscribeAdapter = adapter.subscribe?.((): void => {
       !flag && status.query !== "" && openSearch();
     });
   return {
-    setQuery(query: Dynamic): Dynamic {
+    setQuery(query: string): void {
       if (!(flag || query === status.query)) {
         if (query === "") {
           closeSearch();
@@ -165,7 +172,7 @@ function createFindController(
         openSearch();
       }
     },
-    step(stepAmount: Dynamic): Dynamic {
+    step(stepAmount: number): void {
       if (!(flag || status.query === "")) {
         if (status.query !== text) {
           debounceTimer !== undefined && refreshResults();
@@ -183,48 +190,49 @@ function createFindController(
           runSearch(stepAmount));
       }
     },
-    clear(): Dynamic {
+    clear(): void {
       flag ||
         (closeSearch(),
         status !== emptyFindStatus && callback(emptyFindStatus));
     },
-    status: (): Dynamic => status,
-    subscribe(subscriber: Dynamic): Dynamic {
+    status: (): FindStatus => status,
+    subscribe(subscriber: (status: FindStatus) => void): () => void {
       values.add(subscriber);
-      return (): Dynamic => {
+      return (): void => {
         values.delete(subscriber);
       };
     },
-    dispose(): Dynamic {
+    dispose(): void {
       flag || (closeSearch(), (flag = true), unsubscribeAdapter?.(), values.clear());
     },
   };
 }
-function isFindBlockedByDialog(document?: Dynamic): Dynamic {
+function isFindBlockedByDialog(document: Document): boolean {
   return (
     !!document.fullscreenElement ||
     [...document.querySelectorAll(blockingFindDialogSelector)].some(
-      (overlay?: Dynamic): Dynamic => !isClosedOverlay(overlay),
+      (overlay: Element): boolean => !isClosedOverlay(overlay),
     )
   );
 }
-function isFindBlockedByLinkMode(document?: Dynamic): Dynamic {
+function isFindBlockedByLinkMode(document: Document): boolean {
   return document.activeElement?.closest("[data-link-mode]") != null;
 }
-function isApplicationRootInert(document?: Dynamic): Dynamic {
+function isApplicationRootInert(document: Document): boolean {
   return document.getElementById("root")?.hasAttribute("inert") === true;
 }
-function dispatchFindEscape(document?: Dynamic): Dynamic {
-  let value: Dynamic = document.defaultView?.KeyboardEvent;
+function dispatchFindEscape(document: Document): void {
+  let value = document.defaultView?.KeyboardEvent;
   if (value === undefined) return;
-  let keyboardEvent: Dynamic = new value("keydown", {
+  let keyboardEvent = new value("keydown", {
       key: "Escape",
       code: "Escape",
       bubbles: true,
       cancelable: true,
     }),
-    activeElement: Dynamic = document.activeElement,
-    focusedElement: Dynamic =
+    // 文档里的活动元素在应用内是 HTMLElement。
+    activeElement: HTMLElement | null = document.activeElement as HTMLElement | null,
+    focusedElement =
       activeElement?.closest(blockingOverlaySelector) ?? null;
   activeElement !== null &&
     focusedElement !== null &&
@@ -245,15 +253,15 @@ function useFindInPage({
   viewMoves: viewMoves,
   restoreFocus: restoreFocus,
   returnTo: returnTo,
-}: Dynamic): Dynamic {
-  let [value, setOpen]: Dynamic = (0, react_Cl.useState)(false),
-    [frameFindEnabled, setFrameFindEnabled]: Dynamic = (0, react_Cl.useState)(false),
-    fieldRef: Dynamic = (0, react_Cl.useRef)(null),
-    returnFocusRef: Dynamic = (0, react_Cl.useRef)(null),
-    restoreFocusRef: Dynamic = (0, react_Cl.useRef)(null),
-    operationCount: Dynamic = (0, react_Cl.useRef)(0),
-    viewMoveCount: Dynamic = (0, react_Cl.useRef)(0),
-    findStateRef: Dynamic = (0, react_Cl.useRef)({
+}: FindPageOptions): FindPageHandle {
+  let [value, setOpen]: [boolean, React.Dispatch<React.SetStateAction<boolean>>] = (0, react_Cl.useState)(false),
+    [frameFindEnabled, setFrameFindEnabled]: [boolean, React.Dispatch<React.SetStateAction<boolean>>] = (0, react_Cl.useState)(false),
+    fieldRef: React.RefObject<HTMLInputElement | null> = (0, react_Cl.useRef)(null),
+    returnFocusRef: React.RefObject<HTMLElement | null> = (0, react_Cl.useRef)(null),
+    restoreFocusRef: React.RefObject<(() => HTMLElement | null) | null> = (0, react_Cl.useRef)(null),
+    operationCount: React.RefObject<number> = (0, react_Cl.useRef)(0),
+    viewMoveCount: React.RefObject<number> = (0, react_Cl.useRef)(0),
+    findStateRef: React.RefObject<FindPageState> = (0, react_Cl.useRef)({
       adapter: adapter,
       isOpen: value,
       enabled: enabled,
@@ -263,7 +271,7 @@ function useFindInPage({
       restoreFocus: restoreFocus,
       returnTo: returnTo,
     });
-  (0, react_Cl.useEffect)((): Dynamic => {
+  (0, react_Cl.useEffect)((): void => {
     findStateRef.current = {
       adapter: adapter,
       isOpen: value,
@@ -275,24 +283,32 @@ function useFindInPage({
       returnTo: returnTo,
     };
   });
-  let [{ controller: findController, changes: changeNotifier }]: Dynamic = (0,
-  react_Cl.useState)((): Dynamic => {
+  let [{ controller: findController, changes: changeNotifier }]: [
+    { controller: FindController; changes: { notify?: () => void } },
+    React.Dispatch<
+      React.SetStateAction<{
+        controller: FindController;
+        changes: { notify?: () => void };
+      }>
+    >,
+  ] = (0,
+  react_Cl.useState)(() => {
     installFindKeyboardHandlers(window);
-    let state: Dynamic = {};
+    let state: { notify?: () => void } = {};
     return {
       controller: createFindController({
-        search: (query?: Dynamic, searchOptions?: Dynamic): Dynamic =>
+        search: (query: string, searchOptions: AbortSignal): Promise<FindSource[]> =>
           findStateRef.current.adapter.search(query, searchOptions),
-        reveal: (query?: Dynamic, revealOptions?: Dynamic): Dynamic =>
+        reveal: (query: FindSource, revealOptions: AbortSignal): Promise<boolean> =>
           findStateRef.current.adapter.reveal(query, revealOptions),
-        paint: (items?: Dynamic, paintOptions?: Dynamic): Dynamic =>
+        paint: (items: FindSource[], paintOptions: number): void =>
           findStateRef.current.adapter.paint(items, paintOptions),
-        clear: (): Dynamic => findStateRef.current.adapter.clear(),
-        describe: (item?: Dynamic): Dynamic =>
+        clear: (): void => findStateRef.current.adapter.clear(),
+        describe: (item: FindSource): string | undefined =>
           findStateRef.current.adapter.describe?.(item),
-        subscribe: (subscriber?: Dynamic): Dynamic => (
+        subscribe: (subscriber: () => void): (() => void) => (
           (state.notify = subscriber),
-          (): Dynamic => {
+          (): void => {
             state.notify = undefined;
           }
         ),
@@ -301,20 +317,21 @@ function useFindInPage({
     };
   });
   (0, react_Cl.useEffect)(
-    (): Dynamic => adapter.subscribe?.((): Dynamic => changeNotifier.notify?.()),
+    (): (() => void) | undefined => adapter.subscribe?.((): void => changeNotifier.notify?.()),
     [adapter, changeNotifier],
   );
   (0, react_Cl.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    (): (() => void) => (): void => {
       operationCount.current++;
       findController.clear();
     },
     [findController],
   );
-  let isBlockedByDialog: Dynamic = (0, react_Cl.useCallback)((): Dynamic => {
-      let current: Dynamic = findStateRef.current,
-        isOpen: Dynamic = current.isOpen,
-        activeElement: Dynamic = (document as Dynamic).activeElement;
+  let isBlockedByDialog: () => boolean = (0, react_Cl.useCallback)((): boolean => {
+      let current = findStateRef.current,
+        isOpen = current.isOpen,
+        // 文档里的活动元素在应用内是 HTMLElement。
+        activeElement: HTMLElement | null = document.activeElement as HTMLElement | null;
       try {
         (typeof activeElement?.closest == "function" &&
           activeElement.closest("[" + McFindAttribute + "]") !==
@@ -326,15 +343,15 @@ function useFindInPage({
               ? null
               : (current.returnTo?.(returnFocusRef.current) ?? null)),
           (viewMoveCount.current = current.viewMoves?.() ?? 0));
-        isOpen || (0, reactDOM_jCt.flushSync)((): Dynamic => setOpen(true));
-        let fieldElement: Dynamic = fieldRef.current;
+        isOpen || (0, reactDOM_jCt.flushSync)((): void => setOpen(true));
+        let fieldElement = fieldRef.current;
         fieldElement !== null &&
           activeElement?.tagName === "IFRAME" &&
-          (activeElement.blur(), (window as Dynamic).focus());
+          (activeElement.blur(), window.focus());
         fieldElement?.focus();
         if (
           fieldElement !== null &&
-          (document as Dynamic).activeElement === fieldElement
+          document.activeElement === fieldElement
         ) {
           fieldElement.select();
           return true;
@@ -343,21 +360,21 @@ function useFindInPage({
       isOpen || setOpen(false);
       return false;
     }, []),
-    canFocusSearch: Dynamic = (0, react_Cl.useCallback)(
-      (): Dynamic =>
+    canFocusSearch: () => boolean = (0, react_Cl.useCallback)(
+      (): boolean =>
         findStateRef.current.enabled && !isFindBlockedByDialog(document),
       [],
     ),
-    handleFocusEvent: Dynamic = (0, react_Cl.useCallback)(
-      (eventTarget?: Dynamic): Dynamic => {
+    handleFocusEvent: (eventTarget: EventTarget | null) => boolean = (0, react_Cl.useCallback)(
+      (eventTarget: EventTarget | null): boolean => {
         if (findStateRef.current.isOurs?.(eventTarget) === false) return false;
-        let operationId: Dynamic = ++operationCount.current;
+        let operationId = ++operationCount.current;
         if (!canFocusSearch() || isFindBlockedByLinkMode(document)) return true;
         if (hasBlockingOverlay(document)) {
-          let index: Dynamic = 0,
-            callback: Dynamic = (): Dynamic => {
+          let index = 0,
+            callback = (): void => {
               if (operationId !== operationCount.current || !canFocusSearch()) return;
-              let flag: Dynamic = false;
+              let flag = false;
               try {
                 hasBlockingOverlay(document)
                   ? index > 0 &&
@@ -370,18 +387,18 @@ function useFindInPage({
               }
               !flag &&
                 ++index < 40 &&
-                (window as Dynamic).requestAnimationFrame(callback);
+                window.requestAnimationFrame(callback);
             };
           dispatchFindEscape(document);
-          (window as Dynamic).requestAnimationFrame(callback);
+          window.requestAnimationFrame(callback);
           return true;
         }
         return isApplicationRootInert(document) ? true : isBlockedByDialog();
       },
       [isBlockedByDialog, canFocusSearch],
     ),
-    handleStep: Dynamic = (0, react_Cl.useCallback)(
-      (stepAmount?: Dynamic): Dynamic => {
+    handleStep: (stepAmount: number) => void = (0, react_Cl.useCallback)(
+      (stepAmount: number): void => {
         !isFindBlockedByDialog(document) &&
           !isApplicationRootInert(document) &&
           !isFindBlockedByLinkMode(document) &&
@@ -389,9 +406,9 @@ function useFindInPage({
       },
       [findController],
     ),
-    handleKeyDown: Dynamic = (0, react_Cl.useCallback)(
-      (event?: Dynamic): Dynamic => {
-        let defaultPrevented: Dynamic = event.defaultPrevented
+    handleKeyDown: (event: KeyboardEvent) => void = (0, react_Cl.useCallback)(
+      (event: KeyboardEvent): void => {
+        let defaultPrevented: number | undefined = event.defaultPrevented
           ? undefined
           : findDirectionShortcut(event);
         if (
@@ -414,27 +431,27 @@ function useFindInPage({
       },
       [handleFocusEvent, handleStep],
     ),
-    restoreFocusHandler: Dynamic = (0, react_Cl.useCallback)(
-      (focusEvent?: Dynamic): Dynamic => {
-        let current: Dynamic = findStateRef.current;
+    restoreFocusHandler: (focusEvent?: boolean) => void = (0, react_Cl.useCallback)(
+      (focusEvent?: boolean): void => {
+        let current = findStateRef.current;
         if (!current.isOpen) return;
         findController.clear();
-        let returnFocus: Dynamic = returnFocusRef.current,
-          restoreFocusCallback: Dynamic = restoreFocusRef.current;
+        let returnFocus = returnFocusRef.current,
+          restoreFocusCallback = restoreFocusRef.current;
         returnFocusRef.current = null;
         restoreFocusRef.current = null;
-        let activeElement: Dynamic = (document as Dynamic).activeElement,
-          shouldRestore: Dynamic =
+        let activeElement = document.activeElement,
+          shouldRestore: boolean | undefined =
             focusEvent &&
             (activeElement === null ||
-              activeElement === (document as Dynamic).body ||
+              activeElement === document.body ||
               activeElement.closest("[" + McFindAttribute + "]") !==
                 null),
-          restoredElement: Dynamic = shouldRestore ? (restoreFocusCallback?.() ?? null) : null,
-          connectedElement: Dynamic =
+          restoredElement = shouldRestore ? (restoreFocusCallback?.() ?? null) : null,
+          connectedElement =
             restoredElement ?? (shouldRestore && restoreFocusCallback === null ? returnFocus : null),
-          viewChanged: Dynamic = (current.viewMoves?.() ?? 0) !== viewMoveCount.current,
-          focusTarget: Dynamic =
+          viewChanged = (current.viewMoves?.() ?? 0) !== viewMoveCount.current,
+          focusTarget: HTMLElement | null =
             shouldRestore && connectedElement?.isConnected === true && !viewChanged
               ? connectedElement
               : null;
@@ -445,11 +462,11 @@ function useFindInPage({
               }
             : undefined,
         );
-        let currentActiveElement: Dynamic = (document as Dynamic).activeElement,
-          hasActiveFindField: Dynamic =
+        let currentActiveElement = document.activeElement,
+          hasActiveFindField: boolean =
             focusTarget !== null &&
             currentActiveElement !== null &&
-            currentActiveElement !== (document as Dynamic).body &&
+            currentActiveElement !== document.body &&
             currentActiveElement.closest("[" + McFindAttribute + "]") ===
               null;
         setOpen(false);
@@ -457,19 +474,19 @@ function useFindInPage({
       },
       [findController],
     ),
-    closeFind: Dynamic = (0, react_Cl.useCallback)(
-      (): Dynamic => restoreFocusHandler(true),
+    closeFind: () => void = (0, react_Cl.useCallback)(
+      (): void => restoreFocusHandler(true),
       [restoreFocusHandler],
     ),
-    openFind: Dynamic = (0, react_Cl.useCallback)((): Dynamic => {
+    openFind: () => void = (0, react_Cl.useCallback)((): void => {
       handleFocusEvent(null);
     }, [handleFocusEvent]);
   useFrameFind(frameFindEnabled, openFind);
-  (0, react_Cl.useEffect)((): Dynamic => {
+  (0, react_Cl.useEffect)((): void => {
     enabled || restoreFocusHandler(false);
   }, [enabled, restoreFocusHandler]);
-  (0, react_Cl.useEffect)((): Dynamic => {
-    let callback: Dynamic = (event?: Dynamic): Dynamic => {
+  (0, react_Cl.useEffect)((): (() => void) => {
+    let callback = (event: KeyboardEvent): void => {
       try {
         if (event.isComposing) {
           (isFindShortcut(event) ||
@@ -485,49 +502,51 @@ function useFindInPage({
         return;
       }
     };
-    (window as Dynamic).addEventListener("keydown", callback, true);
-    return (): Dynamic =>
-      (window as Dynamic).removeEventListener("keydown", callback, true);
+    window.addEventListener("keydown", callback, true);
+    return (): void =>
+      window.removeEventListener("keydown", callback, true);
   }, [handleFocusEvent, handleKeyDown]);
-  let attachFindField: Dynamic = (0, react_Cl.useCallback)(
+  let attachFindField: FindPageHandle["attach"] = (0, react_Cl.useCallback)(
     (
-      callbackFn?: Dynamic,
-      callbackOptions?: Dynamic,
-      runGuarded: Dynamic = (runCallback?: Dynamic): Dynamic => runCallback(),
-    ): Dynamic => {
-      let guardedCallback: Dynamic = guardedNativeEventHandler(
+      callbackFn: EventTarget,
+      callbackOptions?: () => unknown,
+      runGuarded: (runCallback: () => void, options?: unknown) => void = (runCallback: () => void): void => runCallback(),
+    ): (() => void) => {
+      let guardedCallback = guardedNativeEventHandler(
           {
-            findKey: (): Dynamic => handleFocusEvent(null),
-            isOpen: (): Dynamic => findStateRef.current.isOpen,
-            step: (stepAmount?: Dynamic, stepOptions?: Dynamic): Dynamic =>
-              runGuarded((): Dynamic => handleStep(stepAmount), stepOptions),
-            ownsStepChord: (event?: Dynamic): Dynamic =>
+            findKey: (): boolean => handleFocusEvent(null),
+            isOpen: (): boolean => findStateRef.current.isOpen,
+            step: (stepAmount: number, stepOptions?: unknown): void =>
+              runGuarded((): void => handleStep(stepAmount), stepOptions),
+            ownsStepChord: (event: KeyboardEvent): boolean =>
               findStateRef.current.ownsStepChord?.(event) === true,
           },
           undefined,
           callbackOptions,
         ),
-        items: Dynamic = [
+        items: Array<() => void> = [
           addNativeEventListener(
             callbackFn,
             "keydown",
-            guardedCallback,
+            // 只挂在 keydown 上，收到的事件必为 KeyboardEvent
+            guardedCallback as EventListener,
             true,
           ),
           addNativeEventListener(
             callbackFn,
             "keydown",
-            guardedCallback,
+            // 只挂在 keydown 上，收到的事件必为 KeyboardEvent
+            guardedCallback as EventListener,
             false,
           ),
         ];
-      return (): Dynamic =>
-        items.forEach((subscriber?: Dynamic): Dynamic => subscriber());
+      return (): void =>
+        items.forEach((subscriber: () => void): void => subscriber());
     },
     [handleFocusEvent, handleStep],
   );
   return (0, react_Cl.useMemo)(
-    (): Dynamic => ({
+    (): FindPageHandle => ({
       isOpen: value,
       open: openFind,
       close: closeFind,

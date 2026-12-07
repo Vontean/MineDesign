@@ -1,21 +1,26 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type {
+  DesignSystemFamily,
+  DesignSystemSource,
+  DesignSystemTypeGroup,
+  DesignSystemTypeStyle,
+  DesignSystemTypeStyleInput,
+  TypographyLength,
+} from "../contracts/design-system";
 import { DesignSystemTypeDeclarationsAZaZAZaZPattern } from "./type-declarations";
 
-const DesignSystemTypographyParsingLimit: Dynamic = 80;
-const maxTypographyGroups: Dynamic = 12;
-const maxFontFamilies: Dynamic = 12;
-const DesignSystemTypographyParsingConstant: Dynamic = 120;
-const DesignSystemTypographyParsingPattern: Dynamic =
+const DesignSystemTypographyParsingLimit = 80;
+const maxTypographyGroups = 12;
+const maxFontFamilies = 12;
+const DesignSystemTypographyParsingConstant = 120;
+const DesignSystemTypographyParsingPattern =
   /^(-?\d{1,4}(?:\.\d{1,6})?)(px|rem|em|%)$/;
-const safeFontFamilyPattern: Dynamic = /^[^;{}<>()\\\r\n\f]{1,200}$/;
-const DesignSystemTypographyParsingHandler: Dynamic = (numericValue?: Dynamic): Dynamic =>
+const safeFontFamilyPattern = /^[^;{}<>()\\\r\n\f]{1,200}$/;
+const DesignSystemTypographyParsingHandler = (numericValue: number): number =>
   Math.round(numericValue * 1e3) / 1e3;
-const typographyLengthToPixels: Dynamic = (length?: Dynamic): Dynamic =>
+const typographyLengthToPixels = (length: TypographyLength): number =>
   length.unit === "rem" || length.unit === "em" ? length.n * 16 : length.n;
-const DesignSystemTypographyParsing300330400Config: Dynamic = {
+const DesignSystemTypographyParsing300330400Config: Record<number, string> = {
   300: "Light",
   330: "Book",
   400: "Regular",
@@ -25,21 +30,21 @@ const DesignSystemTypographyParsing300330400Config: Dynamic = {
   700: "Bold",
   800: "Heavy",
 };
-function isSafeFontFamily(fontFamily?: Dynamic): Dynamic {
+function isSafeFontFamily(fontFamily: string): boolean {
   if (
     !safeFontFamilyPattern.test(fontFamily) ||
     fontFamily.includes("/*") ||
     fontFamily.includes("*/")
   )
     return false;
-  let openQuote: Dynamic = null;
-  for (let character of fontFamily as Dynamic)
+  let openQuote: string | null = null;
+  for (let character of fontFamily)
     openQuote === null
       ? (openQuote = character === '"' || character === "'" ? character : null)
       : character === openQuote && (openQuote = null);
   return openQuote === null;
 }
-function parseTypographyLength(lengthInput?: Dynamic): Dynamic {
+function parseTypographyLength(lengthInput?: unknown): TypographyLength | undefined {
   if (typeof lengthInput == "number")
     return Number.isFinite(lengthInput) && Math.abs(lengthInput) < 1e4
       ? {
@@ -48,13 +53,13 @@ function parseTypographyLength(lengthInput?: Dynamic): Dynamic {
         }
       : undefined;
   if (typeof lengthInput != "string") return;
-  let lengthText: Dynamic = lengthInput.trim().toLowerCase();
+  let lengthText = lengthInput.trim().toLowerCase();
   if (lengthText === "0")
     return {
       n: 0,
       unit: "px",
     };
-  let lengthMatch: Dynamic = DesignSystemTypographyParsingPattern.exec(lengthText);
+  let lengthMatch = DesignSystemTypographyParsingPattern.exec(lengthText);
   return lengthMatch === null
     ? undefined
     : {
@@ -62,16 +67,16 @@ function parseTypographyLength(lengthInput?: Dynamic): Dynamic {
         unit: lengthMatch[2],
       };
 }
-function parseTypographyFamily(familyStack?: Dynamic): Dynamic {
-  let firstFamilyMatch: Dynamic =
+function parseTypographyFamily(familyStack: string): DesignSystemFamily {
+  let firstFamilyMatch =
       /^\s*(?:"([^"]{1,80})"|'([^']{1,80})'|([A-Za-z0-9 _-]{1,80}))/.exec(
         familyStack,
       ),
-    lastFamilyName: Dynamic = (familyStack.split(",").pop() ?? "")
+    lastFamilyName = (familyStack.split(",").pop() ?? "")
       .trim()
       .replace(/^["']|["']$/g, "")
       .toLowerCase(),
-    genericFamily: Dynamic = /mono/.test(lastFamilyName)
+    genericFamily: DesignSystemFamily["generic"] = /mono/.test(lastFamilyName)
       ? "mono"
       : /(^|ui-)serif$/.test(lastFamilyName)
         ? "serif"
@@ -82,48 +87,49 @@ function parseTypographyFamily(familyStack?: Dynamic): Dynamic {
     generic: genericFamily,
   };
 }
-function parseTypographyStyles(designSystemSource?: Dynamic): Dynamic {
-  let typeSection: Dynamic = designSystemSource?.type;
+function parseTypographyStyles(designSystemSource?: DesignSystemSource): DesignSystemTypeStyle[] {
+  let typeSection = designSystemSource?.type;
   if (typeof typeSection != "object" || typeSection === null) return [];
-  let fontFamiliesByKey: Dynamic = new Map();
+  let fontFamiliesByKey: Map<string, string> = new Map();
   if (
     typeof typeSection.families == "object" &&
     typeSection.families !== null &&
     !Array.isArray(typeSection.families)
   )
-    for (let [familyKey, familyStackText] of Object.entries(typeSection.families) as Dynamic) {
+    for (let [familyKey, familyStackText] of Object.entries(typeSection.families)) {
       if (fontFamiliesByKey.size >= maxFontFamilies) break;
-      let normalizedFamilyKey: Dynamic = familyKey.trim().toLowerCase();
+      let normalizedFamilyKey = familyKey.trim().toLowerCase();
       DesignSystemTypeDeclarationsAZaZAZaZPattern.test(normalizedFamilyKey) &&
         typeof familyStackText == "string" &&
         isSafeFontFamily(familyStackText.trim()) &&
         fontFamiliesByKey.set(normalizedFamilyKey, familyStackText.trim());
     }
-  let normalizeFamilyKey: Dynamic = (familyKey?: Dynamic): Dynamic =>
+  let normalizeFamilyKey = (familyKey: unknown): string =>
       typeof familyKey == "string" && fontFamiliesByKey.has(familyKey.trim().toLowerCase())
         ? familyKey.trim().toLowerCase()
         : "",
-    styles: Dynamic = [],
-    seenStyleNames: Dynamic = new Set(),
-    groupCount: Dynamic = 0;
+    styles: DesignSystemTypeStyle[] = [],
+    seenStyleNames: Set<string> = new Set(),
+    groupCount = 0;
   for (let rawGroup of (Array.isArray(typeSection.groups)
     ? typeSection.groups
-    : []) as Dynamic) {
+    : [])) {
     if (groupCount >= maxTypographyGroups) break;
     if (typeof rawGroup != "object" || rawGroup === null || Array.isArray(rawGroup))
       continue;
-    let group: Dynamic = rawGroup;
+    // 上一行已确认 rawGroup 是非空对象，可按样式组字段读取。
+    let group: DesignSystemTypeGroup = rawGroup;
     groupCount++;
-    let groupName: Dynamic =
+    let groupName: string =
         (typeof group.name == "string"
           ? [...group.name]
               .slice(0, DesignSystemTypographyParsingConstant)
               .join("")
           : "") || "Type",
-      groupFamilyKey: Dynamic = normalizeFamilyKey(group.family);
+      groupFamilyKey = normalizeFamilyKey(group.family);
     for (let rawStyle of (Array.isArray(group.styles)
       ? group.styles
-      : []) as Dynamic) {
+      : [])) {
       if (seenStyleNames.size >= DesignSystemTypographyParsingLimit) break;
       if (
         typeof rawStyle != "object" ||
@@ -131,12 +137,13 @@ function parseTypographyStyles(designSystemSource?: Dynamic): Dynamic {
         Array.isArray(rawStyle)
       )
         continue;
-      let style: Dynamic = rawStyle,
-        styleName: Dynamic =
+      // 上面的分支已确认 rawStyle 是非空对象，可按样式字段读取。
+      let style: DesignSystemTypeStyleInput = rawStyle,
+        styleName: string =
           typeof style.name == "string"
             ? style.name.trim().replace(/^\./, "")
             : "",
-        fontSizeLength: Dynamic = parseTypographyLength(style.fontSize);
+        fontSizeLength = parseTypographyLength(style.fontSize);
       if (
         !DesignSystemTypeDeclarationsAZaZAZaZPattern.test(styleName) ||
         seenStyleNames.has(styleName) ||
@@ -144,25 +151,25 @@ function parseTypographyStyles(designSystemSource?: Dynamic): Dynamic {
       )
         continue;
       seenStyleNames.add(styleName);
-      let fontSizePx: Dynamic = DesignSystemTypographyParsingHandler(
+      let fontSizePx = DesignSystemTypographyParsingHandler(
         typographyLengthToPixels(fontSizeLength),
       );
       if (fontSizePx <= 0) continue;
-      let rawLineHeight: Dynamic =
+      let rawLineHeight =
           typeof style.lineHeight == "string"
             ? style.lineHeight.trim()
             : style.lineHeight,
-        lineHeightNumber: Dynamic =
+        lineHeightNumber: number | undefined =
           typeof rawLineHeight == "number"
             ? rawLineHeight
             : typeof rawLineHeight == "string" && /^\d(?:\.\d{1,6})?$/.test(rawLineHeight)
               ? Number(rawLineHeight)
               : undefined,
-        lineHeightRatio: Dynamic = 1.4;
+        lineHeightRatio = 1.4;
       if (lineHeightNumber !== undefined && lineHeightNumber > 0 && lineHeightNumber < 10)
         lineHeightRatio = DesignSystemTypographyParsingHandler(lineHeightNumber);
       else if (typeof rawLineHeight != "string" || lineHeightNumber === undefined) {
-        let lineHeightLength: Dynamic = parseTypographyLength(rawLineHeight);
+        let lineHeightLength = parseTypographyLength(rawLineHeight);
         lineHeightLength !== undefined &&
           (lineHeightRatio =
             lineHeightLength.n >= 0
@@ -171,8 +178,8 @@ function parseTypographyStyles(designSystemSource?: Dynamic): Dynamic {
                 )
               : 1.3);
       }
-      let rawFontWeight: Dynamic = style.fontWeight,
-        fontWeightValue: Dynamic =
+      let rawFontWeight = style.fontWeight,
+        fontWeightValue: number =
           typeof rawFontWeight == "number" &&
           Number.isInteger(rawFontWeight) &&
           rawFontWeight >= 1 &&
@@ -187,8 +194,8 @@ function parseTypographyStyles(designSystemSource?: Dynamic): Dynamic {
                   ? Number(rawFontWeight.trim().split(/\s+/)[0])
                   : 400
               : 400,
-        letterSpacingLength: Dynamic = parseTypographyLength(style.letterSpacing),
-        letterSpacingPx: Dynamic =
+        letterSpacingLength = parseTypographyLength(style.letterSpacing),
+        letterSpacingPx: number =
           letterSpacingLength === undefined
             ? 0
             : DesignSystemTypographyParsingHandler(
@@ -200,7 +207,7 @@ function parseTypographyStyles(designSystemSource?: Dynamic): Dynamic {
                       ? letterSpacingLength.n * 16
                       : letterSpacingLength.n,
               ),
-        styleFamilyKey: Dynamic = normalizeFamilyKey(style.family) || groupFamilyKey;
+        styleFamilyKey = normalizeFamilyKey(style.family) || groupFamilyKey;
       styles.push({
         name: styleName,
         group: groupName,
@@ -211,7 +218,8 @@ function parseTypographyStyles(designSystemSource?: Dynamic): Dynamic {
         italic: style.fontStyle === "italic",
         ...(styleFamilyKey !== ""
           ? {
-              family: parseTypographyFamily(fontFamiliesByKey.get(styleFamilyKey)),
+              // normalizeFamilyKey 只在命中 Map 时返回非空键。
+              family: parseTypographyFamily(fontFamiliesByKey.get(styleFamilyKey)!),
             }
           : {}),
       });
@@ -219,8 +227,8 @@ function parseTypographyStyles(designSystemSource?: Dynamic): Dynamic {
   }
   return styles;
 }
-function typographyStyleSubtitle(style?: Dynamic): Dynamic {
-  let formatNumber: Dynamic = (numericValue?: Dynamic): Dynamic =>
+function typographyStyleSubtitle(style: DesignSystemTypeStyle): string {
+  let formatNumber = (numericValue: number): string =>
     String(Math.round(numericValue * 10) / 10);
   return (
     (style.family !== undefined && style.family.name !== ""

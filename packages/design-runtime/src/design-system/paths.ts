@@ -1,23 +1,24 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type {
+  DesignSystemPathCheckError,
+  DesignSystemPathCheckErrorConstructor,
+} from "../contracts/design-system";
 
-var DesignSystemPathsPattern: Dynamic;
-var PathCheckError: Dynamic;
-var DesignSystemPathsResolvedValue: Dynamic;
-var DesignSystemPathsConstant: Dynamic;
-var maxDisplayTextLength: Dynamic;
-var maxArtifactTextLength: Dynamic;
-var maxTokensFileBytes: Dynamic;
-var DesignSystemPathsLabel: Dynamic;
-var designSystemFilePathPattern: Dynamic;
-var strictControlCharPattern: Dynamic;
-var titleControlCharPattern: Dynamic;
-function isDesignSystemNamespace(namespaceId?: Dynamic): Dynamic {
+var DesignSystemPathsPattern: RegExp;
+var PathCheckError: DesignSystemPathCheckErrorConstructor;
+var DesignSystemPathsResolvedValue: number;
+var DesignSystemPathsConstant: number;
+var maxDisplayTextLength: number;
+var maxArtifactTextLength: number;
+var maxTokensFileBytes: number;
+var DesignSystemPathsLabel: string;
+var designSystemFilePathPattern: RegExp;
+var strictControlCharPattern: RegExp;
+var titleControlCharPattern: RegExp;
+function isDesignSystemNamespace(namespaceId?: unknown): namespaceId is string {
   return typeof namespaceId == "string" && DesignSystemPathsPattern.test(namespaceId);
 }
-function designSystemProjectPrefix(namespaceId?: Dynamic): Dynamic {
+function designSystemProjectPrefix(namespaceId?: unknown): string {
   if (!isDesignSystemNamespace(namespaceId))
     throw new PathCheckError("bad_namespace", String(namespaceId));
   return "project/ds/" + namespaceId + "/";
@@ -40,16 +41,16 @@ export {
 export function installDesignSystemPaths(): () => void {
   return () => {
     DesignSystemPathsPattern = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-    PathCheckError = class extends Error {
-      declare name: Dynamic;
-      constructor(code: Dynamic, subject: Dynamic) {
+    PathCheckError = class extends Error implements DesignSystemPathCheckError {
+      declare name: string;
+      constructor(code: string, subject: unknown) {
         super(code + ": " + JSON.stringify(subject));
         this.code = code;
         this.subject = subject;
         this.name = "PathCheckError";
       }
-      code: Dynamic;
-      subject: Dynamic;
+      code: string;
+      subject: unknown;
     };
     DesignSystemPathsResolvedValue = 256 * 1024 * 1024;
     DesignSystemPathsConstant = 4;

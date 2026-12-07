@@ -167,7 +167,7 @@ function textContrastContext(
     role: contrastTextRole(fontSize, fontWeight),
   };
 }
-function resolvedContrastColor(colorValue: unknown, tokens: unknown): string {
+function resolvedContrastColor(colorValue: unknown, tokens: unknown): string | undefined {
   // 运行时保证：调用方传入 CSS 颜色字符串，缺失时与原来一样由后续解析兜底。
   let resolvedColor: string = (resolveColorTokenValue(colorValue as string, tokens) ?? colorValue) as string;
   return parseRgbaColor(resolvedColor) !== undefined

@@ -1,50 +1,48 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { FindRangeOptions, FindWhitespaceCollapseMode, RenderedTextRun } from "../contracts/find";
 
-var caseFoldSlowPathPattern: Dynamic;
-var caseFoldReplacementPattern: Dynamic;
-var replaceCaseFoldCharacter: Dynamic;
-var findBlockBoundaryTags: Dynamic;
-var findExcludedTags: Dynamic;
-var findMaxTextRunLength: Dynamic;
-var findMaxVisitedNodes: Dynamic;
-var findCollapsibleWhitespacePattern: Dynamic;
-function foldFindText(text?: Dynamic): Dynamic {
-  let value: Dynamic = text.toLowerCase();
+var caseFoldSlowPathPattern: RegExp;
+var caseFoldReplacementPattern: RegExp;
+var replaceCaseFoldCharacter: (character: string) => string;
+var findBlockBoundaryTags: Set<string>;
+var findExcludedTags: Set<string>;
+var findMaxTextRunLength: number;
+var findMaxVisitedNodes: number;
+var findCollapsibleWhitespacePattern: RegExp;
+function foldFindText(text: string): string {
+  let value = text.toLowerCase();
   if (value.length === text.length && !caseFoldSlowPathPattern.test(text))
     return value.replace(
       caseFoldReplacementPattern,
       replaceCaseFoldCharacter,
     );
-  let foldedText: Dynamic = "";
-  for (let index: Dynamic = 0; index < text.length; index++) {
-    let foldedCharacter: Dynamic = text[index].toLowerCase();
+  let foldedText = "";
+  for (let index = 0; index < text.length; index++) {
+    let foldedCharacter = text[index].toLowerCase();
     foldedText += foldedCharacter.length === 1 ? foldedCharacter : text[index];
   }
   return foldedText.replace(caseFoldReplacementPattern, replaceCaseFoldCharacter);
 }
-function findTextOffsets(text?: Dynamic, query?: Dynamic): Dynamic {
+function findTextOffsets(text: string, query: string): number[] {
   if (query === "") return [];
-  let value: Dynamic = foldFindText(text),
-    foldedQuery: Dynamic = foldFindText(query),
-    items: Dynamic = [];
+  let value = foldFindText(text),
+    foldedQuery = foldFindText(query),
+    items: number[] = [];
   for (
-    let matchOffset: Dynamic = value.indexOf(foldedQuery);
+    let matchOffset = value.indexOf(foldedQuery);
     matchOffset !== -1;
     matchOffset = value.indexOf(foldedQuery, matchOffset + foldedQuery.length)
   )
     items.push(matchOffset);
   return items;
 }
-function collapseFindWhitespace(text?: Dynamic): Dynamic {
+function collapseFindWhitespace(text: string): string {
   return text.replace(findCollapsibleWhitespacePattern, " ");
 }
 function findWhitespaceCollapseMode(
-  whiteSpace?: Dynamic,
-  element?: Dynamic,
-): Dynamic {
+  whiteSpace: string,
+  element: Element,
+): FindWhitespaceCollapseMode {
   return whiteSpace === "pre-line"
     ? "keep-newlines"
     : whiteSpace === "normal" ||
@@ -53,7 +51,7 @@ function findWhitespaceCollapseMode(
       ? "all"
       : "none";
 }
-function isFindBlockBoundary(element?: Dynamic, display?: Dynamic): Dynamic {
+function isFindBlockBoundary(element: Element, display: string): boolean {
   return element.tagName === "BR"
     ? true
     : display === ""
@@ -63,11 +61,11 @@ function isFindBlockBoundary(element?: Dynamic, display?: Dynamic): Dynamic {
         display !== "inline-block" &&
         display !== "inline-flex";
 }
-function isElementPermanentlyTransparent(element?: Dynamic): Dynamic {
-  let defaultView: Dynamic = element.ownerDocument.defaultView,
-    flag: Dynamic = false;
+function isElementPermanentlyTransparent(element: Element): boolean {
+  let defaultView = element.ownerDocument.defaultView,
+    flag = false;
   for (
-    let value: Dynamic = element;
+    let value: Element | null = element;
     value !== null;
     value = value.parentElement
   ) {
@@ -75,11 +73,12 @@ function isElementPermanentlyTransparent(element?: Dynamic): Dynamic {
       continue;
     if (
       !(value.getAnimations?.() ?? []).some(
-        (animation?: Dynamic): Dynamic =>
+        (animation: Animation): boolean =>
           animation.playState === "running" &&
-          animation.effect
+          // CSS 动画的 effect 是 KeyframeEffect，带 getKeyframes。
+          (animation.effect as KeyframeEffect | null)
             ?.getKeyframes?.()
-            .some((child?: Dynamic): Dynamic => "opacity" in child) ===
+            .some((child: Keyframe): boolean => "opacity" in child) ===
             true,
       )
     )
@@ -88,10 +87,10 @@ function isElementPermanentlyTransparent(element?: Dynamic): Dynamic {
   }
   return flag;
 }
-function isFindElementVisible(element?: Dynamic, style?: Dynamic): Dynamic {
-  let value: Dynamic = style?.visibility ?? "";
+function isFindElementVisible(element: Element, style?: CSSStyleDeclaration): boolean {
+  let value = style?.visibility ?? "";
   if (value !== "" && value !== "visible") return false;
-  let currentElement: Dynamic = element;
+  let currentElement: Element | null = element;
   for (
     ;
     currentElement !== null &&
@@ -102,7 +101,7 @@ function isFindElementVisible(element?: Dynamic, style?: Dynamic): Dynamic {
 
   )
     currentElement = currentElement.parentElement;
-  let visibilityCheck: Dynamic = currentElement?.checkVisibility;
+  let visibilityCheck = currentElement?.checkVisibility;
   return currentElement === null ||
     typeof visibilityCheck != "function" ||
     visibilityCheck.call(currentElement, {
@@ -113,30 +112,31 @@ function isFindElementVisible(element?: Dynamic, style?: Dynamic): Dynamic {
     : visibilityCheck.call(currentElement, {}) && isElementPermanentlyTransparent(currentElement);
 }
 function visitRenderedTextRuns(
-  element?: Dynamic,
-  skip?: Dynamic,
-  visit?: Dynamic,
-): Dynamic {
-  let defaultView: Dynamic = element.ownerDocument.defaultView,
-    items: Dynamic = [],
-    state: Dynamic = {
+  element: Element,
+  skip?: (element: Element) => boolean,
+  visit?: (run: RenderedTextRun) => boolean,
+): void {
+  let defaultView = element.ownerDocument.defaultView,
+    items: string[] = [],
+    state: RenderedTextRun = {
       text: "",
       nodes: [],
       nodeAt: [],
       offsetAt: [],
       collapses: false,
     },
-    text: Dynamic = "",
-    index: Dynamic = 0,
-    value: Dynamic = findMaxVisitedNodes,
-    flag: Dynamic = true,
-    callback: Dynamic = (): Dynamic => {
+    text = "",
+    index = 0,
+    value = findMaxVisitedNodes,
+    flag = true,
+    callback = (): void => {
       state.collapses &&
         text === " " &&
         (items.pop(), state.nodeAt.pop(), state.offsetAt.pop());
       items.length > 0 &&
         flag &&
-        ((state.text = items.join("")), (flag = visit(state)));
+        // 唯一的调用方 findRenderedTextRanges 始终传入 visit。
+        ((state.text = items.join("")), (flag = visit!(state)));
       items = [];
       state = {
         text: "",
@@ -147,16 +147,16 @@ function visitRenderedTextRuns(
       };
       text = "";
     },
-    visitTextNode: Dynamic = (node?: Dynamic, collapseMode?: Dynamic): Dynamic => {
-      let data: Dynamic = node.data,
-        nodeIndex: Dynamic = state.nodes.push(node) - 1;
+    visitTextNode = (node: Text, collapseMode: FindWhitespaceCollapseMode): void => {
+      let data = node.data,
+        nodeIndex = state.nodes.push(node) - 1;
       collapseMode !== "none" && (state.collapses = true);
       for (
-        let characterIndex: Dynamic = 0;
+        let characterIndex = 0;
         characterIndex < data.length && value > 0;
         characterIndex++, value--
       ) {
-        let character: Dynamic = data[characterIndex];
+        let character = data[characterIndex];
         if (
           collapseMode !== "none" &&
           (character === " " ||
@@ -187,23 +187,23 @@ function visitRenderedTextRuns(
         text = character;
       }
     },
-    visitElement: Dynamic = (elementNode?: Dynamic): Dynamic => {
+    visitElement = (elementNode: Element): void => {
       if (
         !flag ||
         findExcludedTags.has(elementNode.tagName.toUpperCase()) ||
         skip?.(elementNode) === true
       )
         return;
-      let computedStyle: Dynamic = defaultView?.getComputedStyle(elementNode),
-        displayMode: Dynamic = computedStyle?.display ?? "";
+      let computedStyle = defaultView?.getComputedStyle(elementNode),
+        displayMode = computedStyle?.display ?? "";
       if (displayMode === "none") return;
-      let isBlockBoundary: Dynamic =
+      let isBlockBoundary: boolean =
         elementNode !== element && isFindBlockBoundary(elementNode, displayMode);
       isBlockBoundary && callback();
-      let collapseWhitespace: Dynamic,
-        textCollapseMode: Dynamic = "none";
+      let collapseWhitespace: boolean | undefined,
+        textCollapseMode: FindWhitespaceCollapseMode = "none";
       for (
-        let firstChild: Dynamic = elementNode.firstChild;
+        let firstChild: ChildNode | null = elementNode.firstChild;
         firstChild !== null && flag;
         firstChild = firstChild.nextSibling
       ) {
@@ -217,8 +217,12 @@ function visitRenderedTextRuns(
               (textCollapseMode = collapseWhitespace
                 ? findWhitespaceCollapseMode(computedStyle?.whiteSpace ?? "", elementNode)
                 : "none")),
-            collapseWhitespace && visitTextNode(firstChild, textCollapseMode))
-          : firstChild.nodeType === 1 && visitElement(firstChild);
+            collapseWhitespace &&
+              // 上一行已确认 firstChild.nodeType 是文本节点。
+              visitTextNode(firstChild as Text, textCollapseMode))
+          : firstChild.nodeType === 1 &&
+            // 上一行已确认 firstChild.nodeType 是元素节点。
+            visitElement(firstChild as Element);
       }
       isBlockBoundary && callback();
     };
@@ -226,24 +230,24 @@ function visitRenderedTextRuns(
   callback();
 }
 function findRenderedTextRanges(
-  element?: Dynamic,
-  query?: Dynamic,
-  rangeOptions: Dynamic = {},
-): Dynamic {
-  let items: Dynamic = [],
-    value: Dynamic = rangeOptions.limit ?? 1 / 0,
-    StaticRangeConstructor: Dynamic = element.ownerDocument.defaultView?.StaticRange,
-    collapsedQuery: Dynamic = collapseFindWhitespace(query);
-  visitRenderedTextRuns(element, rangeOptions.skip, (textRun?: Dynamic): Dynamic => {
-    let effectiveQuery: Dynamic = textRun.collapses ? collapsedQuery : query;
-    for (let startOffset of findTextOffsets(textRun.text, effectiveQuery) as Dynamic) {
+  element: Element,
+  query: string,
+  rangeOptions: FindRangeOptions = {},
+): Array<Range | StaticRange> {
+  let items: Array<Range | StaticRange> = [],
+    value = rangeOptions.limit ?? 1 / 0,
+    StaticRangeConstructor = element.ownerDocument.defaultView?.StaticRange,
+    collapsedQuery = collapseFindWhitespace(query);
+  visitRenderedTextRuns(element, rangeOptions.skip, (textRun: RenderedTextRun): boolean => {
+    let effectiveQuery = textRun.collapses ? collapsedQuery : query;
+    for (let startOffset of findTextOffsets(textRun.text, effectiveQuery)) {
       if (items.length >= value) return false;
-      let endOffset: Dynamic = startOffset + effectiveQuery.length - 1,
-        state: Dynamic = {
+      let endOffset = startOffset + effectiveQuery.length - 1,
+        state = {
           node: textRun.nodes[textRun.nodeAt[startOffset]],
           offset: textRun.offsetAt[startOffset],
         },
-        endPosition: Dynamic = {
+        endPosition = {
           node: textRun.nodes[textRun.nodeAt[endOffset]],
           offset: textRun.offsetAt[endOffset] + 1,
         };
@@ -258,7 +262,7 @@ function findRenderedTextRanges(
         );
         continue;
       }
-      let range: Dynamic = element.ownerDocument.createRange();
+      let range = element.ownerDocument.createRange();
       range.setStart(state.node, state.offset);
       range.setEnd(endPosition.node, endPosition.offset);
       items.push(range);
@@ -267,20 +271,20 @@ function findRenderedTextRanges(
   });
   return items;
 }
-function liveRangeFromStaticRange(range?: Dynamic): Dynamic {
-  let ownerDocument: Dynamic = range.startContainer.ownerDocument;
+function liveRangeFromStaticRange(range: Range | StaticRange): Range | null {
+  let ownerDocument = range.startContainer.ownerDocument;
   if (
     !ownerDocument ||
     !range.startContainer.isConnected ||
     !range.endContainer.isConnected
   )
     return null;
-  let value: Dynamic = ownerDocument.createRange();
+  let value = ownerDocument.createRange();
   value.setStart(range.startContainer, range.startOffset);
   value.setEnd(range.endContainer, range.endOffset);
   return value;
 }
-function safeRangeClientRect(range?: Dynamic): Dynamic {
+function safeRangeClientRect(range: Range | StaticRange): DOMRect | null {
   try {
     return liveRangeFromStaticRange(range)?.getBoundingClientRect() ?? null;
   } catch {
@@ -312,7 +316,7 @@ export function installFindTextRanges(): () => void {
   return () => {
     caseFoldSlowPathPattern = /[\u03a3\ud800-\udfff]/;
     caseFoldReplacementPattern = /[\u00a0\u2007\u202f\u03c2]/g;
-    replaceCaseFoldCharacter = (character?: Dynamic): Dynamic =>
+    replaceCaseFoldCharacter = (character: string): string =>
       character === "\u03C2" ? "\u03C3" : " ";
     findBlockBoundaryTags = new Set([
       "ADDRESS",

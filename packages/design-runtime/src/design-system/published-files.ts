@@ -1,49 +1,53 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type {
+  PublishedFileChange,
+  PublishedFileEntry,
+  PublishedFileInfo,
+  PublishedFileInput,
+  PublishedVersionResult,
+} from "../contracts/design-system";
 import { PlatformFileContentWebpAvifPattern, ProjectValue } from "../platform/file-content";
 import { sha256Fallback } from "../platform/sha256";
 
-var DesignSystemPublishedFilesFromEntriesValue: Dynamic;
-var DesignSystemPublishedFilesCache: Dynamic;
-var DesignSystemPublishedFilesAlias: Dynamic;
-var DesignSystemPublishedFilesSubscribers: Dynamic;
-var DesignSystemPublishedFilesPattern: Dynamic;
-var DesignSystemPublishedFilesItems: Dynamic;
-var DesignSystemPublishedFilesResolvedValue: Dynamic;
-var DesignSystemPublishedFilesConstant: Dynamic;
-var publishedFileEntryByPath: Dynamic;
-var invalidatedNamespaces: Dynamic;
-var publishedFilePaths: Dynamic;
-var invalidatedRoots: Dynamic;
-var getPublishedProjectRootValue: Dynamic;
-var knownPublishedVersions: Dynamic;
-var DesignSystemPublishedFilesLimit: Dynamic;
-var versionedProjectRootPattern: Dynamic;
-var publishedProjectRevision: Dynamic;
-function getDesignSystemFiles(): Dynamic {
+var DesignSystemPublishedFilesFromEntriesValue: Record<string, string>;
+var DesignSystemPublishedFilesCache: Map<string, string>;
+var DesignSystemPublishedFilesAlias: string;
+var DesignSystemPublishedFilesSubscribers: Set<() => void>;
+var DesignSystemPublishedFilesPattern: RegExp;
+var DesignSystemPublishedFilesItems: Array<[RegExp, RegExp]>;
+var DesignSystemPublishedFilesResolvedValue: Map<string, PublishedFileInfo> | undefined;
+var DesignSystemPublishedFilesConstant: number;
+var publishedFileEntryByPath: Map<string, PublishedFileEntry>;
+var invalidatedNamespaces: Set<string>;
+var publishedFilePaths: Set<string> | undefined;
+var invalidatedRoots: Set<string>;
+var getPublishedProjectRootValue: string | undefined;
+var knownPublishedVersions: string[];
+var DesignSystemPublishedFilesLimit: number;
+var versionedProjectRootPattern: RegExp;
+var publishedProjectRevision: number;
+function getDesignSystemFiles(): Record<string, string> {
   return DesignSystemPublishedFilesFromEntriesValue;
 }
-function getDesignSystemFileUrl(fileKey: string): Dynamic {
-  let entry: Dynamic = DesignSystemPublishedFilesCache.get(fileKey);
+function getDesignSystemFileUrl(fileKey: string): string | undefined {
+  let entry = DesignSystemPublishedFilesCache.get(fileKey);
   if (!(entry === undefined || typeof document === "undefined"))
     try {
       return new URL(
         entry.split("/").map(encodeURIComponent).join("/"),
-        (document as Dynamic).baseURI,
+        document.baseURI,
       ).href;
     } catch {
       return;
     }
 }
-function designSystemNamespaceFromUrl(fileUrl?: Dynamic): Dynamic {
+function designSystemNamespaceFromUrl(fileUrl: string): string | undefined {
   try {
-    let href: Dynamic = new URL(
+    let href = new URL(
         ProjectValue + "ds/",
-        (document as Dynamic).baseURI,
+        document.baseURI,
       ).href,
-      namespaceName: Dynamic = fileUrl.startsWith(href)
+      namespaceName = fileUrl.startsWith(href)
         ? fileUrl.slice(href.length).split("/")[0]
         : undefined;
     return namespaceName === undefined ||
@@ -56,12 +60,12 @@ function designSystemNamespaceFromUrl(fileUrl?: Dynamic): Dynamic {
   }
 }
 function invalidateDesignSystemUrl(
-  urlCache?: Dynamic,
-  changedUrl?: Dynamic,
-): Dynamic {
+  urlCache: Set<string>,
+  changedUrl: unknown,
+): "first" | "again" | undefined {
   if (typeof changedUrl != "string" || !urlCache.has(changedUrl)) return;
   urlCache.clear();
-  let namespaceUrl: Dynamic = designSystemNamespaceFromUrl(changedUrl);
+  let namespaceUrl = designSystemNamespaceFromUrl(changedUrl);
   return namespaceUrl === undefined ||
     invalidatedNamespaces.has(namespaceUrl)
     ? "again"
@@ -69,7 +73,9 @@ function invalidateDesignSystemUrl(
       (DesignSystemPublishedFilesConstant += 1),
       "first");
 }
-function resetPublishedFileIndex(publishedFiles?: Dynamic): Dynamic {
+function resetPublishedFileIndex(
+  publishedFiles?: Record<string, PublishedFileInput | null | undefined>,
+): void {
   DesignSystemPublishedFilesConstant += 1;
   publishedProjectRevision += 1;
   invalidatedNamespaces.clear();
@@ -81,10 +87,11 @@ function resetPublishedFileIndex(publishedFiles?: Dynamic): Dynamic {
   getPublishedProjectRootValue =
     publishedFiles === undefined ? undefined : getPublishedProjectRoot();
   knownPublishedVersions.length = 0;
-  for (let [filePath, fileInfo] of Object.entries(publishedFiles ?? {}) as Dynamic) {
-    let { sha256: fileSha256, contentType: fileContentType }: Dynamic = fileInfo ?? {};
+  for (let [filePath, fileInfo] of Object.entries(publishedFiles ?? {})) {
+    let { sha256: fileSha256, contentType: fileContentType } = fileInfo ?? {};
     typeof fileSha256 == "string" &&
-      DesignSystemPublishedFilesResolvedValue.set(filePath, {
+      // 循环只在 publishedFiles 有内容时进入，此时 ResolvedValue 已建好 Map。
+      DesignSystemPublishedFilesResolvedValue!.set(filePath, {
         sha256: fileSha256,
         ...(typeof fileContentType == "string"
           ? {
@@ -94,20 +101,21 @@ function resetPublishedFileIndex(publishedFiles?: Dynamic): Dynamic {
       });
   }
 }
-function removePublishedFiles(removedPaths?: Dynamic): Dynamic {
-  for (let removedPath of removedPaths as Dynamic)
+function removePublishedFiles(removedPaths: Iterable<string> | undefined): void {
+  // 保持原实现：缺失时与原来一样抛错。
+  for (let removedPath of removedPaths!)
     DesignSystemPublishedFilesResolvedValue?.delete(removedPath) === true &&
       ((publishedProjectRevision += 1),
       removedPath.startsWith(ProjectValue + "ds/") &&
         (DesignSystemPublishedFilesConstant += 1));
 }
-function updatePublishedFileIndex(fileChanges?: Dynamic): Dynamic {
+function updatePublishedFileIndex(fileChanges: Iterable<PublishedFileChange>): void {
   DesignSystemPublishedFilesConstant += 1;
   publishedProjectRevision += 1;
   DesignSystemPublishedFilesResolvedValue !== undefined &&
     (getPublishedProjectRootValue = getPublishedProjectRoot());
   knownPublishedVersions.length = 0;
-  for (let fileChange of fileChanges as Dynamic)
+  for (let fileChange of fileChanges)
     fileChange.sha256 === null
       ? (DesignSystemPublishedFilesResolvedValue?.delete(fileChange.path),
         publishedFilePaths?.delete(fileChange.path))
@@ -117,9 +125,9 @@ function updatePublishedFileIndex(fileChanges?: Dynamic): Dynamic {
         publishedFilePaths?.add(fileChange.path));
 }
 function resolvePublishedDesignSystemFile(
-  relativePath?: Dynamic,
-  fileText?: Dynamic,
-): Dynamic {
+  relativePath: string,
+  fileText: string,
+): string | undefined {
   if (
     !DesignSystemPublishedFilesPattern.test(relativePath) ||
     typeof document === "undefined" ||
@@ -127,26 +135,28 @@ function resolvePublishedDesignSystemFile(
     relativePath
       .split("/")
       .some(
-        (segment?: Dynamic): Dynamic =>
+        (segment: string): boolean =>
           segment === "" || segment === "." || segment === "..",
       )
   )
     return;
-  let publishedEntry: Dynamic = DesignSystemPublishedFilesResolvedValue?.get(
+  let publishedEntry = DesignSystemPublishedFilesResolvedValue?.get(
     ProjectValue + relativePath,
   );
   if (
     publishedEntry === undefined ||
     (publishedEntry.contentType !== undefined &&
+      // 上面的条件已确认 contentType 是字符串。
       !DesignSystemPublishedFilesItems.some(
-        ([pathPattern, contentTypePattern]: Dynamic): Dynamic =>
-          pathPattern.test(relativePath) && contentTypePattern.test(publishedEntry.contentType),
+        ([pathPattern, contentTypePattern]: [RegExp, RegExp]): boolean =>
+          pathPattern.test(relativePath) && contentTypePattern.test(publishedEntry.contentType!),
       ))
   )
     return;
-  let origin: Dynamic = (globalThis as Dynamic).origin;
+  // 浏览器里的 globalThis 带页面 origin。
+  let origin = (globalThis as { origin?: string }).origin;
   if (origin === undefined || origin === "null") return;
-  let entry: Dynamic = publishedFileEntryByPath.get(relativePath);
+  let entry = publishedFileEntryByPath.get(relativePath);
   entry?.text !== fileText &&
     publishedFileEntryByPath.set(
       relativePath,
@@ -157,10 +167,10 @@ function resolvePublishedDesignSystemFile(
     );
   if (entry.sha256 === publishedEntry.sha256)
     try {
-      let fileUrlObject: Dynamic = new URL(
+      let fileUrlObject = new URL(
         ProjectValue +
           relativePath.split("/").map(encodeURIComponent).join("/"),
-        (document as Dynamic).baseURI,
+        document.baseURI,
       );
       return fileUrlObject.origin === location.origin &&
         !invalidatedNamespaces.has(
@@ -172,34 +182,38 @@ function resolvePublishedDesignSystemFile(
       return;
     }
 }
-function decodePublishedImage(relativePath?: string, fileText?: Dynamic): Dynamic {
+function decodePublishedImage(
+  relativePath: string,
+  fileText: string,
+): string | Uint8Array | undefined {
   if (!PlatformFileContentWebpAvifPattern.test(relativePath)) return fileText;
   try {
-    let binaryText: Dynamic = atob(fileText),
-      bytes: Dynamic = new Uint8Array(binaryText.length);
-    for (let index: Dynamic = 0; index < binaryText.length; index += 1)
+    let binaryText = atob(fileText),
+      bytes = new Uint8Array(binaryText.length);
+    for (let index = 0; index < binaryText.length; index += 1)
       bytes[index] = binaryText.charCodeAt(index);
     return bytes;
   } catch {
     return;
   }
 }
-function getPublishedProjectRoot(): Dynamic {
+function getPublishedProjectRoot(): string | undefined {
   if (typeof document === "undefined" || typeof location === "undefined")
     return;
-  let origin: Dynamic = (globalThis as Dynamic).origin;
+  // 浏览器里的 globalThis 带页面 origin。
+  let origin = (globalThis as { origin?: string }).origin;
   if (!(origin === undefined || origin === "null"))
     try {
-      let rootUrl: Dynamic = new URL(
+      let rootUrl = new URL(
         ProjectValue,
-        (document as Dynamic).baseURI,
+        document.baseURI,
       );
       return rootUrl.origin === location.origin ? rootUrl.href : undefined;
     } catch {
       return;
     }
 }
-function recordPublishedVersion(publishResult?: Dynamic): Dynamic {
+function recordPublishedVersion(publishResult: PublishedVersionResult): void {
   !publishResult.ok ||
     publishResult.own !== true ||
     publishResult.version === undefined ||
@@ -210,9 +224,9 @@ function recordPublishedVersion(publishResult?: Dynamic): Dynamic {
       DesignSystemPublishedFilesLimit &&
       knownPublishedVersions.shift());
 }
-function isKnownPublishedVersion(rootUrl?: Dynamic): Dynamic {
-  let candidateMatch: Dynamic = versionedProjectRootPattern.exec(rootUrl),
-    currentMatch: Dynamic =
+function isKnownPublishedVersion(rootUrl: string): boolean {
+  let candidateMatch = versionedProjectRootPattern.exec(rootUrl),
+    currentMatch =
       getPublishedProjectRootValue === undefined
         ? null
         : versionedProjectRootPattern.exec(getPublishedProjectRootValue);
@@ -223,7 +237,7 @@ function isKnownPublishedVersion(rootUrl?: Dynamic): Dynamic {
     knownPublishedVersions.includes(candidateMatch[2])
   );
 }
-function describesPublishedRoot(rootUrl?: Dynamic): Dynamic {
+function describesPublishedRoot(rootUrl: string): boolean {
   return invalidatedRoots.has(rootUrl)
     ? false
     : rootUrl === getPublishedProjectRootValue
@@ -231,9 +245,9 @@ function describesPublishedRoot(rootUrl?: Dynamic): Dynamic {
         DesignSystemPublishedFilesLimit
       : isKnownPublishedVersion(rootUrl);
 }
-function getCurrentPublishedProjectRoot(): Dynamic {
+function getCurrentPublishedProjectRoot(): string | undefined {
   if (DesignSystemPublishedFilesResolvedValue === undefined) return;
-  let currentRoot: Dynamic = getPublishedProjectRoot();
+  let currentRoot = getPublishedProjectRoot();
   return currentRoot !== undefined &&
     !invalidatedRoots.has(currentRoot) &&
     (currentRoot === getPublishedProjectRootValue || isKnownPublishedVersion(currentRoot))
@@ -241,24 +255,24 @@ function getCurrentPublishedProjectRoot(): Dynamic {
     : undefined;
 }
 function isFilePublishedWithMimeType(
-  relativePath?: Dynamic,
-  fileText?: Dynamic,
-): Dynamic {
+  relativePath: string,
+  fileText: string,
+): boolean {
   if (
     relativePath
       .split("/")
       .some(
-        (segment?: Dynamic): Dynamic =>
+        (segment: string): boolean =>
           segment === "" || segment === "." || segment === "..",
       )
   )
     return false;
-  let publishedEntry: Dynamic = DesignSystemPublishedFilesResolvedValue?.get(
+  let publishedEntry = DesignSystemPublishedFilesResolvedValue?.get(
     ProjectValue + relativePath,
   );
   if (publishedEntry === undefined) return false;
-  let mimeRule: Dynamic = DesignSystemPublishedFilesItems.find(
-    ([pathPattern]: Dynamic): Dynamic => pathPattern.test(relativePath),
+  let mimeRule = DesignSystemPublishedFilesItems.find(
+    ([pathPattern]: [RegExp, RegExp]): boolean => pathPattern.test(relativePath),
   );
   if (
     mimeRule !== undefined &&
@@ -266,9 +280,9 @@ function isFilePublishedWithMimeType(
     !mimeRule[1].test(publishedEntry.contentType)
   )
     return false;
-  let entry: Dynamic = publishedFileEntryByPath.get(relativePath);
+  let entry = publishedFileEntryByPath.get(relativePath);
   if (entry?.text !== fileText) {
-    let decodedContent: Dynamic = decodePublishedImage(relativePath, fileText);
+    let decodedContent = decodePublishedImage(relativePath, fileText);
     if (decodedContent === undefined) return false;
     publishedFileEntryByPath.set(
       relativePath,
@@ -280,14 +294,17 @@ function isFilePublishedWithMimeType(
   }
   return entry.sha256 === publishedEntry.sha256;
 }
-function isFilePublishedAtAddress(relativePath: string): Dynamic {
+function isFilePublishedAtAddress(relativePath: string): boolean {
   return (
     publishedFilePaths?.has(
       ProjectValue + relativePath,
     ) === true
   );
 }
-function lookupPublishedUrl(rootUrl?: Dynamic, requestUrl?: Dynamic): Dynamic {
+function lookupPublishedUrl(
+  rootUrl: string | undefined,
+  requestUrl: unknown,
+): string | undefined {
   if (
     !(
       rootUrl === undefined ||
@@ -296,7 +313,7 @@ function lookupPublishedUrl(rootUrl?: Dynamic, requestUrl?: Dynamic): Dynamic {
     )
   )
     try {
-      let relativePath: Dynamic = decodeURIComponent(
+      let relativePath = decodeURIComponent(
         requestUrl.slice(rootUrl.length).split(/[?#]/)[0]!,
       );
       return (isKnownPublishedVersion(rootUrl)
@@ -311,9 +328,9 @@ function lookupPublishedUrl(rootUrl?: Dynamic, requestUrl?: Dynamic): Dynamic {
     }
 }
 function invalidatePublishedRoot(
-  rootUrl?: Dynamic,
-  requestUrl?: Dynamic,
-): Dynamic {
+  rootUrl: string | undefined,
+  requestUrl: unknown,
+): "first" | "again" | undefined {
   if (
     !(rootUrl === undefined || lookupPublishedUrl(rootUrl, requestUrl) === undefined)
   )
@@ -323,18 +340,18 @@ function invalidatePublishedRoot(
         (publishedProjectRevision += 1),
         "first");
 }
-function publishedProjectCacheKey(): Dynamic {
+function publishedProjectCacheKey(): string {
   return (
     (getCurrentPublishedProjectRoot() ?? "") +
     "#" +
     String(publishedProjectRevision)
   );
 }
-function designSystemCacheKey(): Dynamic {
+function designSystemCacheKey(): string {
   try {
     return DesignSystemPublishedFilesResolvedValue !== undefined &&
       typeof document !== "undefined"
-      ? new URL(ProjectValue, (document as Dynamic).baseURI).href +
+      ? new URL(ProjectValue, document.baseURI).href +
           "#" +
           String(DesignSystemPublishedFilesConstant)
       : "";

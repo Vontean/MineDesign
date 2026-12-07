@@ -1,8 +1,19 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type {
+  ArtboardHtmlReference,
+  DesignSystemColor,
+  DesignSystemFileFetcher,
+  DesignSystemGroupLabels,
+  DesignSystemLabelSource,
+  DesignSystemModel,
+  DesignSystemSource,
+  DesignSystemSourceRecord,
+  DesignSystemTokenGroup,
+  DesignSystemTypeStyle,
+  HtmlReferenceStore,
+} from "../contracts/design-system";
+import type { FileReference, FileReferenceList } from "../platform/file-references";
 import { DesignSystemPublishedFilesAlias, DesignSystemPublishedFilesCache, DesignSystemPublishedFilesFromEntriesValue, DesignSystemPublishedFilesSubscribers } from "./published-files";
 import { parseCompleteDesignSystem } from "./token-parsing";
 import { getTypeDeclarationReferences, parseFileReferencesValue, parseFontFileReferences, PlatformExternalFilesItems } from "../platform/external-files";
@@ -12,63 +23,63 @@ import { getAssetsCapability, isBlobAssetUrl } from "../platform/image-upload";
 
 import { set_DesignSystemPublishedFilesAlias, set_DesignSystemPublishedFilesFromEntriesValue } from "./published-files";
 import { set_PlatformExternalFilesItems, set_PlatformExternalFilesResolvedValue, set_PlatformExternalFilesResolvedValue_2, set_parseFileReferencesValue } from "../platform/external-files";
-var DesignSystemTypeDeclarationsRegistry: Dynamic;
-var DesignSystemTypeDeclarationsAlias: Dynamic;
-var DesignSystemTypeDeclarationsFailedValue: Dynamic;
-var DesignSystemTypeDeclarationsResolvedValue: Dynamic;
-var declarationFetcher: Dynamic;
-var DesignSystemTypeDeclarationsSubscribers: Dynamic;
-var pendingFileOverlay: Dynamic;
-var DesignSystemTypeDeclarationsItems: Dynamic;
-var retryCooldownMs: Dynamic;
-var failedOverlayFiles: Dynamic;
-var nextOverlayRetryAt: Dynamic;
-var DesignSystemTypeDeclarationsTextEncoder: Dynamic;
-var DesignSystemTypeDeclarationsReduce: Dynamic;
-var maxHtmlReferenceBytes: Dynamic;
-var ApplicationJsonValue: Dynamic;
-var DesignSystemTypeDeclarationsDelayMs: Dynamic;
-var DesignSystemTypeDeclarationsCache: Dynamic;
-var blobUrlByHtmlHash: Dynamic;
-var pendingHtmlFetches: Dynamic;
-var lastPublishAtByHtmlHash: Dynamic;
-var DesignSystemTypeDeclarationsLimit: Dynamic;
-var htmlReferenceByArtboardPath: Dynamic;
-var htmlReferenceStore: Dynamic;
-var htmlReferenceListeners: Dynamic;
-var htmlReferenceUploadWaiters: Dynamic;
-var oversizedHtmlHashes: Dynamic;
-var DesignSystemTypeDeclarationsReplace: Dynamic;
-var DesignSystemTypeDeclarationsGet: Dynamic;
-var isUploadUnavailable: Dynamic;
-var declarationDebounceMs: Dynamic;
-var pendingHtmlByArtboardPath: Dynamic;
-var publishTimerByArtboardPath: Dynamic;
-var uploadingArtboardPaths: Dynamic;
-var DesignSystemTypeDeclarationsGetLength: Dynamic;
-var DesignSystemsKey: Dynamic;
-var DesignSystemTypeDeclarationsAZaZAZaZPattern: Dynamic;
-var DesignSystemTypeDeclarationsMax: Dynamic;
-var DesignSystemTypeDeclarationsPadStart: Dynamic;
-var DesignSystemTypeDeclarationsPow: Dynamic;
-var PaletteValue: Dynamic;
-var DesignSystemTypeDeclarationsPattern: Dynamic;
-var DesignSystemTypeDeclarationsRgbaHslaPattern: Dynamic;
-var DesignSystemTypeDeclarationsElementCache: Dynamic;
-function getDeclarationFiles(): Dynamic {
+var DesignSystemTypeDeclarationsRegistry: Record<string, string>;
+var DesignSystemTypeDeclarationsAlias: string;
+var DesignSystemTypeDeclarationsFailedValue: FileReference[];
+var DesignSystemTypeDeclarationsResolvedValue: number;
+var declarationFetcher: DesignSystemFileFetcher | undefined;
+var DesignSystemTypeDeclarationsSubscribers: Set<() => void>;
+var pendingFileOverlay: boolean;
+var DesignSystemTypeDeclarationsItems: number[];
+var retryCooldownMs: number;
+var failedOverlayFiles: FileReference[];
+var nextOverlayRetryAt: number;
+var DesignSystemTypeDeclarationsTextEncoder: TextEncoder;
+var DesignSystemTypeDeclarationsReduce: () => number;
+var maxHtmlReferenceBytes: number;
+var ApplicationJsonValue: string;
+var DesignSystemTypeDeclarationsDelayMs: number;
+var DesignSystemTypeDeclarationsCache: Map<string, string>;
+var blobUrlByHtmlHash: Map<string, string>;
+var pendingHtmlFetches: Set<string>;
+var lastPublishAtByHtmlHash: Map<string, number>;
+var DesignSystemTypeDeclarationsLimit: number;
+var htmlReferenceByArtboardPath: Map<string, ArtboardHtmlReference>;
+var htmlReferenceStore: HtmlReferenceStore | undefined;
+var htmlReferenceListeners: Set<(artboardPaths: string[]) => void>;
+var htmlReferenceUploadWaiters: ReturnType<typeof setTimeout> | undefined;
+var oversizedHtmlHashes: Set<string>;
+var DesignSystemTypeDeclarationsReplace: (path: string) => string;
+var DesignSystemTypeDeclarationsGet: (htmlHash: string) => boolean;
+var isUploadUnavailable: boolean;
+var declarationDebounceMs: number;
+var pendingHtmlByArtboardPath: Map<string, string>;
+var publishTimerByArtboardPath: Map<string, ReturnType<typeof setTimeout>>;
+var uploadingArtboardPaths: Set<string>;
+var DesignSystemTypeDeclarationsGetLength: (text: string) => number;
+var DesignSystemsKey: string;
+var DesignSystemTypeDeclarationsAZaZAZaZPattern: RegExp;
+var DesignSystemTypeDeclarationsMax: (unitValue: number) => number;
+var DesignSystemTypeDeclarationsPadStart: (unitValue: number) => string;
+var DesignSystemTypeDeclarationsPow: (linearChannel: number) => number;
+var PaletteValue: string;
+var DesignSystemTypeDeclarationsPattern: RegExp;
+var DesignSystemTypeDeclarationsRgbaHslaPattern: RegExp;
+var DesignSystemTypeDeclarationsElementCache: WeakMap<object, boolean>;
+function getDeclarationFiles(): Record<string, string> {
   return DesignSystemTypeDeclarationsRegistry;
 }
-function subscribeDeclarationFiles(listener?: Dynamic): Dynamic {
+function subscribeDeclarationFiles(listener: () => void): () => void {
   DesignSystemTypeDeclarationsSubscribers.add(listener);
-  return (): Dynamic => {
+  return (): void => {
     DesignSystemTypeDeclarationsSubscribers.delete(listener);
   };
 }
 function setDeclarationReferences(
-  references?: Dynamic,
-  fetcher?: Dynamic,
-): Dynamic {
-  let referencesKey: Dynamic = JSON.stringify(references);
+  references: FileReference[],
+  fetcher?: DesignSystemFileFetcher,
+): void {
+  let referencesKey = JSON.stringify(references);
   if (referencesKey !== DesignSystemTypeDeclarationsAlias)
     if (
       ((DesignSystemTypeDeclarationsAlias = referencesKey),
@@ -77,22 +88,23 @@ function setDeclarationReferences(
       (declarationFetcher = fetcher),
       fetcher !== undefined && references.length > 0)
     )
-      loadTypeDeclarationFiles(referencesKey, references, fetcher, 0);
+      // 上面的条件已确认 fetcher 存在。
+      loadTypeDeclarationFiles(referencesKey, references, fetcher!, 0);
     else
-      for (let notifyListener of DesignSystemTypeDeclarationsSubscribers as Dynamic)
+      for (let notifyListener of DesignSystemTypeDeclarationsSubscribers)
         notifyListener();
 }
 function loadTypeDeclarationFiles(
-  referencesKey?: Dynamic,
-  references?: Dynamic,
-  fetcher?: Dynamic,
-  attempt?: Dynamic,
-): Dynamic {
+  referencesKey: string,
+  references: FileReference[],
+  fetcher: DesignSystemFileFetcher,
+  attempt: number,
+): void {
   loadReferencedFiles(references, fetcher).then(
-    (loadResult?: Dynamic): Dynamic => {
+    (loadResult): void => {
       if (DesignSystemTypeDeclarationsAlias !== referencesKey) return;
-      let loadedFiles: Dynamic = Object.entries(loadResult.files).filter(
-        ([, fileText]: Dynamic): Dynamic =>
+      let loadedFiles = Object.entries(loadResult.files).filter(
+        ([, fileText]: [string, string]): boolean =>
           fileText.length <= maxDeclarationFileLength,
       );
       if (loadedFiles.length > 0) {
@@ -100,13 +112,13 @@ function loadTypeDeclarationFiles(
           ...DesignSystemTypeDeclarationsRegistry,
           ...Object.fromEntries(loadedFiles),
         };
-        for (let notifyListener of DesignSystemTypeDeclarationsSubscribers as Dynamic)
+        for (let notifyListener of DesignSystemTypeDeclarationsSubscribers)
           notifyListener();
       }
-      let retryDelay: Dynamic = DesignSystemTypeDeclarationsItems[attempt];
+      let retryDelay = DesignSystemTypeDeclarationsItems[attempt];
       DesignSystemTypeDeclarationsFailedValue = [];
       loadResult.failed.length > 0 && retryDelay !== undefined
-        ? setTimeout((): Dynamic => {
+        ? setTimeout((): void => {
             DesignSystemTypeDeclarationsAlias === referencesKey &&
               loadTypeDeclarationFiles(
                 referencesKey,
@@ -122,7 +134,7 @@ function loadTypeDeclarationFiles(
     },
   );
 }
-function retryTypeDeclarationFiles(): Dynamic {
+function retryTypeDeclarationFiles(): void {
   DesignSystemTypeDeclarationsFailedValue.length > 0 &&
     declarationFetcher !== undefined &&
     Date.now() >= DesignSystemTypeDeclarationsResolvedValue &&
@@ -135,26 +147,26 @@ function retryTypeDeclarationFiles(): Dynamic {
       DesignSystemTypeDeclarationsItems.length,
     ));
 }
-function hasPendingFileOverlay(): Dynamic {
+function hasPendingFileOverlay(): boolean {
   return pendingFileOverlay;
 }
-function clearPendingFileOverlay(): Dynamic {
+function clearPendingFileOverlay(): void {
   pendingFileOverlay = false;
 }
 function setPublishedFileReferences(
-  publishedFiles?: Dynamic,
-  fetcher: Dynamic = sameOriginFileFetcher(),
-): Dynamic {
+  publishedFiles: unknown,
+  fetcher: DesignSystemFileFetcher | undefined = sameOriginFileFetcher(),
+): void {
   pendingFileOverlay = true;
-  let fontReferences: Dynamic = parseFontFileReferences(publishedFiles);
+  let fontReferences = parseFontFileReferences(publishedFiles);
   set_PlatformExternalFilesResolvedValue(typeof publishedFiles == "object" && publishedFiles !== null
       ? Object.keys(publishedFiles)
           .filter(
-            (path: string): Dynamic =>
+            (path: string): boolean =>
               path.startsWith(ProjectValue),
           )
           .map(
-            (path: string): Dynamic =>
+            (path: string): string =>
               path.slice(ProjectValue.length),
           )
       : []);
@@ -177,21 +189,23 @@ function setPublishedFileReferences(
   loadInstanceFileReferences(fetcher);
 }
 function setInstanceFileReferences(
-  fileReferences?: Dynamic,
-  fetcher: Dynamic = sameOriginFileFetcher(),
-): Dynamic {
+  fileReferences?: { files?: unknown },
+  fetcher: DesignSystemFileFetcher | undefined = sameOriginFileFetcher(),
+): void {
   set_parseFileReferencesValue(parseFileReferences(fileReferences));
   loadInstanceFileReferences(fetcher);
   retryTypeDeclarationFiles();
 }
-function loadInstanceFileReferences(fetcher?: Dynamic): Dynamic {
-  let references: Dynamic = Object.assign(
+function loadInstanceFileReferences(
+  fetcher?: DesignSystemFileFetcher,
+): void {
+  let references: FileReferenceList = Object.assign(
       [
         ...PlatformExternalFilesItems,
         ...parseFileReferencesValue.filter(
-          (reference?: Dynamic): Dynamic =>
+          (reference: FileReference): boolean =>
             !PlatformExternalFilesItems.some(
-              (existing?: Dynamic): Dynamic => existing.path === reference.path,
+              (existing: FileReference): boolean => existing.path === reference.path,
             ),
         ),
       ].slice(0, PlatformFileReferencesLimit),
@@ -201,7 +215,7 @@ function loadInstanceFileReferences(fetcher?: Dynamic): Dynamic {
           }
         : {},
     ),
-    referencesKey: Dynamic = JSON.stringify([references, references.dropped ?? 0]);
+    referencesKey = JSON.stringify([references, references.dropped ?? 0]);
   if (referencesKey === DesignSystemPublishedFilesAlias) {
     failedOverlayFiles.length > 0 &&
       fetcher !== undefined &&
@@ -231,18 +245,18 @@ function loadInstanceFileReferences(fetcher?: Dynamic): Dynamic {
         ")",
     );
   if (fetcher === undefined) return;
-  let loadedReferences: Dynamic = references.filter(
-    (reference?: Dynamic): Dynamic =>
+  let loadedReferences = references.filter(
+    (reference: FileReference): boolean =>
       DesignSystemPublishedFilesCache.get(reference.path) ===
       reference.file,
   );
   loadDesignSystemFileOverlay(
     referencesKey,
     references,
-    references.filter((reference?: Dynamic): Dynamic => !loadedReferences.includes(reference)),
+    references.filter((reference: FileReference): boolean => !loadedReferences.includes(reference)),
     0,
     loadedReferences.reduce(
-      (totalBytes?: Dynamic, reference?: Dynamic): Dynamic =>
+      (totalBytes: number, reference: FileReference): number =>
         totalBytes +
         DesignSystemTypeDeclarationsTextEncoder.encode(
           DesignSystemPublishedFilesFromEntriesValue[reference.path] ??
@@ -254,29 +268,29 @@ function loadInstanceFileReferences(fetcher?: Dynamic): Dynamic {
   );
 }
 function loadDesignSystemFileOverlay(
-  overlayKey?: Dynamic,
-  references?: Dynamic,
-  pendingReferences?: Dynamic,
-  attempt?: Dynamic,
-  loadedBytes?: Dynamic,
-  fetcher?: Dynamic,
-): Dynamic {
+  overlayKey: string,
+  references: FileReference[],
+  pendingReferences: FileReference[],
+  attempt: number,
+  loadedBytes: number,
+  fetcher: DesignSystemFileFetcher,
+): void {
   loadReferencedFiles(pendingReferences, fetcher, loadedBytes).then(
-    (loadResult?: Dynamic): Dynamic => {
+    (loadResult): void => {
       if (DesignSystemPublishedFilesAlias !== overlayKey) return;
-      let listedPaths: Dynamic = new Set(
-          references.map((reference?: Dynamic): Dynamic => reference.path),
+      let listedPaths: Set<string> = new Set(
+          references.map((reference: FileReference): string => reference.path),
         ),
-        previousFileCount: Dynamic = Object.keys(
+        previousFileCount = Object.keys(
           DesignSystemPublishedFilesFromEntriesValue,
         ).length;
       set_DesignSystemPublishedFilesFromEntriesValue(Object.fromEntries(
         Object.entries({
           ...DesignSystemPublishedFilesFromEntriesValue,
           ...loadResult.files,
-        }).filter(([path]: Dynamic): Dynamic => listedPaths.has(path)),
+        }).filter(([path]: [string, unknown]): boolean => listedPaths.has(path)),
       ));
-      for (let pendingReference of pendingReferences as Dynamic)
+      for (let pendingReference of pendingReferences)
         pendingReference.path in loadResult.files &&
           DesignSystemPublishedFilesCache.set(
             pendingReference.path,
@@ -284,7 +298,7 @@ function loadDesignSystemFileOverlay(
           );
       for (let cachedPath of [
         ...DesignSystemPublishedFilesCache.keys(),
-      ] as Dynamic)
+      ])
         cachedPath in DesignSystemPublishedFilesFromEntriesValue ||
           DesignSystemPublishedFilesCache.delete(cachedPath);
       console.info(
@@ -305,12 +319,12 @@ function loadDesignSystemFileOverlay(
         Object.keys(DesignSystemPublishedFilesFromEntriesValue)
           .length !== previousFileCount
       )
-        for (let notifyListener of DesignSystemPublishedFilesSubscribers as Dynamic)
+        for (let notifyListener of DesignSystemPublishedFilesSubscribers)
           notifyListener();
-      let retryDelay: Dynamic = DesignSystemTypeDeclarationsItems[attempt];
+      let retryDelay = DesignSystemTypeDeclarationsItems[attempt];
       failedOverlayFiles = [];
       loadResult.failed.length > 0 && retryDelay !== undefined
-        ? setTimeout((): Dynamic => {
+        ? setTimeout((): void => {
             DesignSystemPublishedFilesAlias === overlayKey &&
               loadDesignSystemFileOverlay(
                 overlayKey,
@@ -328,30 +342,32 @@ function loadDesignSystemFileOverlay(
     },
   );
 }
-function sameOriginFileFetcher(): Dynamic {
+function sameOriginFileFetcher(): DesignSystemFileFetcher | undefined {
   return typeof location === "undefined" || typeof fetch === "undefined"
     ? undefined
-    : (url: string): Dynamic =>
+    : (url: string): Promise<Response> =>
         fetch(url, {
           credentials: "same-origin",
         });
 }
-function isKnownHtmlReference(html: string): Dynamic {
+function isKnownHtmlReference(html: string): boolean {
   return oversizedHtmlHashes.has(
     hashHtmlReference(html),
   );
 }
-function subscribeHtmlReferences(listener?: Dynamic): Dynamic {
+function subscribeHtmlReferences(
+  listener: (artboardPaths: string[]) => void,
+): () => void {
   htmlReferenceListeners.add(listener);
-  return (): Dynamic => {
+  return (): void => {
     htmlReferenceListeners.delete(listener);
   };
 }
-function hashHtmlReference(text: string): Dynamic {
-  let hashHigh: Dynamic = 3735928559 ^ text.length,
-    hashLow: Dynamic = 1103547991 ^ text.length;
-  for (let index: Dynamic = 0; index < text.length; index++) {
-    let charCode: Dynamic = text.charCodeAt(index);
+function hashHtmlReference(text: string): string {
+  let hashHigh = 3735928559 ^ text.length,
+    hashLow = 1103547991 ^ text.length;
+  for (let index = 0; index < text.length; index++) {
+    let charCode = text.charCodeAt(index);
     hashHigh = Math.imul(hashHigh ^ charCode, 2654435761);
     hashLow = Math.imul(hashLow ^ charCode, 1597334677);
   }
@@ -367,19 +383,21 @@ function hashHtmlReference(text: string): Dynamic {
     hashLow.toString(16) + hashHigh.toString(16) + "." + String(text.length)
   );
 }
-function setHtmlReferenceStore(store?: Dynamic): Dynamic {
+function setHtmlReferenceStore(store?: HtmlReferenceStore): void {
   htmlReferenceStore = store;
 }
-function getReferencedHtml(blobUrl?: Dynamic): Dynamic {
+function getReferencedHtml(blobUrl: string): string | undefined {
   return DesignSystemTypeDeclarationsCache.get(
     DesignSystemTypeDeclarationsReplace(blobUrl),
   );
 }
-function getArtboardHtmlReference(artboardPath?: Dynamic): Dynamic {
+function getArtboardHtmlReference(
+  artboardPath: string,
+): ArtboardHtmlReference | undefined {
   return htmlReferenceByArtboardPath.get(artboardPath);
 }
-function htmlReferenceForText(html: string): Dynamic {
-  let entry: Dynamic = blobUrlByHtmlHash.get(
+function htmlReferenceForText(html: string): string | undefined {
+  let entry = blobUrlByHtmlHash.get(
     hashHtmlReference(html),
   );
   return entry !== undefined &&
@@ -387,10 +405,10 @@ function htmlReferenceForText(html: string): Dynamic {
     ? entry
     : undefined;
 }
-function getHtmlReferenceState(): Dynamic {
+function getHtmlReferenceState(): boolean {
   return isUploadUnavailable;
 }
-function cacheReferencedHtml(blobUrl?: Dynamic, html?: Dynamic): Dynamic {
+function cacheReferencedHtml(blobUrl: string, html: string): void {
   DesignSystemTypeDeclarationsCache.set(
     DesignSystemTypeDeclarationsReplace(blobUrl),
     html,
@@ -401,11 +419,11 @@ function cacheReferencedHtml(blobUrl?: Dynamic, html?: Dynamic): Dynamic {
   );
 }
 function setArtboardHtmlReferences(
-  artboardReferences?: Dynamic,
-  fetcher: Dynamic = sameOriginAssetFetcher(),
-): Dynamic {
-  let blobUrlByKey: Dynamic = new Map();
-  for (let [artboardPath, reference] of artboardReferences as Dynamic)
+  artboardReferences: Iterable<[string, ArtboardHtmlReference]>,
+  fetcher: DesignSystemFileFetcher | undefined = sameOriginAssetFetcher(),
+): void {
+  let blobUrlByKey: Map<string, string> = new Map();
+  for (let [artboardPath, reference] of artboardReferences)
     isBlobAssetUrl(reference.ref) &&
       (htmlReferenceByArtboardPath.set(artboardPath, {
         ref: DesignSystemTypeDeclarationsReplace(reference.ref),
@@ -419,19 +437,19 @@ function setArtboardHtmlReferences(
     for (let [
       cachedArtboardPath,
       { ref: referenceKey },
-    ] of htmlReferenceByArtboardPath as Dynamic)
+    ] of htmlReferenceByArtboardPath)
       DesignSystemTypeDeclarationsCache.has(referenceKey) ||
         pendingHtmlFetches.has(referenceKey) ||
         DesignSystemTypeDeclarationsGet(referenceKey) ||
         (pendingHtmlFetches.add(referenceKey),
         fetchHtmlReference(blobUrlByKey.get(referenceKey) ?? referenceKey, fetcher).then(
-          (html: string): Dynamic => {
+          (html: string | undefined): void => {
             pendingHtmlFetches.delete(referenceKey);
             if (html === undefined) {
               lastPublishAtByHtmlHash.set(referenceKey, Date.now());
               clearTimeout(htmlReferenceUploadWaiters);
               htmlReferenceUploadWaiters = setTimeout(
-                (): Dynamic =>
+                (): void =>
                   setArtboardHtmlReferences(
                     new Map(htmlReferenceByArtboardPath),
                     fetcher,
@@ -442,33 +460,33 @@ function setArtboardHtmlReferences(
             }
             lastPublishAtByHtmlHash.delete(referenceKey);
             cacheReferencedHtml(referenceKey, html);
-            let artboardPaths: Dynamic = [...htmlReferenceByArtboardPath]
-              .filter(([, reference]: Dynamic): Dynamic => reference.ref === referenceKey)
-              .map(([artboardPath]: Dynamic): Dynamic => artboardPath);
-            for (let artboardPath of artboardPaths as Dynamic)
+            let artboardPaths: string[] = [...htmlReferenceByArtboardPath]
+              .filter(([, reference]: [string, ArtboardHtmlReference]): boolean => reference.ref === referenceKey)
+              .map(([artboardPath]: [string, ArtboardHtmlReference]): string => artboardPath);
+            for (let artboardPath of artboardPaths)
               htmlReferenceStore?.hydrate(artboardPath, html);
-            for (let notifyListener of htmlReferenceListeners as Dynamic)
+            for (let notifyListener of htmlReferenceListeners)
               notifyListener(artboardPaths);
           },
         ));
 }
 async function fetchHtmlReference(
-  url?: string,
-  fetcher?: Dynamic,
-): Promise<Dynamic> {
+  url: string,
+  fetcher: DesignSystemFileFetcher,
+): Promise<string | undefined> {
   try {
-    let timeoutId: Dynamic,
-      response: Dynamic = await Promise.race([
+    let timeoutId: ReturnType<typeof setTimeout>,
+      response = await Promise.race([
         fetcher(url),
-        new Promise((resolve?: Dynamic, reject?: Dynamic): Dynamic => {
+        new Promise<never>((resolve, reject): void => {
           timeoutId = setTimeout(
-            (): Dynamic => reject(new Error("timeout")),
+            (): void => reject(new Error("timeout")),
             DesignSystemTypeDeclarationsDelayMs,
           );
         }),
-      ]).finally((): Dynamic => clearTimeout(timeoutId));
+      ]).finally((): void => clearTimeout(timeoutId));
     if (!response.ok) throw new Error("not found");
-    let responseText: Dynamic = await response.text();
+    let responseText = await response.text();
     if (
       DesignSystemTypeDeclarationsGetLength(responseText) >
       maxHtmlReferenceBytes
@@ -478,7 +496,7 @@ async function fetchHtmlReference(
           String(maxHtmlReferenceBytes) +
           " bytes",
       );
-    let blobContent: Dynamic = JSON.parse(responseText);
+    let blobContent: { html?: unknown } = JSON.parse(responseText);
     if (
       blobContent === null ||
       typeof blobContent != "object" ||
@@ -486,7 +504,7 @@ async function fetchHtmlReference(
     )
       throw new Error("not a board blob");
     return blobContent.html;
-  } catch (error: Dynamic) {
+  } catch (error: unknown) {
     console.warn(
       "design (board blob): could not read " +
         url +
@@ -496,26 +514,26 @@ async function fetchHtmlReference(
     return;
   }
 }
-function scheduleHtmlUpload(artboardPath?: Dynamic, html?: Dynamic): Dynamic {
+function scheduleHtmlUpload(artboardPath: string, html: string): void {
   htmlReferenceForText(html) === undefined &&
     (pendingHtmlByArtboardPath.set(artboardPath, html),
     clearTimeout(publishTimerByArtboardPath.get(artboardPath)),
     publishTimerByArtboardPath.set(
       artboardPath,
-      setTimeout((): Dynamic => {
+      setTimeout((): void => {
         publishHtmlReference(artboardPath);
       }, declarationDebounceMs),
     ));
 }
-async function publishHtmlReference(artboardPath?: Dynamic): Promise<Dynamic> {
+async function publishHtmlReference(artboardPath: string): Promise<void> {
   publishTimerByArtboardPath.delete(artboardPath);
-  let entry: Dynamic = pendingHtmlByArtboardPath.get(artboardPath);
+  let entry = pendingHtmlByArtboardPath.get(artboardPath);
   if (
     entry === undefined ||
     uploadingArtboardPaths.has(artboardPath)
   )
     return;
-  let htmlHash: Dynamic = hashHtmlReference(entry);
+  let htmlHash = hashHtmlReference(entry);
   if (htmlReferenceForText(entry) !== undefined) {
     htmlReferenceStore?.resync();
     return;
@@ -525,7 +543,7 @@ async function publishHtmlReference(artboardPath?: Dynamic): Promise<Dynamic> {
     publishTimerByArtboardPath.set(
       artboardPath,
       setTimeout(
-        (): Dynamic => {
+        (): void => {
           publishHtmlReference(artboardPath);
         },
         DesignSystemTypeDeclarationsLimit -
@@ -536,7 +554,7 @@ async function publishHtmlReference(artboardPath?: Dynamic): Promise<Dynamic> {
     );
     return;
   }
-  let blobJson: Dynamic = JSON.stringify({
+  let blobJson = JSON.stringify({
     v: 1,
     path: artboardPath,
     html: entry,
@@ -551,7 +569,7 @@ async function publishHtmlReference(artboardPath?: Dynamic): Promise<Dynamic> {
   }
   uploadingArtboardPaths.add(artboardPath);
   try {
-    let assetsCapability: Dynamic = await getAssetsCapability();
+    let assetsCapability = await getAssetsCapability();
     isUploadUnavailable =
       assetsCapability === null || typeof assetsCapability.upload != "function";
     if (assetsCapability === null || typeof assetsCapability.upload != "function")
@@ -559,7 +577,7 @@ async function publishHtmlReference(artboardPath?: Dynamic): Promise<Dynamic> {
         htmlReferenceStore?.resync(),
         new Error("this view cannot upload")
       );
-    let uploadResult: Dynamic = await assetsCapability.upload(
+    let uploadResult = await assetsCapability.upload(
         new Blob([blobJson], {
           type: ApplicationJsonValue,
         }),
@@ -567,7 +585,7 @@ async function publishHtmlReference(artboardPath?: Dynamic): Promise<Dynamic> {
           type: ApplicationJsonValue,
         },
       ),
-      blobUrl: Dynamic =
+      blobUrl: string | undefined =
         typeof uploadResult?.url == "string" &&
         isBlobAssetUrl(uploadResult.url)
           ? uploadResult.url
@@ -578,7 +596,7 @@ async function publishHtmlReference(artboardPath?: Dynamic): Promise<Dynamic> {
       throw new Error("upload returned no usable reference");
     cacheReferencedHtml(blobUrl, entry);
     htmlReferenceStore?.resync();
-  } catch (error: Dynamic) {
+  } catch (error: unknown) {
     lastPublishAtByHtmlHash.set(htmlHash, Date.now());
     console.warn(
       "design (board blob): upload of " +
@@ -590,7 +608,7 @@ async function publishHtmlReference(artboardPath?: Dynamic): Promise<Dynamic> {
       !publishTimerByArtboardPath.has(artboardPath) &&
       publishTimerByArtboardPath.set(
         artboardPath,
-        setTimeout((): Dynamic => {
+        setTimeout((): void => {
           publishHtmlReference(artboardPath);
         }, DesignSystemTypeDeclarationsLimit + 50),
       );
@@ -600,33 +618,36 @@ async function publishHtmlReference(artboardPath?: Dynamic): Promise<Dynamic> {
       !publishTimerByArtboardPath.has(artboardPath) &&
       publishTimerByArtboardPath.set(
         artboardPath,
-        setTimeout((): Dynamic => {
+        setTimeout((): void => {
           publishHtmlReference(artboardPath);
         }, declarationDebounceMs),
       );
   }
 }
-function knownHtmlReferenceState(html: string): Dynamic {
+function knownHtmlReferenceState(html: string): boolean {
   return DesignSystemTypeDeclarationsGet(hashHtmlReference(html));
 }
-function sameOriginAssetFetcher(): Dynamic {
+function sameOriginAssetFetcher(): DesignSystemFileFetcher | undefined {
   return typeof location === "undefined" || typeof fetch === "undefined"
     ? undefined
-    : (url: string): Dynamic =>
+    : (url: string): Promise<Response> =>
         fetch(url, {
           credentials: "same-origin",
         });
 }
-function cssColorNumber(valueText?: Dynamic, percentBase?: Dynamic): Dynamic {
+function cssColorNumber(
+  valueText: string,
+  percentBase: number,
+): number | undefined {
   if (valueText === "none") return 0;
-  let numberMatch: Dynamic = /^(-?\d*\.?\d+(?:e-?\d+)?)(%?)$/.exec(valueText);
+  let numberMatch = /^(-?\d*\.?\d+(?:e-?\d+)?)(%?)$/.exec(valueText);
   if (numberMatch !== null)
     return numberMatch[2] === "%"
       ? (Number(numberMatch[1]) / 100) * percentBase
       : Number(numberMatch[1]);
 }
-function cssColorAngle(angleText?: Dynamic): Dynamic {
-  let angleMatch: Dynamic = /^(-?\d*\.?\d+)(deg|rad|grad|turn)?$/.exec(
+function cssColorAngle(angleText: string): number | undefined {
+  let angleMatch = /^(-?\d*\.?\d+)(deg|rad|grad|turn)?$/.exec(
     angleText === "none" ? "0" : angleText,
   );
   return angleMatch === null
@@ -643,22 +664,25 @@ function cssColorAngle(angleText?: Dynamic): Dynamic {
         360) %
         360;
 }
-function parseColorFunction(colorText?: Dynamic, functionName?: Dynamic): Dynamic {
-  let functionMatch: Dynamic = new RegExp("^" + functionName + "\\((.*)\\)$").exec(colorText);
+function parseColorFunction(
+  colorText: string,
+  functionName: string,
+): string[] | undefined {
+  let functionMatch = new RegExp("^" + functionName + "\\((.*)\\)$").exec(colorText);
   if (functionMatch === null) return;
-  let parts: Dynamic = functionMatch[1].trim().split(/\s*[,/]\s*|\s+/);
+  let parts = functionMatch[1].trim().split(/\s*[,/]\s*|\s+/);
   return parts.length === 3 || parts.length === 4 ? parts : undefined;
 }
 function oklabToCssRgb(
-  lightness?: Dynamic,
-  axisA?: Dynamic,
-  axisB?: Dynamic,
-): Dynamic {
-  let lCubed: Dynamic =
+  lightness: number,
+  axisA: number,
+  axisB: number,
+): number[] {
+  let lCubed =
       (lightness + 0.3963377774 * axisA + 0.2158037573 * axisB) ** 3,
-    mCubed: Dynamic =
+    mCubed =
       (lightness - 0.1055613458 * axisA - 0.0638541728 * axisB) ** 3,
-    sCubed: Dynamic =
+    sCubed =
       (lightness - 0.0894841775 * axisA - 1.291485548 * axisB) ** 3;
   return [
     DesignSystemTypeDeclarationsPow(
@@ -673,27 +697,27 @@ function oklabToCssRgb(
   ];
 }
 function labToCssRgb(
-  lightness?: Dynamic,
-  axisA?: Dynamic,
-  axisB?: Dynamic,
-): Dynamic {
-  let fy: Dynamic = (lightness + 16) / 116,
-    fx: Dynamic = fy + axisA / 500,
-    fz: Dynamic = fy - axisB / 200,
-    inverseLabCurve: Dynamic = (curveInput?: Dynamic): Dynamic =>
+  lightness: number,
+  axisA: number,
+  axisB: number,
+): number[] {
+  let fy = (lightness + 16) / 116,
+    fx = fy + axisA / 500,
+    fz = fy - axisB / 200,
+    inverseLabCurve = (curveInput: number): number =>
       curveInput ** 3 > 216 / 24389
         ? curveInput ** 3
         : (116 * curveInput - 16) / (24389 / 27),
-    [xD50, yD50, zD50]: Dynamic = [
+    [xD50, yD50, zD50]: [number, number, number] = [
       inverseLabCurve(fx) * 0.96422,
       (lightness > 8 ? fy ** 3 : lightness / (24389 / 27)) * 1,
       inverseLabCurve(fz) * 0.82521,
     ],
-    xD65: Dynamic =
+    xD65 =
       0.9555766 * xD50 - 0.0230393 * yD50 + 0.0631636 * zD50,
-    yD65: Dynamic =
+    yD65 =
       -0.0282895 * xD50 + 1.0099416 * yD50 + 0.0210077 * zD50,
-    zD65: Dynamic =
+    zD65 =
       0.0122982 * xD50 - 0.020483 * yD50 + 1.3299098 * zD50;
   return [
     DesignSystemTypeDeclarationsPow(
@@ -707,17 +731,17 @@ function labToCssRgb(
     ),
   ];
 }
-function normalizeCssColor(colorText?: Dynamic): Dynamic {
-  let lowered: Dynamic = colorText.trim().toLowerCase();
+function normalizeCssColor(colorText: string): string | undefined {
+  let lowered = colorText.trim().toLowerCase();
   if (lowered.length > 96) return;
-  let hexDigits: Dynamic = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(
+  let hexDigits = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(
     lowered,
   )?.[1];
   if (hexDigits !== undefined) {
-    let expandedHex: Dynamic =
+    let expandedHex: string =
       hexDigits.length <= 4
         ? [...hexDigits]
-            .map((character?: Dynamic): Dynamic => character + character)
+            .map((character: string): string => character + character)
             .join("")
         : hexDigits;
     return (
@@ -727,17 +751,17 @@ function normalizeCssColor(colorText?: Dynamic): Dynamic {
         : expandedHex)
     );
   }
-  let colorFunction: Dynamic = /^(rgba?|hsla?|oklch|oklab|lab|lch)\(/.exec(
+  let colorFunction = /^(rgba?|hsla?|oklch|oklab|lab|lch)\(/.exec(
       lowered,
     )?.[1],
-    components: Dynamic =
+    components: string[] | undefined =
       colorFunction !== undefined ? parseColorFunction(lowered, colorFunction) : undefined;
   if (colorFunction === undefined || components === undefined) return;
-  let alpha: Dynamic =
+  let alpha =
       components[3] !== undefined ? cssColorNumber(components[3], 1) : 1,
-    rgbChannels: Dynamic;
+    rgbChannels: number[] | undefined;
   if (colorFunction === "rgb" || colorFunction === "rgba") {
-    let [red, green, blue]: Dynamic = [
+    let [red, green, blue]: Array<number | undefined> = [
       cssColorNumber(components[0], 255),
       cssColorNumber(components[1], 255),
       cssColorNumber(components[2], 255),
@@ -747,18 +771,18 @@ function normalizeCssColor(colorText?: Dynamic): Dynamic {
       blue !== undefined &&
       (rgbChannels = [red / 255, green / 255, blue / 255]);
   } else if (colorFunction === "hsl" || colorFunction === "hsla") {
-    let [hue, saturation, lightness]: Dynamic = [
+    let [hue, saturation, lightness] = [
       cssColorAngle(components[0]),
       cssColorNumber(components[1].replace(/%$/, ""), 100),
       cssColorNumber(components[2].replace(/%$/, ""), 100),
     ];
     if (hue !== undefined && saturation !== undefined && lightness !== undefined) {
-      let [saturationRatio, lightnessRatio]: Dynamic = [
+      let [saturationRatio, lightnessRatio]: [number, number] = [
           DesignSystemTypeDeclarationsMax(saturation / 100),
           DesignSystemTypeDeclarationsMax(lightness / 100),
         ],
-        channelForOffset: Dynamic = (channelOffset?: Dynamic): Dynamic => {
-          let hueSector: Dynamic = (channelOffset + hue / 30) % 12;
+        channelForOffset = (channelOffset: number): number => {
+          let hueSector = (channelOffset + hue / 30) % 12;
           return (
             lightnessRatio -
             saturationRatio *
@@ -769,12 +793,12 @@ function normalizeCssColor(colorText?: Dynamic): Dynamic {
       rgbChannels = [channelForOffset(0), channelForOffset(8), channelForOffset(4)];
     }
   } else if (colorFunction === "oklab" || colorFunction === "oklch") {
-    let lightness: Dynamic = cssColorNumber(components[0], 1),
-      axisA: Dynamic = cssColorNumber(components[1], 0.4),
-      axisB: Dynamic =
+    let lightness = cssColorNumber(components[0], 1),
+      axisA: number | undefined = cssColorNumber(components[1], 0.4),
+      axisB: number | undefined =
         colorFunction === "oklab" ? cssColorNumber(components[2], 0.4) : undefined;
     if (colorFunction === "oklch") {
-      let hueAngle: Dynamic = cssColorAngle(components[2]);
+      let hueAngle = cssColorAngle(components[2]);
       axisA !== undefined &&
         hueAngle !== undefined &&
         ([axisA, axisB] = [
@@ -791,15 +815,15 @@ function normalizeCssColor(colorText?: Dynamic): Dynamic {
         axisB,
       ));
   } else {
-    let lightness: Dynamic = cssColorNumber(components[0], 100),
-      axisA: Dynamic = cssColorNumber(
+    let lightness = cssColorNumber(components[0], 100),
+      axisA: number | undefined = cssColorNumber(
         components[1],
         colorFunction === "lab" ? 125 : 150,
       ),
-      axisB: Dynamic =
+      axisB: number | undefined =
         colorFunction === "lab" ? cssColorNumber(components[2], 125) : undefined;
     if (colorFunction === "lch") {
-      let hueAngle: Dynamic = cssColorAngle(components[2]);
+      let hueAngle = cssColorAngle(components[2]);
       axisA !== undefined &&
         hueAngle !== undefined &&
         ([axisA, axisB] = [
@@ -819,10 +843,10 @@ function normalizeCssColor(colorText?: Dynamic): Dynamic {
   if (
     rgbChannels === undefined ||
     alpha === undefined ||
-    rgbChannels.some((channel?: Dynamic): Dynamic => !Number.isFinite(channel))
+    rgbChannels.some((channel: number): boolean => !Number.isFinite(channel))
   )
     return;
-  let hexColor: Dynamic =
+  let hexColor =
     "#" +
     DesignSystemTypeDeclarationsPadStart(rgbChannels[0]) +
     DesignSystemTypeDeclarationsPadStart(rgbChannels[1]) +
@@ -831,76 +855,76 @@ function normalizeCssColor(colorText?: Dynamic): Dynamic {
     ? hexColor
     : hexColor + DesignSystemTypeDeclarationsPadStart(alpha);
 }
-function sharedColorTokenPrefix(tokenNames?: Dynamic): Dynamic {
+function sharedColorTokenPrefix(tokenNames: string[]): string {
   if (tokenNames.length < 2) return "";
-  let firstName: Dynamic = tokenNames[0],
-    text: Dynamic = "";
+  let firstName = tokenNames[0],
+    text = "";
   for (
-    let dashIndex: Dynamic = firstName.indexOf("-");
+    let dashIndex = firstName.indexOf("-");
     dashIndex > 0;
     dashIndex = firstName.indexOf("-", dashIndex + 1)
   ) {
-    let candidatePrefix: Dynamic = firstName.slice(0, dashIndex + 1);
+    let candidatePrefix = firstName.slice(0, dashIndex + 1);
     if (
       !tokenNames.every(
-        (tokenName?: Dynamic): Dynamic =>
+        (tokenName: string): boolean =>
           tokenName.startsWith(candidatePrefix) && tokenName.length > candidatePrefix.length,
       )
     )
       break;
     tokenNames.some(
-      (tokenName?: Dynamic): Dynamic => hasColorTokenGroup(tokenName, candidatePrefix),
+      (tokenName: string): boolean => hasColorTokenGroup(tokenName, candidatePrefix),
     ) && (text = candidatePrefix);
   }
   return text;
 }
-function colorTokenGroup(tokenName?: Dynamic, prefix: Dynamic = ""): Dynamic {
-  let localName: Dynamic =
+function colorTokenGroup(tokenName: string, prefix = ""): string {
+  let localName: string =
       prefix !== "" &&
       tokenName.startsWith(prefix) &&
       tokenName.length > prefix.length
         ? tokenName.slice(prefix.length)
         : tokenName,
-    groupMatch: Dynamic = DesignSystemTypeDeclarationsPattern.exec(localName);
+    groupMatch = DesignSystemTypeDeclarationsPattern.exec(localName);
   if (groupMatch !== null && groupMatch[1] !== undefined && groupMatch[1] !== "")
     return groupMatch[1];
-  let dashIndex: Dynamic = localName.indexOf("-");
+  let dashIndex = localName.indexOf("-");
   return dashIndex > 0 ? localName.slice(0, dashIndex) : localName;
 }
-function hasColorTokenGroup(tokenName?: Dynamic, prefix: Dynamic = ""): Dynamic {
-  let localName: Dynamic =
+function hasColorTokenGroup(tokenName: string, prefix = ""): boolean {
+  let localName: string =
     prefix !== "" && tokenName.startsWith(prefix) && tokenName.length > prefix.length
       ? tokenName.slice(prefix.length)
       : tokenName;
   return colorTokenGroup(tokenName, prefix) !== localName;
 }
-function groupColorTokens(tokenNames?: Dynamic): Dynamic {
-  let sharedPrefix: Dynamic = sharedColorTokenPrefix(tokenNames),
-    entries: Dynamic = new Map();
-  for (let tokenName of tokenNames as Dynamic) {
-    let groupName: Dynamic = colorTokenGroup(tokenName, sharedPrefix),
-      entry: Dynamic = entries.get(groupName);
+function groupColorTokens(tokenNames: string[]): DesignSystemTokenGroup[] {
+  let sharedPrefix = sharedColorTokenPrefix(tokenNames),
+    entries: Map<string, string[]> = new Map();
+  for (let tokenName of tokenNames) {
+    let groupName = colorTokenGroup(tokenName, sharedPrefix),
+      entry = entries.get(groupName);
     entry === undefined && entries.set(groupName, (entry = []));
     entry.push(tokenName);
   }
-  let namedGroups: Dynamic = [],
-    ungroupedNames: Dynamic = [];
-  for (let [groupLabel, groupNames] of entries as Dynamic)
+  let namedGroups: DesignSystemTokenGroup[] = [],
+    ungroupedNames: string[] = [];
+  for (let [groupLabel, groupNames] of entries)
     groupNames.some(
-      (tokenName?: Dynamic): Dynamic => hasColorTokenGroup(tokenName, sharedPrefix),
+      (tokenName: string): boolean => hasColorTokenGroup(tokenName, sharedPrefix),
     )
       ? namedGroups.push({
           label: groupLabel,
           names: groupNames,
         })
       : ungroupedNames.push(...groupNames);
-  let orderByName: Dynamic = new Map(
+  let orderByName: Map<string, number> = new Map(
     tokenNames.map(
-      (tokenName?: Dynamic, position?: Dynamic): Dynamic => [tokenName, position],
+      (tokenName: string, position: number): [string, number] => [tokenName, position],
     ),
   );
   ungroupedNames.sort(
-    (firstName?: Dynamic, secondName?: Dynamic): Dynamic =>
+    (firstName: string, secondName: string): number =>
       (orderByName.get(firstName) ?? 0) - (orderByName.get(secondName) ?? 0),
   );
   return ungroupedNames.length > 0
@@ -913,36 +937,36 @@ function groupColorTokens(tokenNames?: Dynamic): Dynamic {
       ]
     : namedGroups;
 }
-function normalizeColorTokenName(name: string): Dynamic {
+function normalizeColorTokenName(name: unknown): string | undefined {
   if (typeof name != "string") return;
-  let bareName: Dynamic = name.replace(/^(--|\.)/, "");
+  let bareName = name.replace(/^(--|\.)/, "");
   return DesignSystemTypeDeclarationsAZaZAZaZPattern.test(bareName)
     ? bareName
     : undefined;
 }
 function boundedDesignSystemText(
-  text?: string,
-  maxLength?: Dynamic,
-): Dynamic {
+  text: unknown,
+  maxLength: number,
+): string | undefined {
   if (typeof text != "string" || text.trim() === "") return;
-  let trimmed: Dynamic = text.trim();
+  let trimmed = text.trim();
   return trimmed.length > maxLength
     ? Array.from(trimmed).slice(0, maxLength).join("")
     : trimmed;
 }
-function designSystemName(designSystem?: Dynamic): Dynamic {
+function designSystemName(designSystem?: { name?: unknown }): string | undefined {
   return boundedDesignSystemText(designSystem?.name, 80);
 }
 function createDesignSystemModel(
-  title?: Dynamic,
-  url?: string,
-  themeName?: Dynamic,
-  colors?: Dynamic,
-  typeStyles: Dynamic = [],
-): Dynamic {
+  title: unknown,
+  url: string | undefined,
+  themeName: unknown,
+  colors: DesignSystemColor[],
+  typeStyles: DesignSystemTypeStyle[] = [],
+): DesignSystemModel | undefined {
   if (colors.length === 0 && typeStyles.length === 0) return;
-  let safeUrl: Dynamic = boundedDesignSystemText(url, 2e3),
-    safeThemeName: Dynamic = boundedDesignSystemText(themeName, 80);
+  let safeUrl = boundedDesignSystemText(url, 2e3),
+    safeThemeName = boundedDesignSystemText(themeName, 80);
   return {
     get title() { return boundedDesignSystemText(title, 80) ?? (uiMessage("canvas.typeDeclarations.designSystem")); },
     ...(safeUrl !== undefined && /^https:\/\//.test(safeUrl)
@@ -963,31 +987,39 @@ function createDesignSystemModel(
       : {}),
   };
 }
-function colorTokenGroupLabels(system?: Dynamic, color?: Dynamic): Dynamic {
+function colorTokenGroupLabels(
+  system: DesignSystemLabelSource,
+  color: { group?: unknown; [key: string]: unknown },
+): DesignSystemGroupLabels {
   return hasSingleColorGroup(system)
     ? {
-        group: system.title,
+        // 解析后的设计系统 title 一定是字符串。
+        group: system.title as string,
       }
     : {
-        group: system.title,
-        subgroup: color.group,
+        // 解析后的设计系统 title 一定是字符串。
+        group: system.title as string,
+        subgroup: color.group as string | undefined,
       };
 }
-function hasSingleColorGroup(system?: Dynamic): Dynamic {
-  let entry: Dynamic = DesignSystemTypeDeclarationsElementCache.get(system);
+function hasSingleColorGroup(system: DesignSystemLabelSource): boolean {
+  let entry = DesignSystemTypeDeclarationsElementCache.get(system);
   entry === undefined &&
     DesignSystemTypeDeclarationsElementCache.set(
       system,
       (entry = system.colors.every(
-        (color?: Dynamic): Dynamic => color.group === system.colors[0].group,
+        (color: { group?: unknown }): boolean => color.group === system.colors[0].group,
       )),
     );
   return entry;
 }
-function typographyGroupLabels(system?: Dynamic, typeStyle?: Dynamic): Dynamic {
-  let styles: Dynamic = system.type ?? [];
+function typographyGroupLabels(
+  system: DesignSystemModel,
+  typeStyle: DesignSystemTypeStyle,
+): DesignSystemGroupLabels {
+  let styles = system.type ?? [];
   return styles.every(
-    (style?: Dynamic): Dynamic => style.group === styles[0].group,
+    (style: DesignSystemTypeStyle): boolean => style.group === styles[0].group,
   )
     ? {
         group: system.title,
@@ -997,17 +1029,19 @@ function typographyGroupLabels(system?: Dynamic, typeStyle?: Dynamic): Dynamic {
         subgroup: typeStyle.group,
       };
 }
-function parseDesignSystemEntry(entry?: Dynamic): Dynamic {
+function parseDesignSystemEntry(entry?: unknown): DesignSystemModel | undefined {
   if (typeof entry != "object" || entry === null) return;
-  let entryRecord: Dynamic = entry;
+  // 上一行已确认 entry 是非空对象，可按索引记录字段读取。
+  let entryRecord: DesignSystemSourceRecord = entry;
   return parseCompleteDesignSystem(entryRecord.tokens, {
     title: boundedDesignSystemText(entryRecord.title, 80),
     url: boundedDesignSystemText(entryRecord.url, 2e3),
   });
 }
-function parseDesignSystems(source?: Dynamic): Dynamic {
+function parseDesignSystems(source?: unknown): DesignSystemModel[] {
   if (typeof source != "object" || source === null) return [];
-  let sourceRecord: Dynamic = source;
+  // 上一行已确认 source 是非空对象，可按索引记录字段读取。
+  let sourceRecord: DesignSystemSourceRecord = source;
   if (
     sourceRecord.systems === undefined &&
     ((typeof sourceRecord.color == "object" && sourceRecord.color !== null) ||
@@ -1017,7 +1051,8 @@ function parseDesignSystems(source?: Dynamic): Dynamic {
       v: 1,
       systems: [
         {
-          tokens: source,
+          // 上面已确认 source 是非空对象，与其它设计系统来源同为索引记录。
+          tokens: source as DesignSystemSource,
         },
       ],
     });
@@ -1026,18 +1061,18 @@ function parseDesignSystems(source?: Dynamic): Dynamic {
     !Array.isArray(sourceRecord.systems)
   )
     return [];
-  let parsedSystems: Dynamic = sourceRecord.systems
+  let parsedSystems: DesignSystemModel[] = sourceRecord.systems
       .map(parseDesignSystemEntry)
-      .filter((system?: Dynamic): Dynamic => system !== undefined),
-    uniqueSystems: Dynamic = [];
-  for (let system of parsedSystems as Dynamic) {
+      .filter((system: DesignSystemModel | undefined): system is DesignSystemModel => system !== undefined),
+    uniqueSystems: DesignSystemModel[] = [];
+  for (let system of parsedSystems) {
     if (uniqueSystems.length >= 4) break;
-    let title: Dynamic = system.title;
+    let title = system.title;
     for (
-      let count: Dynamic = 2;
-      uniqueSystems.some((existing?: Dynamic): Dynamic => existing.title === title) ||
+      let count = 2;
+      uniqueSystems.some((existing: DesignSystemModel): boolean => existing.title === title) ||
       (title !== system.title &&
-        parsedSystems.some((candidate?: Dynamic): Dynamic => candidate.title === title));
+        parsedSystems.some((candidate: DesignSystemModel): boolean => candidate.title === title));
       count++
     )
       title = system.title + " " + String(count);
@@ -1145,9 +1180,9 @@ export function installDesignSystemTypeDeclarations(): () => void {
     failedOverlayFiles = [];
     nextOverlayRetryAt = 0;
     DesignSystemTypeDeclarationsTextEncoder = new TextEncoder();
-    DesignSystemTypeDeclarationsReduce = (): Dynamic =>
+    DesignSystemTypeDeclarationsReduce = (): number =>
       Object.values(DesignSystemPublishedFilesFromEntriesValue).reduce(
-        (totalBytes?: Dynamic, text?: Dynamic): Dynamic =>
+        (totalBytes: number, text: string): number =>
           totalBytes +
           DesignSystemTypeDeclarationsTextEncoder.encode(text).length,
         0,
@@ -1163,10 +1198,10 @@ export function installDesignSystemTypeDeclarations(): () => void {
     htmlReferenceByArtboardPath = new Map();
     htmlReferenceListeners = new Set();
     oversizedHtmlHashes = new Set();
-    DesignSystemTypeDeclarationsReplace = (path: string): Dynamic =>
+    DesignSystemTypeDeclarationsReplace = (path: string): string =>
       path.replace(/^\//, "");
-    DesignSystemTypeDeclarationsGet = (htmlHash?: Dynamic): Dynamic => {
-      let entry: Dynamic = lastPublishAtByHtmlHash.get(htmlHash);
+    DesignSystemTypeDeclarationsGet = (htmlHash: string): boolean => {
+      let entry = lastPublishAtByHtmlHash.get(htmlHash);
       return (
         entry !== undefined &&
         Date.now() - entry < DesignSystemTypeDeclarationsLimit
@@ -1177,18 +1212,18 @@ export function installDesignSystemTypeDeclarations(): () => void {
     pendingHtmlByArtboardPath = new Map();
     publishTimerByArtboardPath = new Map();
     uploadingArtboardPaths = new Set();
-    DesignSystemTypeDeclarationsGetLength = (text: string): Dynamic =>
+    DesignSystemTypeDeclarationsGetLength = (text: string): number =>
       new TextEncoder().encode(text).length;
     DesignSystemsKey = "design-systems";
     DesignSystemTypeDeclarationsAZaZAZaZPattern =
       /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
-    DesignSystemTypeDeclarationsMax = (unitValue?: Dynamic): Dynamic =>
+    DesignSystemTypeDeclarationsMax = (unitValue: number): number =>
       Math.max(0, Math.min(1, unitValue));
-    DesignSystemTypeDeclarationsPadStart = (unitValue?: Dynamic): Dynamic =>
+    DesignSystemTypeDeclarationsPadStart = (unitValue: number): string =>
       Math.round(DesignSystemTypeDeclarationsMax(unitValue) * 255)
         .toString(16)
         .padStart(2, "0");
-    DesignSystemTypeDeclarationsPow = (linearChannel?: Dynamic): Dynamic =>
+    DesignSystemTypeDeclarationsPow = (linearChannel: number): number =>
       linearChannel <= 0.0031308
         ? 12.92 * linearChannel
         : 1.055 * Math.pow(linearChannel, 1 / 2.4) - 0.055;

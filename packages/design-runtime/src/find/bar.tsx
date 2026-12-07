@@ -1,9 +1,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type * as React from "react";
+import type { FindBarProps, FindStatus } from "../contracts/find";
 import { Surface } from "@minedesign/cds/components/surface";
 import { TextInput } from "@minedesign/cds/components/text-input";
 import { initializeCdsIndex } from "@minedesign/cds/index";
@@ -16,24 +15,24 @@ import { ToolbarPrimitivesComponent } from "../editor/toolbar/primitives";
 import { toModuleNamespace } from "../module-helpers";
 import { PanelValue } from "../platform/frame-host-bridge";
 
-var react_Kw: Dynamic;
-var findInPageLabel: Dynamic;
-var previousFindMatchLabel: Dynamic;
-var nextFindMatchLabel: Dynamic;
-var closeFindBarLabel: Dynamic;
-var findFieldPlaceholder: Dynamic;
-var noFindMatchesLabel: Dynamic;
-var jsx_tv: Dynamic;
-var findBarStyle: Dynamic;
-var findFieldStyle: Dynamic;
-var findCountStyle: Dynamic;
-var findLiveAnnouncementStyle: Dynamic;
+var react_Kw: typeof import("react");
+var findInPageLabel: string;
+var previousFindMatchLabel: string;
+var nextFindMatchLabel: string;
+var closeFindBarLabel: string;
+var findFieldPlaceholder: string;
+var noFindMatchesLabel: string;
+var jsx_tv: typeof import("react/jsx-runtime");
+var findBarStyle: React.CSSProperties;
+var findFieldStyle: React.CSSProperties;
+var findCountStyle: React.CSSProperties;
+var findLiveAnnouncementStyle: React.CSSProperties;
 function findMatchAriaStatus(
-  current?: Dynamic,
-  total?: Dynamic,
-  capped?: Dynamic,
-  description?: Dynamic,
-): Dynamic {
+  current: number,
+  total: number,
+  capped: boolean | undefined,
+  description: string | undefined,
+): string {
   return total === 0
     ? noFindMatchesLabel
     : String(current) +
@@ -42,7 +41,7 @@ function findMatchAriaStatus(
         (capped ? " or more" : "") +
         (description === undefined ? "" : ", " + description);
 }
-function findMatchCountText(status?: Dynamic): Dynamic {
+function findMatchCountText(status: FindStatus): string {
   return status.query === "" || status.searching
     ? ""
     : String(status.current) +
@@ -50,19 +49,21 @@ function findMatchCountText(status?: Dynamic): Dynamic {
         String(status.total) +
         (status.capped ? "+" : "");
 }
-function FindBar(props?: Dynamic): Dynamic {
+function FindBar(props: FindBarProps): React.ReactElement | null {
   useUiLocale();
-  let { onMounted: value }: Dynamic = props;
+  let { onMounted: value } = props;
   (0, react_Kw.useEffect)(
-    (): Dynamic => (value(true), (): Dynamic => value(false)),
+    (): (() => void) => (value(true), (): void => value(false)),
     [value],
   );
   return props.open ? <FindBarContents {...props} /> : null;
 }
-function createStableFindStatusReader(getStatus?: Dynamic): Dynamic {
-  let value: Dynamic = null;
-  return (): Dynamic => {
-    let status: Dynamic = getStatus();
+function createStableFindStatusReader(
+  getStatus: () => FindStatus,
+): () => FindStatus {
+  let value: FindStatus | null = null;
+  return (): FindStatus => {
+    let status = getStatus();
     status.query === ""
       ? (value = null)
       : status.searching || (value = status);
@@ -76,20 +77,20 @@ function FindBarContents({
   onQuery: onQuery,
   onStep: onStep,
   onClose: onClose,
-}: Dynamic): Dynamic {
+}: FindBarProps): React.ReactElement {
   useUiLocale();
-  let value: Dynamic = (0, react_Kw.useMemo)(
-      (): Dynamic => createStableFindStatusReader(getStatus),
+  let value = (0, react_Kw.useMemo)(
+      (): (() => FindStatus) => createStableFindStatusReader(getStatus),
       [getStatus],
     ),
-    findState: Dynamic = (0, react_Kw.useSyncExternalStore)(subscribe, value),
-    [query, setQuery]: Dynamic = (0, react_Kw.useState)(""),
-    inputRef: Dynamic = (0, react_Kw.useRef)(null),
-    compositionHandler: Dynamic = (0, react_Kw.useRef)((): Dynamic => false);
-  compositionHandler.current = (event?: Dynamic): Dynamic => {
+    findState: FindStatus = (0, react_Kw.useSyncExternalStore)(subscribe, value),
+    [query, setQuery] = (0, react_Kw.useState)(""),
+    inputRef: React.RefObject<HTMLDivElement | null> = (0, react_Kw.useRef)(null),
+    compositionHandler: React.RefObject<(event: KeyboardEvent) => boolean> = (0, react_Kw.useRef)((): boolean => false);
+  compositionHandler.current = (event: KeyboardEvent): boolean => {
     if (event.isComposing || event.keyCode === 229) return false;
-    let current: Dynamic = fieldRef.current,
-      stepResult: Dynamic =
+    let current = fieldRef.current,
+      stepResult: number | undefined =
         event.key === "Enter" && event.target === current
           ? event.shiftKey
             ? -1
@@ -105,21 +106,22 @@ function FindBarContents({
     return true;
   };
   (0, react_Kw.useEffect)(
-    (): Dynamic =>
+    (): (() => void) | undefined =>
       inputRef.current === null
         ? undefined
         : registerFindOwner(
             inputRef.current,
-            (event?: Dynamic): Dynamic => compositionHandler.current(event),
+            (event: KeyboardEvent): boolean => compositionHandler.current(event),
           ),
     [],
   );
-  let callback: Dynamic = (event?: Dynamic): Dynamic => {
-      event.target.closest(editableElementSelector) === null &&
+  let callback = (event: React.MouseEvent<HTMLDivElement>): void => {
+      // 鼠标事件的目标落在 Surface 内的元素上。
+      (event.target as Element).closest(editableElementSelector) === null &&
         event.preventDefault();
     },
-    isEmpty: Dynamic = findState.total === 0,
-    disabledTip: Dynamic =
+    isEmpty = findState.total === 0,
+    disabledTip: string | undefined =
       findState.query === ""
         ? findFieldPlaceholder
         : findState.searching
@@ -147,11 +149,12 @@ function FindBarContents({
         <TextInput
           ref={fieldRef}
           value={query}
-          onChange={(event?: Dynamic): Dynamic => {
+          onChange={(event: React.ChangeEvent<HTMLInputElement>): void => {
             setQuery(event.target.value);
-            event.nativeEvent.isComposing || onQuery(event.target.value);
+            // React 输入框的原生事件是 InputEvent，带 isComposing。
+            (event.nativeEvent as InputEvent).isComposing || onQuery(event.target.value);
           }}
-          onCompositionEnd={(compositionEvent?: Dynamic): Dynamic =>
+          onCompositionEnd={(compositionEvent: React.CompositionEvent<HTMLInputElement>): void =>
             onQuery(compositionEvent.currentTarget.value)
           }
           placeholder={findInPageLabel}
@@ -184,7 +187,7 @@ function FindBarContents({
           label={previousFindMatchLabel}
           disabled={isEmpty}
           disabledTip={disabledTip}
-          onClick={(): Dynamic => onStep(-1)}
+          onClick={(): void => onStep(-1)}
         />
         <ToolbarPrimitivesComponent
           iconOnly={true}
@@ -192,7 +195,7 @@ function FindBarContents({
           label={nextFindMatchLabel}
           disabled={isEmpty}
           disabledTip={disabledTip}
-          onClick={(): Dynamic => onStep(1)}
+          onClick={(): void => onStep(1)}
         />
         <ToolbarPrimitivesComponent
           iconOnly={true}

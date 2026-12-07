@@ -1,48 +1,48 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { FindClientContentRect, FindRevealOptions } from "../contracts/find";
+import type { Rectangle } from "../contracts/geometry";
 import { CanvasPanZoomScrollTop } from "../canvas/pan-zoom";
 import { safeRangeClientRect } from "./text-ranges";
 
-const isNontrivialCssTransformValue: Dynamic = (transformValue?: Dynamic): Dynamic =>
+const isNontrivialCssTransformValue = (transformValue?: string): boolean =>
   transformValue !== undefined &&
   transformValue !== "" &&
   transformValue !== "none" &&
   transformValue !== "auto";
-const scrollRevealPixelTolerance: Dynamic = (element: Element): Dynamic =>
+const scrollRevealPixelTolerance = (element: Element): number =>
   0.625 *
   Math.max(
     1,
     1 / (element.ownerDocument.defaultView?.devicePixelRatio || 1),
   );
-const rangeVisibleTolerance: Dynamic = 2;
-const intervalsDoNotOverlap: Dynamic = (
-  start?: Dynamic,
-  end?: Dynamic,
-  rangeStart?: Dynamic,
-  rangeEnd?: Dynamic,
-): Dynamic => end <= rangeStart || start >= rangeEnd;
-const intervalOverlapLength: Dynamic = (
-  start?: Dynamic,
-  end?: Dynamic,
-  rangeStart?: Dynamic,
-  rangeEnd?: Dynamic,
-): Dynamic => Math.min(end, rangeEnd) - Math.max(start, rangeStart);
+const rangeVisibleTolerance = 2;
+const intervalsDoNotOverlap = (
+  start: number,
+  end: number,
+  rangeStart: number,
+  rangeEnd: number,
+): boolean => end <= rangeStart || start >= rangeEnd;
+const intervalOverlapLength = (
+  start: number,
+  end: number,
+  rangeStart: number,
+  rangeEnd: number,
+): number => Math.min(end, rangeEnd) - Math.max(start, rangeStart);
 function scrollDeltaToRevealInterval(
-  start?: Dynamic,
-  end?: Dynamic,
-  visibleStart?: Dynamic,
-  visibleEnd?: Dynamic,
-  padding: Dynamic = 0,
-  edges: Dynamic = {
+  start: number,
+  end: number,
+  visibleStart: number,
+  visibleEnd: number,
+  padding = 0,
+  edges: { lo?: boolean; hi?: boolean } | FindRevealOptions["onScroll"] = {
     lo: true,
     hi: true,
   },
-): Dynamic {
+): number {
+  // 原实现把探针的 onScroll 也传到这里，读取它的 lo/hi 得到 undefined。
   if (
-    (start >= visibleStart + (edges.lo ? padding : 0) &&
-      end <= visibleEnd - (edges.hi ? padding : 0)) ||
+    (start >= visibleStart + ((edges as { lo?: boolean }).lo ? padding : 0) &&
+      end <= visibleEnd - ((edges as { hi?: boolean }).hi ? padding : 0)) ||
     (start < visibleStart && end > visibleEnd)
   )
     return 0;
@@ -52,11 +52,11 @@ function scrollDeltaToRevealInterval(
     (padding > 0 && end - start > visibleEnd - visibleStart - 2 * padding)
   )
     return (start + end) / 2 - (visibleStart + visibleEnd) / 2;
-  let [items, endOffset]: Dynamic = [
+  let [items, endOffset] = [
       visibleStart + padding,
       visibleEnd - padding,
     ],
-    value: Dynamic = end - start <= endOffset - items;
+    value = end - start <= endOffset - items;
   return start < items
     ? value
       ? start - items
@@ -65,10 +65,10 @@ function scrollDeltaToRevealInterval(
       ? end - endOffset
       : start - items;
 }
-function rangeCanvasRect(range?: Dynamic): Dynamic {
-  let value: Dynamic = safeRangeClientRect(range);
+function rangeCanvasRect(range: Range | StaticRange): Rectangle | null {
+  let value = safeRangeClientRect(range);
   if (value === null) return null;
-  let state: Dynamic = {
+  let state: Rectangle = {
     x: value.left,
     y: value.top,
     w: value.width,
@@ -80,7 +80,7 @@ function rangeCanvasRect(range?: Dynamic): Dynamic {
     ? state
     : null;
 }
-function createsFixedContainingBlock(style?: Dynamic): Dynamic {
+function createsFixedContainingBlock(style: CSSStyleDeclaration): boolean {
   return (
     isNontrivialCssTransformValue(style.transform) ||
     isNontrivialCssTransformValue(style.translate) ||
@@ -91,20 +91,22 @@ function createsFixedContainingBlock(style?: Dynamic): Dynamic {
     /layout|paint|strict|content/.test(style.contain)
   );
 }
-function composedParentNode(node?: Dynamic): Dynamic {
-  let assignedSlot: Dynamic = node.assignedSlot;
+function composedParentNode(node: Node): Element | null {
+  // 调用方传入的都是元素节点，元素才有 assignedSlot。
+  let assignedSlot = (node as Element).assignedSlot;
   if (assignedSlot) return assignedSlot;
-  let parentNode: Dynamic = node.parentNode;
-  return parentNode !== null && parentNode.nodeType === 11
-    ? (parentNode.host ?? null)
-    : parentNode;
+  let parentNode = node.parentNode;
+  // 节点 11 是 ShadowRoot 的文档片段，host 指向宿主元素。
+  return parentNode !== null && (parentNode as Node).nodeType === 11
+    ? ((parentNode as ShadowRoot).host ?? null)
+    : (parentNode as Element | null);
 }
-function elementClientContentRect(element?: Dynamic): Dynamic {
-  let bounds: Dynamic = element.getBoundingClientRect(),
-    callback: Dynamic = (distance?: Dynamic, size?: Dynamic): Dynamic =>
+function elementClientContentRect(element: HTMLElement): FindClientContentRect {
+  let bounds = element.getBoundingClientRect(),
+    callback = (distance: number, size: number): number =>
       size > 0 && distance > 0 ? distance / size : 1,
-    value: Dynamic = callback(bounds.width, element.offsetWidth),
-    scale: Dynamic = callback(bounds.height, element.offsetHeight);
+    value = callback(bounds.width, element.offsetWidth),
+    scale: number = callback(bounds.height, element.offsetHeight);
   return {
     left: bounds.left + element.clientLeft * value,
     top: bounds.top + element.clientTop * scale,
@@ -114,10 +116,10 @@ function elementClientContentRect(element?: Dynamic): Dynamic {
     sy: scale,
   };
 }
-function describeScrollTransform(transform?: Dynamic): Dynamic {
-  let value: Dynamic =
+function describeScrollTransform(transform: string): { spun: boolean; even: boolean } {
+  let value =
       /^matrix\(([^)]*)\)/.exec(transform)?.[1]?.split(",").map(Number) ?? [],
-    [scaleX = 1, skewX = 0, skewY = 0, scaleY = 1]: Dynamic = value;
+    [scaleX = 1, skewX = 0, skewY = 0, scaleY = 1]: number[] = value;
   return {
     spun: value.length >= 4 && (Math.abs(skewX) > 1e-4 || scaleX < 0),
     even:
@@ -125,20 +127,20 @@ function describeScrollTransform(transform?: Dynamic): Dynamic {
   };
 }
 function probeScrollableRangePosition(
-  element?: Dynamic,
-  range?: Dynamic,
-  viewport?: Dynamic,
-  tolerance?: Dynamic,
-  onScroll?: Dynamic,
-  environment?: Dynamic,
-): Dynamic {
-  let callback: Dynamic = (rect?: Dynamic): Dynamic => ({
+  element: Element,
+  range: Range | StaticRange,
+  viewport: boolean,
+  tolerance: number,
+  onScroll?: { lo?: boolean; hi?: boolean } | FindRevealOptions["onScroll"],
+  environment?: FindRevealOptions["onScroll"],
+): void {
+  let callback = (rect: Rectangle): { x: number; y: number } => ({
       x: rect.x + rect.w / 2,
       y: rect.y + rect.h / 2,
     }),
-    value: Dynamic = element.scrollHeight - element.clientHeight,
-    scrollTop: Dynamic = element.scrollTop,
-    rangeRect: Dynamic = rangeCanvasRect(range);
+    value = element.scrollHeight - element.clientHeight,
+    scrollTop = element.scrollTop,
+    rangeRect = rangeCanvasRect(range);
   if (rangeRect === null || value <= 0) return;
   environment?.(element);
   element.scrollTo({
@@ -148,56 +150,57 @@ function probeScrollableRangePosition(
         : Math.max(0, scrollTop - 40),
     behavior: "instant",
   });
-  let bounds: Dynamic = element.getBoundingClientRect(),
-    nextRangeRect: Dynamic = rangeCanvasRect(range),
-    scrollDistance: Dynamic = element.scrollTop - scrollTop,
-    direction: Dynamic =
+  let bounds = element.getBoundingClientRect(),
+    nextRangeRect = rangeCanvasRect(range),
+    scrollDistance = element.scrollTop - scrollTop,
+    direction: { x: number; y: number } | null =
       nextRangeRect === null || scrollDistance === 0
         ? null
         : {
             x: (callback(nextRangeRect).x - callback(rangeRect).x) / scrollDistance,
             y: (callback(nextRangeRect).y - callback(rangeRect).y) / scrollDistance,
           },
-    directionLength: Dynamic =
+    directionLength: number =
       direction === null ? 0 : direction.x * direction.x + direction.y * direction.y;
   if (direction === null || directionLength === 0)
     return void element.scrollTo({
       top: scrollTop,
       behavior: "instant",
     });
-  let projectRect: Dynamic = (rect?: Dynamic, scrollDelta?: Dynamic): Dynamic => {
-      let center: Dynamic =
+  let projectRect = (rect: Rectangle, scrollDelta: number): [number, number] => {
+      let center: number =
           element.clientHeight / 2 +
           scrollDelta +
           ((bounds.left + bounds.width / 2 - callback(rect).x) * direction.x +
             (bounds.top + bounds.height / 2 - callback(rect).y) * direction.y) /
             directionLength,
-        halfExtent: Dynamic =
+        halfExtent: number =
           (rect.w * Math.abs(direction.x) + rect.h * Math.abs(direction.y)) /
           directionLength /
           2;
       return [center - halfExtent, center + halfExtent];
     },
-    [startPosition, endPosition]: Dynamic = projectRect(rangeRect, 0),
-    startContainer: Dynamic = range.startContainer,
-    textRangeRect: Dynamic =
+    [startPosition, endPosition]: [number, number] = projectRect(rangeRect, 0),
+    startContainer = range.startContainer,
+    textRangeRect: Array<Rectangle | null> =
       viewport &&
       startContainer === range.endContainer &&
       startContainer.nodeType === 3 &&
       range.endOffset - range.startOffset > 1
         ? [range.startOffset, range.endOffset - 1].map(
-            (offset?: Dynamic): Dynamic => {
-              let textRange: Dynamic =
-                startContainer.ownerDocument.createRange();
+            (offset: number): Rectangle | null => {
+              // 文本节点的 ownerDocument 一定存在。
+              let textRange =
+                startContainer.ownerDocument!.createRange();
               textRange.setStart(startContainer, offset);
               textRange.setEnd(startContainer, offset + 1);
               return rangeCanvasRect(textRange);
             },
           )
         : [],
-    [startRect, endRect]: Dynamic = textRangeRect;
+    [startRect, endRect] = textRangeRect;
   if (startRect != null && endRect != null && startRect.h > 0 && endRect.h > 0) {
-    let [items, viewportRange]: Dynamic = [
+    let [items, viewportRange] = [
       projectRect(startRect, scrollDistance),
       projectRect(endRect, scrollDistance),
     ];
@@ -206,7 +209,7 @@ function probeScrollableRangePosition(
       Math.min(endPosition, Math.max(items[1], viewportRange[1])),
     ];
   }
-  let desiredScroll: Dynamic =
+  let desiredScroll: number =
     endPosition - startPosition > element.clientHeight
       ? (startPosition + endPosition) / 2 - element.clientHeight / 2
       : scrollDeltaToRevealInterval(
@@ -225,17 +228,17 @@ function probeScrollableRangePosition(
     behavior: "instant",
   });
 }
-function revealTextRange(range?: Dynamic, revealOptions?: Dynamic): Dynamic {
-  let startContainer: Dynamic = range.startContainer,
-    value: Dynamic =
+function revealTextRange(range: Range | StaticRange, revealOptions: FindRevealOptions): void {
+  let startContainer = range.startContainer,
+    value: Node | null =
       startContainer.nodeType === 1
         ? startContainer
         : startContainer.parentElement,
-    document: Dynamic = value?.ownerDocument,
-    window: Dynamic = document?.defaultView;
+    document = value?.ownerDocument,
+    window = document?.defaultView;
   if (!value || !document || !window) return;
-  let scrollContainer: Dynamic = document.scrollingElement ?? document.documentElement,
-    transform: Dynamic =
+  let scrollContainer: Element = document.scrollingElement ?? document.documentElement,
+    transform =
       revealOptions.within !== undefined
         ? describeScrollTransform(
             window.getComputedStyle(revealOptions.within).transform,
@@ -244,15 +247,17 @@ function revealTextRange(range?: Dynamic, revealOptions?: Dynamic): Dynamic {
             spun: false,
             even: false,
           },
-    flag: Dynamic = false,
-    crossedViewport: Dynamic = false;
+    flag = false,
+    crossedViewport = false;
   for (
-    let ancestor: Dynamic = value;
+    // 上面已确认 value 非空，且它来自元素节点或元素的父元素。
+    let ancestor: (Element | null) = value as Element;
     ancestor !== null && ancestor !== scrollContainer && ancestor.nodeType === 1;
     ancestor = ancestor === revealOptions.within ? null : composedParentNode(ancestor)
   ) {
-    let element: Dynamic = ancestor,
-      style: Dynamic = window.getComputedStyle(element);
+    // 祖先节点是元素，带 offsetWidth/offsetHeight 与滚动尺寸。
+    let element: HTMLElement = ancestor as HTMLElement,
+      style = window.getComputedStyle(element);
     if (
       ((crossedViewport || (flag && style.position === "static")) &&
         !createsFixedContainingBlock(style)) ||
@@ -261,7 +266,7 @@ function revealTextRange(range?: Dynamic, revealOptions?: Dynamic): Dynamic {
       style.display === "inline" || style.display === "contents")
     )
       continue;
-    let elementRect: Dynamic =
+    let elementRect: Rectangle | null =
       (element === revealOptions.card ||
         /auto|scroll/.test(
           style.overflow + " " + style.overflowX + " " + style.overflowY,
@@ -271,9 +276,9 @@ function revealTextRange(range?: Dynamic, revealOptions?: Dynamic): Dynamic {
         ? rangeCanvasRect(range)
         : null;
     if (elementRect === null) continue;
-    let scrollAmount: Dynamic =
+    let scrollAmount =
         revealOptions.fade !== undefined && revealOptions.fade > 0 ? revealOptions.fade : 0,
-      panZoomScroll: Dynamic = CanvasPanZoomScrollTop(element);
+      panZoomScroll: { above: boolean; below: boolean } = CanvasPanZoomScrollTop(element);
     if (transform.spun) {
       probeScrollableRangePosition(
         element,
@@ -288,8 +293,8 @@ function revealTextRange(range?: Dynamic, revealOptions?: Dynamic): Dynamic {
       );
       continue;
     }
-    let contentRect: Dynamic = elementClientContentRect(element),
-      scrollTopDelta: Dynamic =
+    let contentRect = elementClientContentRect(element),
+      scrollTopDelta: number =
         scrollDeltaToRevealInterval(
           elementRect.y,
           elementRect.y + elementRect.h,
@@ -301,7 +306,7 @@ function revealTextRange(range?: Dynamic, revealOptions?: Dynamic): Dynamic {
             hi: panZoomScroll.below,
           },
         ) / contentRect.sy,
-      scrollLeftDelta: Dynamic =
+      scrollLeftDelta: number =
         scrollDeltaToRevealInterval(
           elementRect.x,
           elementRect.x + elementRect.w,
@@ -320,15 +325,15 @@ function revealTextRange(range?: Dynamic, revealOptions?: Dynamic): Dynamic {
       }));
   }
   if (!revealOptions.viewport || crossedViewport) return;
-  let rangeRect: Dynamic = rangeCanvasRect(range);
+  let rangeRect = rangeCanvasRect(range);
   if (rangeRect === null) return;
-  let verticalDelta: Dynamic = scrollDeltaToRevealInterval(
+  let verticalDelta: number = scrollDeltaToRevealInterval(
       rangeRect.y,
       rangeRect.y + rangeRect.h,
       0,
       scrollContainer.clientHeight || window.innerHeight,
     ),
-    horizontalDelta: Dynamic = scrollDeltaToRevealInterval(
+    horizontalDelta: number = scrollDeltaToRevealInterval(
       rangeRect.x,
       rangeRect.x + rangeRect.w,
       0,
@@ -343,27 +348,27 @@ function revealTextRange(range?: Dynamic, revealOptions?: Dynamic): Dynamic {
     }));
 }
 function classifyTextRangeVisibility(
-  range?: Dynamic,
-  visibilityOptions: Dynamic = {},
-): Dynamic {
-  let value: Dynamic = rangeCanvasRect(range),
-    startContainer: Dynamic = range.startContainer,
-    document: Dynamic =
-      startContainer.nodeType === 1
-        ? startContainer
+  range: Range | StaticRange,
+  visibilityOptions: { within?: Element } = {},
+): "never" | "shown" | "scroll" {
+  let value = rangeCanvasRect(range),
+    startContainer = range.startContainer,
+    // nodeType 判断为元素时，startContainer 就是元素。
+    document: Element | null = startContainer.nodeType === 1
+        ? (startContainer as Element)
         : startContainer.parentElement,
-    window: Dynamic = document?.ownerDocument.defaultView;
+    window = document?.ownerDocument.defaultView;
   if (value === null || !document || !window || value.w <= 0 || value.h <= 0)
     return "never";
-  let scrollingElement: Dynamic =
+  let scrollingElement: Element =
       document.ownerDocument.scrollingElement ??
       document.ownerDocument.documentElement,
-    state: Dynamic = {
+    state = {
       x: window.scrollX,
       y: window.scrollY,
     };
   for (
-    let ancestor: Dynamic = document;
+    let ancestor: (Element | null) = document;
     ancestor !== null && ancestor !== scrollingElement && ancestor.nodeType === 1;
     ancestor = composedParentNode(ancestor)
   ) {
@@ -375,16 +380,17 @@ function classifyTextRangeVisibility(
     (value.x + value.w + state.x <= 0 || value.y + value.h + state.y <= 0)
   )
     return "never";
-  let text: Dynamic = "shown",
-    flag: Dynamic = false,
-    crossedViewport: Dynamic = false;
+  let text: "never" | "shown" | "scroll" = "shown",
+    flag = false,
+    crossedViewport = false;
   for (
-    let ancestor: Dynamic = document;
+    let ancestor: (Element | null) = document;
     ancestor !== null && ancestor !== scrollingElement && ancestor.nodeType === 1;
     ancestor = ancestor === visibilityOptions.within ? null : composedParentNode(ancestor)
   ) {
-    let element: Dynamic = ancestor,
-      style: Dynamic = window.getComputedStyle(element);
+    // 祖先节点是元素，带 offsetWidth/offsetHeight 与滚动尺寸。
+    let element: HTMLElement = ancestor as HTMLElement,
+      style = window.getComputedStyle(element);
     if (
       ((crossedViewport || (flag && style.position === "static")) &&
         !createsFixedContainingBlock(style)) ||
@@ -393,7 +399,7 @@ function classifyTextRangeVisibility(
       style.display === "inline" || style.display === "contents")
     )
       continue;
-    let contentRect: Dynamic = elementClientContentRect(element);
+    let contentRect = elementClientContentRect(element);
     for (let [overflowMode, visibleBefore, visibleAfter, clippedBefore, clippedAfter] of [
       [
         style.overflowX || style.overflow,
@@ -419,7 +425,8 @@ function classifyTextRangeVisibility(
         element.clientHeight,
         element.scrollHeight > element.clientHeight,
       ],
-    ] as Dynamic)
+    // 每行依次是 overflow 值、可见与裁剪前的长度、容器长度与是否可滚动。
+    ] as Array<[string, number, number, number, boolean]>)
       if (
         !(
           visibleBefore >= Math.min(rangeVisibleTolerance, visibleAfter) ||
