@@ -404,6 +404,7 @@ export function set_DesignSystemPublishedFilesFromEntriesValue(newValue: any): a
   DesignSystemPublishedFilesFromEntriesValue = newValue;
   return newValue;
 }
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 ProjectValue）
 export function installDesignSystemPublishedFiles(): () => void {
   return () => {
     versionedProjectRootPattern = new RegExp(

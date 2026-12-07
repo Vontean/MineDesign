@@ -1188,6 +1188,7 @@ export {
   subscribeHtmlReferences,
   typographyGroupLabels,
 };
+// 保留 install（spec 例外 ④ 宿主 API：访问宿主 API TextEncoder）
 export function installDesignSystemTypeDeclarations(): () => void {
   return () => {
     DesignSystemTypeDeclarationsTextEncoder = new TextEncoder();

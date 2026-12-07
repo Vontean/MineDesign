@@ -59,6 +59,7 @@ export function createPdfUnicodeEncoder(state: PdfUnicodeFontState): (text: stri
   };
 }
 
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 winAnsiGlyphWidth、unicodeGlyphWidth）
 export function installExportPdfTextEncoding(): () => void {
   return () => {
     spaceOperands = {

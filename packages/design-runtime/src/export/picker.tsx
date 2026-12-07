@@ -377,6 +377,7 @@ export function ExportPickerToolbar({
   );
 }
 
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 initializeButtonButton、initializeIconSizeMetrics、initializeSelectionRingComponent）
 export function installExportPicker(): () => void {
   return () => {
     // 选择条与画板勾选目标用到的控件，按原有顺序在此初始化
