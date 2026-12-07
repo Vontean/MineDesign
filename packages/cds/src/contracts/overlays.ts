@@ -364,7 +364,7 @@ export interface ComboboxRegistration {
   getList(): HTMLElement | null;
 }
 export type MenuItemProps = Omit<Menu.Item.Props, "className"> & {
-  className?: string;
+  className?: string | ((state: unknown) => string);
   variant?: "default" | "danger";
   icon?: React.ReactNode;
   shortcut?: string | readonly string[];

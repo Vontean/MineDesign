@@ -62,6 +62,7 @@ import { CanvasObjectQuickActions, EditingNoteQuickActions, NoteQuickActions } f
 import { hasSelectionQuickActions } from "../properties/selection-quick-actions";
 import { openCanvasContextMenu, pressCanvasBackground } from "./interaction-layer/canvas-events";
 import type { FramePanZoom } from "./frame-gesture-events";
+import type { AnnotationInspectorSettings } from "../editor/inspector/annotation";
 import type { dropCanvasObjectIntoArtboard, handleFrameElementDragEvent } from "./design-canvas/drag";
 import { deriveArtboardSlot } from "./interaction-layer/artboard-slot";
 import { ArtboardSlotView, type ArtboardSlotViewProps } from "./interaction-layer/artboard-slot-view";
@@ -152,13 +153,13 @@ interface CanvasQuickProps {
   image?: number;
   other?: number;
   line?: number;
-  onApply(changes: unknown, options: unknown): Promise<boolean> | boolean;
+  onApply(changes: unknown, options: unknown): Promise<boolean>;
   onGesture(gesture: unknown): void;
   onEditText?: ((...args: unknown[]) => unknown) | null;
   onReplaceImage?: ((...args: unknown[]) => unknown) | null;
   onCrop?: (() => unknown) | null;
   onReplaceVideo?: (() => unknown) | null;
-  findVideo?: (() => unknown) | null;
+  findVideo?: (() => Element | null) | null;
   onElementLink?: ((...args: unknown[]) => unknown) | null;
 }
 
@@ -237,7 +238,7 @@ interface CanvasInteractionLayerProps {
   onTweaksRow: (...args: unknown[]) => unknown;
   onTweaksDirty: (...args: unknown[]) => unknown;
   artboardSettings: unknown;
-  canvasObject: unknown;
+  canvasObject: AnnotationInspectorSettings | null;
   outlineArtboards: unknown;
   presentPropsTick: number;
   onPresentPropsHandled: (...args: unknown[]) => unknown;
@@ -810,7 +811,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
         ? [...selectedNotes][0]
         : null,
     selectArtboard = useLatestCallback(
-      (file: string, isToggle: boolean) =>
+      (file: string, isToggle?: boolean) =>
         onSelectObjects(
           boardSelectionItems({
             file: file,

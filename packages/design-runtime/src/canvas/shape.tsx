@@ -76,7 +76,8 @@ interface SelectionResizePoint {
 var CanvasShapeX: (rect: Rectangle) => Rectangle;
 var reactCanvasShape: ModuleNamespace<typeof import("react")>;
 var reactDomCanvasShape: ModuleNamespace<typeof import("react-dom")>;
-// 保持原实现：编辑会话经该别名延迟取得 React，本批之前一直按 Dynamic 使用（见最终汇报）。
+// 保持原实现：编辑会话经该别名延迟取得 React；本批实测收紧后 session.tsx 报出 291 处、
+// 相关会话辅助模块 8 处既有类型问题（跨 SessionModelRuntime 等方法声明，范围外），故保留动态边界（已记入汇报）。
 var React: Dynamic;
 var reactDomForAnchoredDesignProperties: ModuleNamespace<typeof import("react-dom")>;
 function CanvasShape({

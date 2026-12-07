@@ -31,7 +31,7 @@ export interface SessionTypographyOption {
   text: string;
   label: React.ReactNode;
   hint?: string;
-  title: string;
+  title?: string;
   group?: string;
   subgroup?: string;
 }
@@ -65,7 +65,7 @@ export interface SessionTypographyPopupProps {
   chipText?: React.ReactNode;
   options: SessionTypographyOption[];
   onChange(value: string): void;
-  custom: Record<string, unknown> & CustomTypographyView;
+  custom: ({ body: React.ReactNode } | CustomTypographyView) & Record<string, unknown>;
   systemHeader?: React.ReactNode;
 }
 

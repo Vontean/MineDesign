@@ -70,7 +70,7 @@ export async function commitArtboardPaste(
   const boardEntries = pasteableBoards.map(
       (board) => board.entry,
     );
-  const { group: pastedGroup, shift: groupShift }: { group: PasteNoteClip[]; shift: PastePoint } = normalizeAnnotationPasteOrigin([
+  const { group: pastedGroup, shift: groupShift }: { group: Array<{ dx: number; dy: number; w: number; h: number }>; shift: PastePoint } = normalizeAnnotationPasteOrigin([
       ...boardEntries,
       ...noteClips,
     ]);

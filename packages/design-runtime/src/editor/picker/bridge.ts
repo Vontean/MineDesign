@@ -4,6 +4,7 @@ import {
 } from "../../runtime-types";
 import type { PreviewHandle, Point, Rectangle } from "../../contracts/geometry";
 import type { CommentArea } from "../../contracts/comment-anchor";
+import type { ChromeMeasure } from "../../canvas/frame-payloads";
 import type {
   PickerCommentAnchor,
   PickerCoverage,
@@ -164,9 +165,8 @@ function pickerGesturePhase(
 }
 function pickerPenPreview(
   webContents: PreviewHandle,
-  // 调用方 artboard-frame.tsx 把 point、penOptions 标成 unknown 后传入（见汇报）；函数体要求 token 是数值，此处暂不标注具体类型。
-  token: Dynamic,
-  items: Dynamic,
+  token: number,
+  items: string | null,
 ): void {
   (items !== null && items.length > 1e5) ||
     webContents.executeJavaScriptUnchecked(
@@ -175,10 +175,9 @@ function pickerPenPreview(
 }
 function pickerVectorPreview(
   webContents: PreviewHandle,
-  // 调用方 artboard-frame.tsx 把 point、penOptions、gestureContext 标成 unknown 后传入（见汇报）；函数体要求数值 token 与矩形，此处暂不标注具体类型。
-  token: Dynamic,
-  bounds: Dynamic,
-  items: Dynamic,
+  token: number,
+  bounds: Rectangle,
+  items: string,
 ): void {
   if (items.length > 1e5) return;
   let callback = (numericValue: number): string =>
@@ -470,16 +469,17 @@ function setPickerMeasure(webContents: PreviewHandle, isEnabled?: boolean): void
     `window.__dcEditorPicker && window.__dcEditorPicker.setMeasure && window.__dcEditorPicker.setMeasure(${isEnabled ? "true" : "false"})`,
   );
 }
-// 调用方 artboard-frame.tsx 把返回值直接交给 measureKey(ChromeMeasure)，不接受 null；无法与 ChromeMeasure|null 同时成立，返回值暂不标注具体类型。
+// 注入脚本的 remeasure 返回测距结果；缺失或异常时与原来一样返回 null，调用方的 SpacingRemeasure 也允许 null。
 async function remeasurePickerSpacing(
   webContents: PreviewHandle,
   pair?: [number, number | null],
-): Promise<Dynamic> {
+): Promise<ChromeMeasure | null> {
   if (!webContents || !pair) return null;
   try {
+    // 注入脚本的 remeasure 固定返回测距结果对象或 null，与 ChromeMeasure 形状一致。
     return await webContents.executeJavaScript(
       `window.__dcEditorPicker && window.__dcEditorPicker.remeasure ? window.__dcEditorPicker.remeasure(${JSON.stringify(pair)}) : null`,
-    );
+    ) as ChromeMeasure | null;
   } catch {
     return null;
   }

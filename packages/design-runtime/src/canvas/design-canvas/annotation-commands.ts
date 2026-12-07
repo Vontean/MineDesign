@@ -27,7 +27,6 @@ import { getNoteVariant, setNoteVariant } from "../../editor/note-variant";
 import type { PenAnnotation } from "../../contracts/canvas";
 import type { CanvasSelection, BoardSelection } from "../../editor/selection/canvas-selection";
 import type { CanvasManifest } from "../manifest-history";
-import type { Dynamic } from "../../runtime-types";
 
 type Ref<T> = { current: T };
 
@@ -63,8 +62,8 @@ interface CanvasAnnotationCommandOptions {
 
 interface CanvasAnnotationCommands {
   addAnnotationAtPoint(x: unknown, y: unknown): void;
-  // 没补：drop 侧要求返回说明对象，addAnnotation 实际返回说明 id；两侧类型冲突，保留动态边界并在汇报中登记。
-  addAnnotationRef: Ref<Dynamic>;
+  // addAnnotation 返回新说明的 id；drop 侧按 id 读取（原先按说明对象声明，属既有声明与实现不符）。
+  addAnnotationRef: Ref<(annotation: object, options?: AddAnnotationOptions) => string | null>;
   addPenAnnotation(stroke: unknown): void;
   addShape(kind: unknown, geometry: unknown, context: unknown): void;
   deleteAnnotation(id: unknown, boundId?: unknown): boolean;
@@ -132,7 +131,7 @@ export function useCanvasAnnotationCommands({
     },
     [persistCanvasState, clearFrameSelection, reportRejection, abandonSelectionGesture],
   );
-  const addAnnotationRef: Ref<Dynamic> = useRef(addAnnotation);
+  const addAnnotationRef: Ref<(annotation: object, options?: AddAnnotationOptions) => string | null> = useRef(addAnnotation);
   addAnnotationRef.current = addAnnotation;
 
   const addAnnotationAtPoint: (x: unknown, y: unknown) => void = useCallback(

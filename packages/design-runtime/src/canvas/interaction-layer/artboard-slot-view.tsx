@@ -1,3 +1,4 @@
+import type { AnnotationInspectorSettings } from "../../editor/inspector/annotation";
 import type { ReactNode } from "react";
 import { DeviceChromeView } from "../device-chrome-view";
 import type { DeviceChromeLayout } from "../device-chrome-layout";
@@ -147,7 +148,7 @@ export interface ArtboardSlotViewProps {
     dsVarNames: unknown;
     toolResetTick: number;
     artboardSettings: unknown;
-    canvasObject: unknown;
+    canvasObject: AnnotationInspectorSettings | null;
     outlineWithComponents: unknown;
     presentPropsTick: number;
     placeRequest: { file: string } | null | undefined;
@@ -157,8 +158,8 @@ export interface ArtboardSlotViewProps {
     onTweaksDirty?(...args: never[]): unknown;
     onOpenTweaks?(file: string): void;
     openTweaks(file: string): void;
-    registerArtboardHandle: (...args: unknown[]) => unknown;
-    notifyPreviewDropNotice: (...args: unknown[]) => unknown;
+    registerArtboardHandle: (file: string, handle: unknown, handleMeta?: unknown) => void;
+    notifyPreviewDropNotice: (file: string, notice: boolean) => void;
     onHistoryPush?(...args: never[]): unknown;
     onModelReparsed?(...args: never[]): unknown;
     onHistoryApply?(...args: never[]): unknown;

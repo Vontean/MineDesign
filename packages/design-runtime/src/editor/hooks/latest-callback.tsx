@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
@@ -10,11 +7,9 @@ var reactForCanvasShape: typeof import("react") & { default: typeof import("reac
 var reactForVectorPathEditor: typeof import("react") & { default: typeof import("react") };
 var reactForUseVectorEditor: typeof import("react") & { default: typeof import("react") };
 var jsxHooksLatestCallback: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
-// 返回类型保持动态边界：画布侧的 quick props 与帧回调参数尚未收窄，具体签名会让
-// 那些未补类型的调用处报错（见最终汇报）。
 function useLatestCallback<Args extends unknown[], Result>(
   callback?: (...args: Args) => Result,
-): Dynamic {
+): (...args: Args) => Result {
   let callbackRef = (0, reactHooksLatestCallback.useRef)(callback);
   (0, reactHooksLatestCallback.useInsertionEffect)((): void => {
     callbackRef.current = callback;

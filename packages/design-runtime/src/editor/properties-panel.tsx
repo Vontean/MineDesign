@@ -11,7 +11,7 @@ import { PanelWidthGrip } from "./chrome/resize-grip";
 import { ChromeScrollbarLabel } from "./chrome/scrollbar";
 import { useDesignColorTokens } from "./code/design-color-tokens";
 import { useElementById } from "./hooks/element-and-dismissal";
-import { AnnotationInspector } from "./inspector/annotation";
+import { AnnotationInspector, type AnnotationInspectorSettings } from "./inspector/annotation";
 import { InspectorContext, type InspectorScrubContextValue } from "./inspector/context-part-2";
 import { inspectorPanelId, useInspectorOpen } from "./inspector/context";
 import { noDesignColorTokens, emptyArtboardColors } from "./inspector/editor";
@@ -40,7 +40,7 @@ function AnchoredDesignProperties({
   settings: settings,
   readOnly = false,
 }: {
-  settings: Record<string, unknown>;
+  settings: AnnotationInspectorSettings;
   readOnly?: boolean;
 }): ReactTypes.ReactNode {
   useUiLocale();

@@ -1,6 +1,5 @@
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import { type Dynamic } from "../../runtime-types";
 import type * as ReactTypes from "react";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
@@ -39,6 +38,33 @@ interface AnnotationTextStyleChanges {
   size?: number;
   bold?: boolean;
   italic?: boolean;
+}
+/** 画布对象（说明）属性面板读取的设置；由 canvas/design-canvas/annotations.tsx 的 deriveAnnotationSettings 生成。 */
+export interface AnnotationInspectorSettings {
+  id: string;
+  kind: string;
+  x: number;
+  y: number;
+  w: number;
+  h?: number;
+  css?: Record<string, string | undefined>;
+  paint?: string;
+  strokeWidth?: number;
+  maxW?: number;
+  maxH?: number;
+  defaultMaxW?: number;
+  defaultMaxH?: number;
+  textStyle?: AnnotationTextStyle;
+  heads?: { start?: string; end?: string } | null;
+  src?: string;
+  alt?: string;
+  video?: string;
+  spec?: DesignNoteLinksSpec;
+  onSetHeads?(which: "start" | "end", value: "none" | "open" | "filled"): void;
+  onSetBox(changes: Record<string, unknown>, shouldRecordHistory: boolean): void;
+  onSetCss?(changes: unknown, skipHistory: boolean): void;
+  onSetTextStyle?(changes: AnnotationTextStyleChanges, skipHistory: boolean): void;
+  onReplaceImage?(picture: string | File): void;
 }
 /** parseCssNumber 的返回值。 */
 interface ParsedCssNumberValue {
@@ -84,7 +110,7 @@ function AnnotationInspector({
   settings: settings,
   readOnly = false,
 }: {
-  settings: Dynamic;
+  settings: AnnotationInspectorSettings;
   readOnly?: boolean;
 }): ReactTypes.JSX.Element {
   useUiLocale();
@@ -473,7 +499,8 @@ function AnnotationInspector({
         else if (change.prop === "@src")
           change.value != null &&
           isBlobPath(change.value) !== null
-            ? settings.onReplaceImage?.(change.value)
+            ? // 运行时保证：isBlobPath 非 null 时该值就是已上传图片的路径字符串。
+              settings.onReplaceImage?.(change.value as string)
             : change.value != null &&
               showToast(
                 ACanvasPictureShowsAnUploadedMessage() + ".",

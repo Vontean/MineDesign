@@ -58,7 +58,6 @@ import type { CanvasArtboard, CanvasHistoryStep, CanvasLaunch, CanvasManifest, D
 import type { DeviceChromeSettings } from "@minedesign/contracts/device-chrome";
 import type { BoardSelection, CanvasSelection } from "../../editor/selection/canvas-selection";
 import type { Point, Rectangle } from "../../contracts/geometry";
-import type { Dynamic } from "../../runtime-types";
 
 type Ref<T> = { current: T };
 /** 变更检测里的文字标注：带宽高与文本。 */
@@ -762,10 +761,9 @@ export function resizeArtboardFromInput(deps: ResizeArtboardDeps, file: string, 
           },
           new Set(),
         );
-        // 没补：清单实现带完整画板几何，持久化入口按宽松清单接收；两边画板元素类型因索引签名无法互赋。
         deps.persist({
           artboards: resizedArtboards,
-        } as Dynamic);
+        });
         let announcement = artboardResizeAnnouncement(
           startArtboard,
           {
@@ -913,8 +911,7 @@ export function deleteBoardsAndNotes(deps: DeleteBoardsDeps, fileSet: ReadonlySe
                 let pageRemainder =
                   pageToDelete !== undefined
                     ? remainingCanvasPageObjects(
-                        // 没补：同上，宽松清单与带几何清单的画板元素类型无法互赋。
-                        deps.manifest.current as Dynamic,
+                        deps.manifest.current,
                         pageToDelete.spec.id,
                         new Set(
                           deletedEntries.map(
@@ -963,7 +960,7 @@ export function deleteBoardsAndNotes(deps: DeleteBoardsDeps, fileSet: ReadonlySe
                       : undefined,
                   // 保持原实现：本模块的清单只多带了画板几何，传给历史修复时按清单形状读取。
                   launchRepair = repairCanvasLaunchAfterDeletion(
-                    manifest as Dynamic,
+                    manifest,
                     values,
                     pageToDelete?.spec.id,
                   );
@@ -1538,7 +1535,7 @@ export function commitInteractionLayerChange(deps: CommitInteractionDeps, pageCo
                         );
                       // 保持原实现：这里把 manifestState 也当作清单读取 annotations（恒为 undefined），缺陷已登记。
                       let previousNotes: CanvasAnnotation[] =
-                          (deps.previousManifest.current ?? (deps.manifestState as Dynamic)).annotations ?? [],
+                          (deps.previousManifest.current ?? deps.manifestState).annotations ?? [],
                         currentNotes: CanvasAnnotation[] = nextManifest.annotations ?? [],
                         findChangedNote = (isChanged: (before: ChangedNote, after: ChangedNote) => boolean): [ChangedNote, ChangedNote] | null => {
                           for (let currentNote of currentNotes) {

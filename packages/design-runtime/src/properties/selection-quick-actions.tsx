@@ -17,6 +17,7 @@ import { useBackgroundEditor } from "../editor/properties/background-editor";
 import { mergeDesignSystemSwatches } from "../editor/properties/color-swatches";
 import { fontFamilyPickerOptions, normalizedFontFamilyOption } from "../editor/properties/font-family-row";
 import { SessionActionsPopover, SessionTypographyPopup } from "../editor/session-strip/popups";
+import type { SessionTypographyPopupProps } from "../contracts/session-strip-popups";
 import { SessionStripButton, SessionStripDivider, SessionStripGroup } from "../editor/session-strip/session-strip";
 import { TextSessionStrip } from "../editor/session-strip/text";
 import { listKindToTag } from "../editor/text/list-state";
@@ -25,7 +26,7 @@ import { ensureWebFonts, TypographyFontCatalogMapValue } from "../fonts/font-cat
 import { displayFontFamily } from "../editor/typography/font-family";
 import { getAvailableFontVariants, resolveFontVariants } from "../editor/typography/font-variants";
 import { resolvedTypographyMetrics } from "../editor/typography/metrics";
-import { typographyCensusOptions, typographySessionModel } from "../editor/typography/session-model";
+import { typographyCensusOptions, typographySessionModel, type TypographySessionModel, type TypographySessionOption } from "../editor/typography/session-model";
 import { sanitizeCssBackground } from "../platform/css-sanitization";
 import { CssBorderQuickPanel, ImageQuickPanel, LineStrokeQuickPanel, matchingDesignSwatchName, quickPanelStyleIo, SvgPaintQuickPanel, valueForDesignSwatch, type QuickPanelStyleIo, type QuickPanelSwatch } from "./quick-panel-bindings";
 import * as react_Gw from "react";
@@ -717,7 +718,7 @@ function SelectionQuickActions({
         sizes: censusSizes,
         sizeNames: censusSizeNames,
         sizeFamilies: censusSizeFamilies,
-      }: { sizes: string[]; sizeNames: string[]; sizeFamilies: string[] } = typographyCensusOptions({
+      }: { sizes: number[]; sizeNames: Map<number, string>; sizeFamilies: Map<number, string> } = typographyCensusOptions({
         sizes: seed?.sizes ?? [],
         sizeRoles: seed?.sizeRoles,
         sizeFamilies: seed?.sizeFamilies,
@@ -834,8 +835,8 @@ function SelectionQuickActions({
         Math.round(amount * 10) / 10,
       ownFontFamily: string | undefined =
         styleIo.get("font-family") ?? seed?.fontFamily ?? undefined,
-      typographySystemRows: unknown[] = designSystemTypographyOptions(designSystems),
-      typographyModel: TypographyModel = typographySessionModel({
+      typographySystemRows: ReturnType<typeof designSystemTypographyOptions> = designSystemTypographyOptions(designSystems),
+      typographyModel: TypographySessionModel = typographySessionModel({
         metrics: resolvedTypographyMetrics(styleIo, seed),
         sizeMixed: isSizeMixed,
         ownFamily: ownFontFamily,
@@ -847,11 +848,11 @@ function SelectionQuickActions({
         hasSystem: hasDesignSystems(designSystems),
         single: (seed?.fontSizes?.length ?? 1) <= 1,
       }),
-      typographyPopupProps: Record<string, unknown> = {
+      typographyPopupProps: SessionTypographyPopupProps = {
         value: typographyModel.value,
         chipText: typographyModel.chipText,
         options: typographyModel.options.map(
-          (option: TypographyOption) => ({
+          (option: TypographySessionOption) => ({
             value: option.value,
             text: option.text,
             label: (

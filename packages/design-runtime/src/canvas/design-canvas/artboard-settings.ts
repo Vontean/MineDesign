@@ -7,7 +7,6 @@ import type { BackgroundEdit } from "../artboard-style-commands";
 import { artboardOrderHistoryStep, updateArtboardGuides } from "../manifest-history";
 import type { CanvasArtboard, CanvasHistoryStep } from "../manifest-history";
 import type { Artboard } from "../../contracts/canvas";
-import type { Dynamic } from "../../runtime-types";
 import type { ArtboardManifest as StrictArtboardManifest } from "./artboards";
 import { structurallyEqual } from "../../platform/document-values";
 import { artboardRadiusCss, normalizeArtboardRadius, PlatformFileContentSlice, reorderArtboardsOnPages, updateArtboardRadius } from "../../platform/file-content";
@@ -221,8 +220,7 @@ export function useArtboardManifestEdits(options: ArtboardManifestEdits) {
   ) => {
     const manifest = current.current;
     if (!manifest.artboards.some((artboard) => artboard.file === file)) return;
-    // 没补：参考线更新入口按宽松清单返回，本模块按带几何清单继续使用；两边画板元素类型因索引签名无法互赋。
-    const next: StrictArtboardManifest = kind === "guides" ? updateArtboardGuides(manifest as Dynamic, file, value) as Dynamic : updateArtboardRadius(manifest, file, value);
+    const next: StrictArtboardManifest = kind === "guides" ? updateArtboardGuides(manifest, file, value) : updateArtboardRadius(manifest, file, value);
     if (preview) {
       current.current = next;
       setPreview(next);
@@ -251,10 +249,9 @@ export function useArtboardManifestEdits(options: ArtboardManifestEdits) {
   const reorder = useCallback((files: ReadonlySet<string>, position: "front" | "back") => {
     const manifest = current.current;
     // 运行时保证：重排返回传入画板的重新排列结果，元素仍是完整画板。
-    const artboards: Artboard[] | null = reorderArtboardsOnPages(manifest.artboards, files, position, manifest.pages) as Dynamic;
+    const artboards: Artboard[] | null = reorderArtboardsOnPages(manifest.artboards, files, position, manifest.pages);
     if (artboards !== null) {
-      // 运行时保证：清单画板就是完整画板，历史步骤按宽松画板形状记录。
-      record.current(artboardOrderHistoryStep(manifest.artboards as Dynamic, artboards as Dynamic), new Set());
+      record.current(artboardOrderHistoryStep(manifest.artboards, artboards), new Set());
       persist({ ...manifest, artboards });
     }
     announce(stackingAnnouncement(position, artboards !== null));

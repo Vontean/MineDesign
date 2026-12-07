@@ -1,4 +1,6 @@
+import type { AnnotationInspectorSettings } from "../editor/inspector/annotation";
 import { setDeviceSafeArea, type DeviceChromeLayout } from "./device-chrome-layout";
+import type { Rectangle } from "../contracts/geometry";
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { artboardLoadErrorMessage, artboardLoadErrorMessages, emptyArtboardErrors } from "./artboard-errors";
@@ -60,8 +62,8 @@ interface ArtboardSelectionChromeProps {
   onContextMenu?: (event: { preventDefault(): void; stopPropagation(): void; clientX: number; clientY: number }) => void;
   sinkRef: { current: ((chrome: SelectionChrome | null) => void) | null };
   crop?: ArtboardSelectionCrop | null;
-  onPenPreview?: ForwardedCallback;
-  onPenCommit?: ForwardedCallback;
+  onPenPreview: (tid: number, path: string | null) => void;
+  onPenCommit: (tid: number, bounds: Rectangle, d: string) => void;
   onPenGesture?: ForwardedCallback;
   vectorEdit: boolean;
   board?: (ArtboardBox & { component?: unknown }) | null;
@@ -119,7 +121,7 @@ interface ArtboardFrameProps {
   onPreviewDropNotice(file: string, video: boolean): void;
   onReadyGen?(file: string, generation: number): void;
   dsVarNames?: unknown;
-  onDefinedVars?(file: string, variables: string[] | undefined): void;
+  onDefinedVars?(file: string, variables: Set<string> | undefined): void;
   onBlockedChange?(file: string, blocked: boolean): void;
   onProblemsChange?(file: string, problems: string[]): void;
   exitGuardRef: { current: unknown };
@@ -152,7 +154,7 @@ interface ArtboardFrameProps {
   onTextEditEnded?(...args: unknown[]): unknown;
   keyboardSkipsContent: boolean;
   artboardSettings?: unknown;
-  canvasObject?: unknown;
+  canvasObject?: AnnotationInspectorSettings | null;
   outlineArtboards?: unknown;
   presentPropsTick?: number;
   onPresentPropsHandled?(...args: unknown[]): unknown;
@@ -772,7 +774,7 @@ export function installCanvasArtboardFrame(): () => void {
         readyGeneration > 0 && onReadyGen?.(previewFile, readyGeneration);
       }, [readyGeneration]);
       let [definedVariables, setDefinedVariables] = (0,
-      reactCanvasShape.useState)(undefined) as [string[] | undefined, (next: string[] | undefined | ((previous: string[] | undefined) => string[] | undefined)) => void];
+      reactCanvasShape.useState)(undefined) as [Set<string> | undefined, (next: Set<string> | undefined | ((previous: Set<string> | undefined) => Set<string> | undefined)) => void];
       (0, reactCanvasShape.useEffect)(() => {
         panelMounted && setSessionEpoch((observedVariables: number) => observedVariables + 1);
       }, [panelMounted]);
@@ -790,9 +792,9 @@ export function installCanvasArtboardFrame(): () => void {
           return observePickerCssVariables(
             previewHandle,
             variableNames,
-            (nextVariables: string[]) =>
+            (nextVariables: Set<string>) =>
               setDefinedVariables(
-                (previousVariables?: string[]) =>
+                (previousVariables?: Set<string>) =>
                   sameStringSet(previousVariables, nextVariables) ? previousVariables : nextVariables,
               ),
           );
@@ -862,7 +864,7 @@ export function installCanvasArtboardFrame(): () => void {
       const cropGestureRef = (0, reactCanvasShape.useRef)(handleCropPointerDown);
       cropGestureRef.current = handleCropPointerDown;
       let handlePenPreview = (0, reactCanvasShape.useCallback)(
-          (point: unknown, penOptions: unknown) => {
+          (point: number, penOptions: string | null) => {
             let previewHandle = createPreviewHandle(
               iframeRef.current,
             );
@@ -872,7 +874,7 @@ export function installCanvasArtboardFrame(): () => void {
           [],
         ),
         handlePenCommit = (0, reactCanvasShape.useCallback)(
-          (point: unknown, penOptions: unknown, gestureContext: unknown) => {
+          (point: number, penOptions: Rectangle, gestureContext: string) => {
             let previewHandle = createPreviewHandle(
               iframeRef.current,
             );
@@ -971,7 +973,7 @@ export function installCanvasArtboardFrame(): () => void {
         actions?.openProps();
         actions?.selectTid(tid);
       }, []);
-      const measureKey = (value: ChromeMeasure) => value && Array.isArray(value.lines) && Array.isArray(value.labels)
+      const measureKey = (value: ChromeMeasure | null) => value && Array.isArray(value.lines) && Array.isArray(value.labels)
         ? JSON.stringify([
           value.lines.map((line) => [Math.round(line.x1), Math.round(line.y1), Math.round(line.x2), Math.round(line.y2)]),
           value.labels.map((label) => label.text),

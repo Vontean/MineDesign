@@ -18,7 +18,6 @@ import { designAnalyticsEvents, healthReporter, reportExportOutcome } from "../.
 import { fitArtboardHeightToContent } from "./artboards";
 import { copyArtboardAsPng, copyArtboardAsSvg } from "./clipboard";
 import { captureArtboardPngsForExport, exportArtboardAsPng, exportArtboardSourceZip, producePdfExport, producePngExport, runWithPlayPreviewClosed } from "./export";
-import type { Dynamic } from "../../runtime-types";
 import type { ExportPicker } from "../../export/picker";
 import type { ExportResultEvent } from "../../export/host-registry";
 import type { FullscreenView } from "./playback";
@@ -395,8 +394,8 @@ export function useCanvasExportCommands({
           let toastId: string | undefined;
           await exportPdfWithFeedback(
             [artboard],
-            // 未补：orchestration 把 resolveFile 声明为返回 Promise，但这里同步返回已就绪的 iframe；导出时 await 两者等价，属声明与实现不符，已在汇报登记。
-            (): Dynamic => iframe,
+            // 解析器现在接受同步返回的已就绪 iframe（orchestration 侧 await 两者等价）。
+            (): HTMLIFrameElement => iframe,
             artboard.title ?? exportBaseFileName(input),
             (...toastArgs: unknown[]) =>
               (toastId = showToast(...toastArgs)),

@@ -2,12 +2,9 @@ import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
 import type { ReactElement } from "react";
 import type { ChromePen } from "../../canvas/frame-payloads";
-import type { Point } from "../../contracts/geometry";
+import type { Point, Rectangle } from "../../contracts/geometry";
 import type { VectorPath, VectorPathBounds } from "../../contracts/vector";
 import type { VectorPenPathState } from "../../contracts/vector-editor";
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { reactForVectorPathEditor } from "../hooks/latest-callback";
 import { simplifyVectorPath } from "./annotation-pen-editor";
 import { VectorPathEditor } from "./path-editor";
@@ -23,10 +20,8 @@ const VectorElementPenEditorXYConfig = {
 export interface ElementPenEditorProps {
   pen: ChromePen;
   scale: number;
-  /** artboard-frame 把回调标注为可选的 ForwardedCallback（范围外），故保留动态类型。 */
-  onPreview: Dynamic;
-  /** 同上：调用方 artboard-frame 标注为可选的 ForwardedCallback。 */
-  onCommitStroke: Dynamic;
+  onPreview: (tid: number, path: string | null) => void;
+  onCommitStroke: (tid: number, bounds: Rectangle, d: string) => void;
   onGesture?: (active: boolean) => void;
 }
 function ElementPenEditor({

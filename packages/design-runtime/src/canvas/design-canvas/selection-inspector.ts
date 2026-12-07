@@ -463,8 +463,8 @@ export function useCanvasSelectionInspector({
     [designSystems],
   );
   const [variablesByFile, setVariablesByFile] = useState(() => new Map());
-  const updateDefinedVariables = useCallback((file: string, variables: string[] | undefined) => {
-    setVariablesByFile((previous: Map<string, string[]>) => {
+  const updateDefinedVariables = useCallback((file: string, variables: Set<string> | undefined) => {
+    setVariablesByFile((previous: Map<string, Set<string>>) => {
       if (previous.get(file) === variables) return previous;
       const next = new Map(previous);
       if (variables === undefined) next.delete(file);

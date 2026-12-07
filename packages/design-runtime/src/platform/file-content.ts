@@ -2691,21 +2691,21 @@ function artboardStackOrder(orderedPaths: readonly string[], artboards: readonly
     }),
   );
 }
-function reorderArtboardsOnPages(
-  artboards: readonly { file: string }[],
+function reorderArtboardsOnPages<ArtboardEntry extends { file: string }>(
+  artboards: readonly ArtboardEntry[],
   selectedPaths: ReadonlySet<string>,
   direction: "front" | "back",
   pages?: readonly { id: string }[],
-): { file: string }[] | null {
-  let items: { file: string }[] = [...artboards],
+): ArtboardEntry[] | null {
+  let items: ArtboardEntry[] = [...artboards],
     values: Set<string> = new Set(
       artboards
-        .filter((artboard: { file: string }): boolean => selectedPaths.has(artboard.file))
-        .map((artboard: { file: string }): string => designPageId(artboard, pages)),
+        .filter((artboard: ArtboardEntry): boolean => selectedPaths.has(artboard.file))
+        .map((artboard: ArtboardEntry): string => designPageId(artboard, pages)),
     );
   for (let pageId of values) {
     let pageIndices: number[] = artboards.flatMap(
-        (artboard: { file: string }, artboardIndex: number): number[] =>
+        (artboard: ArtboardEntry, artboardIndex: number): number[] =>
           designPageId(artboard, pages) === pageId ? [artboardIndex] : [],
       ),
       selectedIndices: number[] = pageIndices.filter(
@@ -2722,7 +2722,7 @@ function reorderArtboardsOnPages(
     );
   }
   return items.every(
-    (artboard: { file: string }, artboardIndex: number): boolean =>
+    (artboard: ArtboardEntry, artboardIndex: number): boolean =>
       artboard === artboards[artboardIndex],
   )
     ? null

@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { ClipboardAnnotationsGetLength, isNoteOrTitleAnnotation, ClipboardAnnotationsLimit } from "./annotations";
 import { ClipboardArtboardsEncode, ClipboardArtboardsTextEncoder } from "./artboards";
 import { parseClipboardAssets } from "./assets";
@@ -11,7 +8,6 @@ import { ClipboardStateHandler } from "./state";
 import { noteRichTextCost } from "../notes/blocks";
 import { defaultDocumentFileBytes as fileSizeLimit, serializeCanvasMetadata } from "../../platform/file-content";
 import type { CanvasAnnotation } from "../../contracts/canvas";
-import type { CanvasManifest } from "../../canvas/manifest-history";
 import type { ClipboardNotePlacement, ClipboardPicturePlacement } from "../../contracts/clipboard";
 
 interface ClipboardAnnotationPastePlan {
@@ -63,12 +59,16 @@ const ClipboardPastePlanningIsArray = (payload: unknown): boolean =>
   // 上面的 typeof 与非 null 判断已保证这里有 annotations 字段可读。
   Array.isArray((payload as { annotations?: unknown }).annotations) &&
   (payload as { annotations: unknown[] }).annotations.length > 0;
-// 返回值保持 Dynamic：external-paste 的回调把结果标注为 CanvasAnnotation[]（既有类型与实现不符）。
-const ClipboardPastePlanningAnnotations: Dynamic = (
-  metadata: CanvasManifest,
+// 返回值是被序列化元数据的体积判断结果；external-paste 的 fitsLimit 回调按布尔读取。
+const ClipboardPastePlanningAnnotations: (
+  metadata: Parameters<typeof serializeCanvasMetadata>[0],
+  extraAnnotations: CanvasAnnotation[],
+  reservedBytes?: number,
+) => boolean = (
+  metadata: Parameters<typeof serializeCanvasMetadata>[0],
   extraAnnotations: CanvasAnnotation[],
   reservedBytes: number = 0,
-): Dynamic => {
+): boolean => {
   let serialized = serializeCanvasMetadata({
     ...metadata,
     annotations: [...(metadata.annotations ?? []), ...extraAnnotations],
@@ -239,8 +239,10 @@ function parseAnnotationPaste(
           },
         };
 }
-// 返回值保持 Dynamic：画板条目与说明条目混传，消费方按 PasteNoteClip[] 读取（既有类型更窄）。
-function normalizeAnnotationPasteOrigin(items: { dx: number; dy: number }[]): Dynamic {
+// 保持每个条目的原有形状，只补上整体平移量。
+function normalizeAnnotationPasteOrigin<Item extends { dx: number; dy: number }>(
+  items: Item[],
+): { group: Item[]; shift: { x: number; y: number } } {
   let origin =
     items.length === 0
       ? {

@@ -290,7 +290,6 @@ function SessionChoicePopup({
     </SessionPopup>
   );
 }
-// 调用方以 Record<string, unknown> 传入排版配置；保持动态边界并记录原因。
 function SessionTypographyPopup({
   testid: testid,
   value: selectedValue,
@@ -299,7 +298,7 @@ function SessionTypographyPopup({
   onChange: onChange,
   custom: custom,
   systemHeader: systemHeader,
-}: Dynamic) {
+}: SessionTypographyPopupProps) {
   useUiLocale();
   let [isOpen, setIsOpen] = (0,
     reactForSessionTypographyPopup.useState)(false),
@@ -576,7 +575,8 @@ function CustomTypographyEditor({ c: c }: { c: CustomTypographyView }) {
     </div>
   );
 }
-// 调用方以 Record<string, unknown> 传入颜色配置；保持动态边界并记录原因。
+// face 在调用方是 React 元素（背景编辑器的自定义图标），而 SessionPopup 把非字符串值当 CustomIconData
+// 传给 CDS Icon，两者无法同时成立（既有缺陷，本批不修）；保持动态边界并记录原因。
 function SessionActionsPopover(source?: Dynamic) {
   useUiLocale();
   let [isOpen, setIsOpen] = (0,

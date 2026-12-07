@@ -8,8 +8,8 @@ import { toModuleNamespace } from "../../module-helpers";
 
 var reactVectorToolState: typeof import("react");
 // interaction-layer.tsx 以 `vectorToolStateReact` 取用该命名空间做 useState/useRef，
-// 其状态初值大量写成 useState(null)；收紧为 React 类型会牵出该文件既有的隐式 any（范围外），
-// 故 React 暂保留动态类型，待 interaction-layer 补完后再替换（已记入汇报）。
+// 其状态初值大量写成 useState(null)；本批实测收紧为 React 类型会牵出该文件 137 处既有隐式 any
+// （范围外），故 React 暂保留动态类型，待 interaction-layer 补完后再替换（已记入汇报）。
 var React: Dynamic;
 var reactDomVectorToolState: typeof import("react-dom");
 function useVectorToolReset(

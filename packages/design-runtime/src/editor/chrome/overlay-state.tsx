@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import type * as React from "react";
 import { load_react } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
@@ -33,9 +30,7 @@ var undoStepOverlayProps: {
   "data-mc-undo-steps": string;
   onPointerDownCapture(event: React.PointerEvent<Element>): void;
 };
-// 有未类型化调用处把返回值与函数分支放进同一三元表达式；精确的 string
-// 会让那里原本被 any 掩盖的联合类型报错，故保留动态边界（见最终汇报）。
-function joinClassNames(...classNames: Dynamic[]): Dynamic {
+function joinClassNames(...classNames: (string | false | null | undefined)[]): string {
   return classNames.filter(Boolean).join(" ");
 }
 function hasOpenCdsOverlay(root: Document | Element = document): boolean {

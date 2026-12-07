@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { injected_E7t } from "../../dependencies";
 
 const PickerRuntimeScriptTAppAccentConfig: Record<string, string> = {
@@ -43,9 +40,7 @@ function parseDirectiveMap(rawMap?: unknown): Record<number, PickerDirectiveStat
 }
 function pickerElementSignature(
   element: Element,
-  // 运行时以标签名调用该谓词，调用方却统一标注为 (element: Element) => boolean；两者无法用同一个函数类型同时满足，
-  // 故此处保留动态类型，待调用方修正标注后收紧（已记入汇报）。
-  isReservedTag: Dynamic,
+  isReservedTag: (tagName: string) => boolean,
 ): boolean {
   let getTagName = (node: Element): string => {
       let tagName = (

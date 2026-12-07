@@ -74,7 +74,7 @@ import { emptyArtboardDropTarget, fileDropPosition, rootDropContainer, wrapInlin
 import { createDropMarker, insertUploadedFiles, StyleValue } from "./insert/file-drops";
 import { clampDroppedImagePosition, droppedImageWidth, patchInsertedImages, receiveFileDrops, rememberImageInsert } from "./insert/image-transfer";
 import { deleteModelElements, insertHtmlIntoModel, insertionPointForSelection, restoreGroupPosition, sameInsertionPoint, textToParagraphHtml } from "./insert/targets";
-import { AnnotationInspector } from "./inspector/annotation";
+import { AnnotationInspector, type AnnotationInspectorSettings } from "./inspector/annotation";
 import { ArtboardGuidesPanel } from "./inspector/artboard-guides";
 import { ArtboardInspector } from "./inspector/artboard";
 import { inspectSelectedColor, pickInspectorEyeDropper, supportsInspectorEyeDropper } from "./inspector/color-pick";
@@ -399,7 +399,7 @@ interface DesignEditorSessionProps {
   onTextEditEnded?: () => void;
   routeForwardedKey?: ForwardedKeyRouter;
   artboardSettings?: ArtboardSettings | null;
-  canvasObject?: unknown;
+  canvasObject?: AnnotationInspectorSettings | null;
   outlineArtboards?: Record<string, unknown>;
   presentPropsTick?: unknown;
   onPresentPropsHandled?: () => void;

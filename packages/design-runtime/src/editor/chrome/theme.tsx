@@ -6,8 +6,8 @@ import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-// 该命名空间被尚未类型化的 canvas/design-canvas.tsx 等模块共用，
-// 精确成 React 类型会让那些模块里依赖动态返回值的写法报错，故保留动态边界。
+// 该命名空间被尚未类型化的 canvas/design-canvas.tsx 等模块共用；本批实测收紧后会牵出
+// 该文件约 280 处既有隐式 null 状态与签名不一致（范围外），故保留动态边界（已记入汇报）。
 var React: Dynamic;
 const editorThemeTokens = {
   bg: {

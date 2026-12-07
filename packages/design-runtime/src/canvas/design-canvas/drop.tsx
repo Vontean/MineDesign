@@ -93,7 +93,7 @@ interface DropCommonDeps {
   readonly artboardEntries: Ref<ReadonlyMap<string, DragArtboardEntry>>;
   readonly showDragToast: (message: string) => void;
   readonly playingFile: Ref<string | null>;
-  readonly addAnnotation: Ref<(spec: PlacedCanvasNote, options: { quiet: true }) => CanvasAnnotation | null>;
+  readonly addAnnotation: Ref<(spec: PlacedCanvasNote, options: { quiet: true }) => string | null>;
   readonly pendingPictures: Ref<PendingPicture[]>;
   readonly findDropArtboard: (x: number, y: number, hint?: string | null) => Artboard | null;
   readonly canvasTool: Ref<string>;
@@ -196,7 +196,7 @@ function adoptCanvasSelection(
   deps: DropCommonDeps,
   state: DropSelectionState,
   pageId: string,
-  items: CanvasAnnotation[],
+  items: string[],
 ): CanvasSelection | null {
   if (
     (deps.selection.current === state.sel ||
@@ -523,7 +523,7 @@ export function placeDroppedImages(
             focus: deps.focusedFile.current,
             dropped: null,
           };
-        let placedNotes: CanvasAnnotation[] = [];
+        let placedNotes: string[] = [];
         let nextX = 0,
           nextY = 0,
           placedCount = 0,
@@ -600,7 +600,7 @@ export function placeDroppedImages(
                 );
                 return finishUpload();
               }
-              const createdNote: CanvasAnnotation | null = deps.addAnnotation.current(
+              const createdNote: string | null = deps.addAnnotation.current(
                 {
                   kind: "image",
                   x: pendingPicture.x,
@@ -917,7 +917,7 @@ export function placeDroppedVideos(
             : uiMessage("canvas.designCanvas.uploadingVideo"),
         );
       let landedCount = 0;
-      const items: CanvasAnnotation[] = [];
+      const items: string[] = [];
       for (let fileIndex = 0; fileIndex < uploadFiles.length; fileIndex++) {
         const probeResult = probeResults[fileIndex];
         const placement = placements[fileIndex];
@@ -974,7 +974,7 @@ export function placeDroppedVideos(
           const videoSrc: string | null = validatedVideoSrc(
               videoUpload.src,
             );
-          const createdNote: CanvasAnnotation | null =
+          const createdNote: string | null =
               posterSrc === null || videoSrc === null
                 ? null
                 : deps.addAnnotation.current(

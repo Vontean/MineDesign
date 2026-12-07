@@ -266,7 +266,7 @@ function emptyArtboardDropTarget(
   if (
     !pickerElementSignature(
       clonedElement,
-      (element: Element): boolean =>
+      (element: string): boolean =>
         classifyElementStyleKind(element) === "text",
     )
   )

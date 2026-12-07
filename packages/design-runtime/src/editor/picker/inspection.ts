@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import type { PreviewHandle } from "../../contracts/geometry";
 
 /** 预览帧返回的字体条目（由注入脚本构造）。 */
@@ -44,8 +41,7 @@ async function inspectPickerCssVariables(
 function observePickerCssVariables(
   webContents: PreviewHandle,
   cssVariableNames: string[],
-  // 调用方把回调参数标成 string[]，而这里一直传 Set（见汇报）；两者无法同时成立，暂保留动态类型。
-  onChange: Dynamic,
+  onChange: (vars: Set<string>) => void,
 ): () => void {
   let flag = false,
     value: ReturnType<typeof setTimeout>[] = [0, 300, 1e3, 2e3, 5e3, 12e3, 3e4].map(
@@ -67,9 +63,8 @@ function observePickerCssVariables(
   };
 }
 function sameStringSet(
-  // 调用方以 string[] 标注同一组值，运行时实际是 Set（见汇报）；两者无法同时成立，暂保留动态类型。
-  current: Dynamic,
-  next: Dynamic,
+  current: Set<string> | undefined,
+  next: Set<string>,
 ): boolean {
   return (
     current !== undefined &&

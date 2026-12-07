@@ -1,14 +1,16 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { parseStyleDeclarations } from "../css/declarations";
 import { InspectorComputedDataPattern, normalizeInspectorComputedData } from "../inspector/computed-data";
 import { summarizeFontSizeUsage } from "./census";
 import { displayFontFamily } from "./font-family";
 import { authoredTypographyMetrics, matchedDesignSystemTextStyle, TypographyMetricsFontSize, TypographyMetricsHandler, typographyStyleEdits } from "./metrics";
-import type { TypographyMetricsSnapshot, TypographySystemRow } from "./metrics";
+import type { TypographyMetricsSnapshot, TypographyStyle, TypographySystemRow } from "./metrics";
+
+/** 会话读取的设计系统行：设计系统文字样式的 name 在解析时必填。 */
+type SessionTypographySystemRow = Omit<TypographySystemRow, "style"> & {
+  style: TypographyStyle & { name: string };
+};
 
 /** 会话里可选的文字样式项（下拉值与预览样式）。 */
 export interface TypographySessionOption {
@@ -46,15 +48,14 @@ export interface TypographySessionSelection {
   sizeMixed: boolean;
   ownFamily?: string;
   family: string;
-  sizes: unknown[];
-  /** census 统计以 Map 存储；调用方把它标成 string[]（见汇报），这里暂不收紧。 */
-  sizeNames: Dynamic;
-  sizeFamilies: Dynamic;
-  systemRows: unknown[];
+  sizes: number[];
+  sizeNames: ReadonlyMap<number, string>;
+  sizeFamilies: ReadonlyMap<number, string>;
+  systemRows: SessionTypographySystemRow[];
   hasSystem: boolean;
   single: boolean;
 }
-function typographySessionModel(selection: TypographySessionSelection): Dynamic {
+function typographySessionModel(selection: TypographySessionSelection): TypographySessionModel {
   let {
       metrics: value,
       sizeMixed: sizeMixed,
@@ -81,7 +82,8 @@ function typographySessionModel(selection: TypographySessionSelection): Dynamic 
         (sizeFamily !== undefined &&
           displayFontFamily(ownFamily).toLowerCase() ===
             displayFontFamily(sizeFamily).toLowerCase()))
-        ? (sizeNames.get(size) ?? null)
+        // 运行时保证：fontStyle 为 true 时 size 必为已确定的数字。
+        ? (sizeNames.get(size as number) ?? null)
         : null,
     matchedId: string | null = matchedStyle?.id ?? (fontStyle ? String(size) : null),
     matchedStyleName: string | null = matchedStyle?.style.name ?? matchedName ?? null,
@@ -95,7 +97,7 @@ function typographySessionModel(selection: TypographySessionSelection): Dynamic 
         .filter(Boolean)
         .join(" \xB7 "),
     items: TypographySessionOption[] = [
-      ...availableSizes.map((sizeValue?: Dynamic): TypographySessionOption => {
+      ...availableSizes.map((sizeValue: number): TypographySessionOption => {
         let sizeLabel: string =
           sizeNames.get(sizeValue) ??
           (displayFontFamily(sizeFamilies.get(sizeValue) ?? family) ||
@@ -117,7 +119,7 @@ function typographySessionModel(selection: TypographySessionSelection): Dynamic 
           group: group,
           subgroup: subgroup,
           subtitle: subtitle,
-        }: Dynamic): TypographySessionOption => ({
+        }: SessionTypographySystemRow): TypographySessionOption => ({
           value: id,
           text: style.name,
           get hint() { return (String(TypographyMetricsFontSize(style))) + ("px"); },
@@ -150,8 +152,8 @@ function typographySessionModel(selection: TypographySessionSelection): Dynamic 
     mixed: sizeMixed,
     options: items,
     editsFor: (fontSize?: string): [string, string | undefined][] => {
-      let systemRow: Dynamic = systemRows.find(
-        (style?: Dynamic): boolean => style.id === fontSize,
+      let systemRow: TypographySystemRow | undefined = systemRows.find(
+        (style: TypographySystemRow): boolean => style.id === fontSize,
       );
       if (systemRow !== undefined)
         return typographyStyleEdits(systemRow.style);
@@ -169,7 +171,11 @@ function typographySessionModel(selection: TypographySessionSelection): Dynamic 
     },
   };
 }
-function typographyCensusOptions(census: TypographyCensusInput): Dynamic {
+function typographyCensusOptions(census: TypographyCensusInput): {
+  sizes: number[];
+  sizeNames: Map<number, string>;
+  sizeFamilies: Map<number, string>;
+} {
   let callback = (rawValue: string): number | undefined => {
       let numericValue = parseFloat(rawValue);
       return Number.isFinite(numericValue) ? numericValue : undefined;
@@ -234,7 +240,7 @@ export interface TypographySelectionItem {
 export interface TypographySelectionInput {
   items: TypographySelectionItem[];
   census: TypographyCensusInput;
-  systemRows: unknown[];
+  systemRows: SessionTypographySystemRow[];
   hasSystem: boolean;
 }
 function typographySelectionModel(selection: TypographySelectionInput): TypographySessionModel | null {

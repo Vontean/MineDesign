@@ -48,7 +48,7 @@ export function readArtboardRootTids(model: DcEditorModelInstance): number[] {
 export function modelHasEmptyStage(model: DcEditorModelInstance, roots = readArtboardRootTids(model)): boolean {
   if (roots.length === 0) return true;
   const root = roots.length === 1 ? model.element(roots[0]) : null;
-  return root != null && pickerElementSignature(root, (element: Element) =>
+  return root != null && pickerElementSignature(root, (element: string) =>
     classifyElementStyleKind(element) === "text",
   );
 }

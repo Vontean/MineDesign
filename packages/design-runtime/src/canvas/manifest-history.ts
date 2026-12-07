@@ -212,8 +212,13 @@ export function applyCanvasPageHistory(
   return { pages: direction === "undo" ? omitDefaultCanvasPage(renamed, step.first) : renamed };
 }
 
-/** 设置或清除某块画板的参考线。 */
-export function updateArtboardGuides(manifest: CanvasManifest, file: string, guides: unknown): CanvasManifest {
+/** 设置或清除某块画板的参考线；只替换 guides，其余字段原样保留。 */
+export function updateArtboardGuides<M extends { artboards: readonly { file: string; guides?: unknown }[] }>(
+  manifest: M,
+  file: string,
+  guides: unknown,
+): M {
+  // 运行时保证：只展开原清单并替换目标画板的 guides，其余字段与元素形状不变。
   return {
     ...manifest,
     artboards: manifest.artboards.map((artboard) => {
@@ -221,7 +226,7 @@ export function updateArtboardGuides(manifest: CanvasManifest, file: string, gui
       const { guides: _removed, ...rest } = artboard;
       return guides !== undefined ? { ...rest, guides } : rest;
     }),
-  };
+  } as M;
 }
 
 /** 只恢复这次操作改过的设置项，其余沿用当前值。 */
@@ -242,8 +247,8 @@ export function mergeChangedArtboardSettings(
 
 /** 画板顺序变化的历史步骤，只记录位置变了的画板。 */
 export function artboardOrderHistoryStep(
-  before: CanvasArtboard[],
-  after: CanvasArtboard[],
+  before: readonly { file: string }[],
+  after: readonly { file: string }[],
 ): Extract<CanvasHistoryStep, { kind: "order" }> {
   const moved = before.flatMap((artboard, index) => (after[index]?.file !== artboard.file ? [index] : []));
   return {
@@ -541,7 +546,7 @@ export function mergeMissingCanvasManifestMetadata(manifest: CanvasManifest, pre
 
 /** 删除画板或页面后，启动视图若会随之改变则返回规整后的启动视图，否则返回 undefined。 */
 export function repairCanvasLaunchAfterDeletion(
-  manifest: CanvasManifest,
+  manifest: { artboards: readonly { file: string }[]; pages?: readonly DesignPage[]; launch?: unknown },
   deletedFiles: Set<string>,
   deletedPageId?: string,
 ): CanvasLaunch | undefined {
