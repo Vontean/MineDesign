@@ -1,13 +1,13 @@
-import { type Dynamic } from "../../runtime-types";
 import { isTouchSelectionStart, watchPointerRelease } from "../image-decode-scheduler";
 import { canvasFacePointerAction, selectionPointerDownDecision } from "../hit-testing";
 import { isAboveTitleRect } from "../pending-artboards";
 import { hasBoardSelection, type BoardSelection } from "../../editor/selection/canvas-selection";
 import { resizeRect, resizeRectKeepingAspect } from "../../editor/geometry/resize";
-import { activeResizeGuides, snapResize } from "../../editor/geometry/snapping";
+import { activeResizeGuides, snapResize, type SnapGuide, type SnapResult } from "../../editor/geometry/snapping";
 import { replaceDesignArtboards } from "../../platform/file-content";
 import { canvasTouchDragThresholdPixels, isPrimaryModifierEvent, maximumArtboardSize, minimumArtboardSize } from "../interaction-geometry";
 import type { CanvasView, Point, Rectangle, ResizeHandle } from "../../contracts/geometry";
+import type { DuplicateObjectsHandler } from "./drag";
 
 // 单画板槽位的事件处理器。依赖在事件触发时由 JSX 绑定处组装，
 // 渲染期派生值（isSelected、armedTool 等）显式传入，ref 在处理器内部读取。
@@ -53,6 +53,22 @@ interface ResizeMoveEvent {
   metaKey: boolean;
   ctrlKey: boolean;
   shiftKey: boolean;
+}
+
+/** 画板面按下后的动作分流。 */
+type FacePointerAction = "pick" | "leave" | "artboard";
+
+/** 选择判定结果：现在选中、继续携带的选区与点击语义。 */
+interface PointerDownDecision {
+  selectNow: boolean;
+  carry: BoardSelection;
+  click: "toggle" | "collapse" | null;
+}
+
+/** 进行中的画板拖动。 */
+interface DragSession {
+  pointerId: number;
+  live: boolean;
 }
 
 /** 只检查"是否存在"的可选处理器，调用发生在别处。 */
@@ -152,6 +168,12 @@ export function commitArtboardRename(event: { currentTarget: HTMLInputElement },
   );
 }
 
+/** 尺寸手柄的计算结果：新外框与吸附线。 */
+interface ArtboardResizeResult {
+  box: Rectangle;
+  guides: SnapGuide[];
+}
+
 /** 拖动选中画板的尺寸手柄：实时改尺寸并显示吸附线，松手提交，取消回退。 */
 export function beginArtboardResize(resizeHandle: ResizeHandle, pointerEvent: ResizeMoveEvent, {
   spec, camera, manifestRef, onManifestChange, buildSnapReferenceLines,
@@ -166,7 +188,7 @@ export function beginArtboardResize(resizeHandle: ResizeHandle, pointerEvent: Re
     changeMeta: boolean,
     extra: { resizedFrom: SlotSpec } | undefined,
   ) => void;
-  buildSnapReferenceLines: (scope: { files: string[] }) => unknown;
+  buildSnapReferenceLines: (scope: { files: string[] }) => SnapGuide[];
   trackHandleDragGestureBound: (
     pointerEvent: ResizeMoveEvent,
     kind: "resize",
@@ -180,17 +202,17 @@ export function beginArtboardResize(resizeHandle: ResizeHandle, pointerEvent: Re
   /** 吸附线由 editor/geometry/snapping 生成，这里只负责显示与清除。 */
   setSnapGuides: (guides: unknown[] | null) => void;
 }): void {
-  let state: Dynamic = {
+  let state: Rectangle = {
       x: spec.x,
       y: spec.y,
       w: spec.w,
       h: spec.h,
     },
-    [items, startClientY]: Dynamic = [
+    [items, startClientY]: [number, number] = [
       pointerEvent.clientX,
       pointerEvent.clientY,
     ],
-    resizeKeys: Dynamic = [
+    resizeKeys: string[] = [
       ...(resizeHandle.x
         ? resizeHandle.x === "left"
           ? ["x", "w"]
@@ -202,22 +224,22 @@ export function beginArtboardResize(resizeHandle: ResizeHandle, pointerEvent: Re
           : ["h"]
         : []),
     ],
-    isCornerResize: Dynamic =
+    isCornerResize: boolean =
       resizeHandle.x !== null && resizeHandle.y !== null,
-    snapReferenceLines: Dynamic = buildSnapReferenceLines({
+    snapReferenceLines: SnapGuide[] = buildSnapReferenceLines({
       files: [spec.file],
     }),
-    computeResize: Dynamic = (
-      moveEvent?: Dynamic,
-    ): Dynamic => {
-      let scale: Dynamic = camera.get().scale,
-        pointerDelta: Dynamic = {
+    computeResize: (moveEvent: ResizeMoveEvent) => ArtboardResizeResult = (
+      moveEvent: ResizeMoveEvent,
+    ): ArtboardResizeResult => {
+      let scale: number = camera.get().scale,
+        pointerDelta: { dx: number; dy: number } = {
           dx:
             (moveEvent.clientX - items) / scale,
           dy:
             (moveEvent.clientY - startClientY) / scale,
         },
-        snapped: Dynamic =
+        snapped: SnapResult =
           moveEvent.metaKey || moveEvent.ctrlKey
             ? {
                 ...pointerDelta,
@@ -232,11 +254,11 @@ export function beginArtboardResize(resizeHandle: ResizeHandle, pointerEvent: Re
                 canvasTouchDragThresholdPixels /
                   scale,
               ),
-        [deltaX, deltaY]: Dynamic = [
+        [deltaX, deltaY]: [number, number] = [
           Math.round(snapped.dx),
           Math.round(snapped.dy),
         ],
-        rawBox: Dynamic =
+        rawBox: Rectangle =
           isCornerResize && moveEvent.shiftKey
             ? resizeRectKeepingAspect(
                 state,
@@ -254,7 +276,7 @@ export function beginArtboardResize(resizeHandle: ResizeHandle, pointerEvent: Re
                 minimumArtboardSize,
                 maximumArtboardSize,
               ),
-        roundedBox: Dynamic =
+        roundedBox: Rectangle =
           isCornerResize && moveEvent.shiftKey
             ? {
                 x: Math.round(rawBox.x),
@@ -272,31 +294,32 @@ export function beginArtboardResize(resizeHandle: ResizeHandle, pointerEvent: Re
         ),
       };
     },
-    pickResizeKeys: Dynamic = (
-      box?: Dynamic,
-    ): Dynamic =>
+    pickResizeKeys: (box: Rectangle) => object = (
+      box: Rectangle,
+    ): object =>
       Object.fromEntries(
         resizeKeys.map(
-          (key?: Dynamic): Dynamic => [
+          (key: string): [string, number] => [
             key,
-            box[key],
+            // resizeKeys 只包含 Rectangle 的键，值都由对象自身提供。
+            box[key as keyof Rectangle],
           ],
         ),
       ),
-    applyArtboardBox: Dynamic = (
-      boxChange?: Dynamic,
-      changeMeta?: Dynamic,
-    ): Dynamic => {
-      let currentArtboard: Dynamic =
+    applyArtboardBox: (boxChange: Rectangle, changeMeta: boolean) => void = (
+      boxChange: Rectangle,
+      changeMeta: boolean,
+    ): void => {
+      let currentArtboard: SlotSpec | undefined =
         manifestRef.current.artboards.find(
-          (item?: Dynamic): Dynamic =>
+          (item: SlotSpec): boolean =>
             item.file === spec.file,
         );
       onManifestChange(
         replaceDesignArtboards(
           manifestRef.current,
           manifestRef.current.artboards.map(
-            (item?: Dynamic): Dynamic =>
+            (item: SlotSpec): SlotSpec =>
               item.file === spec.file
                 ? {
                     ...item,
@@ -320,10 +343,10 @@ export function beginArtboardResize(resizeHandle: ResizeHandle, pointerEvent: Re
           : undefined,
       );
     },
-    currentBox: Dynamic = state;
+    currentBox: Rectangle = state;
   trackHandleDragGestureBound(pointerEvent, "resize", {
-    live: (moveEvent?: Dynamic): Dynamic => {
-      let resizeResult: Dynamic =
+    live: (moveEvent: ResizeMoveEvent): void => {
+      let resizeResult: ArtboardResizeResult =
         computeResize(moveEvent);
       currentBox = resizeResult.box;
       applyArtboardBox(currentBox, false);
@@ -333,11 +356,11 @@ export function beginArtboardResize(resizeHandle: ResizeHandle, pointerEvent: Re
           : null,
       );
     },
-    commit: (): Dynamic =>
+    commit: (): void =>
       applyArtboardBox(currentBox, true),
-    revert: (): Dynamic =>
+    revert: (): void =>
       applyArtboardBox(state, false),
-    end: (): Dynamic => setSnapGuides(null),
+    end: (): void => setSnapGuides(null),
   });
 }
 
@@ -359,10 +382,10 @@ export function pressOffloadedPreview(event: Pick<FacePressEvent, "button" | "sh
     )
   )
     return;
-  let shiftKey: Dynamic = event.shiftKey;
+  let shiftKey: boolean = event.shiftKey;
   watchPointerRelease(
     event.nativeEvent,
-    (): Dynamic =>
+    (): unknown =>
       activateArtboardPreview(spec.file, shiftKey),
   );
 }
@@ -408,14 +431,14 @@ export function doubleClickArtboardFace(event: FaceClickEvent, {
     fullscreenFile != null
   )
     return;
-  let state: Dynamic = {
+  let state: Point = {
     x: event.nativeEvent.offsetX,
     y: event.nativeEvent.offsetY,
   };
   (
     coverPressRef.current ?? Promise.resolve()
   ).then(
-    (): Dynamic =>
+    (): void =>
       onFaceDoubleClick(spec.file, state),
   );
 }
@@ -437,7 +460,7 @@ export function pressArtboardFace(event: FacePressEvent, {
   fullscreenFile: string | null | undefined;
   /** 只判断是否提供，调用发生在拖动提交处。 */
   onSetMoveCommit: PresenceHandler;
-  onDuplicateObjects: PresenceHandler;
+  onDuplicateObjects: DuplicateObjectsHandler | null | undefined;
   onFocus: (file: string) => void;
   /** 画布选择状态；结构由 editor/selection 定义，这里只原样传递。 */
   selectionRef: Ref<BoardSelection>;
@@ -477,7 +500,7 @@ export function pressArtboardFace(event: FacePressEvent, {
 }): void {
   cancelHoverCurtain();
   if (event.button !== 0) return;
-  let shiftKey: Dynamic = event.shiftKey;
+  let shiftKey: boolean = event.shiftKey;
   if (isFrameless) {
     if (
       isTouchSelectionStart(
@@ -487,7 +510,7 @@ export function pressArtboardFace(event: FacePressEvent, {
     ) {
       watchPointerRelease(
         event.nativeEvent,
-        (): Dynamic =>
+        (): void =>
           selectArtboard(spec.file, shiftKey),
       );
       return;
@@ -515,14 +538,14 @@ export function pressArtboardFace(event: FacePressEvent, {
             file: spec.file,
           },
         },
-        stillAction: (): Dynamic =>
+        stillAction: (): void =>
           selectArtboard(spec.file, false),
         armWait: null,
         heldCover: null,
       });
       return;
     }
-    let pressDecision: Dynamic = selectionPointerDownDecision(
+    let pressDecision: PointerDownDecision = selectionPointerDownDecision(
       selectionRef.current,
       {
         file: spec.file,
@@ -542,21 +565,21 @@ export function pressArtboardFace(event: FacePressEvent, {
     );
     return;
   }
-  let facePointerAction: Dynamic = canvasFacePointerAction({
+  let facePointerAction: FacePointerAction = canvasFacePointerAction({
       editing: canEditCanvas,
       pointerType: event.pointerType,
       tool: armedTool,
       fullscreen: fullscreenFile != null,
       faceOverlay: usesFaceOverlay,
     }),
-    isDeepKey: Dynamic = isPrimaryModifierEvent(event),
-    state: Dynamic = {
+    isDeepKey: boolean = isPrimaryModifierEvent(event),
+    state: Point = {
       x: event.nativeEvent.offsetX,
       y: event.nativeEvent.offsetY,
     },
-    pressFace: Dynamic = (
-      isStill?: Dynamic,
-    ): Dynamic => {
+    pressFace: (isStill?: boolean) => void = (
+      isStill?: boolean,
+    ): void => {
       facePointerAction === "pick" &&
       !(usesSetOverlay && event.pointerType === "touch")
         ? pressArtboardCoverBound(event, spec, {
@@ -579,7 +602,7 @@ export function pressArtboardFace(event: FacePressEvent, {
   if (event.pointerType === "touch") {
     watchPointerRelease(
       event.nativeEvent,
-      (): Dynamic => pressFace(true),
+      (): void => pressFace(true),
     );
     return;
   }
@@ -602,14 +625,14 @@ export function pressArtboardFace(event: FacePressEvent, {
             file: spec.file,
           },
         },
-        stillAction: (): Dynamic =>
+        stillAction: (): void =>
           pressFace(true),
         armWait: null,
         heldCover: null,
       });
       return;
     }
-    dragReleaseRef.current = (): Dynamic =>
+    dragReleaseRef.current = (): void =>
       pressFace(true);
     beginBoardDragBound(
       event,
@@ -629,7 +652,7 @@ export function pressArtboardFace(event: FacePressEvent, {
     onDuplicateObjects &&
     fullscreenFile == null
   ) {
-    let altPressDecision: Dynamic = selectionPointerDownDecision(
+    let altPressDecision: PointerDownDecision = selectionPointerDownDecision(
       selectionRef.current,
       {
         file: spec.file,
@@ -660,7 +683,7 @@ export function releaseArtboardFace(event: Pick<FacePressEvent, "pointerId">, {
   dragReleaseRef: Ref<(() => void) | null>;
   updateBoardDragBound: (event: Pick<FacePressEvent, "pointerId">, ended: boolean) => void;
 }): void {
-  let [dragSession, releaseHandler]: Dynamic = [
+  let [dragSession, releaseHandler]: [DragSession | null, (() => void) | null] = [
     dragSessionRef.current,
     dragReleaseRef.current,
   ];

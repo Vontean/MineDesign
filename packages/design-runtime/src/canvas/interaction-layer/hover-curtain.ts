@@ -1,24 +1,52 @@
-import type { Dynamic } from '../../runtime-types';
 import { vectorToolStateReact as React } from '../../editor/vector/tool-state';
 import { setPrimaryModifierHeld, subscribePrimaryModifierHeld } from '../../editor/primary-modifier';
 import { pickerHoverAt } from '../../editor/picker/bridge';
 import { createPreviewHandle } from '../../preview/evaluation';
 import { isPrimaryModifierEvent } from '../interaction-geometry';
+import type { Point } from '../../contracts/geometry';
+
+/** 画板句柄中悬停遮罩用到的部分。 */
+export interface HoverCurtainArtboardHandle {
+  previewFrameRef: { current: HTMLIFrameElement | null };
+  textTids(): number[];
+}
+
+/** 悬停遮罩只读取指针类型、按键与画板内坐标。 */
+interface HoverCurtainPointerEvent {
+  pointerType: string;
+  /** 指针移动事件带按键位；槽位转发的事件类型未声明该字段。 */
+  buttons?: number;
+  altKey: boolean;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  nativeEvent: { offsetX: number; offsetY: number };
+}
+
+/** 当前悬停遮罩状态：文件、画板内坐标、是否深入与动画帧。 */
+interface HoverCurtainState {
+  file: string;
+  x: number;
+  y: number;
+  deep: boolean;
+  raf: number;
+}
 
 export function toggleArtboardDragCurtain(
-  artboard?: Dynamic,
-  enabled?: Dynamic,
-  templateIds: Dynamic = [],
-  passthrough: Dynamic = false,
-): Dynamic {
-  let previewHandle: Dynamic = artboard
+  artboard?: HoverCurtainArtboardHandle,
+  enabled?: Point | null,
+  templateIds: readonly number[] = [],
+  passthrough: boolean = false,
+): void {
+  let previewHandle = artboard
     ? createPreviewHandle(artboard.previewFrameRef.current)
     : null;
   previewHandle &&
     pickerHoverAt(
       previewHandle,
       enabled,
-      templateIds,
+      // pickerHoverAt 运行时按数组读取模板序号；调用方也可能传只读数组。
+      templateIds as number[],
       passthrough,
       (enabled && artboard?.textTids()) ?? [],
     );
@@ -28,8 +56,8 @@ export function useArtboardHoverCurtain({
   artboardHandlesRef, selectedTidsByFileRef, canEditCanvas, armedTool,
   focusedFile, fullscreenFile, playingFile, isTouchPointer, selectedArtboards,
 }: {
-  artboardHandlesRef: Dynamic;
-  selectedTidsByFileRef: Dynamic;
+  artboardHandlesRef: { current: ReadonlyMap<string, HoverCurtainArtboardHandle> };
+  selectedTidsByFileRef: { current: Readonly<Record<string, readonly number[]>> | null | undefined };
   canEditCanvas: boolean;
   armedTool: string | null | undefined;
   focusedFile: string | null;
@@ -38,16 +66,16 @@ export function useArtboardHoverCurtain({
   isTouchPointer: boolean;
   selectedArtboards: ReadonlySet<string>;
 }) {
-  const hoverCurtainRef: Dynamic = (0, React.useRef)(null);
-  let cancelHoverCurtain: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let current: Dynamic = hoverCurtainRef.current;
+  const hoverCurtainRef: { current: HoverCurtainState | null } = (0, React.useRef)(null);
+  let cancelHoverCurtain: () => void = (0,
+    React.useCallback)((): void => {
+      let current: HoverCurtainState | null = hoverCurtainRef.current;
       current &&
         (current.raf && cancelAnimationFrame(current.raf),
         (hoverCurtainRef.current = null),
         toggleArtboardDragCurtain(artboardHandlesRef.current.get(current.file), null));
     }, []),
-    scheduleHoverCurtain: Dynamic = (file?: Dynamic, event?: Dynamic): Dynamic => {
+    scheduleHoverCurtain: (file: string, event: HoverCurtainPointerEvent) => void = (file: string, event: HoverCurtainPointerEvent): void => {
       if (
         !canEditCanvas ||
         event.pointerType === "touch" ||
@@ -60,7 +88,7 @@ export function useArtboardHoverCurtain({
         return;
       }
       hoverCurtainRef.current && hoverCurtainRef.current.file !== file && cancelHoverCurtain();
-      let hoverState: Dynamic = (hoverCurtainRef.current ??= {
+      let hoverState: HoverCurtainState = (hoverCurtainRef.current ??= {
         file: file,
         x: 0,
         y: 0,
@@ -72,7 +100,7 @@ export function useArtboardHoverCurtain({
       hoverState.deep = isPrimaryModifierEvent(event);
       setPrimaryModifierHeld(hoverState.deep);
       !hoverState.raf &&
-        (hoverState.raf = requestAnimationFrame((): Dynamic => {
+        (hoverState.raf = requestAnimationFrame((): void => {
           hoverState.raf = 0;
           hoverCurtainRef.current === hoverState &&
             toggleArtboardDragCurtain(
@@ -87,10 +115,10 @@ export function useArtboardHoverCurtain({
         }));
     };
   (0, React.useEffect)(
-    (): Dynamic => cancelHoverCurtain,
+    (): (() => void) => cancelHoverCurtain,
     [focusedFile, armedTool, canEditCanvas, fullscreenFile, playingFile, cancelHoverCurtain],
   );
-  let hoverFocusedFile: Dynamic =
+  let hoverFocusedFile: string | null =
     canEditCanvas &&
     !isTouchPointer &&
     (armedTool == null || armedTool === "select") &&
@@ -99,18 +127,18 @@ export function useArtboardHoverCurtain({
     selectedArtboards.has(focusedFile)
       ? focusedFile
       : null;
-  (0, React.useEffect)((): Dynamic => {
-    let current: Dynamic = hoverCurtainRef.current;
+  (0, React.useEffect)((): void => {
+    let current: HoverCurtainState | null = hoverCurtainRef.current;
     hoverFocusedFile == null &&
       current?.file === focusedFile &&
       (current.raf && cancelAnimationFrame(current.raf),
       (hoverCurtainRef.current = null));
   }, [hoverFocusedFile, focusedFile]);
   (0, React.useEffect)(
-    (): Dynamic =>
+    (): (() => void) =>
       subscribePrimaryModifierHeld(
-        (isDeep?: Dynamic): Dynamic => {
-          let current: Dynamic = hoverCurtainRef.current;
+        (isDeep: boolean): void => {
+          let current: HoverCurtainState | null = hoverCurtainRef.current;
           current &&
             ((current.deep = isDeep),
             !current.raf &&

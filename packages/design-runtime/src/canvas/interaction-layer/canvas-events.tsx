@@ -1,3 +1,4 @@
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { OutlineDcOutlineHandler } from "../../editor/outline/dc-outline";
 import { canvasContextMenuTargetFromElement } from "../hit-testing";
 import { constrainLineAngle } from "../../editor/svg/drawing";
@@ -8,10 +9,38 @@ import { isPrimaryModifierEvent } from "../interaction-geometry";
 import { maximumArtboardSize } from "../interaction-geometry";
 import { minimumArtboardSize } from "../interaction-geometry";
 import { supportsClickPlacement } from "../../editor/tools";
-import { type Dynamic } from "../../runtime-types";
+import type { Artboard } from "../../contracts/canvas";
+import type { Point, Rectangle } from "../../contracts/geometry";
+import type { Viewport } from "../viewport-store";
+
+/** 画布右键菜单命中的目标。 */
+export type CanvasMenuTarget =
+  | { kind: "object"; id: string }
+  | { kind: "artboard"; file: string }
+  | { kind: "canvas" };
+
+/** 菜单打开位置；键盘触发时不带指针坐标来源。 */
+interface CanvasMenuPoint {
+  x: number;
+  y: number;
+  keyboard?: boolean;
+}
+
+/** 画布上下文菜单的外部依赖。 */
+interface CanvasContextMenuDeps {
+  readonly isContextMenuPointerEvent: (event: PointerEvent) => boolean;
+  readonly isEventInsideTarget: (event: { target: EventTarget | null; currentTarget: Element }) => boolean;
+  readonly onCanvasMenu: ((target: CanvasMenuTarget, point: CanvasMenuPoint) => void) | null | undefined;
+  readonly handleCanvasMenu: (target: CanvasMenuTarget, point: CanvasMenuPoint) => void;
+  readonly deferredContextClick: { contextmenu(): boolean; clear(): void; down(event: ReactPointerEvent<HTMLElement>, target: CanvasMenuTarget): void };
+  readonly scrimRightClickRef: { current: { x: number; y: number } | null };
+  readonly isCanvasInertRef: { readonly current: boolean };
+  readonly activeGesturesRef: { readonly current: ReadonlySet<string> };
+  readonly fullscreenFileRef: { readonly current: string | null };
+}
 
 /** 在画布上右键或长按时运行：识别点击目标（画板、对象或空白处），阻止系统菜单并在指针或键盘位置打开画布右键菜单。 */
-export function openCanvasContextMenu(deps: { readonly isContextMenuPointerEvent: Dynamic; readonly isEventInsideTarget: Dynamic; readonly onCanvasMenu: Dynamic; readonly handleCanvasMenu: Dynamic; readonly deferredContextClick: Dynamic; readonly scrimRightClickRef: Dynamic; readonly isCanvasInertRef: Dynamic; readonly activeGesturesRef: Dynamic; readonly fullscreenFileRef: Dynamic }, event?: Dynamic): Dynamic {
+export function openCanvasContextMenu(deps: CanvasContextMenuDeps, event: ReactMouseEvent<HTMLElement>): void {
           if (
             deps.onCanvasMenu == null ||
             deps.fullscreenFileRef.current != null ||
@@ -20,16 +49,16 @@ export function openCanvasContextMenu(deps: { readonly isContextMenuPointerEvent
           )
             return;
           if (deps.deferredContextClick.contextmenu()) return void event.preventDefault();
-          let menuTarget: Dynamic =
+          let menuTarget: CanvasMenuTarget | null =
               deps.isEventInsideTarget(event) && deps.activeGesturesRef.current.size === 0
                 ? canvasContextMenuTargetFromElement(
                     event.target,
                   )
                 : null,
-            lastPress: Dynamic = deps.scrimRightClickRef.current;
+            lastPress: { x: number; y: number } | null = deps.scrimRightClickRef.current;
           deps.scrimRightClickRef.current = null;
           if (menuTarget === null) return;
-          let isStillPress: Dynamic =
+          let isStillPress: boolean =
             lastPress !== null &&
             Math.hypot(
               event.clientX - lastPress.x,
@@ -37,6 +66,7 @@ export function openCanvasContextMenu(deps: { readonly isContextMenuPointerEvent
             ) <= 3;
           if (lastPress !== null && !isStillPress)
             return void event.preventDefault();
+          // 该判定只读取 pointerType、button 与 target 三个字段。
           if (
             (event.button >= 0 &&
               !isStillPress &&
@@ -44,17 +74,18 @@ export function openCanvasContextMenu(deps: { readonly isContextMenuPointerEvent
                 pointerType: "mouse",
                 button: 2,
                 target: event.target,
-              })) ||
+              // 该对象只提供判定读取的三个字段。
+              } as PointerEvent)) ||
             (event.button < 0 && event.defaultPrevented)
           )
             return;
           event.preventDefault();
-          let isTouchOrPen: Dynamic =
+          let isTouchOrPen: boolean =
               "pointerType" in event.nativeEvent &&
               ["touch", "pen"].includes(
                 String(event.nativeEvent.pointerType),
               ),
-            keyboardAnchorRect: Dynamic =
+            keyboardAnchorRect: DOMRect | null =
               event.button < 0 && !isTouchOrPen && event.target instanceof Element
                 ? event.target.getBoundingClientRect()
                 : null;
@@ -75,39 +106,39 @@ export function openCanvasContextMenu(deps: { readonly isContextMenuPointerEvent
 
 /** 在画布空白处按下指针时运行：按当前工具添加批注、拖出新画板、放置形状、绘制线条或箭头、自由绘制，或在选择工具下开始框选或清空选中。 */
 type CanvasBackgroundPressDependencies = {
-  readonly shouldPanFromTarget: Dynamic;
-  readonly isPanPointerEvent: Dynamic;
-  readonly shouldStartMarquee: Dynamic;
-  readonly clientToCanvasPoint: Dynamic;
-  readonly beginMarquee: Dynamic;
-  readonly isEventInsideTarget: Dynamic;
-  readonly trackPointerGesture: Dynamic;
-  readonly camera: Dynamic;
-  readonly manifest: Dynamic;
-  readonly onAddAnnotation: Dynamic;
-  readonly onAddPen: Dynamic;
-  readonly onAddShape: Dynamic;
-  readonly onClearSelection: Dynamic;
-  readonly onDrawArtboard: Dynamic;
-  readonly onPlaceBlocked: Dynamic;
-  readonly onPlaceTool: Dynamic;
-  readonly deferredContextClick: Dynamic;
-  readonly isCanvasInertRef: Dynamic;
-  readonly activeGesturesRef: Dynamic;
-  readonly trackGesture: Dynamic;
-  readonly enteredFileRef: Dynamic;
-  readonly canEditCanvasRef: Dynamic;
-  readonly blockedFiles: Dynamic;
-  readonly fullscreenFileRef: Dynamic;
-  readonly setPointerGhost: Dynamic;
-  readonly backgroundPressRef: Dynamic;
-  readonly setShapeDraft: Dynamic;
-  readonly setFrameDraft: Dynamic;
-  readonly armedToolRef: Dynamic;
-  readonly spaceHeldRef: Dynamic;
+  readonly shouldPanFromTarget: (event: PointerEvent) => boolean;
+  readonly isPanPointerEvent: (event: PointerEvent) => boolean;
+  readonly shouldStartMarquee: (event: PointerEvent) => boolean;
+  readonly clientToCanvasPoint: (clientX: number, clientY: number, rect: DOMRect) => Point;
+  readonly beginMarquee: (event: ReactPointerEvent<HTMLElement>, options: { origin: { kind: "canvas" | "artboard"; file?: string }; mode: string; toggle?: boolean; capture: Element; onStillRelease?: () => void }) => void;
+  readonly isEventInsideTarget: (event: { target: EventTarget | null; currentTarget: Element }) => boolean;
+  readonly trackPointerGesture: (kind: string, buttonMask?: number) => void;
+  readonly camera: { get(): Viewport };
+  readonly manifest: { artboards: readonly Artboard[] };
+  readonly onAddAnnotation: ((x: number, y: number) => void) | undefined;
+  readonly onAddPen: ((annotation: unknown) => void) | undefined;
+  readonly onAddShape: ((tool: string | null | undefined, rect: Rectangle, direction: Point) => void) | undefined;
+  readonly onClearSelection: () => void;
+  readonly onDrawArtboard: ((rect: Rectangle) => void) | undefined;
+  readonly onPlaceBlocked: ((tool: string | null | undefined, reason: string) => void) | undefined;
+  readonly onPlaceTool: ((tool: string | null | undefined, file: string, rect: Rectangle, direction: Point) => void) | undefined;
+  readonly deferredContextClick: { clear(): void; down(event: ReactPointerEvent<HTMLElement>, target: CanvasMenuTarget): void };
+  readonly isCanvasInertRef: { readonly current: boolean };
+  readonly activeGesturesRef: { readonly current: ReadonlySet<string> };
+  readonly trackGesture: (kind: string, isActive: boolean) => void;
+  readonly enteredFileRef: { readonly current: string | null };
+  readonly canEditCanvasRef: { readonly current: boolean };
+  readonly blockedFiles: ReadonlySet<string>;
+  readonly fullscreenFileRef: { readonly current: string | null };
+  readonly setPointerGhost: (rect: Rectangle | null) => void;
+  readonly backgroundPressRef: { current: boolean };
+  readonly setShapeDraft: (draft: ({ tool: string | null | undefined; onCanvas: boolean } & Rectangle) | null) => void;
+  readonly setFrameDraft: (draft: unknown) => void;
+  readonly armedToolRef: { readonly current: string | null | undefined };
+  readonly spaceHeldRef: { readonly current: boolean };
 };
 
-export function pressCanvasBackground(deps: CanvasBackgroundPressDependencies, event?: Dynamic): Dynamic {
+export function pressCanvasBackground(deps: CanvasBackgroundPressDependencies, event: ReactPointerEvent<HTMLElement>): void {
           deps.deferredContextClick.clear();
           if (!!deps.isEventInsideTarget(event) && !deps.activeGesturesRef.current.has("marquee")) {
             if (
@@ -121,7 +152,7 @@ export function pressCanvasBackground(deps: CanvasBackgroundPressDependencies, e
               event.preventDefault();
               event.stopPropagation();
               focusCanvasDocument();
-              let canvasRect: Dynamic =
+              let canvasRect: DOMRect =
                 event.currentTarget.getBoundingClientRect();
               deps.onAddAnnotation?.(
                 deps.camera.get().x +
@@ -205,7 +236,7 @@ export function pressCanvasBackground(deps: CanvasBackgroundPressDependencies, e
               deps.trackGesture("pan", true);
               event.pointerType === "mouse" &&
                 event.currentTarget.setAttribute("data-mega-grabbing", "");
-              let menuTarget: Dynamic =
+              let menuTarget: CanvasMenuTarget | null =
                 event.button === 2 && !deps.isCanvasInertRef.current
                   ? canvasContextMenuTargetFromElement(
                       event.target,
@@ -221,21 +252,21 @@ export function pressCanvasBackground(deps: CanvasBackgroundPressDependencies, e
         }
 
 /** 拖出画板并在释放时提交；取消只清除预览。 */
-function beginArtboardDrawing(deps: Pick<CanvasBackgroundPressDependencies, "clientToCanvasPoint" | "trackGesture" | "trackPointerGesture" | "setPointerGhost" | "onDrawArtboard">, event: Dynamic): void {
+function beginArtboardDrawing(deps: Pick<CanvasBackgroundPressDependencies, "clientToCanvasPoint" | "trackGesture" | "trackPointerGesture" | "setPointerGhost" | "onDrawArtboard">, event: ReactPointerEvent<HTMLElement>): void {
 event.preventDefault();
 event.stopPropagation();
 focusCanvasDocument();
-let canvasRect: Dynamic =
+let canvasRect: DOMRect =
     event.currentTarget.getBoundingClientRect(),
-  startPoint: Dynamic = deps.clientToCanvasPoint(
+  startPoint: Point = deps.clientToCanvasPoint(
     event.clientX,
     event.clientY,
     canvasRect,
   );
 deps.trackGesture("frame-tool", true);
 deps.trackPointerGesture("frame-tool");
-let getDragRect: Dynamic = (moveEvent?: Dynamic): Dynamic => {
-    let endPoint: Dynamic = deps.clientToCanvasPoint(
+let getDragRect: (moveEvent: PointerEvent) => Rectangle = (moveEvent: PointerEvent): Rectangle => {
+    let endPoint: Point = deps.clientToCanvasPoint(
       moveEvent.clientX,
       moveEvent.clientY,
       canvasRect,
@@ -247,24 +278,24 @@ let getDragRect: Dynamic = (moveEvent?: Dynamic): Dynamic => {
       h: Math.abs(endPoint.y - startPoint.y),
     };
   },
-  previewDragRect: Dynamic = (moveEvent?: Dynamic): Dynamic =>
+  previewDragRect: (moveEvent: PointerEvent) => void = (moveEvent: PointerEvent): void =>
     deps.setPointerGhost(getDragRect(moveEvent)),
-  finishDrag: Dynamic = (upEvent?: Dynamic): Dynamic => {
-    (window as Dynamic).removeEventListener(
+  finishDrag: (upEvent: PointerEvent) => void = (upEvent: PointerEvent): void => {
+    window.removeEventListener(
       "pointermove",
       previewDragRect,
     );
-    (window as Dynamic).removeEventListener(
+    window.removeEventListener(
       "pointerup",
       finishDrag,
     );
-    (window as Dynamic).removeEventListener(
+    window.removeEventListener(
       "pointercancel",
       cancelDrag,
     );
     deps.setPointerGhost(null);
     deps.trackGesture("frame-tool", false);
-    let dragRect: Dynamic = getDragRect(upEvent);
+    let dragRect: Rectangle = getDragRect(upEvent);
     dragRect.w < 8 && dragRect.h < 8
       ? deps.onDrawArtboard?.({
           x: dragRect.x,
@@ -295,52 +326,58 @@ let getDragRect: Dynamic = (moveEvent?: Dynamic): Dynamic => {
           ),
         });
   },
-  cancelDrag: Dynamic = (): Dynamic => {
-    (window as Dynamic).removeEventListener(
+  cancelDrag: () => void = (): void => {
+    window.removeEventListener(
       "pointermove",
       previewDragRect,
     );
-    (window as Dynamic).removeEventListener(
+    window.removeEventListener(
       "pointerup",
       finishDrag,
     );
-    (window as Dynamic).removeEventListener(
+    window.removeEventListener(
       "pointercancel",
       cancelDrag,
     );
     deps.setPointerGhost(null);
     deps.trackGesture("frame-tool", false);
   };
-(window as Dynamic).addEventListener("pointermove", previewDragRect);
-(window as Dynamic).addEventListener("pointerup", finishDrag);
-(window as Dynamic).addEventListener(
+window.addEventListener("pointermove", previewDragRect);
+window.addEventListener("pointerup", finishDrag);
+window.addEventListener(
   "pointercancel",
   cancelDrag,
 );
 }
 
+/** 放置工具算出的外框：几何加方向。 */
+interface PlacementRect extends Rectangle {
+  dirX: number;
+  dirY: number;
+}
+
 /** 放置形状并处理释放、指针取消和 Escape。 */
-function beginShapePlacement(deps: Pick<CanvasBackgroundPressDependencies, "armedToolRef" | "manifest" | "enteredFileRef" | "blockedFiles" | "onAddShape" | "onPlaceBlocked" | "clientToCanvasPoint" | "camera" | "backgroundPressRef" | "trackGesture" | "setShapeDraft" | "canEditCanvasRef" | "onPlaceTool">, event: Dynamic): void {
+function beginShapePlacement(deps: Pick<CanvasBackgroundPressDependencies, "armedToolRef" | "manifest" | "enteredFileRef" | "blockedFiles" | "onAddShape" | "onPlaceBlocked" | "clientToCanvasPoint" | "camera" | "backgroundPressRef" | "trackGesture" | "setShapeDraft" | "canEditCanvasRef" | "onPlaceTool">, event: ReactPointerEvent<HTMLElement>): void {
 event.preventDefault();
 event.stopPropagation();
 focusCanvasDocument();
-let activeTool: Dynamic = deps.armedToolRef.current,
-  artboardFile: Dynamic =
+let activeTool: string | null | undefined = deps.armedToolRef.current,
+  artboardFile: string | null =
     (event.target instanceof Element
       ? event.target.closest("[data-mega-artboard]")
       : null
     )?.getAttribute("data-mega-artboard") ?? null,
-  hitBoard: Dynamic =
+  hitBoard: Artboard | null | undefined =
     artboardFile != null
       ? deps.manifest.artboards.find(
-          (board?: Dynamic): Dynamic => board.file === artboardFile,
+          (board: Artboard): boolean => board.file === artboardFile,
         )
       : null,
-  isFramelessOther: Dynamic =
+  isFramelessOther: boolean =
     hitBoard?.frameless === true &&
     deps.enteredFileRef.current !== artboardFile,
-  outsideFile: Dynamic = isFramelessOther ? null : artboardFile,
-  targetBoard: Dynamic = isFramelessOther ? null : hitBoard;
+  outsideFile: string | null = isFramelessOther ? null : artboardFile,
+  targetBoard: Artboard | null | undefined = isFramelessOther ? null : hitBoard;
 if (
   targetBoard
     ? deps.blockedFiles.has(targetBoard.file)
@@ -349,28 +386,28 @@ if (
   deps.onPlaceBlocked?.(activeTool, targetBoard ? "blocked" : "outside");
   return;
 }
-let canvasRect: Dynamic =
+let canvasRect: DOMRect =
     event.currentTarget.getBoundingClientRect(),
-  startPoint: Dynamic = deps.clientToCanvasPoint(
+  startPoint: Point = deps.clientToCanvasPoint(
     event.clientX,
     event.clientY,
     canvasRect,
   ),
-  pointerId: Dynamic = event.pointerId,
-  getScale: Dynamic = (): Dynamic => deps.camera.get().scale,
-  isLineTool: Dynamic = activeTool === "arrow" || activeTool === "line",
-  computePlacementRect: Dynamic = (pointerEvent?: Dynamic): Dynamic => {
-    let endPoint: Dynamic = deps.clientToCanvasPoint(
+  pointerId: number = event.pointerId,
+  getScale: () => number = (): number => deps.camera.get().scale,
+  isLineTool: boolean = activeTool === "arrow" || activeTool === "line",
+  computePlacementRect: (pointerEvent: PointerEvent) => PlacementRect = (pointerEvent: PointerEvent): PlacementRect => {
+    let endPoint: Point = deps.clientToCanvasPoint(
         pointerEvent.clientX,
         pointerEvent.clientY,
         canvasRect,
       ),
-      constrainedPoint: Dynamic =
+      constrainedPoint: Point =
         pointerEvent.shiftKey && isLineTool
           ? constrainLineAngle(startPoint, endPoint)
           : endPoint,
-      width: Dynamic = Math.abs(constrainedPoint.x - startPoint.x),
-      height: Dynamic = Math.abs(constrainedPoint.y - startPoint.y);
+      width: number = Math.abs(constrainedPoint.x - startPoint.x),
+      height: number = Math.abs(constrainedPoint.y - startPoint.y);
     pointerEvent.shiftKey &&
       !isLineTool &&
       (width = height = Math.max(width, height));
@@ -391,8 +428,8 @@ let canvasRect: Dynamic =
   };
 deps.backgroundPressRef.current = true;
 deps.trackGesture("place-tool", true);
-let snapTinyToPoint: Dynamic = (rect?: Dynamic): Dynamic => {
-    let [widthPx, heightPx]: Dynamic = [
+let snapTinyToPoint: (rect: PlacementRect) => PlacementRect = (rect: PlacementRect): PlacementRect => {
+    let [widthPx, heightPx]: [number, number] = [
       rect.w * getScale(),
       rect.h * getScale(),
     ];
@@ -410,11 +447,11 @@ let snapTinyToPoint: Dynamic = (rect?: Dynamic): Dynamic => {
           h: 0,
         };
   },
-  lastRect: Dynamic = null,
-  handlePointerMove: Dynamic = (moveEvent?: Dynamic): Dynamic => {
+  lastRect: PlacementRect | null = null,
+  handlePointerMove: (moveEvent: PointerEvent) => void = (moveEvent: PointerEvent): void => {
     if (moveEvent.pointerId !== pointerId) return;
-    let rect: Dynamic = computePlacementRect(moveEvent),
-      screenDistanceSq: Dynamic =
+    let rect: PlacementRect = computePlacementRect(moveEvent),
+      screenDistanceSq: number =
         (rect.w * rect.w + rect.h * rect.h) *
         getScale() *
         getScale();
@@ -426,20 +463,20 @@ let snapTinyToPoint: Dynamic = (rect?: Dynamic): Dynamic => {
         onCanvas: !targetBoard,
       }));
   },
-  endPlacement: Dynamic = (): Dynamic => {
-    (window as Dynamic).removeEventListener(
+  endPlacement: () => void = (): void => {
+    window.removeEventListener(
       "pointermove",
       handlePointerMove,
     );
-    (window as Dynamic).removeEventListener(
+    window.removeEventListener(
       "pointerup",
       handlePointerUp,
     );
-    (window as Dynamic).removeEventListener(
+    window.removeEventListener(
       "pointercancel",
       handlePointerCancel,
     );
-    (window as Dynamic).removeEventListener(
+    window.removeEventListener(
       "keydown",
       handleKeyDown,
       true,
@@ -448,14 +485,14 @@ let snapTinyToPoint: Dynamic = (rect?: Dynamic): Dynamic => {
     deps.setShapeDraft(null);
     deps.trackGesture("place-tool", false);
   },
-  handlePointerUp: Dynamic = (upEvent?: Dynamic): Dynamic => {
+  handlePointerUp: (upEvent: PointerEvent) => void = (upEvent: PointerEvent): void => {
     if (
       upEvent.pointerId !== pointerId ||
       (endPlacement(), !deps.canEditCanvasRef.current)
     )
       return;
-    let finalRect: Dynamic = lastRect ?? computePlacementRect(upEvent),
-      placedRect: Dynamic = lastRect
+    let finalRect: PlacementRect = lastRect ?? computePlacementRect(upEvent),
+      placedRect: PlacementRect = lastRect
         ? snapTinyToPoint(finalRect)
         : {
             ...finalRect,
@@ -464,11 +501,11 @@ let snapTinyToPoint: Dynamic = (rect?: Dynamic): Dynamic => {
             w: 0,
             h: 0,
           },
-      direction: Dynamic = {
+      direction: Point = {
         x: finalRect.dirX,
         y: finalRect.dirY,
       },
-      relativeRect: Dynamic = {
+      relativeRect: Rectangle = {
         x: Math.round(placedRect.x - (targetBoard?.x ?? 0)),
         y: Math.round(placedRect.y - (targetBoard?.y ?? 0)),
         w: Math.round(placedRect.w),
@@ -478,22 +515,22 @@ let snapTinyToPoint: Dynamic = (rect?: Dynamic): Dynamic => {
       ? deps.onPlaceTool?.(activeTool, targetBoard.file, relativeRect, direction)
       : deps.onAddShape?.(activeTool, relativeRect, direction);
   },
-  handlePointerCancel: Dynamic = (cancelEvent?: Dynamic): Dynamic => {
+  handlePointerCancel: (cancelEvent: PointerEvent) => void = (cancelEvent: PointerEvent): void => {
     cancelEvent.pointerId === pointerId && endPlacement();
   },
-  handleKeyDown: Dynamic = (keyEvent?: Dynamic): Dynamic => {
+  handleKeyDown: (keyEvent: KeyboardEvent) => void = (keyEvent: KeyboardEvent): void => {
     keyEvent.key === "Escape" &&
       (keyEvent.preventDefault(),
       keyEvent.stopPropagation(),
       endPlacement());
   };
-(window as Dynamic).addEventListener("pointermove", handlePointerMove);
-(window as Dynamic).addEventListener("pointerup", handlePointerUp);
-(window as Dynamic).addEventListener(
+window.addEventListener("pointermove", handlePointerMove);
+window.addEventListener("pointerup", handlePointerUp);
+window.addEventListener(
   "pointercancel",
   handlePointerCancel,
 );
-(window as Dynamic).addEventListener(
+window.addEventListener(
   "keydown",
   handleKeyDown,
   true,
@@ -501,22 +538,22 @@ let snapTinyToPoint: Dynamic = (rect?: Dynamic): Dynamic => {
 }
 
 /** 采集画笔轨迹并处理释放、指针取消和 Escape。 */
-function beginFreehandDrawing(deps: Pick<CanvasBackgroundPressDependencies, "camera" | "backgroundPressRef" | "trackGesture" | "clientToCanvasPoint" | "setFrameDraft" | "canEditCanvasRef" | "onAddPen">, event: Dynamic): void {
+function beginFreehandDrawing(deps: Pick<CanvasBackgroundPressDependencies, "camera" | "backgroundPressRef" | "trackGesture" | "clientToCanvasPoint" | "setFrameDraft" | "canEditCanvasRef" | "onAddPen">, event: ReactPointerEvent<HTMLElement>): void {
 event.preventDefault();
 event.stopPropagation();
 focusCanvasDocument();
-let canvasRect: Dynamic =
+let canvasRect: DOMRect =
     event.currentTarget.getBoundingClientRect(),
-  pointerId: Dynamic = event.pointerId,
-  points: Dynamic = [[event.clientX, event.clientY]],
-  distanceThresholdSq: Dynamic = 4,
-  getTolerance: Dynamic = (): Dynamic =>
+  pointerId: number = event.pointerId,
+  points: [number, number][] = [[event.clientX, event.clientY]],
+  distanceThresholdSq: number = 4,
+  getTolerance: () => number = (): number =>
     freehandSimplifyTolerance / deps.camera.get().scale;
 deps.backgroundPressRef.current = true;
 deps.trackGesture("place-tool", true);
-let updatePreview: Dynamic = (): Dynamic => {
-    let canvasPoints: Dynamic = points.map(
-      ([clientX, clientY]: Dynamic): Dynamic =>
+let updatePreview: () => void = (): void => {
+    let canvasPoints: Point[] = points.map(
+      ([clientX, clientY]: [number, number]): Point =>
         deps.clientToCanvasPoint(clientX, clientY, canvasRect),
     );
     deps.setFrameDraft(
@@ -527,35 +564,35 @@ let updatePreview: Dynamic = (): Dynamic => {
       ),
     );
   },
-  handlePointerMove: Dynamic = (moveEvent?: Dynamic): Dynamic => {
+  handlePointerMove: (moveEvent: PointerEvent) => void = (moveEvent: PointerEvent): void => {
     if (moveEvent.pointerId !== pointerId) return;
-    let [lastX, lastY]: Dynamic = points[points.length - 1];
+    let [lastX, lastY]: [number, number] = points[points.length - 1];
     (moveEvent.clientX - lastX) ** 2 +
       (moveEvent.clientY - lastY) ** 2 <
       distanceThresholdSq ||
       (points.push([moveEvent.clientX, moveEvent.clientY]),
       points.length > 3e3 &&
         ((points = points.filter(
-          (point?: Dynamic, index?: Dynamic): Dynamic =>
+          (point: [number, number], index: number): boolean =>
             index % 2 === 0,
         )),
         (distanceThresholdSq *= 4)),
       updatePreview());
   },
-  endDrawing: Dynamic = (): Dynamic => {
-    (window as Dynamic).removeEventListener(
+  endDrawing: () => void = (): void => {
+    window.removeEventListener(
       "pointermove",
       handlePointerMove,
     );
-    (window as Dynamic).removeEventListener(
+    window.removeEventListener(
       "pointerup",
       handlePointerUp,
     );
-    (window as Dynamic).removeEventListener(
+    window.removeEventListener(
       "pointercancel",
       handlePointerCancel,
     );
-    (window as Dynamic).removeEventListener(
+    window.removeEventListener(
       "keydown",
       handleKeyDown,
       true,
@@ -564,36 +601,37 @@ let updatePreview: Dynamic = (): Dynamic => {
     deps.setFrameDraft(null);
     deps.trackGesture("place-tool", false);
   },
-  handlePointerUp: Dynamic = (upEvent?: Dynamic): Dynamic => {
+  handlePointerUp: (upEvent: PointerEvent) => void = (upEvent: PointerEvent): void => {
+    // beginFreehandDrawing 只在 onAddPen 存在时被调用。
     upEvent.pointerId === pointerId &&
       (endDrawing(),
       !(!deps.canEditCanvasRef.current || points.length < 2) &&
-        deps.onAddPen(
+        deps.onAddPen!(
           freehandDrawingAnnotation(
             points.map(
-              ([clientX, clientY]: Dynamic): Dynamic =>
+              ([clientX, clientY]: [number, number]): Point =>
                 deps.clientToCanvasPoint(clientX, clientY, canvasRect),
             ),
             getTolerance(),
           ),
         ));
   },
-  handlePointerCancel: Dynamic = (cancelEvent?: Dynamic): Dynamic => {
+  handlePointerCancel: (cancelEvent: PointerEvent) => void = (cancelEvent: PointerEvent): void => {
     cancelEvent.pointerId === pointerId && endDrawing();
   },
-  handleKeyDown: Dynamic = (keyEvent?: Dynamic): Dynamic => {
+  handleKeyDown: (keyEvent: KeyboardEvent) => void = (keyEvent: KeyboardEvent): void => {
     keyEvent.key === "Escape" &&
       (keyEvent.preventDefault(),
       keyEvent.stopPropagation(),
       endDrawing());
   };
-(window as Dynamic).addEventListener("pointermove", handlePointerMove);
-(window as Dynamic).addEventListener("pointerup", handlePointerUp);
-(window as Dynamic).addEventListener(
+window.addEventListener("pointermove", handlePointerMove);
+window.addEventListener("pointerup", handlePointerUp);
+window.addEventListener(
   "pointercancel",
   handlePointerCancel,
 );
-(window as Dynamic).addEventListener(
+window.addEventListener(
   "keydown",
   handleKeyDown,
   true,

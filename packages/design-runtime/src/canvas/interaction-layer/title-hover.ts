@@ -1,36 +1,52 @@
-import { type Dynamic } from "../../runtime-types";
+import type { Dispatch, SetStateAction } from "react";
 import { vectorToolStateReact as React } from "../../editor/vector/tool-state";
 import { isAboveTitleRect } from "../pending-artboards";
 
+/** 标题悬停只读取指针目标与坐标。 */
+interface TitleHoverEvent {
+  type: string;
+  target: EventTarget | null;
+  relatedTarget: EventTarget | null;
+  clientX: number;
+  clientY: number;
+}
+
+/** 正在跟踪的标题悬停：元素、文件名与释放监听的函数。 */
+interface TitleHoverState {
+  el: HTMLElement;
+  file: string;
+  release(): void;
+}
+
 /** 跨标题和 iframe 跟踪指针悬停，并在卸载时释放监听。 */
 export function useArtboardTitleHover() {
-  let [hoveredFile, setHoveredFile]: Dynamic = (0,
+  let [hoveredFile, setHoveredFile]: [string | null, Dispatch<SetStateAction<string | null>>] = (0,
     React.useState)(null),
-    titleHoverRef: Dynamic = (0, React.useRef)(null);
+    titleHoverRef: { current: TitleHoverState | null } = (0, React.useRef)(null);
   (0, React.useEffect)(
-    (): Dynamic => (): Dynamic => titleHoverRef.current?.release(),
+    (): (() => void) => (): void => titleHoverRef.current?.release(),
     [],
   );
-  let trackTitleHover: Dynamic = (
-      element?: Dynamic,
-      file?: Dynamic,
-    ): Dynamic => {
+  let trackTitleHover: (element: HTMLElement, file: string) => void = (
+      element: HTMLElement,
+      file: string,
+    ): void => {
       titleHoverRef.current?.release();
-      let stopTitleHover: Dynamic = (): Dynamic => {
-          (window as Dynamic).removeEventListener(
+      let stopTitleHover: () => void = (): void => {
+          window.removeEventListener(
             "pointermove",
             handleTitleHoverMove,
             true,
           );
-          (window as Dynamic).removeEventListener(
+          window.removeEventListener(
             "pointerout",
             handleTitleHoverMove,
             true,
           );
           titleHoverRef.current = null;
         },
-        handleTitleHoverMove: Dynamic = (event?: Dynamic): Dynamic => {
-          let hoverTarget: Dynamic =
+        handleTitleHoverMove: (event: TitleHoverEvent) => void = (event: TitleHoverEvent): void => {
+          let hoverTarget: EventTarget | null =
             event.type !== "pointerout"
               ? event.target
               : event.relatedTarget instanceof HTMLIFrameElement
@@ -52,16 +68,16 @@ export function useArtboardTitleHover() {
                 : null,
             ));
         };
-      (window as Dynamic).addEventListener("pointermove", handleTitleHoverMove, true);
-      (window as Dynamic).addEventListener("pointerout", handleTitleHoverMove, true);
+      window.addEventListener("pointermove", handleTitleHoverMove, true);
+      window.addEventListener("pointerout", handleTitleHoverMove, true);
       titleHoverRef.current = {
         el: element,
         file: file,
         release: stopTitleHover,
       };
     },
-    isPointerAboveOtherTitle: Dynamic = (event?: Dynamic, file?: Dynamic): Dynamic => {
-      let current: Dynamic = titleHoverRef.current;
+    isPointerAboveOtherTitle: (event: { clientX: number; clientY: number }, file: string) => boolean = (event: { clientX: number; clientY: number }, file: string): boolean => {
+      let current: TitleHoverState | null = titleHoverRef.current;
       return (
         current != null &&
         current.file !== file &&
