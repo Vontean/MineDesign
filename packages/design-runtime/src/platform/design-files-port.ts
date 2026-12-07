@@ -672,7 +672,8 @@ function createDesignFilesPort(
       };
     let state: PortFileMap = {};
     for (let [filePath, file] of Object.entries(requestedFiles))
-      state[filePath] = normalizeFileEntry(filePath, file);
+      // 上方 validatePublishFileMap 已拒绝无效条目，这里只会得到规范化结果或 null
+      state[filePath] = normalizeFileEntry(filePath, file) as PortFileValue;
     let publishEntries: PortPublishFileMap = {},
       items: string[] = [],
       preconditionSupport: { writes?: boolean; deletes?: boolean } =
