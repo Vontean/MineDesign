@@ -12,7 +12,7 @@ const sha256RoundConstants: Uint32Array = new Uint32Array([
   1537002063, 1747873779, 1955562222, 2024104815, 2227730452, 2361852424,
   2428436474, 2756734187, 3204031479, 3329325298,
 ]);
-const PlatformSha256TextEncoder: TextEncoder = new TextEncoder();
+var PlatformSha256TextEncoder: TextEncoder;
 const PlatformSha256Encode: (text: string) => Uint8Array<ArrayBuffer> = (text?) =>
   PlatformSha256TextEncoder.encode(text);
 function sha256Fallback(message: string | Uint8Array): string {
@@ -118,3 +118,9 @@ export {
   sha256Fallback,
   sha256RoundConstants,
 };
+export function installPlatformSha256(): () => void {
+  return () => {
+    // TextEncoder/TextDecoder 是宿主 API，保持在启动时创建，不在模块求值时访问
+    PlatformSha256TextEncoder = new TextEncoder();
+  };
+}

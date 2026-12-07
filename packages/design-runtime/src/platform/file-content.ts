@@ -1002,7 +1002,7 @@ const ProjectValue = "project/";
 const declarationPathPattern = /\.d\.ts$/i;
 const maxDeclarationFileBytes = 2 * 1024 * 1024;
 const PlatformFileContentAZaZPattern = /[A-Za-z0-9_.-]/;
-const PlatformFileContentTextEncoder: TextEncoder = new TextEncoder();
+var PlatformFileContentTextEncoder: TextEncoder;
 const PlatformFileContentXYWValues: readonly (keyof Artboard)[] = [
   "x",
   "y",
@@ -1027,8 +1027,8 @@ const zonedDateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9
 var PlatformFileContentFilesValue: number;
 const defaultDocumentFileBytes = 2 * 1024 * 1024;
 const maxEmbeddedFilePathChars = 300;
-const designContentEncoder: TextEncoder = new TextEncoder();
-const documentKvEncoder: TextEncoder = new TextEncoder();
+var designContentEncoder: TextEncoder;
+var documentKvEncoder: TextEncoder;
 const FileValue = "file/";
 const PlatformFileContentOverPerFilePattern = /over the (\d+(?:\.\d+)?) MiB per-file cap — (.*)$/;
 const projectFileKey = (path: string): string => `file/${path}`;
@@ -3970,6 +3970,10 @@ export {
 };
 export function installPlatformFileContent(): () => void {
   return () => {
+    // TextEncoder/TextDecoder 是宿主 API，保持在启动时创建，不在模块求值时访问
+    PlatformFileContentTextEncoder = new TextEncoder();
+    designContentEncoder = new TextEncoder();
+    documentKvEncoder = new TextEncoder();
     PlatformFileContentNoteTitle1Config = {
       note: {
         size: defaultNoteFontSize,

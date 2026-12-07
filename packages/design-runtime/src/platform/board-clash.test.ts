@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { installPlatformFileContent } from "./file-content";
-import { PlatformSha256Encode, sha256Fallback } from "./sha256";
+import { installPlatformSha256, PlatformSha256Encode, sha256Fallback } from "./sha256";
 import { markRecentFileEdit } from "../editor/model/history-rebase";
 import { describeMergeField, installEditorModelThreeWayMerge, mergeDcDocuments } from "../editor/model/three-way-merge";
 import { createBoardClashes } from "./board-clash";
@@ -31,6 +31,7 @@ vi.mock("../editor/model/three-way-merge", async (original) => {
 // 路径、哈希与合并函数由各模块的初始化函数提供，顺序与应用启动一致
 beforeAll(() => {
   installPlatformFileContent()();
+  installPlatformSha256()();
   installEditorModelThreeWayMerge()();
 });
 

@@ -215,7 +215,7 @@ const normalizeSha256 = (candidate?: unknown): string | null | undefined =>
       : undefined;
 const VERSIONED_ARTIFACT_PATH_PATTERN = /\/_f\/([^/]+)\//;
 const FILE_PORT_REQUEST_TIMEOUT_MS = 1e4;
-const filePortTextDecoder: TextDecoder = new TextDecoder();
+var filePortTextDecoder: TextDecoder;
 async function resolvePublishCapability(): Promise<PortPublisher | null> {
   return (
     (await resolveHostCapability(
@@ -1175,5 +1175,7 @@ export {
 export function installPlatformDesignFilesPort(): () => void {
   return () => {
     publishCapabilityName = hasCapabilityMethod("publish");
+    // TextEncoder/TextDecoder 是宿主 API，保持在启动时创建，不在模块求值时访问
+    filePortTextDecoder = new TextDecoder();
   };
 }

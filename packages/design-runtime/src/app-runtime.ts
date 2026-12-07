@@ -12,6 +12,7 @@ import { installEditorChromeFocus } from "./editor/chrome/focus";
 import { installEditorChromePopover } from "./editor/chrome/popover";
 import { installEditorChromeToast } from "./editor/chrome/toast";
 import { installPlatformPublish } from "./platform/publish";
+import { installPlatformSha256 } from "./platform/sha256";
 import { installPlatformFileContent } from "./platform/file-content";
 import { installEditorAccessibilityAnnouncer } from "./editor/accessibility/announcer";
 import { installEditorColorContrastCopy } from "./editor/color/contrast-copy";
@@ -240,6 +241,7 @@ export function createDesignRuntime(
     installEditorChromePopover(),
     installEditorChromeToast(),
     installPlatformPublish(),
+    installPlatformSha256(),
     installPlatformFileContent(),
     installEditorAccessibilityAnnouncer(),
     installEditorColorContrastCopy(),
