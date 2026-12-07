@@ -1,40 +1,51 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactPlatformClaudeActivity: Dynamic;
+type ClaudeActivity = "working" | "idle" | "unknown";
+interface ClaudeActivityStore {
+  get(): ClaudeActivity;
+  subscribe(subscriber: () => void): () => void;
+  dispose(): void;
+}
+interface ClaudeActivityWindows {
+  ownWindow: Window;
+  parentWindow: Window | null;
+}
+
+var reactPlatformClaudeActivity: typeof import("react");
 const FrameClaudeActivityAskValue = "__frame_claude_activity_ask";
 const FrameClaudeActivityValue = "__frame_claude_activity";
-var createClaudeActivityStoreValue: Dynamic;
-var claudeActivityStore: Dynamic;
-function createClaudeActivityStore(windows?: Dynamic): Dynamic {
-  let parentWindow: Dynamic = windows.parentWindow,
-    values = new Set(),
-    text: Dynamic = "unknown",
+var createClaudeActivityStoreValue: ClaudeActivityStore | null;
+var claudeActivityStore: Pick<ClaudeActivityStore, "get" | "subscribe">;
+function createClaudeActivityStore(
+  windows: ClaudeActivityWindows,
+): ClaudeActivityStore {
+  let parentWindow = windows.parentWindow,
+    values: Set<() => void> = new Set(),
+    text: ClaudeActivity = "unknown",
     flag = false,
-    callback: Dynamic = (activityText?: string) => {
+    callback = (activityText: ClaudeActivity): void => {
       if (activityText !== text) {
         text = activityText;
-        for (let value of [...values] as Dynamic)
+        for (let value of [...values])
           try {
             value();
           } catch {}
       }
     },
-    handleMessage: Dynamic = (dataset?: Dynamic) => {
+    handleMessage = (dataset: MessageEvent): void => {
       if (parentWindow === null || dataset.source !== parentWindow) return;
-      let data: Dynamic = dataset.data;
+      let data = dataset.data;
+      // 上面的判断确认 data 是非空对象，可按消息字段读取。
       typeof data != "object" ||
         data === null ||
-        data[FrameClaudeActivityValue] !== true ||
-        (data.working === true
+        (data as Record<string, unknown>)[FrameClaudeActivityValue] !== true ||
+        ((data as { working?: unknown }).working === true
           ? callback("working")
-          : data.working === false && callback("idle"));
+          : (data as { working?: unknown }).working === false && callback("idle"));
     },
-    notifySubscribers: Dynamic = () => {
+    notifySubscribers = (): void => {
       if (!(flag || parentWindow === null)) {
         flag = true;
         try {
@@ -49,8 +60,8 @@ function createClaudeActivityStore(windows?: Dynamic): Dynamic {
       }
     };
   return {
-    get: (): Dynamic => text,
-    subscribe(subscriber: Dynamic): Dynamic {
+    get: (): ClaudeActivity => text,
+    subscribe(subscriber: () => void): () => void {
       values.add(subscriber);
       notifySubscribers();
       return () => {
@@ -65,7 +76,7 @@ function createClaudeActivityStore(windows?: Dynamic): Dynamic {
     },
   };
 }
-function getClaudeActivityStore(): Dynamic {
+function getClaudeActivityStore(): ClaudeActivityStore {
   createClaudeActivityStoreValue === null &&
     (createClaudeActivityStoreValue = createClaudeActivityStore({
       ownWindow: window,
@@ -76,7 +87,7 @@ function getClaudeActivityStore(): Dynamic {
     }));
   return createClaudeActivityStoreValue;
 }
-function useClaudeActivity(): Dynamic {
+function useClaudeActivity(): ClaudeActivity {
   return (0, reactPlatformClaudeActivity.useSyncExternalStore)(
     claudeActivityStore.subscribe,
     claudeActivityStore.get,
@@ -101,8 +112,8 @@ export function installPlatformClaudeActivity(): () => void {
     );
     createClaudeActivityStoreValue = null;
     claudeActivityStore = {
-      get: (): Dynamic => getClaudeActivityStore().get(),
-      subscribe: (subscriber?: Dynamic): Dynamic =>
+      get: (): ClaudeActivity => getClaudeActivityStore().get(),
+      subscribe: (subscriber: () => void): () => void =>
         getClaudeActivityStore().subscribe(subscriber),
     };
   };

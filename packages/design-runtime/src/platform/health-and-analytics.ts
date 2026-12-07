@@ -1,17 +1,30 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+
+interface HealthReporter {
+  report(...args: readonly (string | undefined)[]): void;
+  track<Result>(
+    event: string,
+    run: () => Promise<Result>,
+    detail?: unknown,
+  ): Promise<Result>;
+}
+interface FrameAnalyticsTransport {
+  framed(): boolean;
+  post(message?: unknown): void;
+}
 
 const ChatColumnOverlayActionsSlotValue = "chat-column-overlay-actions-slot";
 const AppifactHealthValue = "__appifact_health";
-var healthReporter: Dynamic;
+var healthReporter: HealthReporter;
 const disabledFrameAnalyticsTransport = {
-  framed: () => false,
-  post: (_message?: Dynamic) => {},
+  framed: (): boolean => false,
+  post: (_message?: unknown): void => {},
 };
-var frameAnalyticsReporter: Dynamic;
-var reportExportOutcome: Dynamic;
+var frameAnalyticsReporter: (eventName: string) => void;
+var reportExportOutcome: (
+  healthArgs: readonly (string | undefined)[] | undefined,
+  eventName: string,
+) => void;
 const designAnalyticsEvents = {
   artboardInserted: "frame_design_artboard_inserted",
   artboardDeleted: "frame_design_artboard_deleted",
@@ -23,19 +36,25 @@ const designAnalyticsEvents = {
     zip: "frame_design_export_zip",
   },
 };
-function getHealthReporter(): Dynamic {
-  let globalReporter: Dynamic = (globalThis as Dynamic)[AppifactHealthValue];
+function getHealthReporter(): HealthReporter | undefined {
+  // globalThis 是对象，这里是页面注入的健康上报器。
+  let globalReporter: unknown = (globalThis as Record<string, unknown>)[
+    AppifactHealthValue
+  ];
   if (typeof globalReporter != "object" || globalReporter === null) return;
-  let reporter: Dynamic = globalReporter;
+  // 下面的 typeof 检查确认 report 与 track 都存在。
+  let reporter = globalReporter as HealthReporter;
   return typeof reporter.report == "function" &&
     typeof reporter.track == "function"
-    ? globalReporter
+    ? (globalReporter as HealthReporter)
     : undefined;
 }
-function createFrameAnalyticsReporter(transport?: Dynamic): Dynamic {
-  let reportedEvents = new Set(),
+function createFrameAnalyticsReporter(
+  transport: FrameAnalyticsTransport,
+): (eventName: string) => void {
+  let reportedEvents: Set<string> = new Set(),
     nextEventId = 0;
-  return (eventName?: Dynamic) => {
+  return (eventName: string) => {
     if (!reportedEvents.has(eventName)) {
       reportedEvents.add(eventName);
       try {
@@ -52,12 +71,19 @@ function createFrameAnalyticsReporter(transport?: Dynamic): Dynamic {
   };
 }
 function createExportAnalyticsReporter(
-  reportHealth?: Dynamic,
-  trackFrameEvent?: Dynamic,
-): Dynamic {
-  return (healthArgs?: Dynamic, eventName?: Dynamic) => {
-    reportHealth(...healthArgs);
-    healthArgs[1] === "success" && trackFrameEvent(eventName);
+  reportHealth: (...args: readonly (string | undefined)[]) => void,
+  trackFrameEvent: (eventName: string) => void,
+): (
+  healthArgs: readonly (string | undefined)[] | undefined,
+  eventName: string,
+) => void {
+  return (
+    healthArgs: readonly (string | undefined)[] | undefined,
+    eventName: string,
+  ) => {
+    // 调用方保证成功上报时带有分类结果；undefined 时沿用原有展开行为。
+    reportHealth(...healthArgs!);
+    healthArgs![1] === "success" && trackFrameEvent(eventName);
   };
 }
 /** 逐个上报分析事件，每条间隔 300 ms；单条上报失败不影响其余。 */
@@ -90,19 +116,19 @@ export {
 export function installPlatformHealthAndAnalytics(): () => void {
   return () => {
     healthReporter = {
-      report(event: Dynamic, outcome: Dynamic, detail: Dynamic) {
+      report(event: string, outcome: string, detail?: string): void {
         try {
           getHealthReporter()?.report(event, outcome, detail);
         } catch {}
       },
-      async track(
-        event: Dynamic,
-        run: Dynamic,
-        detail: Dynamic,
-      ): Promise<Dynamic> {
-        let reporter: Dynamic = getHealthReporter();
+      async track<Result>(
+        event: string,
+        run: () => Promise<Result>,
+        detail?: unknown,
+      ): Promise<Result> {
+        let reporter = getHealthReporter();
         if (reporter === undefined) return await run();
-        let trackedResult: Dynamic;
+        let trackedResult: Promise<Result>;
         try {
           trackedResult = reporter.track(event, run, detail);
         } catch {
@@ -115,7 +141,7 @@ export function installPlatformHealthAndAnalytics(): () => void {
       disabledFrameAnalyticsTransport,
     );
     reportExportOutcome = createExportAnalyticsReporter(
-      (...reportArgs: Dynamic[]): Dynamic => healthReporter.report(...reportArgs),
+      (...reportArgs: readonly (string | undefined)[]): void => healthReporter.report(...reportArgs),
       frameAnalyticsReporter,
     );
   };

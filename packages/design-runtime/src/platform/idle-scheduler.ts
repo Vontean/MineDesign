@@ -1,8 +1,8 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 
+interface IdleSchedulerOptions {
+  front?: boolean;
+}
 interface IdleTimers {
   requestIdleCallback: ((run: IdleRequestCallback, idleOptions?: IdleRequestOptions) => number) | undefined;
   cancelIdleCallback: (idleCallbackId: number) => void;
@@ -28,42 +28,42 @@ const defaultIdleTimers: IdleTimers = {
   clearTimeout: (timeoutId: ReturnType<typeof setTimeout>) =>
     globalThis.clearTimeout(timeoutId),
 };
-const idleTaskScheduler = class IdleTaskScheduler {
+const idleTaskScheduler = class IdleTaskScheduler<T> {
   constructor(
-    work: Dynamic,
+    work: (item: T) => void,
     timeoutMs = 1e3,
-    timers: Dynamic = defaultIdleTimers,
+    timers: IdleTimers = defaultIdleTimers,
   ) {
     this.work = work;
     this.timeoutMs = timeoutMs;
     this.timers = timers;
   }
-  work: Dynamic;
-  timeoutMs: Dynamic;
-  timers: Dynamic;
-  items: Dynamic = [];
-  cancel: Dynamic = null;
-  get pending(): Dynamic {
+  work: (item: T) => void;
+  timeoutMs: number;
+  timers: IdleTimers;
+  items: T[] = [];
+  cancel: (() => void) | null = null;
+  get pending(): T[] {
     return this.items;
   }
-  add(items: Dynamic, queueOptions: Dynamic) {
+  add(items: Iterable<T>, queueOptions?: IdleSchedulerOptions) {
     let uniqueItems = [...new Set(items)];
     this.items = queueOptions?.front
       ? [
           ...uniqueItems,
           ...this.items.filter(
-            (item?: Dynamic) => !uniqueItems.includes(item),
+            (item: T) => !uniqueItems.includes(item),
           ),
         ]
       : [
           ...this.items,
           ...uniqueItems.filter(
-            (item?) => !this.items.includes(item),
+            (item: T) => !this.items.includes(item),
           ),
         ];
-    (this.schedule as Dynamic)();
+    this.schedule();
   }
-  retain(shouldKeep: Dynamic) {
+  retain(shouldKeep: (item: T) => boolean) {
     this.items = this.items.filter(shouldKeep);
   }
   dispose() {
@@ -71,53 +71,53 @@ const idleTaskScheduler = class IdleTaskScheduler {
     this.cancel = null;
     this.items = [];
   }
-  static MIN_SLICE_MS: Dynamic = 10;
-  schedule(previousDeadline: Dynamic) {
+  static MIN_SLICE_MS: number = 10;
+  schedule(previousDeadline?: IdleDeadline) {
     if (this.cancel !== null || this.items.length === 0) return;
-    let idleSliceEnded: Dynamic = (deadline?: Dynamic): Dynamic =>
+    let idleSliceEnded = (deadline: IdleDeadline): boolean =>
         deadline.didTimeout || deadline.timeRemaining() <= IdleTaskScheduler.MIN_SLICE_MS,
-      runNextItem: Dynamic = (
-        deadline?: Dynamic,
+      runNextItem = (
+        deadline?: IdleDeadline,
         respectDeadline = false,
-      ): Dynamic => {
+      ): void => {
         this.cancel = null;
         if (respectDeadline && deadline !== undefined && idleSliceEnded(deadline))
-          return (this.schedule as Dynamic)();
-        let item: Dynamic = this.items.shift();
+          return this.schedule();
+        let item = this.items.shift();
         try {
           item !== undefined && this.work(item);
         } finally {
           this.schedule(deadline);
         }
       },
-      timers: Dynamic = this.timers;
+      timers = this.timers;
     if (previousDeadline !== undefined && !idleSliceEnded(previousDeadline)) {
       if (timers.immediate !== undefined)
         this.cancel = timers.immediate(
-          (): Dynamic => runNextItem(previousDeadline, true),
+          (): void => runNextItem(previousDeadline, true),
         );
       else {
-        let timeoutId: Dynamic = timers.setTimeout(
-          (): Dynamic => runNextItem(previousDeadline, true),
+        let timeoutId = timers.setTimeout(
+          (): void => runNextItem(previousDeadline, true),
           0,
         );
-        this.cancel = (): Dynamic => timers.clearTimeout(timeoutId);
+        this.cancel = (): void => timers.clearTimeout(timeoutId);
       }
     } else if (typeof timers.requestIdleCallback == "function") {
-      let idleCallbackId: Dynamic = timers.requestIdleCallback(runNextItem, {
+      let idleCallbackId = timers.requestIdleCallback(runNextItem, {
         timeout: this.timeoutMs,
       });
-      this.cancel = (): Dynamic => timers.cancelIdleCallback?.(idleCallbackId);
+      this.cancel = (): void => timers.cancelIdleCallback?.(idleCallbackId);
     } else {
-      let timeoutId: Dynamic = timers.setTimeout(
-        (): Dynamic => runNextItem(),
+      let timeoutId = timers.setTimeout(
+        (): void => runNextItem(),
         0,
       );
-      this.cancel = (): Dynamic => timers.clearTimeout(timeoutId);
+      this.cancel = (): void => timers.clearTimeout(timeoutId);
     }
   }
 };
-function scheduleMessageChannelTask(run?: Dynamic) {
+function scheduleMessageChannelTask(run: () => void): () => void {
   let channel = new MessageChannel(),
     active = true;
   channel.port1.onmessage = () => {

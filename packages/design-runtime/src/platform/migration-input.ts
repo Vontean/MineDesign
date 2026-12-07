@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { PlatformMigrationStateAlias } from "./migration-state";
 
 const PlatformMigrationInputTest = (key?: string) =>
@@ -21,18 +18,20 @@ const PlatformMigrationInputKeydownKeypressKeyupValues = [
   "touchstart",
 ];
 let PlatformMigrationInputConstant = 0;
-const PlatformMigrationInputStartsWith = (event?: Dynamic) => {
+const PlatformMigrationInputStartsWith = (
+  event: Event & Partial<Pick<KeyboardEvent, "key">>,
+): void => {
   PlatformMigrationInputConstant !== 0 &&
     ((event.type.startsWith("key") &&
       PlatformMigrationInputTest(event.key)) ||
       (event.stopImmediatePropagation(),
       event.cancelable && event.preventDefault()));
 };
-var PlatformMigrationInputCurrentState: Dynamic;
+var PlatformMigrationInputCurrentState: HTMLElement | null;
 const CouldnTOpenTheCurrentVersionOfMessage = "Couldn\u2019t open the current version of this canvas. Reload to try again.";
 const CouldnTLoadThisCanvasReloadToMessage = "Couldn\u2019t load this canvas. Reload to try again.";
 var PlatformMigrationInputAlias: string | undefined;
-const PlatformMigrationInputSubscribers = new Set();
+const PlatformMigrationInputSubscribers: Set<() => void> = new Set();
 const getCanvasLoadFailure = () => PlatformMigrationInputAlias;
 function installMigrationInputBlocker(
   targetWindow = typeof window === "undefined" ? undefined : window,
@@ -42,7 +41,7 @@ function installMigrationInputBlocker(
       capture: true,
     });
 }
-function clearMigrationInputBlocker(): Dynamic {
+function clearMigrationInputBlocker(): void {
   PlatformMigrationInputConstant = 0;
   PlatformMigrationInputCurrentState?.removeAttribute("inert");
   PlatformMigrationInputCurrentState?.removeAttribute("aria-busy");
@@ -50,16 +49,16 @@ function clearMigrationInputBlocker(): Dynamic {
 function isMovedToFiles() {
   return PlatformMigrationStateAlias;
 }
-function setCanvasLoadFailure(failure?: string): Dynamic {
+function setCanvasLoadFailure(failure?: string): void {
   if (PlatformMigrationInputAlias !== failure) {
     PlatformMigrationInputAlias = failure;
-    for (let listener of [...PlatformMigrationInputSubscribers] as Dynamic)
+    for (let listener of [...PlatformMigrationInputSubscribers])
       try {
         listener();
       } catch {}
   }
 }
-function subscribeCanvasLoadFailure(listener?: Dynamic) {
+function subscribeCanvasLoadFailure(listener: () => void): () => void {
   PlatformMigrationInputSubscribers.add(listener);
   return () => {
     PlatformMigrationInputSubscribers.delete(listener);

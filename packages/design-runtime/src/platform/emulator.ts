@@ -1,14 +1,11 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { emulatorBuildMetaName } from "./document-compilation";
 
-var PlatformEmulatorResolvedValue: Dynamic;
+var PlatformEmulatorResolvedValue: boolean | undefined;
 function emulatorHostMetaName() {
   return ["appifact", "emulator", "host"].join("-");
 }
-function isEmulator(): Dynamic {
+function isEmulator(): boolean {
   PlatformEmulatorResolvedValue ??=
     typeof document !== "undefined" &&
     ((document).querySelector(

@@ -1,8 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-
 const cdsRootClassName = "cds-root";
 const defaultDensity = "comfortable";
 const cdsRootAttributes = `class="${cdsRootClassName}" data-density="${defaultDensity}"`;
@@ -19,12 +15,12 @@ function buildColorModeScript(colorMode?: string | undefined) {
         colorMode +
         "')})();";
 }
-function applyDocumentCdsTheme(doc?: Dynamic): Dynamic {
-  let documentElement: Dynamic = doc.documentElement;
+function applyDocumentCdsTheme(doc: Document): () => void {
+  let documentElement = doc.documentElement;
   documentElement.classList.add(cdsRootClassName);
   documentElement.hasAttribute("data-density") ||
     documentElement.setAttribute("data-density", defaultDensity);
-  let explicitColorMode: Dynamic = documentElement.getAttribute(
+  let explicitColorMode = documentElement.getAttribute(
     explicitColorModeAttribute,
   );
   if (explicitColorMode === "light" || explicitColorMode === "dark") {
@@ -32,20 +28,20 @@ function applyDocumentCdsTheme(doc?: Dynamic): Dynamic {
     return () => {};
   }
   let syncColorMode = () => {
-    let theme: Dynamic = documentElement.getAttribute("data-theme");
+    let theme = documentElement.getAttribute("data-theme");
     theme === "light" || theme === "dark"
       ? documentElement.setAttribute("data-mode", theme)
       : documentElement.removeAttribute("data-mode");
   };
   syncColorMode();
-  let MutationObserverConstructor: Dynamic = doc.defaultView?.MutationObserver;
+  let MutationObserverConstructor = doc.defaultView?.MutationObserver;
   if (MutationObserverConstructor === undefined) return () => {};
-  let themeObserver: Dynamic = new MutationObserverConstructor(syncColorMode);
+  let themeObserver = new MutationObserverConstructor(syncColorMode);
   themeObserver.observe(documentElement, {
     attributes: true,
     attributeFilter: ["data-theme"],
   });
-  return (): Dynamic => themeObserver.disconnect();
+  return (): void => themeObserver.disconnect();
 }
 export {
   applyDocumentCdsTheme,

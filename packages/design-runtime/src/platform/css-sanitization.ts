@@ -1,14 +1,11 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 
 const PlatformCssSanitizationExpressionImagePattern =
   /[;{}\\@<>]|\/\*|url\s*\(|expression\s*\(|image(-set)?\s*\(|element\s*\(|cross-fade\s*\(|paint\s*\(|[\r\n]/i;
 function sanitizeCssDisplayValue(
-  cssValue?: string,
-  propertyName?: Dynamic,
-) {
+  cssValue: string | undefined,
+  propertyName: string,
+): string {
   if (typeof cssValue != "string") return "transparent";
   let trimmedValue = cssValue.trim();
   return trimmedValue.length === 0 ||
@@ -20,10 +17,10 @@ function sanitizeCssDisplayValue(
     ? "transparent"
     : trimmedValue;
 }
-function sanitizeCssColor(cssColor?: string) {
+function sanitizeCssColor(cssColor?: string): string {
   return sanitizeCssDisplayValue(cssColor, "color");
 }
-function sanitizeCssBackground(cssBackground?: string) {
+function sanitizeCssBackground(cssBackground?: string): string {
   return sanitizeCssDisplayValue(cssBackground, "background");
 }
 export {

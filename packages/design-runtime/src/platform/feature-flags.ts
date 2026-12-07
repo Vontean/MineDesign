@@ -1,24 +1,35 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+
+interface FeatureFlagApi {
+  ready(): unknown;
+  get(key: string, fallback: unknown): unknown;
+  all(): unknown;
+}
 
 const AppifactFlagsValue = "__appifact_flags";
 const DesignArtboardsAtAddressValue = "design_artboards_at_address";
-var PlatformFeatureFlagsThenValue: Dynamic;
+var PlatformFeatureFlagsThenValue: Promise<unknown> | undefined;
 let artboardAddressFlagResolved = false;
-const PlatformFeatureFlagsSubscribers = new Set();
-function getFeatureFlags(): Dynamic {
-  let candidate: Dynamic = (globalThis as Dynamic)[AppifactFlagsValue];
+const PlatformFeatureFlagsSubscribers: Set<() => void> = new Set();
+function getFeatureFlags(): FeatureFlagApi | undefined {
+  // globalThis 是对象，这里是页面注入的全局标志对象。
+  let candidate: unknown = (globalThis as Record<string, unknown>)[
+    AppifactFlagsValue
+  ];
   if (typeof candidate != "object" || candidate === null) return;
-  let flagApi: Dynamic = candidate;
+  // 下面的 typeof 检查确认三个方法都存在。
+  let flagApi = candidate as FeatureFlagApi;
+  // 上面的检查已确认 ready、get、all 都是函数。
   return typeof flagApi.ready == "function" &&
     typeof flagApi.get == "function" &&
     typeof flagApi.all == "function"
-    ? candidate
+    ? (candidate as FeatureFlagApi)
     : undefined;
 }
-function matchesFeatureFlagType(flagValue?: Dynamic, fallbackValue?: Dynamic) {
+function matchesFeatureFlagType(
+  flagValue?: unknown,
+  fallbackValue?: unknown,
+): boolean {
   return fallbackValue === null
     ? true
     : Array.isArray(fallbackValue)
@@ -27,48 +38,51 @@ function matchesFeatureFlagType(flagValue?: Dynamic, fallbackValue?: Dynamic) {
         ? typeof flagValue == "object" && flagValue !== null && !Array.isArray(flagValue)
         : typeof flagValue == typeof fallbackValue;
 }
-async function awaitFeatureFlag(
-  flagKey?: Dynamic,
-  fallbackValue?: Dynamic,
-): Promise<Dynamic> {
+async function awaitFeatureFlag<T>(
+  flagKey: string,
+  fallbackValue: T,
+): Promise<T> {
   try {
-    let flagApi: Dynamic = getFeatureFlags();
+    let flagApi = getFeatureFlags();
     if (flagApi === undefined) return fallbackValue;
     try {
       await flagApi.ready();
     } catch {}
-    let flagValue: Dynamic = flagApi.get(flagKey, fallbackValue);
-    return matchesFeatureFlagType(flagValue, fallbackValue) ? flagValue : fallbackValue;
-  } catch {
-    return fallbackValue;
-  }
-}
-function getFeatureFlag(flagKey?: Dynamic, fallbackValue?: boolean): Dynamic {
-  try {
-    let flagValue: Dynamic = getFeatureFlags()?.get(flagKey, fallbackValue);
-    return flagValue !== undefined && matchesFeatureFlagType(flagValue, fallbackValue)
-      ? flagValue
+    let flagValue = flagApi.get(flagKey, fallbackValue);
+    // matchesFeatureFlagType 已确认返回值与默认值同类，可按默认值类型读取。
+    return matchesFeatureFlagType(flagValue, fallbackValue)
+      ? (flagValue as T)
       : fallbackValue;
   } catch {
     return fallbackValue;
   }
 }
-function artboardsAtAddressEnabled(): Dynamic {
+function getFeatureFlag<T>(flagKey: string, fallbackValue: T): T {
+  try {
+    let flagValue = getFeatureFlags()?.get(flagKey, fallbackValue);
+    return flagValue !== undefined && matchesFeatureFlagType(flagValue, fallbackValue)
+      ? (flagValue as T)
+      : fallbackValue;
+  } catch {
+    return fallbackValue;
+  }
+}
+function artboardsAtAddressEnabled(): boolean {
   return getFeatureFlag(DesignArtboardsAtAddressValue, false);
 }
-function subscribeArtboardsAtAddressFlag(listener?: () => void): Dynamic {
+function subscribeArtboardsAtAddressFlag(listener: () => void): () => void {
   return artboardAddressFlagResolved || artboardsAtAddressEnabled()
     ? () => {}
     : (PlatformFeatureFlagsSubscribers.add(listener),
       (PlatformFeatureFlagsThenValue ??= awaitFeatureFlag(
         DesignArtboardsAtAddressValue,
         false,
-      ).then((isEnabled?: Dynamic): Dynamic => {
+      ).then((isEnabled: boolean): boolean => {
         artboardAddressFlagResolved = true;
         let listeners = [...PlatformFeatureFlagsSubscribers];
         PlatformFeatureFlagsSubscribers.clear();
         if (isEnabled)
-          for (let notify of listeners as Dynamic)
+          for (let notify of listeners)
             try {
               notify();
             } catch {}

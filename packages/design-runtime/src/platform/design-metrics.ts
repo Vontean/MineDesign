@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { sendStaggeredAnalytics } from "./health-and-analytics";
 import { isLoadingArtboardHtml } from "./design-document-adapter";
 import { isArtboardFile } from "./file-content";
@@ -39,19 +36,19 @@ const GLOBAL_COMPONENT_ATTRIBUTE_PATTERN = /\scomponent-from-global-scope\s*=\s*
 const IMPORT_FROM_ATTRIBUTE_PATTERN = /\sfrom\s*=/i;
 const COMPONENT_BUNDLE_PATH_PATTERN = /(?:^|[-/])components\.m?js$|(?:^|\/)ds\/[^/]+\/.+\.m?js$/i;
 const DESIGN_SYSTEM_METADATA_PATTERN = /(?:^|\/)design-system\.json$/i;
-const isAsciiLetterCode = (characterCode?: Dynamic) =>
+const isAsciiLetterCode = (characterCode: number): boolean =>
   (characterCode | 32) >= 97 && (characterCode | 32) <= 122;
-const isHtmlTagNameCode = (characterCode?: Dynamic) =>
+const isHtmlTagNameCode = (characterCode: number): boolean =>
   isAsciiLetterCode(characterCode) || (characterCode >= 48 && characterCode <= 57) || characterCode === 45;
-const lowercaseAsciiCode = (characterCode?: Dynamic): Dynamic =>
+const lowercaseAsciiCode = (characterCode: number): number =>
   characterCode >= 65 && characterCode <= 90 ? characterCode + 32 : characterCode;
 function findHtmlClosingTag(
-  html?: Dynamic,
-  tagName?: Dynamic,
-  startOffset?: number,
-): Dynamic {
+  html: string,
+  tagName: string,
+  startOffset: number,
+): number {
   for (
-    let closingTagOffset: Dynamic = startOffset;
+    let closingTagOffset: number = startOffset;
     (closingTagOffset = html.indexOf("</", closingTagOffset)) !== -1;
     closingTagOffset += 2
   ) {
@@ -72,12 +69,15 @@ function findHtmlClosingTag(
   }
   return html.length;
 }
-function scanHtmlStartTags(html?: Dynamic, onTag?: Dynamic) {
-  let length: Dynamic = html.length,
+function scanHtmlStartTags(
+  html: string,
+  onTag: (tagName: string, attributes: string) => void,
+): void {
+  let length: number = html.length,
     offset = 0;
   for (; (offset = html.indexOf("<", offset)) !== -1; ) {
     if (html.startsWith("!--", offset + 1)) {
-      let commentEnd: Dynamic = html.indexOf("-->", offset + 4);
+      let commentEnd = html.indexOf("-->", offset + 4);
       offset = commentEnd === -1 ? length : commentEnd + 3;
       continue;
     }
@@ -88,10 +88,10 @@ function scanHtmlStartTags(html?: Dynamic, onTag?: Dynamic) {
     }
     for (; tagNameEnd < length && isHtmlTagNameCode(html.charCodeAt(tagNameEnd)); )
       tagNameEnd++;
-    let tagName: Dynamic = html.slice(offset + 1, tagNameEnd).toLowerCase(),
+    let tagName = html.slice(offset + 1, tagNameEnd).toLowerCase(),
       tagEnd = tagNameEnd;
     for (let quoteCode = 0; tagEnd < length; tagEnd++) {
-      let characterCode: Dynamic = html.charCodeAt(tagEnd);
+      let characterCode = html.charCodeAt(tagEnd);
       if (quoteCode !== 0) characterCode === quoteCode && (quoteCode = 0);
       else if (characterCode === 34 || characterCode === 39) quoteCode = characterCode;
       else if (characterCode === 62) break;
@@ -105,13 +105,16 @@ function scanHtmlStartTags(html?: Dynamic, onTag?: Dynamic) {
       (offset = findHtmlClosingTag(html, tagName, offset));
   }
 }
-function countDesignSystemImportTags(html?: unknown) {
+function countDesignSystemImportTags(html: string): {
+  mounts: number;
+  elements: number;
+} {
   let importCount = 0,
     contentTagCount = 0;
-  scanHtmlStartTags(html, (tagName?: Dynamic, attributes?: Dynamic) => {
+  scanHtmlStartTags(html, (tagName: string, attributes: string) => {
     contentTagCount++;
     if (tagName !== "x-import") return;
-    let normalizedAttributes: Dynamic = attributes.replace(/'[^']*'/g, "''"),
+    let normalizedAttributes = attributes.replace(/'[^']*'/g, "''"),
       componentMatch = GLOBAL_COMPONENT_ATTRIBUTE_PATTERN.exec(normalizedAttributes);
     componentMatch &&
       componentMatch[1].includes(".") &&
@@ -125,9 +128,9 @@ function countDesignSystemImportTags(html?: unknown) {
   };
 }
 function classifyDesignSystemUsage(
-  imports?: Dynamic,
-  contentTags?: Dynamic,
-) {
+  imports: number,
+  contentTags: number,
+): "low" | "mid" | "high" {
   let ratio = contentTags > 0 ? imports / contentTags : 0;
   return ratio >= DESIGN_SYSTEM_HIGH_USAGE_RATIO
     ? "high"
@@ -139,16 +142,20 @@ function computeDesignOpenMetricEvents({
   files: files,
   published: published,
   designSystems: designSystems,
-}: Dynamic) {
+}: {
+  files: Record<string, string>;
+  published: string[];
+  designSystems: number;
+}): string[] {
   let events = [DESIGN_OPEN_METRIC_EVENTS.opened];
   designSystems > 0 && events.push(DESIGN_OPEN_METRIC_EVENTS.tokens);
   [
     ...Object.keys(files).filter(
-      (filePath?) => !isArtboardFile(filePath),
+      (filePath: string) => !isArtboardFile(filePath),
     ),
     ...published,
   ].some(
-    (filePath?: Dynamic) =>
+    (filePath: string) =>
       COMPONENT_BUNDLE_PATH_PATTERN.test(filePath) ||
       DESIGN_SYSTEM_METADATA_PATTERN.test(filePath),
   ) && events.push(DESIGN_OPEN_METRIC_EVENTS.bundle);
@@ -170,21 +177,31 @@ function computeDesignOpenMetricEvents({
     );
   return events;
 }
-function whenDocumentLive(doc?: Dynamic, onLive?: Dynamic): Dynamic {
+/** 设计指标读取的文档接口。 */
+interface DesignMetricDocument {
+  loadState(): string;
+  subscribeLoad(listener: () => void): () => void;
+  subscribe(listener: () => void): () => void;
+  content(): { files: Record<string, string> };
+}
+function whenDocumentLive(
+  doc: DesignMetricDocument,
+  onLive: () => void,
+): void {
   if (doc.loadState() === "live") return onLive();
   let fired = false,
-    unsubscribe: Dynamic = doc.subscribeLoad(() => {
+    unsubscribe: () => void = doc.subscribeLoad(() => {
       fired ||
         doc.loadState() !== "live" ||
         ((fired = true), unsubscribe(), onLive());
     });
 }
 function whenPublishedBoardsReady(
-  doc?: Dynamic,
-  onReady?: Dynamic,
+  doc: DesignMetricDocument,
+  onReady: () => void,
   timeoutMs = 1e4,
-  browserRuntime = globalThis,
-) {
+  browserRuntime: typeof globalThis = globalThis,
+): void {
   let callSafely = () => {
     try {
       onReady();
@@ -194,7 +211,7 @@ function whenPublishedBoardsReady(
     let didNotify = false,
       unsubscribe = () => {},
       readyTimer: ReturnType<typeof setTimeout> | undefined,
-      fallbackTimer: Dynamic,
+      fallbackTimer: ReturnType<typeof setTimeout> | undefined,
       notifyReady = () => {
         didNotify ||
           ((didNotify = true),
@@ -239,12 +256,12 @@ function whenPublishedBoardsReady(
   });
 }
 function reportDesignOpened(
-  doc?: Dynamic,
-  openOptions?: Dynamic,
-  published?: Dynamic,
-  designSystems?: Dynamic,
-  browserRuntime = globalThis,
-) {
+  doc: DesignMetricDocument,
+  openOptions: { canWrite?: boolean; capture?: boolean; embedded?: boolean },
+  published: () => { published: string[]; designSystems: number },
+  designSystems: (eventName: string) => void,
+  browserRuntime: typeof globalThis = globalThis,
+): void {
   try {
     if (!openOptions.canWrite || openOptions.capture || openOptions.embedded) return;
     whenPublishedBoardsReady(

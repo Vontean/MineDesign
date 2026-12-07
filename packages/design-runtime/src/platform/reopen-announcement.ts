@@ -1,14 +1,46 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+
+/** 重开提示用到的存储与计时器端口。 */
+interface ReopenNote {
+  why: string;
+  at: number;
+  focus?: string;
+}
+interface ReopenTimers {
+  now(): number;
+  setTimeout(callback: () => void, delayMs: number): unknown;
+}
+interface ReopenAnnouncement {
+  timers: ReopenTimers;
+  leadMs?: number;
+  maxHoldMs?: number;
+  say(message: string): void;
+  message: string;
+  isTyping?(): boolean;
+  hasUnsentEdits?(): boolean;
+  reopen(): void;
+  note?: {
+    store: Pick<globalThis.Storage, "setItem"> | null | undefined;
+    why: string;
+    focus?: string;
+  };
+}
+interface ReopenedAnnouncement {
+  store?: Pick<globalThis.Storage, "getItem" | "removeItem"> | null;
+  now: number;
+  say(message: string): void;
+  message(note: ReopenNote): string;
+  focus(id?: string): void;
+}
 
 const AppifactReopenedKey = "appifact-reopened";
-function scheduleTypingAwareAnnouncement(announcement?: Dynamic): Dynamic {
-  let timers: Dynamic = announcement.timers,
-    leadMs: Dynamic = announcement.leadMs ?? 2500,
-    typingDeadlineMs: Dynamic = leadMs + (announcement.maxHoldMs ?? 15e3),
-    announcedAt: Dynamic = timers.now();
+function scheduleTypingAwareAnnouncement(
+  announcement: ReopenAnnouncement,
+): Promise<void> {
+  let timers = announcement.timers,
+    leadMs = announcement.leadMs ?? 2500,
+    typingDeadlineMs = leadMs + (announcement.maxHoldMs ?? 15e3),
+    announcedAt = timers.now();
   try {
     announcement.say(announcement.message);
   } catch {}
@@ -26,7 +58,7 @@ function scheduleTypingAwareAnnouncement(announcement?: Dynamic): Dynamic {
         return false;
       }
     };
-  return new Promise((resolve?: Dynamic) => {
+  return new Promise((resolve: () => void) => {
     let reopen = () => {
         if (announcement.note !== undefined)
           try {
@@ -67,8 +99,14 @@ function scheduleTypingAwareAnnouncement(announcement?: Dynamic): Dynamic {
     checkReopen();
   });
 }
-function consumeReopenMessage(storage?: Dynamic, now?: Dynamic): Dynamic {
-  let value: Dynamic = null;
+function consumeReopenMessage(
+  storage:
+    | Pick<globalThis.Storage, "getItem" | "removeItem">
+    | null
+    | undefined,
+  now: number,
+): ReopenNote | undefined {
+  let value: string | null = null;
   try {
     value = storage?.getItem(AppifactReopenedKey) ?? null;
   } catch {
@@ -79,7 +117,8 @@ function consumeReopenMessage(storage?: Dynamic, now?: Dynamic): Dynamic {
       storage?.removeItem(AppifactReopenedKey);
     } catch {}
     try {
-      let note: Dynamic = JSON.parse(value);
+      let note: { why?: unknown; at?: unknown; focus?: unknown } | null =
+        JSON.parse(value);
       return note === null ||
         typeof note.why != "string" ||
         typeof note.at != "number" ||
@@ -100,8 +139,10 @@ function consumeReopenMessage(storage?: Dynamic, now?: Dynamic): Dynamic {
     }
   }
 }
-function announceReopenedArtifact(announcement?: Dynamic) {
-  let value: Dynamic = consumeReopenMessage(announcement.store, announcement.now);
+function announceReopenedArtifact(
+  announcement: ReopenedAnnouncement,
+): boolean {
+  let value = consumeReopenMessage(announcement.store, announcement.now);
   if (value === undefined) return false;
   try {
     announcement.focus(value.focus);

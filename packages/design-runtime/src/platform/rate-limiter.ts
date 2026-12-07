@@ -1,8 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-
 const PlatformRateLimiterResolvedValue = 2 * 1024 * 1024;
 const TokenBucket = class {
   constructor(capacity: number, tokensPerSecond: number) {
@@ -25,7 +21,7 @@ const TokenBucket = class {
   }
 };
 const externalLinkLimiter = new TokenBucket(1, 1);
-function errorMessage(error?: Dynamic) {
+function errorMessage(error?: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 export {

@@ -1,8 +1,32 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { isFullProjectPath, isProjectTextFilePath } from "./file-content";
+
+/** 发布索引里的一条文本文件引用。 */
+export interface FileReference {
+  path: string;
+  file: string;
+  bytes?: number;
+}
+export interface FileReferenceList extends Array<FileReference> {
+  dropped?: number;
+}
+interface FetchedFileResponse {
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+  arrayBuffer(): Promise<ArrayBuffer>;
+  headers?: { get?(name: string): string | null } | null;
+}
+interface PublishedFileIndex {
+  files: Record<string, unknown> | null | undefined;
+  narrowed: boolean;
+}
+interface LoadedReferencedFiles {
+  files: Record<string, string>;
+  skipped: number;
+  failed: FileReference[];
+  bytes: number;
+}
 
 const instanceScope = "instance";
 const maxProjectTextFiles = 1024;
@@ -10,13 +34,18 @@ const maxReferencedFileBytes = 20 * 1024 * 1024;
 const maxTotalReferencedBytes = 256 * 1024 * 1024;
 const maxDeclarationFiles = 8;
 const publishedFileIndexPath = "_files.json";
-function parseFileReferences(indexDocument?: Dynamic): Dynamic {
-  let indexFiles: Dynamic = indexDocument?.files;
+function parseFileReferences(indexDocument?: { files?: unknown }): FileReferenceList {
+  let indexFiles = indexDocument?.files;
   if (!Array.isArray(indexFiles)) return [];
-  let fileReferences: Dynamic = [],
+  let fileReferences: FileReferenceList = [],
     droppedCount = 0;
-  for (let indexEntry of indexFiles as Dynamic) {
-    let fileReference: Dynamic = indexEntry;
+  for (let indexEntry of indexFiles as unknown[]) {
+    // 索引条目由 _files.json 写出，下面再用各校验函数确认字段。
+    let fileReference = indexEntry as {
+      path: string;
+      file: string;
+      bytes?: unknown;
+    };
     if (
       fileReferences.length >= maxProjectTextFiles ||
       fileReference === null ||
@@ -25,7 +54,7 @@ function parseFileReferences(indexDocument?: Dynamic): Dynamic {
       !isFullProjectPath(fileReference.file) ||
       (typeof fileReference.bytes == "number" &&
         fileReference.bytes > maxReferencedFileBytes) ||
-      fileReferences.some((existingReference?: Dynamic) => existingReference.path === fileReference.path)
+      fileReferences.some((existingReference: FileReference) => existingReference.path === fileReference.path)
     ) {
       droppedCount++;
       continue;
@@ -49,20 +78,27 @@ function parseFileReferences(indexDocument?: Dynamic): Dynamic {
       : {},
   );
 }
-async function fetchPublishedFileIndex(fetchFile?: Dynamic): Promise<Dynamic> {
+async function fetchPublishedFileIndex(
+  fetchFile: (path: string) => Promise<FetchedFileResponse>,
+): Promise<PublishedFileIndex> {
   try {
-    let response: Dynamic = await fetchFile(publishedFileIndexPath);
+    let response = await fetchFile(publishedFileIndexPath);
     if (!response.ok)
       return {
         files: response.status === 404 ? null : undefined,
         narrowed: false,
       };
-    let indexDocument: Dynamic = await response.json(),
-      files: Dynamic = indexDocument.files;
+    // 索引文档由发布端写出，下面按实际字段收窄。
+    let indexDocument = (await response.json()) as {
+        files?: unknown;
+        narrowed?: unknown;
+      },
+      files = indexDocument.files;
     return {
+      // 上一行的对象判断确认 files 是非数组对象，可按索引字段读取。
       files:
         files !== null && typeof files == "object" && !Array.isArray(files)
-          ? files
+          ? (files as Record<string, unknown>)
           : undefined,
       narrowed: indexDocument.narrowed === true,
     };
@@ -74,24 +110,26 @@ async function fetchPublishedFileIndex(fetchFile?: Dynamic): Promise<Dynamic> {
   }
 }
 async function loadReferencedFiles(
-  references?: Dynamic,
-  fetchFile?: Dynamic,
+  references: FileReference[],
+  fetchFile: (path: string) => Promise<FetchedFileResponse>,
   alreadyLoadedBytes = 0,
-): Promise<Dynamic> {
-  let loadedFiles: Dynamic = {},
-    downloadsByUrl: Dynamic = new Map(),
-    failedReferences: Dynamic = [],
+): Promise<LoadedReferencedFiles> {
+  let loadedFiles: Record<string, string> = {},
+    downloadsByUrl: Map<string, Promise<void | ArrayBuffer>> = new Map(),
+    failedReferences: FileReference[] = [],
     loadedBytes = alreadyLoadedBytes,
     budgetSkippedCount = 0,
     nextReferenceIndex = 0,
-    loadReference: Dynamic = async (reference?: Dynamic): Promise<Dynamic> => {
+    loadReference: (reference: FileReference) => Promise<void> = async (
+      reference: FileReference,
+    ): Promise<void> => {
       let remainingBudget = () =>
         maxTotalReferencedBytes - loadedBytes;
       if ((reference.bytes ?? 0) > remainingBudget()) return void budgetSkippedCount++;
-      let download: Dynamic = downloadsByUrl.get(reference.file);
+      let download = downloadsByUrl.get(reference.file);
       download === undefined &&
-        ((download = (async (): Promise<Dynamic> => {
-          let response: Dynamic = await fetchFile(
+        ((download = (async (): Promise<ArrayBuffer> => {
+          let response = await fetchFile(
             reference.file.startsWith("blob:")
               ? reference.file
               : reference.file.split("/").map(encodeURIComponent).join("/"),
@@ -105,24 +143,25 @@ async function loadReferencedFiles(
             headerBytes > remainingBudget()
           )
             throw new Error("over the size budget");
-          let receivedBytes: Dynamic = await response.arrayBuffer();
+          let receivedBytes = await response.arrayBuffer();
           if (receivedBytes.byteLength > maxReferencedFileBytes)
             throw new Error("over 20 MiB");
           return receivedBytes;
-        })().catch((downloadError?: Dynamic) => {
+        })().catch((downloadError: unknown): void => {
           console.warn(
             "design (instance files): skipping a listed file \u2014 " +
               (downloadError instanceof Error ? downloadError.message : String(downloadError)),
           );
         })),
         downloadsByUrl.set(reference.file, download));
-      let fileBytes: Dynamic = await download;
+      // 上一行的分支保证 download 已有值（新发起或命中缓存）。
+      let fileBytes = await (download as Promise<void | ArrayBuffer>);
       if (fileBytes === undefined) return void failedReferences.push(reference);
       if (fileBytes.byteLength > remainingBudget()) return void budgetSkippedCount++;
       loadedFiles[reference.path] = new TextDecoder().decode(fileBytes);
       loadedBytes += fileBytes.byteLength;
     },
-    loadNextReferences: Dynamic = async (): Promise<Dynamic> => {
+    loadNextReferences: () => Promise<void> = async (): Promise<void> => {
       for (; nextReferenceIndex < references.length; ) await loadReference(references[nextReferenceIndex++]);
     };
   await Promise.all(

@@ -1,36 +1,34 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { load_react } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
 
-var reactPlatformTheme: Dynamic;
+type DocumentTheme = "light" | "dark";
+var reactPlatformTheme: typeof import("react");
 var darkColorSchemeMediaQuery: string;
 var documentThemePinned: boolean;
-var PlatformThemeCurrentState: Dynamic;
-var documentThemeSubscribers: Set<unknown>;
-var documentThemeSnapshot: Dynamic;
-var initializePlatformTheme: Dynamic;
-function readDocumentTheme() {
+var PlatformThemeCurrentState: DocumentTheme | null;
+var documentThemeSubscribers: Set<() => void>;
+var documentThemeSnapshot: DocumentTheme;
+var initializePlatformTheme: () => void;
+function readDocumentTheme(): DocumentTheme | null {
   let value =
     typeof document !== "undefined"
       ? (document).documentElement.getAttribute("data-theme")
       : null;
   return value === "dark" || value === "light" ? value : null;
 }
-function readSystemTheme() {
+function readSystemTheme(): DocumentTheme {
   return typeof matchMedia !== "undefined" &&
     matchMedia(darkColorSchemeMediaQuery).matches
     ? "dark"
     : "light";
 }
-function writeDocumentTheme(theme?: Dynamic) {
+function writeDocumentTheme(theme: DocumentTheme): void {
   PlatformThemeCurrentState = theme;
   (document).documentElement.setAttribute("data-theme", theme);
 }
 function refreshThemeSnapshot() {
-  let value: Dynamic = documentThemePinned
+  let value: DocumentTheme = documentThemePinned
     ? (readDocumentTheme() ?? readSystemTheme())
     : readSystemTheme();
   !documentThemePinned &&
@@ -38,18 +36,18 @@ function refreshThemeSnapshot() {
     writeDocumentTheme(value);
   if (value !== documentThemeSnapshot) {
     documentThemeSnapshot = value;
-    for (let listener of documentThemeSubscribers as Dynamic) listener();
+    for (let listener of documentThemeSubscribers) listener();
   }
 }
-function subscribeDocumentTheme(listener?: Dynamic) {
+function subscribeDocumentTheme(listener: () => void) {
   documentThemeSubscribers.add(listener);
   return () => documentThemeSubscribers.delete(listener);
 }
-function useDocumentTheme(): Dynamic {
+function useDocumentTheme(): { resolved: DocumentTheme } {
   return {
     resolved: (0, reactPlatformTheme.useSyncExternalStore)(
       subscribeDocumentTheme,
-      (): Dynamic => documentThemeSnapshot,
+      (): DocumentTheme => documentThemeSnapshot,
       () => "light",
     ),
   };

@@ -1,25 +1,27 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+
+interface ImageResizeOptions {
+  maxBytes?: number;
+  maxEdge?: number;
+}
 
 const DATA_URL_ENCODING_QUALITIES = [0.8, 0.65, 0.5, 0.35, 0.25];
 const IMAGE_RESIZE_STEP = 0.7;
-const MIN_DOWNSAMPLE_EDGE: Dynamic = 64;
+const MIN_DOWNSAMPLE_EDGE = 64;
 const BLOB_ENCODING_QUALITIES = [0.85, 0.75, 0.65, 0.5];
-function isSvgMimeType(mimeType?: Dynamic) {
+function isSvgMimeType(mimeType: string): boolean {
   return (mimeType.split(";")[0] ?? "").trim().toLowerCase() === "image/svg+xml";
 }
 async function rasterizeSvg(
-  blob?: Dynamic,
-  maxEdge?: Dynamic,
-): Promise<Dynamic> {
+  blob: Blob,
+  maxEdge: number,
+): Promise<ImageBitmap> {
   let objectUrl = URL.createObjectURL(blob);
   try {
     let image = new Image();
-    await new Promise((resolve?: Dynamic, reject?: Dynamic) => {
+    await new Promise<void>((resolve: () => void, reject: (error: Error) => void) => {
       let decodeTimeout = setTimeout(
-        (): Dynamic => reject(new Error("timed out reading the SVG")),
+        (): void => reject(new Error("timed out reading the SVG")),
         2e4,
       );
       image.onload = () => {
@@ -33,8 +35,8 @@ async function rasterizeSvg(
       image.src = objectUrl;
     });
     let hasIntrinsicSize = image.naturalWidth > 0 && image.naturalHeight > 0,
-      naturalWidth: Dynamic = hasIntrinsicSize ? image.naturalWidth : maxEdge,
-      naturalHeight: Dynamic = hasIntrinsicSize ? image.naturalHeight : maxEdge,
+      naturalWidth = hasIntrinsicSize ? image.naturalWidth : maxEdge,
+      naturalHeight = hasIntrinsicSize ? image.naturalHeight : maxEdge,
       scale = maxEdge / Math.max(naturalWidth, naturalHeight),
       width = Math.max(1, Math.round(naturalWidth * scale)),
       height = Math.max(1, Math.round(naturalHeight * scale)),
@@ -57,19 +59,19 @@ async function rasterizeSvg(
   }
 }
 async function decodeImageBlob(
-  blob?: Dynamic,
-  maxEdge?: Dynamic,
-): Promise<Dynamic> {
+  blob: Blob,
+  maxEdge: number,
+): Promise<ImageBitmap> {
   return isSvgMimeType(blob.type)
     ? rasterizeSvg(blob, maxEdge)
     : createImageBitmap(blob);
 }
 function encodeDownsampledImage(
-  image?: Dynamic,
-  maxEdge?: Dynamic,
-  quality?: number,
-  mimeType?: string,
-) {
+  image: ImageBitmap,
+  maxEdge: number,
+  quality: number,
+  mimeType: string,
+): string | undefined {
   let scale = Math.min(
       1,
       maxEdge / Math.max(image.width, image.height),
@@ -86,12 +88,12 @@ function encodeDownsampledImage(
   return dataUrl.startsWith("data:" + mimeType) ? dataUrl : undefined;
 }
 async function downsampleImageToDataUrl(
-  blob?: Dynamic,
-  resizeOptions: Dynamic = {},
-): Promise<Dynamic> {
-  let maxBytes: Dynamic = resizeOptions.maxBytes ?? 71680,
-    maxEdge: Dynamic = resizeOptions.maxEdge ?? 1280,
-    image: Dynamic = await decodeImageBlob(
+  blob: Blob,
+  resizeOptions: ImageResizeOptions = {},
+): Promise<string> {
+  let maxBytes: number = resizeOptions.maxBytes ?? 71680,
+    maxEdge: number = resizeOptions.maxEdge ?? 1280,
+    image = await decodeImageBlob(
       blob,
       Math.max(MIN_DOWNSAMPLE_EDGE, maxEdge),
     );
@@ -100,7 +102,7 @@ async function downsampleImageToDataUrl(
         MIN_DOWNSAMPLE_EDGE,
         Math.min(maxEdge, Math.max(image.width, image.height)),
       ),
-      smallestDataUrl: Dynamic;
+      smallestDataUrl: string | undefined;
     for (; edge >= MIN_DOWNSAMPLE_EDGE; ) {
       for (let quality of DATA_URL_ENCODING_QUALITIES) {
         let dataUrl =
@@ -124,35 +126,35 @@ async function downsampleImageToDataUrl(
   }
 }
 async function encodeDownsampledBlob(
-  image?: Dynamic,
-  maxEdge?: Dynamic,
-  quality?: Dynamic,
-  mimeType?: string,
-): Promise<Dynamic> {
+  image: ImageBitmap,
+  maxEdge: number,
+  quality: number,
+  mimeType: string,
+): Promise<Blob | undefined> {
   let scale = Math.min(
       1,
       maxEdge / Math.max(image.width, image.height),
     ),
     width = Math.max(1, Math.round(image.width * scale)),
     height = Math.max(1, Math.round(image.height * scale)),
-    canvas: Dynamic = (document).createElement("canvas");
+    canvas = (document).createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  let drawingContext: Dynamic = canvas.getContext("2d");
+  let drawingContext = canvas.getContext("2d");
   if (!drawingContext) return;
   drawingContext.drawImage(image, 0, 0, width, height);
-  let encodedBlob: Dynamic = await new Promise(
-    (resolve?): Dynamic => canvas.toBlob(resolve, mimeType, quality),
+  let encodedBlob = await new Promise<Blob | null>(
+    (resolve: (blob: Blob | null) => void): void => canvas.toBlob(resolve, mimeType, quality),
   );
   return encodedBlob !== null && encodedBlob.type === mimeType ? encodedBlob : undefined;
 }
 async function downsampleImageBlob(
-  blob?: Dynamic,
-  resizeOptions: Dynamic = {},
-): Promise<Dynamic> {
-  let maxEdge: Dynamic = resizeOptions.maxEdge ?? 2560,
-    maxBytes: Dynamic = resizeOptions.maxBytes ?? 1.5 * 1024 * 1024,
-    image: Dynamic = await decodeImageBlob(blob, maxEdge);
+  blob: Blob,
+  resizeOptions: ImageResizeOptions = {},
+): Promise<Blob> {
+  let maxEdge: number = resizeOptions.maxEdge ?? 2560,
+    maxBytes: number = resizeOptions.maxBytes ?? 1.5 * 1024 * 1024,
+    image = await decodeImageBlob(blob, maxEdge);
   try {
     let edge = Math.max(
       MIN_DOWNSAMPLE_EDGE,
@@ -160,7 +162,7 @@ async function downsampleImageBlob(
     );
     for (; edge >= MIN_DOWNSAMPLE_EDGE; ) {
       for (let quality of BLOB_ENCODING_QUALITIES) {
-        let encodedBlob: Dynamic =
+        let encodedBlob =
           (await encodeDownsampledBlob(
             image,
             edge,
@@ -179,8 +181,9 @@ async function downsampleImageBlob(
     image.close();
   }
 }
-function isImageFile(file?: Dynamic): Dynamic {
-  return file.type.startsWith("image/");
+function isImageFile(file: string | Blob): boolean {
+  // 调用处实际传入的都是文件对象；保持原实现直接读取 type。
+  return (file as Blob).type.startsWith("image/");
 }
 export {
   decodeImageBlob,

@@ -1,29 +1,38 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactPlatformDesignSource: Dynamic;
+interface DesignSource {
+  url: string;
+  projectId: string;
+  exportedAt: string;
+  [key: string]: unknown;
+}
+interface FramePreambleWindow extends Window {
+  __FRAME_PREAMBLE?: { origins?: unknown };
+}
+
+var reactPlatformDesignSource: typeof import("react");
 var defaultTrustedOrigins: never[];
 var getTrustedHostOriginsValue: string[];
-var designSource: Dynamic;
-var sourceFile: Dynamic;
-const sourceListeners = new Set();
+var designSource: DesignSource | null;
+var sourceFile: unknown;
+const sourceListeners: Set<() => void> = new Set();
 function getTrustedHostOrigins(
-  frameWindow = typeof window == "object" ? window : undefined,
-) {
+  frameWindow: FramePreambleWindow | undefined = typeof window == "object"
+    ? window
+    : undefined,
+): string[] {
   try {
-    let preambleOrigins: Dynamic = frameWindow?.__FRAME_PREAMBLE?.origins;
+    let preambleOrigins = frameWindow?.__FRAME_PREAMBLE?.origins;
     if (Array.isArray(preambleOrigins))
       return preambleOrigins.filter(
-        (origin?: Dynamic) => typeof origin == "string",
+        (origin: unknown): origin is string => typeof origin == "string",
       );
   } catch {}
   return defaultTrustedOrigins;
 }
-function setDesignSource(nextSource?: Dynamic): Dynamic {
+function setDesignSource(nextSource: DesignSource | null): void {
   if (
     !(
       nextSource === designSource ||
@@ -35,23 +44,23 @@ function setDesignSource(nextSource?: Dynamic): Dynamic {
     )
   ) {
     designSource = nextSource;
-    for (let notify of sourceListeners as Dynamic) notify();
+    for (let notify of sourceListeners) notify();
   }
 }
-function updateDesignSourceFile(nextSourceFile?: Dynamic) {
+function updateDesignSourceFile(nextSourceFile?: unknown): void {
   nextSourceFile !== sourceFile &&
     ((sourceFile = nextSourceFile), setDesignSource(null));
 }
-function getDesignSource(): Dynamic {
+function getDesignSource(): DesignSource | null {
   return designSource;
 }
-function subscribeDesignSource(listener?: Dynamic) {
+function subscribeDesignSource(listener: () => void): () => void {
   sourceListeners.add(listener);
   return () => {
     sourceListeners.delete(listener);
   };
 }
-function useDesignSource(): Dynamic {
+function useDesignSource(): DesignSource | null {
   return (0, reactPlatformDesignSource.useSyncExternalStore)(
     subscribeDesignSource,
     getDesignSource,

@@ -1,29 +1,35 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { isFrameCaptureDocument } from "./frame-environment";
 import { detectDocumentStorageMode } from "./document-compilation";
+
+interface ThumbnailLoadDocument {
+  loadState(): string;
+  subscribeLoad(listener: () => void): () => void;
+}
+interface ThumbnailOptions {
+  document?: Document;
+  whenPainted?: () => Promise<unknown>;
+}
 
 const THUMBNAIL_READY_ATTRIBUTE = "data-thumb-ready";
 const THUMBNAIL_BLANK_ATTRIBUTE = "data-thumb-blank";
 function watchThumbnailDocumentReady(
-  doc?: Dynamic,
-  thumbnailOptions: Dynamic = {},
-) {
-  let previewDocument: Dynamic = thumbnailOptions.document ?? document,
-    finished: Dynamic = false,
-    unsubscribe: Dynamic,
-    checkReady: Dynamic = (): Dynamic => {
+  doc: ThumbnailLoadDocument,
+  thumbnailOptions: ThumbnailOptions = {},
+): () => void {
+  let previewDocument = thumbnailOptions.document ?? document,
+    finished = false,
+    unsubscribe: (() => void) | undefined,
+    checkReady = (): void => {
       if (finished) return;
-      let value: Dynamic = doc.loadState();
+      let value = doc.loadState();
       value !== "loading" &&
         ((finished = true),
         unsubscribe?.(),
         value === "live"
           ? completeThumbnailAfterPromise(
               thumbnailOptions.whenPainted ??
-                ((): Dynamic => waitForThumbnailPaint(previewDocument)),
+                ((): Promise<void> => waitForThumbnailPaint(previewDocument)),
               previewDocument,
             )
           : initializeDatabaseThumbnail(previewDocument));
@@ -35,11 +41,13 @@ function watchThumbnailDocumentReady(
     unsubscribe?.();
   };
 }
-function initializeDatabaseThumbnail(previewDocument: Dynamic = document): Dynamic {
+function initializeDatabaseThumbnail(
+  previewDocument: Document = document,
+): void {
   if (detectDocumentStorageMode(previewDocument) === "db") {
     if (!isFrameCaptureDocument(previewDocument))
       return completeThumbnailAfterPromise(
-        (): Dynamic => waitForThumbnailPaint(previewDocument),
+        (): Promise<void> => waitForThumbnailPaint(previewDocument),
         previewDocument,
       );
     blankThumbnailDocument(previewDocument);
@@ -47,21 +55,21 @@ function initializeDatabaseThumbnail(previewDocument: Dynamic = document): Dynam
   }
 }
 function completeThumbnailAfterPromise(
-  whenPainted: Dynamic = (): Dynamic => waitForThumbnailPaint(),
-  previewDocument: Dynamic = document,
-): Dynamic {
+  whenPainted: () => Promise<unknown> = (): Promise<void> => waitForThumbnailPaint(),
+  previewDocument: Document = document,
+): void {
   let callback = () => markThumbnailReady(previewDocument);
   whenPainted().then(callback, callback);
 }
-function markThumbnailReady(doc = document) {
+function markThumbnailReady(doc: Document = document): void {
   doc.documentElement.setAttribute(THUMBNAIL_READY_ATTRIBUTE, "");
 }
-function blankThumbnailDocument(previewDocument?: Dynamic) {
+function blankThumbnailDocument(previewDocument: Document): void {
   if (previewDocument.querySelector("[" + THUMBNAIL_BLANK_ATTRIBUTE + "]") !== null)
     return;
-  for (let element of [previewDocument.documentElement, previewDocument.body] as Dynamic)
+  for (let element of [previewDocument.documentElement, previewDocument.body])
     element.style.overflow = "hidden";
-  let value: Dynamic = previewDocument.createElement("div");
+  let value: HTMLDivElement = previewDocument.createElement("div");
   value.setAttribute(THUMBNAIL_BLANK_ATTRIBUTE, "");
   value.setAttribute("aria-hidden", "true");
   value.style.cssText =
@@ -69,10 +77,10 @@ function blankThumbnailDocument(previewDocument?: Dynamic) {
     hasOpaqueThumbnailBackground(previewDocument);
   previewDocument.body.appendChild(value);
 }
-function hasOpaqueThumbnailBackground(previewDocument?: Dynamic): Dynamic {
-  let previewWindow: Dynamic = previewDocument.defaultView;
-  for (let value of [previewDocument.body, previewDocument.documentElement] as Dynamic) {
-    let backgroundColor: Dynamic =
+function hasOpaqueThumbnailBackground(previewDocument: Document): string {
+  let previewWindow = previewDocument.defaultView;
+  for (let value of [previewDocument.body, previewDocument.documentElement]) {
+    let backgroundColor: string =
       previewWindow?.getComputedStyle(value).backgroundColor ?? "";
     if (
       backgroundColor !== "" &&
@@ -84,45 +92,45 @@ function hasOpaqueThumbnailBackground(previewDocument?: Dynamic): Dynamic {
   return "#fff";
 }
 async function waitForThumbnailPaint(
-  previewDocument: Dynamic = document,
-): Promise<Dynamic> {
+  previewDocument: Document = document,
+): Promise<void> {
   await waitForRootContent(previewDocument);
-  let previewWindow: Dynamic = previewDocument.defaultView,
-    nextFrame: Dynamic = () =>
+  let previewWindow = previewDocument.defaultView,
+    nextFrame = (): Promise<void> =>
       new Promise(
-        (resolve?: Dynamic): Dynamic =>
+        (resolve: () => void) =>
           previewWindow?.requestAnimationFrame
-            ? previewWindow.requestAnimationFrame((): Dynamic => resolve())
+            ? previewWindow.requestAnimationFrame((): void => resolve())
             : setTimeout(resolve, 16),
       );
   await nextFrame();
   await nextFrame();
   await previewDocument.fonts?.ready;
   let value = Array.from(previewDocument.images).filter(
-    (image?: Dynamic) =>
+    (image: HTMLImageElement): boolean =>
       !(image.loading === "lazy" && !image.complete) &&
       typeof image.decode == "function",
   );
   await Promise.all(
     value.map(
-      (image?: Dynamic): Dynamic => image.decode().catch(() => {}),
+      (image: HTMLImageElement): Promise<void> => image.decode().catch(() => {}),
     ),
   );
   await nextFrame();
 }
-function waitForRootContent(previewDocument?: Dynamic) {
-  let root: Dynamic = previewDocument.getElementById("root"),
-    hasContent: Dynamic = () =>
+function waitForRootContent(previewDocument: Document): Promise<void> {
+  let root = previewDocument.getElementById("root"),
+    hasContent = (): boolean =>
       root !== null &&
       Array.from(root.children).some(
-        (child?: Dynamic) => !child.hasAttribute("data-placeholder"),
+        (child: Element): boolean => !child.hasAttribute("data-placeholder"),
       );
   if (root === null || hasContent()) return Promise.resolve();
-  let value: Dynamic = previewDocument.defaultView?.MutationObserver;
+  let value = previewDocument.defaultView?.MutationObserver;
   return value === undefined
     ? Promise.resolve()
-    : new Promise((resolve?: Dynamic) => {
-        let observer: Dynamic = new value(() => {
+    : new Promise((resolve: () => void) => {
+        let observer: MutationObserver = new value(() => {
           hasContent() && (observer.disconnect(), resolve());
         });
         observer.observe(root, {

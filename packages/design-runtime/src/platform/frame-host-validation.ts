@@ -1,11 +1,12 @@
-import type { Dynamic } from "../runtime-types";
 import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
 export const hostSaveActionId = "save_now";
 export const hostFindActionId = "open_find";
 export const exportFormatPattern = /^[a-z0-9]{1,8}$/;
-export const normalizeExportWindowMs = (durationMs?: Dynamic) =>
+export const normalizeExportWindowMs = (
+  durationMs?: unknown,
+): number | undefined =>
   typeof durationMs == "number" &&
   Number.isSafeInteger(durationMs) &&
   durationMs > 5e3 &&
@@ -20,7 +21,7 @@ export const exportDestinationIdPattern = /^[a-z][a-z0-9_-]{0,31}$/;
 export const maxExportDestinations = 8;
 export const maxFooterInset = 9999;
 export const footerGroundColorPattern = /^#[0-9a-f]{6}$/;
-export let hostReact: Dynamic;
+export let hostReact: typeof import("react");
 
 /** 宿主操作与导出注册共用的消息验证规则。 */
 export function installFrameHostValidation(): () => void {

@@ -1,20 +1,18 @@
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { initializeCdsIndex } from "@minedesign/cds/index";
-import { CdsRoot } from "@minedesign/cds/theme/root";
+import { CdsRoot, type CdsRootProps } from "@minedesign/cds/theme/root";
 import { load_react_jsx_runtime } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
 import { initializePlatformTheme, useDocumentTheme } from "./theme";
 
-var jsxPlatformCdsIsland: Dynamic;
+var jsxPlatformCdsIsland: typeof import("react/jsx-runtime");
 var cdsIslandClassName: string;
-var initializePlatformCdsIsland: Dynamic;
-function CdsIsland({ className: className, ...props }: Dynamic) {
+var initializePlatformCdsIsland: () => void;
+type CdsIslandProps = CdsRootProps & { hidden?: boolean };
+function CdsIsland({ className: className, ...props }: CdsIslandProps) {
   useUiLocale();
-  let { resolved: value }: Dynamic = useDocumentTheme();
+  let { resolved: value } = useDocumentTheme();
   return (
     <CdsRoot
       mode={value}

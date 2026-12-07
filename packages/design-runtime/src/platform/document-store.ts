@@ -48,7 +48,7 @@ export type PendingCommentOperation =
   | { op: "remove"; id: string };
 
 /** 本地暂存里解析出的内容：暂存时间、文档状态、批注操作与嵌入内容校验值。 */
-interface ParsedDocumentStash {
+export interface ParsedDocumentStash {
   at: number;
   state: DataRecord;
   ops?: unknown;

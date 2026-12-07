@@ -3,7 +3,24 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../runtime-types";
+import type {
+  DocumentPublishOptions,
+  DocumentPublishResult,
+  PublishFailure,
+} from "./document-store";
+import type { CapabilityGuard } from "./host-capabilities";
 import { getCachedHostCapability, hasCapabilityLoader, hasCapabilityMethod, resolveHostCapability } from "./host-capabilities";
+
+/** 归一化后的发布错误；live 是宿主附带的可选说明。 */
+interface NormalizedPublishError extends PublishFailure {
+  live?: string;
+}
+interface PublishErrorFields {
+  code?: unknown;
+  message?: unknown;
+  live?: unknown;
+  say?: unknown;
+}
 
 const publishAuthorizationErrorCodes = [
   "not_writer",
@@ -13,7 +30,7 @@ const publishAuthorizationErrorCodes = [
   "capability_disabled",
   "capability_removed",
 ];
-var hasPublishMethod: Dynamic;
+var hasPublishMethod: CapabilityGuard<"publish">;
 const publishErrorCodes = new Set([
   "conflict",
   "not_writer",
@@ -29,21 +46,25 @@ const publishErrorCodes = new Set([
   "capability_removed",
   "transform_error",
 ]);
-function hasCachedPublishCapability(): Dynamic {
+function hasCachedPublishCapability(): boolean {
   return hasPublishMethod(getCachedHostCapability("self"));
 }
+// document-store 把 canPublish 存成函数值（既有缺陷），这里保持 Dynamic 以兼容。
 function canRequestPublishCapability(): Dynamic {
   return hasCachedPublishCapability() || hasCapabilityLoader();
 }
 function getPublishCapability() {
   return resolveHostCapability("self", hasPublishMethod);
 }
-function normalizePublishError(error?: Dynamic) {
+function normalizePublishError(
+  error?: unknown,
+): NormalizedPublishError {
   if (typeof error == "object" && error !== null && "code" in error) {
-    let code: Dynamic = error.code,
-      message: Dynamic = error.message,
-      live: Dynamic = error.live,
-      say: Dynamic = error.say;
+    // 上面的对象判断与 code 检查保证可按这些可选字段读取。
+    let code = (error as PublishErrorFields).code,
+      message = (error as PublishErrorFields).message,
+      live = (error as PublishErrorFields).live,
+      say = (error as PublishErrorFields).say;
     if (typeof code == "string" && publishErrorCodes.has(code))
       return {
         code: code,
@@ -70,20 +91,26 @@ function normalizePublishError(error?: Dynamic) {
     message: error instanceof Error ? error.message : String(error),
   };
 }
-function requirePublishCapability(): Dynamic {
+function requirePublishCapability(): (
+  files?: string,
+  publishOptions?: DocumentPublishOptions,
+) => Promise<DocumentPublishResult> {
   if (!canRequestPublishCapability())
     throw new Error(
       // MineDesign: the host global is designHost.
       "window.designHost.self is missing \u2014 this view\u2019s runtime predates the self capability (or this page is running outside a Frame shell and the emulator). Content cannot be saved from here.",
     );
-  return async (files?: Dynamic): Promise<Dynamic> => {
-    let value: Dynamic = await getPublishCapability();
+  return async (
+    files?: string,
+  ): Promise<DocumentPublishResult> => {
+    let value = await getPublishCapability();
     if (value === null)
       throw {
         code: "not_granted",
         get message() { return uiMessage("canvas.publish.theSelfCapabilityIsNotAvailableToThisView"); },
       };
-    return value.publish(files);
+    // 宿主 self.publish 的返回值就是文档发布结果。
+    return value.publish(files) as Promise<DocumentPublishResult>;
   };
 }
 export {

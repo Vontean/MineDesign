@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { isBlobAssetUrl } from "./image-upload";
 
 const blobFetchPromises: Map<string, Promise<string>> = new Map();
@@ -11,10 +8,10 @@ let blobCacheBytes = 0;
 const maxBlobCacheBytes = 48 * 1024 * 1024;
 const blobFetchFailures: Map<string, number> = new Map();
 const blobFailureCooldownMs = 3e4;
-function recordBlobCacheSize(assetUrl?: Dynamic, byteSize?: Dynamic) {
+function recordBlobCacheSize(assetUrl: string, byteSize: number): void {
   blobCacheSizes.set(assetUrl, byteSize);
   blobCacheBytes += byteSize;
-  for (let [value, cachedSize] of blobCacheSizes as Dynamic) {
+  for (let [value, cachedSize] of blobCacheSizes) {
     if (blobCacheBytes <= maxBlobCacheBytes) break;
     value !== assetUrl &&
       (blobCacheSizes.delete(value),
@@ -24,20 +21,20 @@ function recordBlobCacheSize(assetUrl?: Dynamic, byteSize?: Dynamic) {
   }
 }
 function fetchBlobAsset(
-  url?: Dynamic,
+  url: string,
   timeoutMs = 8e3,
-  fetchOptions: Dynamic = {},
-): Dynamic {
-  let entry: Dynamic = blobFetchPromises.get(url);
+  fetchOptions: { ignoreRecentFailure?: boolean } = {},
+): Promise<string> {
+  let entry = blobFetchPromises.get(url);
   if (entry !== undefined) return entry;
-  let recentFailureAt: Dynamic = blobFetchFailures.get(url);
+  let recentFailureAt = blobFetchFailures.get(url);
   if (
     recentFailureAt !== undefined &&
     fetchOptions.ignoreRecentFailure !== true &&
     Date.now() - recentFailureAt < blobFailureCooldownMs
   )
     return Promise.reject(new Error("blob fetch failed recently"));
-  let value: Dynamic = (async (): Promise<Dynamic> => {
+  let value = (async (): Promise<string> => {
     if (!isBlobAssetUrl(url))
       throw new Error("not a blob ref");
     let abortController =
@@ -58,11 +55,11 @@ function fetchBlobAsset(
           },
         );
       let blob = await response.blob();
-      return await new Promise(
-        (resolveDataUrl?: Dynamic, rejectDataUrl?: Dynamic) => {
+      return await new Promise<string>(
+        (resolveDataUrl: (dataUrl: string) => void, rejectDataUrl: (error: Error) => void) => {
           let reader = new FileReader();
-          reader.onload = (): Dynamic => resolveDataUrl(String(reader.result));
-          reader.onerror = (): Dynamic =>
+          reader.onload = (): void => resolveDataUrl(String(reader.result));
+          reader.onerror = (): void =>
             rejectDataUrl(new Error("blob read failed"));
           reader.readAsDataURL(blob);
         },
@@ -73,7 +70,7 @@ function fetchBlobAsset(
   })();
   blobFetchPromises.set(url, value);
   value.then(
-    (items?: Dynamic) => {
+    (items: string) => {
       blobObjectUrls.set(url, items);
       recordBlobCacheSize(url, items.length);
     },
@@ -84,7 +81,7 @@ function fetchBlobAsset(
   );
   return value;
 }
-function getCachedBlobObjectUrl(assetUrl?: Dynamic): Dynamic {
+function getCachedBlobObjectUrl(assetUrl: string): string | undefined {
   return blobObjectUrls.get(assetUrl);
 }
 export {

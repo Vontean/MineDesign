@@ -1,11 +1,8 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { dcSupportSource, load_react_dom_client, react18UmdSource, reactDom18UmdSource } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactDomClientPlatformReactRuntime: Dynamic;
+var reactDomClientPlatformReactRuntime: typeof import("react-dom/client");
 var runtimeEmbeddedReact: { reactUmd: string; reactDomUmd: string; supportJs: string; };
 export {
   reactDomClientPlatformReactRuntime,

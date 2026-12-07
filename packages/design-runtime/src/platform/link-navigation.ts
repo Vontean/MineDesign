@@ -1,14 +1,11 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { currentHttpOrigin, getEmbedContext } from "./file-content";
 import { externalLinkLimiter } from "./rate-limiter";
 
 function openPreviewExternalLink(
-  targetUrl?: Dynamic,
-  rateLimiter: Dynamic = externalLinkLimiter,
-) {
+  targetUrl?: unknown,
+  rateLimiter: { take(): boolean } = externalLinkLimiter,
+): void {
   if (
     typeof targetUrl != "string" ||
     targetUrl.length > 8192 ||

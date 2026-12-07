@@ -1,19 +1,19 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { DataRecord } from "../contracts/storage";
+import type { ParsedDocumentStash } from "./document-store";
+import type { DocumentStashPort, ReadOnlyFlagPort } from "./document-store";
 import { normalizeArtifactPath } from "./edit-count";
 
 const readOnlyDocumentMessage =
   "You can view this artifact but not edit it. Saving needs write access from an owner.";
 const documentStashStoragePrefix = "appifact-stash/";
 const readOnlyStashStoragePrefix = "appifact-ro/";
-function getDocumentStashKey(artifactPath?: string) {
+function getDocumentStashKey(artifactPath: string): string {
   return (
     documentStashStoragePrefix + normalizeArtifactPath(artifactPath)
   );
 }
-function createSessionStorageAdapter(storageKey?: Dynamic): Dynamic {
+function createSessionStorageAdapter(storageKey: string): DocumentStashPort {
   return {
     read() {
       try {
@@ -22,7 +22,7 @@ function createSessionStorageAdapter(storageKey?: Dynamic): Dynamic {
         return null;
       }
     },
-    write(serializedStash: Dynamic) {
+    write(serializedStash: string) {
       try {
         sessionStorage.setItem(storageKey, serializedStash);
         return true;
@@ -37,14 +37,14 @@ function createSessionStorageAdapter(storageKey?: Dynamic): Dynamic {
     },
   };
 }
-function createDocumentStash(): Dynamic {
+function createDocumentStash(): DocumentStashPort {
   return createSessionStorageAdapter(getDocumentStashKey(location.pathname));
 }
-function readReadOnlyStash(): Dynamic {
-  let serializedStash: Dynamic = createReadOnlyStash().read();
+function readReadOnlyStash(): string | null {
+  let serializedStash = createReadOnlyStash().read();
   return serializedStash !== null && serializedStash.length > 0 ? serializedStash : null;
 }
-function createReadOnlyStash(): Dynamic {
+function createReadOnlyStash(): DocumentStashPort {
   return typeof location === "undefined"
     ? {
         read: () => null,
@@ -58,11 +58,11 @@ function createReadOnlyStash(): Dynamic {
           ),
       );
 }
-function hashDocumentState(serializedState?: Dynamic) {
+function hashDocumentState(serializedState: string): string {
   let lowHash = 3735928559,
     highHash = 1103547991;
   for (let index = 0; index < serializedState.length; index++) {
-    let characterCode: Dynamic = serializedState.charCodeAt(index);
+    let characterCode = serializedState.charCodeAt(index);
     lowHash = Math.imul(lowHash ^ characterCode, 2654435761);
     highHash = Math.imul(highHash ^ characterCode, 1597334677);
   }
@@ -77,10 +77,19 @@ function hashDocumentState(serializedState?: Dynamic) {
     (lowHash >>> 0).toString(16).padStart(8, "0")
   );
 }
-function parseDocumentStash(serializedStash?: Dynamic): Dynamic {
+function parseDocumentStash(
+  serializedStash: string | null,
+): ParsedDocumentStash | undefined {
   if (serializedStash !== null)
     try {
-      let parsedEntry: Dynamic = JSON.parse(serializedStash);
+      // 下面会先校验 v、at 与 state 再返回，声明成返回时的形状。
+      let parsedEntry: {
+        v?: unknown;
+        at: number;
+        state: DataRecord;
+        ops?: unknown;
+        expectEmbed?: unknown;
+      } = JSON.parse(serializedStash);
       if (
         typeof parsedEntry == "object" &&
         parsedEntry !== null &&
@@ -88,7 +97,7 @@ function parseDocumentStash(serializedStash?: Dynamic): Dynamic {
         typeof parsedEntry.at == "number" &&
         "state" in parsedEntry
       ) {
-        let stashEntry: Dynamic = parsedEntry;
+        let stashEntry = parsedEntry;
         return {
           at: stashEntry.at,
           state: stashEntry.state,
