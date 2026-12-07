@@ -64,10 +64,10 @@ const ClipboardStateHandler = (count: unknown): number =>
   count <= maxAnnotationCount
     ? count
     : 0;
-var ClipboardStateCurrentState: string | null;
+var ClipboardStateCurrentState: string | null = null;
 let ClipboardStateConstant = 0;
-var ClipboardStateAlias: string | null;
-var ClipboardStateBufferRendition: string | null;
+var ClipboardStateAlias: string | null = null;
+var ClipboardStateBufferRendition: string | null = null;
 let ClipboardStateSliceValue: string[] = [];
 let ClipboardStateFilterValue: ClipboardMark[] = [];
 let ClipboardStateSequenceCounter = 0;
@@ -88,11 +88,11 @@ const hasPendingClipboardMarks = (
   );
 let ClipboardStateGeneration = 0;
 const ClipboardStateMarkMaxAgeMs = 3e4;
-var ClipboardStateArtboardItems: ClipboardArtboardClip[] | null;
+var ClipboardStateArtboardItems: ClipboardArtboardClip[] | null = null;
 let ClipboardStateArtboardAnnotations: ClipboardNotePlacement[] = [];
 let ClipboardStateNowValue = 0;
-var ClipboardStateArtboardStamp: string | null;
-var ClipboardStateArtboardRendition: string | null;
+var ClipboardStateArtboardStamp: string | null = null;
+var ClipboardStateArtboardRendition: string | null = null;
 const ClipboardStateReplace: (text: string) => string = (text: string): string =>
   text.replace(
     /\r\n?/g,
@@ -466,13 +466,3 @@ export {
   setElementClipboard,
   startClipboardMark,
 };
-export function installEditorClipboardState(): () => void {
-  return () => {
-    ClipboardStateCurrentState = null;
-    ClipboardStateAlias = null;
-    ClipboardStateBufferRendition = null;
-    ClipboardStateArtboardItems = null;
-    ClipboardStateArtboardStamp = null;
-    ClipboardStateArtboardRendition = null;
-  };
-}

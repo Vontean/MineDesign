@@ -43,7 +43,6 @@ import { installEditorClipboardTemplateFlattening } from "./editor/clipboard/tem
 import { installCanvasViewportStore } from "./canvas/viewport-store";
 import { installCollaborationSelectionPaths } from "./collaboration/selection-paths";
 import { installEditorClipboardNative } from "./editor/clipboard/native";
-import { installEditorClipboardState } from "./editor/clipboard/state";
 import { installEditorLinksNavigation } from "./editor/links/navigation";
 import { installEditorNotesInlineMarkdown } from "./editor/notes/inline-markdown";
 import { installEditorNotesBlocks } from "./editor/notes/blocks";
@@ -243,7 +242,6 @@ export function createDesignRuntime(
     installCanvasViewportStore(),
     installCollaborationSelectionPaths(),
     installEditorClipboardNative(),
-    installEditorClipboardState(),
     installEditorLinksNavigation(),
     installEditorNotesInlineMarkdown(),
     installEditorNotesBlocks(),
