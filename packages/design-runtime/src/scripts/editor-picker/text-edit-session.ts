@@ -6,6 +6,7 @@ import { createTextEditView, editedTemplateId } from "./text-edit-view";
 import { matchTemplateTextNode, normalizeTextMarkup } from "./text-markup";
 import { createSvgTextEditorController } from "./svg-text-editor";
 import type { ImportTextTarget } from "../../contracts/editor-model";
+import type { TextEditSession } from "../../contracts/text-edit";
 import type { ReopenedScript, ScriptTextTarget } from "./text-edit-targets";
 
 interface TextEditOptions {
@@ -25,28 +26,6 @@ interface TextEditOptions {
   clearHover(): void;
   resetLinkEdit(): void;
   onDetachedImportedEdit(): void;
-}
-
-/** The template edit in progress, plus the fields imported fields and the SVG controller add. */
-interface TextEditSession {
-  el: HTMLElement;
-  tid: number;
-  name: string | null;
-  scriptTarget?: ScriptTextTarget | null;
-  propTarget?: { prop: string; value: string } | null;
-  reopen?: ReopenedScript | null;
-  origNodes?: Node[];
-  startHtml?: string;
-  startText?: string | null;
-  svg?: SVGElement;
-  mount?: Element;
-  importNode?: Node;
-  importText?: string | null;
-  importTarget?: ImportTextTarget | null;
-  watch?: MutationObserver;
-  foreign?: boolean;
-  tag?: string;
-  lost?: boolean;
 }
 
 interface TextEditResult {
@@ -148,7 +127,8 @@ export function createTextEditSession(options: TextEditOptions) {
       startText: field.textContent,
     };
     current = session;
-    match.node.parentNode.insertBefore(field, match.node.nextSibling);
+    // 运行时保证：matchTemplateTextNode 只返回模板内的文本节点，必有父节点。
+    match.node.parentNode!.insertBefore(field, match.node.nextSibling);
     match.node.nodeValue = "";
     session.watch = new MutationObserver(() => {
       // watch 与 importTarget 同在 beginImported 中赋值
@@ -173,7 +153,8 @@ export function createTextEditSession(options: TextEditOptions) {
     const importedText = (session.importTarget && session.el.textContent) || "";
     // 导入编辑的字段与挂载点由 beginImported 一起创建，存在 importTarget 时二者必定已赋值
     const importedIsConnected = !!session.importTarget && session.mount!.isConnected && session.el.isConnected;
-    session.el.blur();
+    // 运行时保证：此时 el 是 HTML 编辑器；SVG 会话的 el 要到后面的 svg.detach 才换回 SVG。
+    (session.el as HTMLElement).blur();
     if (session.importTarget) {
       view.releaseImported();
       // watch/importNode/importText 与 importTarget 同在 beginImported 中赋值
@@ -192,7 +173,8 @@ export function createTextEditSession(options: TextEditOptions) {
     let html = session.el.innerHTML;
     // 原实现把 textContent/innerText 当字符串用；为 null 时下方 trim 本来也会抛错
     const text: string = (session.scriptTarget || session.propTarget ? plainTextFromDom(session.el)
-      : session.svg ? session.el.textContent : session.el.innerText)!;
+      // 运行时保证：非 SVG 分支的编辑器是 HTMLElement，才有 innerText。
+      : session.svg ? session.el.textContent : (session.el as HTMLElement).innerText)!;
     if (session.svg && (text === session.startText || !text.trim() || !session.svg.isConnected)) {
       // 模板编辑的 startHtml 在 beginTemplate 中与 session 一起赋值
       html = session.startHtml!;
@@ -208,7 +190,8 @@ export function createTextEditSession(options: TextEditOptions) {
 
     const keepPreview = keepOptimisticPreview !== false && !session.scriptTarget && !session.propTarget &&
       !!window.__dcContentKeyed &&
-      normalizeTextMarkup(html) !== normalizeTextMarkup(session.startHtml);
+      // startHtml 在 beginTemplate / beginImported 中与 session 一起赋值。
+      normalizeTextMarkup(html) !== normalizeTextMarkup(session.startHtml!);
     // 模板编辑的 origNodes 在 beginTemplate 中与 session 一起赋值
     if (!keepPreview) restoreTextNodes(session.el, session.origNodes!);
     if (html === session.startHtml) return null;

@@ -2,6 +2,7 @@ import { ancestorTransformSigns } from "./element-transform-geometry";
 import { canBreakFromFlow, readEmptyElementHeight, readInitialWidth } from "./layout-insertion";
 import { dragExitPayload } from "./source-drag-release";
 import type { ElementScale } from "./viewport-scale";
+import type { BreakoutFollower, DragGroupProxyState, DragProxyState, SourceDragGesture } from "../../contracts/source-drag";
 
 export const DRAG_PROXY_CAPTURE_BUDGET_MS = 24;
 const MAX_DRAG_FOLLOWERS = 500;
@@ -37,93 +38,6 @@ interface AuthoredPosition {
   startBottom: number;
 }
 
-interface BreakoutFollower {
-  tid: number;
-  el: Element;
-  startRect: DOMRect;
-  startW: number;
-  startH: number;
-  startLines: ReturnType<typeof gridLines>;
-  freezeStyle: unknown;
-  absStyles: unknown;
-}
-
-interface DragProxyCapture {
-  wrap: HTMLDivElement;
-  s: number;
-  ox: number;
-  oy: number;
-}
-
-interface DragGroupProxy {
-  p: DragProxyCapture;
-  tid: number;
-  dx: number;
-  dy: number;
-}
-
-interface DragGroupItem {
-  tid: number;
-  freezeStyle?: unknown;
-}
-
-interface SourceDragGesture {
-  tid: number;
-  name: string | null;
-  alt: boolean;
-  followers: ReturnType<typeof findPositionedFollowers>;
-  el: HTMLElement | SVGElement;
-  tag: string;
-  fromDrawing: boolean;
-  mode: "abs" | "flow";
-  flatten: ReturnType<typeof snapshotFlowSiblings>;
-  startRect: DOMRect;
-  gestureKey: string;
-  scl: number;
-  am: { x: number; y: number };
-  startX: number;
-  startY: number;
-  grabDx: number;
-  grabDy: number;
-  origParent: ParentNode | null;
-  origNext: ChildNode | null;
-  origParentStamped: Element | null;
-  origAncestorEls: Element[];
-  peerParent: Element | null;
-  peerTid: number | null;
-  origStyle: string;
-  canBreak: boolean;
-  startW: number;
-  startH: number;
-  startLines: ReturnType<typeof gridLines>;
-  brkFollowers: BreakoutFollower[] | null;
-  freezeStyle: unknown;
-  useRight: boolean;
-  useBottom: boolean;
-  bothX: boolean;
-  bothY: boolean;
-  fixed: boolean;
-  startLeft: number;
-  startTop: number;
-  startRight: number;
-  startBottom: number;
-  commit: unknown;
-  absStyles: unknown;
-  previewKey: string;
-  previewActive: boolean;
-  epoch: number;
-  slotPt: unknown;
-  previewParentEl: Element | null;
-  absParent: Element | null;
-  maskX: boolean;
-  maskY: boolean;
-  group?: DragGroupItem[] | null;
-  proxy?: DragProxyCapture | null;
-  groupProxies?: DragGroupProxy[];
-  lift?: ElementScale;
-  hostKey?: string;
-}
-
 interface StartOptions {
   createKey(): string;
   activate(gesture: SourceDragGesture): void;
@@ -146,7 +60,7 @@ interface StartOptions {
     isDrawing(element: Element): boolean;
     outerHost(): Element | null;
     clearAttribute(attribute: string): void;
-    lift(element: Element, deadline?: number): DragProxyCapture | null;
+    lift(element: Element, deadline?: number): DragProxyState | null;
   };
   layout: {
     parentScale(element: Element): number;
@@ -156,7 +70,7 @@ interface StartOptions {
   styles: {
     clearForeignSelection(): void;
     authoredPosition(element: Element, style: CSSStyleDeclaration): AuthoredPosition;
-    inheritedText(element: Element): unknown;
+    inheritedText(element: Element): Record<string, unknown> | null;
   };
   selection: {
     read(): DragSelection;
@@ -378,7 +292,8 @@ export function createSourceDragStart(options: StartOptions) {
       startY: pointer.clientY,
       grabDx: pendingDrag.x - dragStartRect.left,
       grabDy: pendingDrag.y - dragStartRect.top,
-      origParent: dragElement.parentNode,
+      // 运行时保证：拖拽元素在文档树内，父节点是元素或 null。
+      origParent: dragElement.parentNode as Element | null,
       origNext: dragElement.nextSibling,
       origParentStamped: parentComponent || options.elements.outerHost(),
       origAncestorEls: options.layout.dropAncestors(dragElement),

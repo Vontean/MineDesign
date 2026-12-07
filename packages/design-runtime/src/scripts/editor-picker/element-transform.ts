@@ -8,6 +8,7 @@ import type {
   GroupMemberCommit,
   ParsedTransform,
   PositioningAnchors,
+  PositioningAxis,
   ResizeDirections,
   ResizeCommitEvent,
   ResizeGesture,
@@ -57,7 +58,7 @@ interface TransformOptions {
     findInstances(tid: string, name: string | null): Element[];
   };
   elements: {
-    outerSvg(element: Element): TransformElement;
+    outerSvg(element: Element): Element;
     firstRendered(instances: Element[]): Element | null;
     componentName(element: Element): string | null;
     unwrap(element: Element): Element;
@@ -226,7 +227,7 @@ export function createElementTransform(options: TransformOptions) {
           computed.position === "absolute" || computed.position === "fixed";
         var bounds = element.getBoundingClientRect();
         var pose: DecomposedPose | null = decomposedElementTransform(element);
-        var anchors: PositioningAnchors = positioningAnchors(inline);
+        var anchors: PositioningAxis = positioningAnchors(inline);
         var plain = !pose || pose.plain;
         var viewportScale = plain
           ? options.elements.viewportScale(element)
@@ -646,7 +647,8 @@ export function createElementTransform(options: TransformOptions) {
       };
       var resizedBox: Rectangle = resizeBoxDimensions(
         localBox,
-        gesture.dir,
+        // 运行时保证：进入缩放分支时 dir 已由 beginResize 写入。
+        gesture.dir!,
         pointerOffset.x,
         pointerOffset.y,
         snap || gesture.lock,
@@ -690,7 +692,8 @@ export function createElementTransform(options: TransformOptions) {
           var replacementLine =
             replacement && member.sep ? options.elements.editableLine(options.elements.outerSvg(replacement)) : null;
           if (replacement && (!member.sep || replacementLine)) {
-            member.el = options.elements.outerSvg(replacement);
+            // 运行时保证：替换实例来自组件渲染，仍是 HTML/SVG 元素。
+            member.el = options.elements.outerSvg(replacement) as TransformElement;
             if (replacementLine) {
               member.shaft = replacementLine.shaft;
               // 运行时保证：线条成员的宿主是 svg 元素。
@@ -943,7 +946,8 @@ export function createElementTransform(options: TransformOptions) {
         snap,
       );
       previewElementTransform(gesture, {
-        transform: serializeRotatedTransform(gesture.tf, gesture.lastDeg),
+        // 运行时保证：上一行已写入 lastDeg。
+        transform: serializeRotatedTransform(gesture.tf, gesture.lastDeg!),
       });
     }
   }

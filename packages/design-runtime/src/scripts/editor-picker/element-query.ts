@@ -1,4 +1,3 @@
-import type { Dynamic } from "../../runtime-types";
 import { isEmptyLayoutWrapper, startsAtViewportEdges } from "./layout-insertion";
 import { expandThinBounds } from "./resize-geometry";
 
@@ -18,7 +17,7 @@ export function componentScopeName(element: Element) {
   return scopedElement ? nearestComponentName(scopedElement) : null;
 }
 
-export function unwrapDisplayContentsHost(element: Dynamic): Dynamic {
+export function unwrapDisplayContentsHost(element: Element): Element {
   if (element?.classList?.contains("sc-host-x") && element.firstElementChild) {
     try {
       if (getComputedStyle(element).display === "contents") return element.firstElementChild;
@@ -27,7 +26,7 @@ export function unwrapDisplayContentsHost(element: Dynamic): Dynamic {
   return element;
 }
 
-function findDisplayContentsHost(element: Dynamic): Element | null {
+function findDisplayContentsHost(element: Element): Element | null {
   const host = element?.parentElement;
   if (
     !host?.classList.contains("sc-host-x") ||
@@ -45,7 +44,7 @@ function isSvgShape(element: Element) {
   return SVG_SHAPES.has((element.tagName || "").toLowerCase());
 }
 
-export function normalizeSvgHit(element: Dynamic): Dynamic {
+export function normalizeSvgHit(element: Element): Element {
   if (!element?.closest) return element;
   const svg = element.closest(`svg[${TEMPLATE}]`);
   if (!svg || svg === element || componentScopeName(svg) !== componentScopeName(element)) {
@@ -54,7 +53,9 @@ export function normalizeSvgHit(element: Dynamic): Dynamic {
   return isSvgShape(element) && element.hasAttribute(TEMPLATE) ? element : svg;
 }
 
-export function outerSvgElement(element: Dynamic): Dynamic {
+export function outerSvgElement(element: null): null;
+export function outerSvgElement(element: Element): Element;
+export function outerSvgElement(element: Element | null): Element | null {
   if (!element?.closest || !element.getAttribute || !isSvgShape(element)) return element;
   const svg = element.closest(`svg[${TEMPLATE}]`);
   return svg && svg !== element && componentScopeName(svg) === componentScopeName(element)
@@ -97,7 +98,7 @@ export function createElementQuery(options: ElementQueryOptions) {
     return root ? root.getAttribute(COMPONENT) || nearestComponentName(root) : null;
   }
 
-  function isNestedComponentImport(element: Dynamic) {
+  function isNestedComponentImport(element: Element) {
     if (element?.hasAttribute?.(COMPONENT)) {
       return Boolean(
         element.parentElement?.closest(`[${COMPONENT}]`) &&
@@ -107,7 +108,8 @@ export function createElementQuery(options: ElementQueryOptions) {
     const host = element?.classList?.contains("sc-host-x") ? element : findDisplayContentsHost(element);
     const templateId = host?.getAttribute(TEMPLATE);
     if (templateId == null) return false;
-    const name = nearestComponentName(host);
+    // 运行时保证：templateId 来自 host 的属性，非空即 host 存在。
+    const name = nearestComponentName(host!);
     let source: unknown;
     try {
       source = name == null ? null : options.readAnnotatedTemplate(name);
@@ -229,7 +231,7 @@ export function createElementQuery(options: ElementQueryOptions) {
     return chain;
   }
 
-  function findTemplateInstances(templateId: Dynamic, name?: string | null) {
+  function findTemplateInstances(templateId: string | number, name?: string | null) {
     const matches = document.querySelectorAll(`[${TEMPLATE}="${templateId}"]`);
     return Array.from(matches).filter((element) => componentScopeName(element) === name);
   }

@@ -1,10 +1,5 @@
 import { effectiveTransformSigns } from "./element-transform-geometry";
-
-interface FlowSlot {
-  targetTid: number | null;
-  position: "root-end" | "into" | "before" | "after";
-  n: number;
-}
+import type { FlowSlot } from "../../contracts/source-drag";
 
 interface FlowDropOptions {
   unwrap(element: Element): Element;

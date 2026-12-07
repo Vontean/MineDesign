@@ -1134,11 +1134,12 @@ interface EditorPickerApi {
       const svg = instances.length ? outerSvgElement(firstRenderedInstance(instances) || instances[0]) : null;
       const geometry = svg ? editableSvgGeometry(svg) : null;
       if (!geometry) return null;
+      // 运行时保证：geometry 非空说明 svg 存在且标签是 <svg>（editableSvgGeometry 的判定）。
       return {
-        svg,
+        svg: svg as SVGSVGElement,
         geometry,
-        componentName: componentScopeName(svg),
-        viewportScale: elementViewportScale(svg.parentElement) || elementViewportScale(svg) || 1,
+        componentName: componentScopeName(svg!),
+        viewportScale: elementViewportScale(svg!.parentElement) || elementViewportScale(svg!) || 1,
       };
     },
     clearPendingPreview: svgPreviewRollback.clear,

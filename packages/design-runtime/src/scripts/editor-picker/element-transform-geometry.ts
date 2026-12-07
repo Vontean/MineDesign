@@ -1,25 +1,39 @@
-import type { Dynamic } from "../../runtime-types";
+import type { Point, Rectangle, Size, SizeLimits } from "../../contracts/geometry";
+import type {
+  DecomposedPose,
+  ParsedTransform,
+  PositioningAxis,
+  TransformMatrix,
+} from "../../contracts/element-transform";
+
+/** computedBoxDimensions 读取的像素样式字段。 */
+type PixelStyleProperty =
+  | "width" | "height"
+  | "paddingLeft" | "paddingRight" | "paddingTop" | "paddingBottom"
+  | "borderLeftWidth" | "borderRightWidth" | "borderTopWidth" | "borderBottomWidth";
+
+
 
 export function composedParent(
-  this: Dynamic,
-  element?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+  element: Element,
+  ..._unusedArgs: unknown[]
+): Element | null {
   return (
     element.assignedSlot ||
     element.parentElement ||
-    (element.parentNode && element.parentNode.host) ||
+    // 运行时保证：parentNode 为 ShadowRoot 时宿主才是合法父元素。
+    (element.parentNode && (element.parentNode as ShadowRoot).host) ||
     null
   );
 }
-const angleUnitToDegrees: Dynamic = {
+const angleUnitToDegrees: Record<string, number> = {
   "": 1,
   deg: 1,
   rad: 180 / Math.PI,
   turn: 360,
   grad: 0.9,
 };
-const transformFunctionOrder: Dynamic = {
+const transformFunctionOrder: Record<string, number> = {
   translate: 0,
   translatex: 0,
   translatey: 0,
@@ -28,7 +42,7 @@ const transformFunctionOrder: Dynamic = {
   scalex: 2,
   scaley: 2,
 };
-const transformFunctionFields: Dynamic = {
+const transformFunctionFields: Record<string, string[]> = {
   translate: ["x", "y"],
   translatex: ["x"],
   translatey: ["y"],
@@ -38,12 +52,11 @@ const transformFunctionFields: Dynamic = {
   scaley: ["sy"],
 };
 export function parseTransformFunctions(
-  this: Dynamic,
-  transform?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+  transform?: string,
+  ..._unusedArgs: unknown[]
+): ParsedTransform | null {
   transform = String(transform || "").trim();
-  var parsedTransform: Dynamic = {
+  var parsedTransform: ParsedTransform = {
     x: "0px",
     y: "0px",
     deg: 0,
@@ -52,23 +65,23 @@ export function parseTransformFunctions(
   };
   if (!transform || transform === "none") return parsedTransform;
   if (/\{\{|var\(/.test(transform)) return null;
-  var functionPattern: Dynamic = /([a-zA-Z]+)\(([^)]*)\)/g;
-  var argumentPattern: Dynamic = /^(-?\d*\.?\d+)([a-z%]*)$/i;
+  var functionPattern = /([a-zA-Z]+)\(([^)]*)\)/g;
+  var argumentPattern = /^(-?\d*\.?\d+)([a-z%]*)$/i;
   if (transform.replace(functionPattern, "").trim() !== "") return null;
   for (
-    var functionMatch: Dynamic, seenFields: Dynamic = {}, previousOrder: Dynamic = 0;
+    var functionMatch: RegExpExecArray | null, seenFields: Record<string, number> = {}, previousOrder = 0;
     (functionMatch = functionPattern.exec(transform));
 
   ) {
-    var functionName: Dynamic = functionMatch[1].toLowerCase();
-    var argumentsList: Dynamic = functionMatch[2].split(",");
+    var functionName = functionMatch[1].toLowerCase();
+    var argumentsList = functionMatch[2].split(",");
     if (
-      !(Object as Dynamic).prototype.hasOwnProperty.call(transformFunctionOrder, functionName) ||
+      !Object.prototype.hasOwnProperty.call(transformFunctionOrder, functionName) ||
       transformFunctionOrder[functionName] < previousOrder
     )
       return null;
     for (
-      var fields: Dynamic = transformFunctionFields[functionName], fieldIndex: Dynamic = 0;
+      var fields = transformFunctionFields[functionName], fieldIndex = 0;
       fieldIndex < fields.length;
       fieldIndex++
     ) {
@@ -77,19 +90,18 @@ export function parseTransformFunctions(
     }
     if (argumentsList.length > fields.length) return null;
     previousOrder = transformFunctionOrder[functionName];
-    var firstArgument: Dynamic = argumentPattern.exec(argumentsList[0].trim());
-    var secondArgument: Dynamic = argumentsList.length > 1 ? argumentPattern.exec(argumentsList[1].trim()) : null;
+    var firstArgument = argumentPattern.exec(argumentsList[0].trim());
+    var secondArgument = argumentsList.length > 1 ? argumentPattern.exec(argumentsList[1].trim()) : null;
     if (!firstArgument) return null;
-    var hasMissingUnit: Dynamic = function (
-      this: Dynamic,
-      argument?: Dynamic,
-      ..._unusedNestedArgs: Dynamic[]
-    ): Dynamic {
+    var hasMissingUnit = function (
+      argument?: RegExpExecArray | null,
+      ..._unusedNestedArgs: unknown[]
+    ): boolean {
       return !!argument && !argument[2] && parseFloat(argument[1]) !== 0;
     };
     if (transformFunctionOrder[functionName] < 2 && (hasMissingUnit(firstArgument) || hasMissingUnit(secondArgument))) return null;
-    var firstLength: Dynamic = firstArgument[1] + (firstArgument[2] || "px");
-    var secondLength: Dynamic = secondArgument ? secondArgument[1] + (secondArgument[2] || "px") : null;
+    var firstLength = firstArgument[1] + (firstArgument[2] || "px");
+    var secondLength = secondArgument ? secondArgument[1] + (secondArgument[2] || "px") : null;
     if (functionName === "translate") {
       if (argumentsList.length > 1 && !secondArgument) return null;
       parsedTransform.x = firstLength;
@@ -99,10 +111,10 @@ export function parseTransformFunctions(
     } else if (functionName === "translatex") parsedTransform.x = firstLength;
     else if (functionName === "translatey") parsedTransform.y = firstLength;
     else if (functionName === "rotate") {
-      var angleUnit: Dynamic = (firstArgument[2] || "").toLowerCase();
-      if (!(Object as Dynamic).prototype.hasOwnProperty.call(angleUnitToDegrees, angleUnit))
+      var angleUnit = (firstArgument[2] || "").toLowerCase();
+      if (!Object.prototype.hasOwnProperty.call(angleUnitToDegrees, angleUnit))
         return null;
-      var degreesPerUnit: Dynamic = angleUnitToDegrees[angleUnit];
+      var degreesPerUnit = angleUnitToDegrees[angleUnit];
       parsedTransform.deg = parseFloat(firstArgument[1]) * degreesPerUnit;
     } else if (functionName === "scale") {
       if ((argumentsList.length > 1 && !secondArgument) || firstArgument[2] || (secondArgument && secondArgument[2]))
@@ -121,12 +133,11 @@ export function parseTransformFunctions(
   return parsedTransform;
 }
 export function serializeRotatedTransform(
-  this: Dynamic,
-  transform?: Dynamic,
-  degrees?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var functions: Dynamic = [];
+  transform: ParsedTransform,
+  degrees: number,
+  ..._unusedArgs: unknown[]
+): string {
+  var functions: string[] = [];
   if (parseFloat(transform.x) !== 0 || parseFloat(transform.y) !== 0) {
     functions.push("translate(" + transform.x + ", " + transform.y + ")");
   }
@@ -140,19 +151,18 @@ export function serializeRotatedTransform(
   }
   return functions.join(" ");
 }
-export const decomposeAxisTransform: Dynamic = function (
-  this: Dynamic,
-  matrix?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+export const decomposeAxisTransform = function (
+  matrix?: TransformMatrix | null,
+  ..._unusedArgs: unknown[]
+): DecomposedPose | null {
   if (!matrix) return null;
-  var scaleX: Dynamic = Math.sqrt(
+  var scaleX = Math.sqrt(
     matrix.a * matrix.a + matrix.b * matrix.b,
   );
-  var scaleY: Dynamic = Math.sqrt(
+  var scaleY = Math.sqrt(
     matrix.c * matrix.c + matrix.d * matrix.d,
   );
-  var determinant: Dynamic = matrix.a * matrix.d - matrix.b * matrix.c;
+  var determinant = matrix.a * matrix.d - matrix.b * matrix.c;
   if (
     !(scaleX > 0) ||
     !(scaleY > 0) ||
@@ -162,10 +172,10 @@ export const decomposeAxisTransform: Dynamic = function (
     )
   )
     return null;
-  var rotation: Dynamic = Math.atan2(matrix.b, matrix.a);
-  var mirrored: Dynamic = determinant < 0;
+  var rotation = Math.atan2(matrix.b, matrix.a);
+  var mirrored = determinant < 0;
   if (mirrored) {
-    var alternateRotation: Dynamic = Math.atan2(-matrix.b, -matrix.a);
+    var alternateRotation = Math.atan2(-matrix.b, -matrix.a);
     if (Math.abs(alternateRotation) <= Math.abs(rotation)) {
       rotation = alternateRotation;
       scaleX = -scaleX;
@@ -187,31 +197,32 @@ export const decomposeAxisTransform: Dynamic = function (
   };
 };
 export function transformedResizeDirections(
-  this: Dynamic,
-  direction?: Dynamic,
-  pose?: Dynamic,
-  ancestorSigns?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var plain: Dynamic = !pose || pose.plain;
-  var scaleX: Dynamic = (plain ? 1 : pose.sx) * ancestorSigns.x;
-  var scaleY: Dynamic = (plain ? 1 : pose.sy) * ancestorSigns.y;
-  var west: Dynamic = direction.indexOf(scaleX < 0 ? "e" : "w") >= 0;
-  var east: Dynamic = direction.indexOf(scaleX < 0 ? "w" : "e") >= 0;
-  var north: Dynamic = direction.indexOf(scaleY < 0 ? "s" : "n") >= 0;
-  var south: Dynamic = direction.indexOf(scaleY < 0 ? "n" : "s") >= 0;
+  direction: string,
+  pose: DecomposedPose | null | undefined,
+  ancestorSigns: Point,
+  ..._unusedArgs: unknown[]
+): { dir: string; west: boolean; east: boolean; north: boolean; south: boolean; rot: number; sx: number; sy: number } {
+  var plain = !pose || pose.plain;
+  // 运行时保证：plain 为 false 时 pose 一定存在。
+  var scaleX = (plain ? 1 : pose!.sx) * ancestorSigns.x;
+  var scaleY = (plain ? 1 : pose!.sy) * ancestorSigns.y;
+  var west = direction.indexOf(scaleX < 0 ? "e" : "w") >= 0;
+  var east = direction.indexOf(scaleX < 0 ? "w" : "e") >= 0;
+  var north = direction.indexOf(scaleY < 0 ? "s" : "n") >= 0;
+  var south = direction.indexOf(scaleY < 0 ? "n" : "s") >= 0;
   return {
     dir: (north ? "n" : south ? "s" : "") + (west ? "w" : east ? "e" : ""),
     west: west,
     east: east,
     north: north,
     south: south,
-    rot: (plain ? 0 : pose.rot) * ancestorSigns.x * ancestorSigns.y,
+    // 同上：plain 为 false 时 pose 一定存在。
+    rot: (plain ? 0 : pose!.rot) * ancestorSigns.x * ancestorSigns.y,
     sx: scaleX,
     sy: scaleY,
   };
 }
-const intrinsicallySizedTags: Dynamic = {
+const intrinsicallySizedTags: Record<string, number> = {
   img: 1,
   svg: 1,
   video: 1,
@@ -226,29 +237,26 @@ const intrinsicallySizedTags: Dynamic = {
   button: 1,
 };
 export function computedBoxDimensions(
-  this: Dynamic,
-  tagName?: Dynamic,
-  offsetWidth?: Dynamic,
-  offsetHeight?: Dynamic,
-  computed?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var readPixels: Dynamic = function (
-    this: Dynamic,
-    propertyName?: Dynamic,
-    ..._unusedNestedArgs: Dynamic[]
-  ): Dynamic {
+  tagName: string,
+  offsetWidth: number,
+  offsetHeight: number,
+  computed: CSSStyleDeclaration,
+  ..._unusedArgs: unknown[]
+): { centre: Point; inline: boolean; flat: { x: boolean; y: boolean } } {
+  var readPixels = function (
+    propertyName: PixelStyleProperty,
+    ..._unusedNestedArgs: unknown[]
+  ): number {
     return parseFloat(computed[propertyName]) || 0;
   };
-  var paddingMultiplier: Dynamic = computed.boxSizing === "border-box" ? 0 : 1;
-  var resolveDimension: Dynamic = function (
-    this: Dynamic,
-    cssDimension?: Dynamic,
-    offsetDimension?: Dynamic,
-    paddingAndBorder?: Dynamic,
-    ..._unusedNestedArgs: Dynamic[]
-  ): Dynamic {
-    var computedDimension: Dynamic = parseFloat(cssDimension) + paddingMultiplier * paddingAndBorder;
+  var paddingMultiplier = computed.boxSizing === "border-box" ? 0 : 1;
+  var resolveDimension = function (
+    cssDimension: string,
+    offsetDimension: number,
+    paddingAndBorder: number,
+    ..._unusedNestedArgs: unknown[]
+  ): number {
+    var computedDimension = parseFloat(cssDimension) + paddingMultiplier * paddingAndBorder;
     return typeof offsetDimension != "number"
       ? isFinite(computedDimension)
         ? computedDimension
@@ -257,7 +265,7 @@ export function computedBoxDimensions(
         ? computedDimension
         : offsetDimension;
   };
-  var width: Dynamic = resolveDimension(
+  var width = resolveDimension(
     computed.width,
     offsetWidth,
     readPixels("paddingLeft") +
@@ -265,7 +273,7 @@ export function computedBoxDimensions(
       readPixels("borderLeftWidth") +
       readPixels("borderRightWidth"),
   );
-  var height: Dynamic = resolveDimension(
+  var height = resolveDimension(
     computed.height,
     offsetHeight,
     readPixels("paddingTop") +
@@ -273,10 +281,10 @@ export function computedBoxDimensions(
       readPixels("borderTopWidth") +
       readPixels("borderBottomWidth"),
   );
-  var origin: Dynamic = String(computed.transformOrigin || "").split(" ");
-  var originX: Dynamic = parseFloat(origin[0]);
-  var originY: Dynamic = parseFloat(origin[1]);
-  var allowsInlineGeometry: Dynamic = !intrinsicallySizedTags[tagName];
+  var origin = String(computed.transformOrigin || "").split(" ");
+  var originX = parseFloat(origin[0]);
+  var originY = parseFloat(origin[1]);
+  var allowsInlineGeometry = !intrinsicallySizedTags[tagName];
   return {
     centre: {
       x: width / 2 - (isFinite(originX) ? originX : width / 2),
@@ -290,33 +298,31 @@ export function computedBoxDimensions(
   };
 }
 function axisTransformSigns(
-  this: Dynamic,
-  pose?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+  pose?: DecomposedPose | null,
+  ..._unusedArgs: unknown[]
+): Point | null {
   if (!pose || Math.abs(Math.sin(pose.rot)) > 1e-4) return null;
-  var rotationSign: Dynamic = Math.cos(pose.rot) < 0 ? -1 : 1;
+  var rotationSign = Math.cos(pose.rot) < 0 ? -1 : 1;
   return {
     x: rotationSign * (pose.sx < 0 ? -1 : 1),
     y: rotationSign * (pose.sy < 0 ? -1 : 1),
   };
 }
 export function resizeBoxDimensions(
-  this: Dynamic,
-  box?: Dynamic,
-  direction?: Dynamic,
-  dx?: Dynamic,
-  dy?: Dynamic,
-  preserveRatio?: Dynamic,
-  sizeLimits?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var resizeWest: Dynamic = direction.indexOf("w") >= 0;
-  var resizeEast: Dynamic = direction.indexOf("e") >= 0;
-  var resizeNorth: Dynamic = direction.indexOf("n") >= 0;
-  var resizeSouth: Dynamic = direction.indexOf("s") >= 0;
-  var width: Dynamic = resizeWest ? box.w - dx : resizeEast ? box.w + dx : box.w;
-  var height: Dynamic = resizeNorth ? box.h - dy : resizeSouth ? box.h + dy : box.h;
+  box: Rectangle,
+  direction: string,
+  dx: number,
+  dy: number,
+  preserveRatio: boolean,
+  sizeLimits: SizeLimits,
+  ..._unusedArgs: unknown[]
+): Rectangle {
+  var resizeWest = direction.indexOf("w") >= 0;
+  var resizeEast = direction.indexOf("e") >= 0;
+  var resizeNorth = direction.indexOf("n") >= 0;
+  var resizeSouth = direction.indexOf("s") >= 0;
+  var width = resizeWest ? box.w - dx : resizeEast ? box.w + dx : box.w;
+  var height = resizeNorth ? box.h - dy : resizeSouth ? box.h + dy : box.h;
   if (
     preserveRatio &&
     (resizeWest || resizeEast) &&
@@ -324,9 +330,9 @@ export function resizeBoxDimensions(
     box.w > 0 &&
     box.h > 0
   ) {
-    var widthRatio: Dynamic = width / box.w;
-    var heightRatio: Dynamic = height / box.h;
-    var scale: Dynamic =
+    var widthRatio = width / box.w;
+    var heightRatio = height / box.h;
+    var scale =
       Math.abs(widthRatio - 1) >= Math.abs(heightRatio - 1) ? widthRatio : heightRatio;
     scale = Math.min(scale, sizeLimits.max.w / box.w, sizeLimits.max.h / box.h);
     scale = Math.max(scale, sizeLimits.min.w / box.w, sizeLimits.min.h / box.h);
@@ -348,21 +354,20 @@ export function resizeBoxDimensions(
   };
 }
 export function transformOriginCompensation(
-  this: Dynamic,
-  originalMatrix?: Dynamic,
-  nextMatrix?: Dynamic,
-  originX?: Dynamic,
-  originY?: Dynamic,
-  originalWidth?: Dynamic,
-  originalHeight?: Dynamic,
-  nextWidth?: Dynamic,
-  nextHeight?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var originalOffsetX: Dynamic = (0.5 - originX) * originalWidth;
-  var originalOffsetY: Dynamic = (0.5 - originY) * originalHeight;
-  var nextOffsetX: Dynamic = (0.5 - originX) * nextWidth;
-  var nextOffsetY: Dynamic = (0.5 - originY) * nextHeight;
+  originalMatrix: TransformMatrix,
+  nextMatrix: TransformMatrix,
+  originX: number,
+  originY: number,
+  originalWidth: number,
+  originalHeight: number,
+  nextWidth: number,
+  nextHeight: number,
+  ..._unusedArgs: unknown[]
+): Point {
+  var originalOffsetX = (0.5 - originX) * originalWidth;
+  var originalOffsetY = (0.5 - originY) * originalHeight;
+  var nextOffsetX = (0.5 - originX) * nextWidth;
+  var nextOffsetY = (0.5 - originY) * nextHeight;
   return {
     x:
       originX * (nextWidth - originalWidth) +
@@ -375,13 +380,12 @@ export function transformOriginCompensation(
   };
 }
 export function rotateMatrix(
-  this: Dynamic,
-  matrix?: Dynamic,
-  radians?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var cosine: Dynamic = Math.cos(radians);
-  var sine: Dynamic = Math.sin(radians);
+  matrix: TransformMatrix,
+  radians: number,
+  ..._unusedArgs: unknown[]
+): TransformMatrix {
+  var cosine = Math.cos(radians);
+  var sine = Math.sin(radians);
   return {
     a: cosine * matrix.a - sine * matrix.b,
     b: sine * matrix.a + cosine * matrix.b,
@@ -390,23 +394,20 @@ export function rotateMatrix(
   };
 }
 export function normalizeDegrees(
-  this: Dynamic,
-  degrees?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+  degrees: number,
+  ..._unusedArgs: unknown[]
+): number {
   degrees = ((degrees % 360) + 360) % 360;
   return degrees > 180 ? degrees - 360 : degrees;
 }
 export function positioningAnchors(
-  this: Dynamic,
-  style?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var hasAnchor: Dynamic = function (
-    this: Dynamic,
-    anchor?: Dynamic,
-    ..._unusedNestedArgs: Dynamic[]
-  ): Dynamic {
+  style: CSSStyleDeclaration,
+  ..._unusedArgs: unknown[]
+): PositioningAxis {
+  var hasAnchor = function (
+    anchor?: string,
+    ..._unusedNestedArgs: unknown[]
+  ): boolean {
     return !!anchor && anchor !== "auto";
   };
   return {
@@ -421,15 +422,13 @@ export function positioningAnchors(
   };
 }
 export function hasIndependentTransforms(
-  this: Dynamic,
-  style?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var hasTransform: Dynamic = function (
-    this: Dynamic,
-    value?: Dynamic,
-    ..._unusedNestedArgs: Dynamic[]
-  ): Dynamic {
+  style: CSSStyleDeclaration,
+  ..._unusedArgs: unknown[]
+): boolean {
+  var hasTransform = function (
+    value?: string,
+    ..._unusedNestedArgs: unknown[]
+  ): boolean {
     return !!value && value !== "none";
   };
   return (
@@ -439,16 +438,17 @@ export function hasIndependentTransforms(
   );
 }
 export function pixelLengthOrFallback(
-  this: Dynamic,
-  length?: Dynamic,
-  fallback?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+  length?: string,
+  fallback?: string,
+  ..._unusedArgs: unknown[]
+): number {
   return /^-?[\d.]+px$/i.test(String(length || "").trim())
-    ? parseFloat(length)
-    : parseFloat(fallback) || 0;
+    // 运行时保证：正则命中说明 length 是带 px 的字符串。
+    ? parseFloat(length!)
+    // 保持原实现：缺失时与原来一样得到 NaN。
+    : parseFloat(fallback as string) || 0;
 }
-export const identityTransformMatrix: Dynamic = {
+export const identityTransformMatrix: TransformMatrix = {
   a: 1,
   b: 0,
   c: 0,
@@ -456,23 +456,22 @@ export const identityTransformMatrix: Dynamic = {
   none: true,
 };
 export function computedTransformMatrix(
-  this: Dynamic,
-  element?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var computed: Dynamic;
+  element: Element,
+  ..._unusedArgs: unknown[]
+): TransformMatrix | null {
+  var computed: CSSStyleDeclaration;
   try {
     computed = getComputedStyle(element);
   } catch {
     return null;
   }
   if (hasIndependentTransforms(computed)) return null;
-  var transform: Dynamic = computed.transform;
+  var transform = computed.transform;
   if (!transform || transform === "none") return identityTransformMatrix;
-  var match: Dynamic = /^matrix\(([^)]+)\)$/.exec(transform);
+  var match = /^matrix\(([^)]+)\)$/.exec(transform);
   if (!match) return null;
-  var components: Dynamic = match[1].split(",");
-  var matrix: Dynamic = {
+  var components = match[1].split(",");
+  var matrix: TransformMatrix = {
     a: +components[0],
     b: +components[1],
     c: +components[2],
@@ -486,20 +485,18 @@ export function computedTransformMatrix(
     : null;
 }
 export function decomposedElementTransform(
-  this: Dynamic,
-  element?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+  element: Element,
+  ..._unusedArgs: unknown[]
+): DecomposedPose | null {
   return decomposeAxisTransform(computedTransformMatrix(element));
 }
 export function effectiveTransformSigns(
-  this: Dynamic,
-  element?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var ancestors: Dynamic = ancestorTransformSigns(element);
-  var matrix: Dynamic = computedTransformMatrix(element);
-  var localSigns: Dynamic =
+  element: Element,
+  ..._unusedArgs: unknown[]
+): Point {
+  var ancestors = ancestorTransformSigns(element);
+  var matrix = computedTransformMatrix(element);
+  var localSigns: Point | null =
     matrix && !matrix.none
       ? axisTransformSigns(decomposeAxisTransform(matrix))
       : {
@@ -517,26 +514,25 @@ export function effectiveTransformSigns(
       };
 }
 export function ancestorTransformSigns(
-  this: Dynamic,
-  element?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+  element: Element | null,
+  ..._unusedArgs: unknown[]
+): Point {
   for (
-    var signX: Dynamic = 1,
-      signY: Dynamic = 1,
-      ancestor: Dynamic = element ? composedParent(element) : null;
+    var signX = 1,
+      signY = 1,
+      ancestor = element ? composedParent(element) : null;
     ancestor;
     ancestor = composedParent(ancestor)
   )
     if (ancestor.nodeType === 1) {
-      var matrix: Dynamic = computedTransformMatrix(ancestor);
+      var matrix = computedTransformMatrix(ancestor);
       if (!matrix)
         return {
           x: 1,
           y: 1,
         };
       if (!matrix.none) {
-        var signs: Dynamic = axisTransformSigns(decomposeAxisTransform(matrix));
+        var signs = axisTransformSigns(decomposeAxisTransform(matrix));
         if (!signs)
           return {
             x: 1,
@@ -552,15 +548,15 @@ export function ancestorTransformSigns(
   };
 }
 export function elementLayoutDimensions(
-  this: Dynamic,
-  element?: Dynamic,
-  computed?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  return element.offsetWidth > 0 || element.offsetHeight > 0
+  element: Element,
+  computed?: CSSStyleDeclaration,
+  ..._unusedArgs: unknown[]
+): Size {
+  // 运行时保证：参与布局的元素在浏览器里都有 offsetWidth/offsetHeight。
+  return (element as HTMLElement).offsetWidth > 0 || (element as HTMLElement).offsetHeight > 0
     ? {
-        w: element.offsetWidth,
-        h: element.offsetHeight,
+        w: (element as HTMLElement).offsetWidth,
+        h: (element as HTMLElement).offsetHeight,
       }
     : ((computed = computed || getComputedStyle(element)),
       {
@@ -569,28 +565,27 @@ export function elementLayoutDimensions(
       });
 }
 export function fractionalTransformOrigin(
-  this: Dynamic,
-  computed?: Dynamic,
-  size?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var origin: Dynamic = String(computed.transformOrigin || "").split(" ");
-  var x: Dynamic = parseFloat(origin[0]);
-  var y: Dynamic = parseFloat(origin[1]);
+  computed: CSSStyleDeclaration,
+  size: Size,
+  ..._unusedArgs: unknown[]
+): { fx: number; fy: number } {
+  var origin = String(computed.transformOrigin || "").split(" ");
+  var x = parseFloat(origin[0]);
+  var y = parseFloat(origin[1]);
   return {
     fx: size.w > 0 && isFinite(x) ? x / size.w : 0.5,
     fy: size.h > 0 && isFinite(y) ? y / size.h : 0.5,
   };
 }
 export function boundsWithoutTransform(
-  this: Dynamic,
-  element?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var style: Dynamic = element.style;
-  var originalStyle: Dynamic = element.getAttribute("style");
+  element: Element,
+  ..._unusedArgs: unknown[]
+): DOMRect | null {
+  // 运行时保证：需要读写内联样式的元素都是 HTML/SVG 元素。
+  var style = (element as HTMLElement | SVGElement).style;
+  var originalStyle = element.getAttribute("style");
   if (!style || !element.getBoundingClientRect) return null;
-  function disableTransitions(this: Dynamic, ..._unusedNestedArgs: Dynamic[]): Dynamic {
+  function disableTransitions(..._unusedNestedArgs: unknown[]): void {
     style.setProperty("transition", "none", "important");
   }
   try {
@@ -599,7 +594,7 @@ export function boundsWithoutTransform(
     style.setProperty("rotate", "none", "important");
     style.setProperty("scale", "none", "important");
     style.setProperty("translate", "none", "important");
-    var bounds: Dynamic = element.getBoundingClientRect();
+    var bounds = element.getBoundingClientRect();
     if (originalStyle == null) {
       element.removeAttribute("style");
     } else {
@@ -651,7 +646,8 @@ export function ancestorTransformInfo(element: Element | null) {
     if (style.scale && /(^| )-/.test(style.scale)) rotated = true;
     const zoom = parseFloat(style.zoom);
     if (zoom > 0 && zoom !== 1) scale *= zoom;
-    if (!reference && ancestor.offsetWidth >= 16) reference = ancestor;
+    // 运行时保证：祖先元素参与布局，具备 offsetWidth。
+    if (!reference && (ancestor as HTMLElement).offsetWidth >= 16) reference = ancestor as HTMLElement;
   }
   if (reference && !rotated) {
     const measuredScale = reference.getBoundingClientRect().width / reference.offsetWidth;

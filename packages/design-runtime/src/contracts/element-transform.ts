@@ -18,16 +18,21 @@ export interface TransformMatrix {
 export interface DecomposedPose {
   m: TransformMatrix;
   rot: number;
+  sx: number;
+  sy: number;
+  mirror: boolean;
   plain: boolean;
 }
-/** parseTransformFunctions 的结果，只保留会话用到的角度。 */
+/** parseTransformFunctions 的结果：解析出的位移、角度与缩放。 */
 export interface ParsedTransform {
+  x: string;
+  y: string;
   deg: number;
+  sx: number;
+  sy: number;
 }
-/** positioningAnchors 的结果：元素定位锚点与写入用的起始像素值。 */
+/** authoredPositioning 的结果：元素定位锚点与写入用的起始像素值。 */
 export interface PositioningAnchors {
-  x: "left" | "right" | null;
-  y: "top" | "bottom" | null;
   useRight: boolean;
   useBottom: boolean;
   bothX: boolean;
@@ -36,6 +41,11 @@ export interface PositioningAnchors {
   startTop: number;
   startRight: number;
   startBottom: number;
+}
+/** positioningAnchors 的结果：元素按哪条边定位。 */
+export interface PositioningAxis {
+  x: "left" | "right";
+  y: "top" | "bottom";
 }
 /** 可编辑 SVG 线条的几何（editableSvgGeometry 的结果）。 */
 export interface EditorLineGeometry {
@@ -155,6 +165,7 @@ export interface RotationRecord {
 /** 分组缩放的上下限。 */
 export interface GroupResizeLimits {
   min: { w: number; h: number };
+  max: { w: number; h: number };
 }
 /** 手势共有的撤销/预览字段。 */
 interface GestureBase {

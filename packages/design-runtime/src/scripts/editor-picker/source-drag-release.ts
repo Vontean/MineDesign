@@ -1,16 +1,16 @@
-import type { Dynamic } from "../../runtime-types";
+import type { PositionedFollower, SourceDragGesture } from "../../contracts/source-drag";
 
 interface SourceDragEffects {
   releasePointer(): void;
   clearSnapGuides(): void;
   clearPendingStyles(): void;
   clearStylePatches(): void;
-  cancelMovePreview(gesture: Dynamic): void;
+  cancelMovePreview(gesture: SourceDragGesture): void;
   clearFlowOverlay(): void;
   hideParentPlacementBounds(): void;
   hidePlacementBox(): void;
-  hideDragProxy(gesture: Dynamic): void;
-  findTemplateInstances(id: string, component: string | null): Dynamic[];
+  hideDragProxy(gesture: SourceDragGesture): void;
+  findTemplateInstances(id: string, component: string | null): Element[];
   currentDraggedElement(): Element | null;
   markDraggedElements(element: Element): void;
   clearAttributeEverywhere(attribute: string): void;
@@ -18,13 +18,30 @@ interface SourceDragEffects {
   refreshChrome(): void;
 }
 
+/** 拖拽离开画板时传给宿主的载荷。 */
+export interface DragExitPayload {
+  gestureKey: string;
+  tids: number[];
+  name: string | null;
+  alt: boolean;
+  w: number;
+  h: number;
+  ew: number;
+  eh: number;
+  ox: number;
+  oy: number;
+  gx: number;
+  gy: number;
+  type?: string;
+}
+
 export function dragExitPayload(
-  this: Dynamic,
-  gesture?: Dynamic,
-  copy?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var lift: Dynamic = gesture.lift;
+  gesture: SourceDragGesture,
+  copy?: boolean,
+  ..._unusedArgs: unknown[]
+): DragExitPayload {
+  // 运行时保证：activeGesture 在启动阶段已写入 lift 后才允许退出/释放。
+  var lift = gesture.lift!;
   return {
     gestureKey: gesture.gestureKey,
     tids: [gesture.tid],
@@ -43,35 +60,35 @@ export function dragExitPayload(
 /** Transitions and releases the source-side preview while preserving the editor event order. */
 export function createSourceDragRelease(options: SourceDragEffects) {
   function revertFollowerStyles(
-    this: Dynamic,
-    gesture?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    gesture: SourceDragGesture,
+    ..._unusedArgs: unknown[]
+  ): void {
+    // 运行时保证：只有 followers 存在时调用方才会进入本函数。
     for (
-      var index: Dynamic = 0;
-      index < gesture.followers.length;
+      var index = 0;
+      index < gesture.followers!.length;
       index++
     )
       options.emit({
         type: "styleRevert",
-        tid: gesture.followers[index].tid,
+        tid: gesture.followers![index].tid,
         name: gesture.name,
         gestureKey: gesture.gestureKey,
         keepUndo: true,
         follower: true,
       });
   }
-  function exit(dragGesture: Dynamic, copy: boolean) {
+  function exit(dragGesture: SourceDragGesture, copy: boolean) {
     if (!dragGesture.exited && !dragGesture.followers) {
       dragGesture.exited = true;
       options.cancelMovePreview(dragGesture);
       if (dragGesture.brkFollowers) {
-        var element: Dynamic = options.currentDraggedElement();
+        var element = options.currentDraggedElement();
         if (element) {
           options.markDraggedElements(element);
         }
       }
-      var payload: Dynamic = dragExitPayload(dragGesture, copy);
+      var payload = dragExitPayload(dragGesture, copy);
       payload.type = "dragExit";
       options.emit(payload);
       options.clearFlowOverlay();
@@ -81,7 +98,7 @@ export function createSourceDragRelease(options: SourceDragEffects) {
       dragGesture.commit = null;
     }
   }
-  function finish(gesture: Dynamic, commit: boolean) {
+  function finish(gesture: SourceDragGesture, commit: boolean) {
     options.clearSnapGuides();
     options.releasePointer();
     options.emit({
@@ -99,10 +116,10 @@ export function createSourceDragRelease(options: SourceDragEffects) {
     options.hideParentPlacementBounds();
     options.clearFlowOverlay();
     for (
-      var markedElements: Dynamic = document.querySelectorAll<HTMLElement | SVGElement>(
+      var markedElements = document.querySelectorAll<HTMLElement | SVGElement>(
           "[data-dc-editor-dragging]",
         ),
-        markedIndex: Dynamic = 0;
+        markedIndex = 0;
       markedIndex < markedElements.length;
       markedIndex++
     )
@@ -119,33 +136,37 @@ export function createSourceDragRelease(options: SourceDragEffects) {
     if (gesture.proxy) {
       gesture.proxy.wrap.remove();
     }
+    // 运行时保证：循环长度取自 groupProxies 本身，存在时下标必然有效。
+    // 运行时保证：循环长度取自 groupProxies 本身，存在时下标必然有效。
     for (
-      var proxyIndex: Dynamic = 0;
+      var proxyIndex = 0;
       proxyIndex < (gesture.groupProxies || []).length;
       proxyIndex++
     )
-      gesture.groupProxies[proxyIndex].p.wrap.remove();
+      gesture.groupProxies![proxyIndex].p.wrap.remove();
     document.body.style.cursor = "";
-    var element: Dynamic =
-      document.querySelector("[data-dc-dragging]") ||
+    var element =
+      document.querySelector<HTMLElement | SVGElement>("[data-dc-dragging]") ||
       (gesture.el && gesture.el.isConnected
         ? gesture.el
         : options.findTemplateInstances(String(gesture.tid), gesture.name)[0] ||
           null);
     if (element) {
-      element.style.removeProperty("pointer-events");
+      // 运行时保证：拖拽元素是模板实例，必然是 HTMLElement 或 SVGElement。
+      (element as HTMLElement | SVGElement).style.removeProperty("pointer-events");
       element.removeAttribute("data-dc-dragging");
     }
     options.hidePlacementBox();
-    var plan: Dynamic = gesture.commit;
+    var plan = gesture.commit;
     if (!commit || !plan) {
       options.cancelMovePreview(gesture);
       if (gesture.followers) {
         revertFollowerStyles(gesture);
       }
       if (gesture.brkFollowers)
-        for (var followerIndex: Dynamic = 0; followerIndex < gesture.brkFollowers.length; followerIndex++)
-          if (gesture.brkFollowers[followerIndex].absStyles) {
+        // 运行时保证：上一层 if 已确认 brkFollowers 存在。
+        for (var followerIndex = 0; followerIndex < gesture.brkFollowers!.length; followerIndex++)
+          if (gesture.brkFollowers![followerIndex].absStyles) {
             options.emit({
               type: "styleRevert",
               tid: gesture.brkFollowers[followerIndex].tid,
@@ -194,10 +215,9 @@ export function createSourceDragRelease(options: SourceDragEffects) {
         absStyles: gesture.absStyles || {},
         followers: gesture.followers
           ? gesture.followers.map(function (
-              this: Dynamic,
-              follower?: Dynamic,
-              ..._unusedNestedArgs: Dynamic[]
-            ): Dynamic {
+              follower: PositionedFollower,
+              ..._unusedNestedArgs: unknown[]
+            ): { tid: number; absStyles: Record<string, string>; fixed: boolean } {
               return {
                 tid: follower.tid,
                 absStyles: follower.absStyles || {},
@@ -243,7 +263,7 @@ export function createSourceDragRelease(options: SourceDragEffects) {
       group: gesture.group || undefined,
     });
   }
-  function park(dragGesture: Dynamic) {
+  function park(dragGesture: SourceDragGesture) {
     if (dragGesture.hostKey && !dragGesture.hostParked) {
       dragGesture.hostParked = true;
       options.clearPendingStyles();
@@ -258,7 +278,7 @@ export function createSourceDragRelease(options: SourceDragEffects) {
       options.refreshChrome();
     }
   }
-  function unpark(dragGesture: Dynamic) {
+  function unpark(dragGesture: SourceDragGesture) {
     if (dragGesture.hostKey && dragGesture.hostParked) {
       dragGesture.hostParked = false;
       if (dragGesture.altClone) {

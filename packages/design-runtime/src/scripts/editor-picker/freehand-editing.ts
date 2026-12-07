@@ -66,7 +66,8 @@ export function createFreehandEditing(options: FreehandEditingOptions) {
     const instances = options.findTemplateInstances(String(ids[0]), component);
     if (!instances.length) return null;
     const svg = outerSvgElement(firstRenderedInstance(instances) || instances[0]);
-    return svg && parseInt(svg.getAttribute("data-dc-tpl"), 10) === id ? readEditablePath(svg) : null;
+    // 运行时保证：外层 svg 是模板实例，带 data-dc-tpl；缺失时 parseInt(null) 原本就是 NaN。
+    return svg && parseInt(svg.getAttribute("data-dc-tpl")!, 10) === id ? readEditablePath(svg) : null;
   }
 
   function restorePreview() {
