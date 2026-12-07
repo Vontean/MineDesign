@@ -261,8 +261,7 @@ function useMenuItemText(
 function menuShortcutClassName(
   keys: string | readonly string[] | undefined,
 ): string {
-  let text = typeof keys == "string" ? keys : keys?.join(" ");
-  return text !== undefined && MenuMenuPattern.test(text) ? "tabular-nums" : "";
+  return MenuMenuPattern.test(keys as string) ? "tabular-nums" : "";
 }
 function MenuShortcut({
   keys: keys,
@@ -272,7 +271,7 @@ function MenuShortcut({
   useUiLocale();
   return (
     <Shortcut
-      keys={keys}
+      keys={keys as string}
       variant={"text"}
       aria-hidden={true}
       className={cn(
@@ -867,7 +866,8 @@ function ContextMenu(
       <npm_Menu_La.Trigger
         disabled={disabled}
         className={className}
-        style={style}
+        // style 的公开类型来自 MenuPopup；同一函数也直接交给 trigger，Base UI 以 MenuTriggerState 调用（既有行为）。
+        style={style as React.CSSProperties | ((state: import("@base-ui/react/menu").Menu.Trigger.State) => React.CSSProperties | undefined)}
         render={menuProps.renderTrigger}
       />
     );
@@ -1679,7 +1679,7 @@ export {
           hasDisabledReason(disabledReason),
         state = {
           "aria-keyshortcuts": shortcut
-            ? parseSingleShortcut(shortcut, isAppleKeyboard)
+            ? parseSingleShortcut(shortcut as string, isAppleKeyboard)
             : undefined,
           "data-cds-icon-row":
             icon !== undefined &&
