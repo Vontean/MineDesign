@@ -1,12 +1,12 @@
 import { createBoardClashes } from "./board-clash";
-import type { BoardMerge } from "../contracts/canvas";
+import type { BoardClashes } from "./board-clash";
+import type { Artboard, BoardMerge, CanvasAnnotation, CanvasMetadata, CanvasPage } from "../contracts/canvas";
+import type { IndexFileState } from "../contracts/storage";
 import { createDesignStashOffer } from "./design-stash-offer";
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type { DataRecord } from "../contracts/storage";
+import type { DesignFilesListing, DesignFilesPort, PortBytes, PortFileEntry, PortFileMap, PortListedFile, PortVersion, PortReadText, PublishOptions, PublishResult, RemoteChangeSet, RemoteFileChange } from "./design-files-port";
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { refreshDesignSystemFileOverlay } from "../design-system/file-overlay";
 import { setDesignSystems } from "../design-system/store";
 import { retryAccessFailure } from "./access-retry";
@@ -25,22 +25,252 @@ import { applyCrashStashEdits, describeStuckSave, describeUnsendableEdits } from
 import { CreatedOnFilesValue, getStorageMigrationMarker, migrationTimestampMarker } from "./storage-migration";
 import { CANVAS_READ_ERROR_REASON } from "./write-access";
 
-const hasUnstashedUnsendableEdits = (saveState?: Dynamic) =>
+type DesignFileTextMap = Record<string, string>;
+type ContentListener = (change?: { remote: true }) => void;
+
+interface FilesDocumentTimers {
+  setTimeout(run: () => void, delayMs?: number): ReturnType<typeof setTimeout>;
+  clearTimeout(timer: ReturnType<typeof setTimeout>): void;
+  now(): number;
+}
+
+interface DesignDocumentState {
+  title: string;
+  content: { files: DesignFileTextMap };
+  comments: unknown[];
+}
+
+interface UnsendableEdit {
+  path: string;
+  cause?: string;
+}
+interface StuckSave {
+  code: string;
+  stashed?: boolean;
+  file?: string;
+  why?: string;
+  [key: string]: unknown;
+}
+interface DocumentSyncState {
+  dirty: number;
+  inFlight: boolean;
+  stuck?: StuckSave;
+  lastError?: string;
+  backoffUntil?: number;
+  unsendable?: UnsendableEdit[];
+  unsendableStashed?: boolean;
+}
+interface SaveState {
+  status: "loading" | "error" | "saving" | "ready" | "readonly";
+  message?: string;
+  leftOut?: { id: string; cause?: string }[];
+  atBoot?: boolean;
+}
+type LoadState = "loading" | "live" | "failed";
+
+interface IndexPage {
+  id: string;
+  name?: string;
+}
+interface DesignIndexData {
+  v: number;
+  title: string;
+  boards: Record<string, unknown>;
+  order: string[];
+  notes: Record<string, unknown>;
+  pages?: IndexPage[];
+  launch?: Record<string, unknown>;
+  designSystems?: unknown[];
+  attachments?: Record<string, unknown>;
+  cover?: unknown;
+  migrated?: unknown;
+  [key: string]: unknown;
+}
+interface IndexDeletionSets {
+  boards: Set<string>;
+  notes: Set<string>;
+  pages: Set<string>;
+}
+interface ParsedManifest {
+  manifest: CanvasMetadata;
+  keepBoards: Set<string>;
+  keepNotes: Set<string>;
+  keepPages: Set<string>;
+}
+interface BootReadIndex {
+  text: string;
+  sha256: string | null;
+}
+interface BootReadResult {
+  listing: DesignFilesListing;
+  index?: BootReadIndex;
+  files: Map<string, PortReadText>;
+  narrowed: boolean;
+}
+interface CrashStashEdit {
+  path: string;
+  base: string | null;
+  text: string | null;
+}
+interface CrashStashState {
+  at: number;
+  edits: CrashStashEdit[];
+  [key: string]: unknown;
+}
+interface DesignDocumentDebug {
+  saveStart(files: string[], bytes: number): unknown;
+  saveEnd(id: unknown, result: unknown): void;
+  event(name: string, payload?: unknown): void;
+}
+interface DocumentSaveStash {
+  clearOffered(): Promise<unknown>;
+  clearArtifact(): Promise<unknown>;
+}
+interface FilesDesignDocumentOptions {
+  port: DesignFilesPort;
+  timers?: FilesDocumentTimers;
+  canWrite?: boolean;
+  defaultTitle?: unknown;
+  readOnlyReason?: string;
+  holdRemote?(relativePath: string): boolean;
+  sameBoardRule?: "first" | "last";
+  boardMerge: BoardMerge;
+  onNotice?(message?: string): void;
+  onBoardClash?: unknown;
+  onSaveDropped?: unknown;
+  onStashOffer?(offer: unknown): void;
+  saveStash?: DocumentSaveStash;
+  paced?: unknown;
+  debug?: DesignDocumentDebug;
+}
+interface FilesPublisher {
+  markDirty(absolutePath: string, encode: () => PortFileEntry | null, baseSha: string | null): void;
+  commit(): void;
+  unsendable(): Map<string, unknown>;
+  withdraw(absolutePath: string): void;
+  conflicted?(): Map<string, unknown>;
+  flushNow(): void;
+  dispose(): void;
+  settle(): Promise<void>;
+  retryNow(): unknown;
+  stashRestored(): void;
+  state(): DocumentSyncState;
+}
+interface SyncDetail {
+  pending: number;
+  inflight: string | null;
+  flights: number;
+  lastSyncedAt?: number;
+  lastError?: { code: string; message: string };
+}
+interface HealthSyncDetail {
+  lastError?: { code: string };
+}
+interface DocumentHealthSource {
+  loadState(): LoadState;
+  cachedSettled(): boolean;
+  subscribeLoad(listener: () => void): () => void;
+  saveState(): SaveState;
+  subscribeSave(listener: (state: SaveState) => void): () => void;
+  syncDetail(): HealthSyncDetail;
+  dirty(): boolean;
+}
+interface DebugFileDetail {
+  path: string;
+  sha: string | null;
+  liveSha?: string | null;
+  size?: number;
+  state: string;
+}
+interface DebugQueueState {
+  dirty: string[];
+  inFlight: boolean;
+  lastError?: string;
+  conflicted: string[];
+  note: string;
+}
+interface DebugState {
+  files: DebugFileDetail[];
+  queue: DebugQueueState;
+}
+interface BoardClashOffer {
+  p: string;
+  treePath: string;
+  theirsSha: string;
+  theirs: string | undefined;
+}
+interface BoardEdit {
+  p: string;
+  text: string;
+}
+interface FilesDesignDocument {
+  saveMode(): string;
+  state(): DesignDocumentState;
+  content(): { files: DesignFileTextMap };
+  title(): string;
+  comments(): unknown[];
+  dirty(): boolean;
+  readOnly(): boolean;
+  saveState(): SaveState;
+  commentSync(): { status: "idle"; pending: number };
+  pendingCommentIds(): Set<unknown>;
+  retryCommentPublish(): void;
+  setContent(content: { files: DesignFileTextMap }): void;
+  updateContent(update: (content: { files: DesignFileTextMap }) => { files: DesignFileTextMap }, updateOptions?: { auto?: boolean }): void;
+  setTitle(newTitle: string): void;
+  addComment(): void;
+  removeComment(): void;
+  documentBytes(): number;
+  save(): Promise<void>;
+  stashOffer(): { at: number } | undefined;
+  restoreStash(): void;
+  discardStash(): void;
+  restoreCount(): number;
+  subscribe(listener: ContentListener): () => void;
+  subscribeSave(listener: (state: SaveState) => void): () => void;
+  debugState(): DebugState;
+  reconciles(): unknown[];
+  editorSaw(manifest: CanvasMetadata): void;
+  retrySave(): unknown;
+  maxFileBytes: number;
+  loadState(): LoadState;
+  shown(): boolean;
+  cachedSettled(): boolean;
+  subscribeLoad(listener: () => void): () => void;
+  healthSource(): DocumentHealthSource;
+  flushNow(): void;
+  retryLoad(isManualRetry?: boolean): void;
+  storeUntouched(): boolean;
+  releaseHold(focusedPath?: string): void;
+  theirsOnItsWay(relativePath: string): boolean;
+  syncDetail(): SyncDetail;
+  dispose(): void;
+  ready: Promise<void>;
+  applyRemote(update: RemoteChangeSet): Promise<void>;
+  heldShas(): Map<string, string | null | undefined>;
+  settle(): Promise<void>;
+  queue: FilesPublisher;
+  index(): DesignIndexData;
+  indexSaved(): boolean;
+  listedBoards(): { listed: Set<string>; awaited: Artboard[] };
+}
+
+const hasUnstashedUnsendableEdits = (saveState: Pick<DocumentSyncState, "unsendable" | "unsendableStashed">): boolean =>
   saveState.unsendable !== undefined && saveState.unsendableStashed !== true;
-const filesDocumentTimers = {
-  setTimeout: (run?: Dynamic, delayMs?: number | undefined) =>
+const filesDocumentTimers: FilesDocumentTimers = {
+  setTimeout: (run: () => void, delayMs?: number | undefined) =>
     setTimeout(run, delayMs),
   clearTimeout: (timer?: ReturnType<typeof setTimeout>) => clearTimeout(timer),
   now: () => Date.now(),
 };
-var DESIGN_FILE_MIME_TYPES: Dynamic;
-const canSaveDesignFile = (filePath?: Dynamic) =>
-  getDesignFileContentType(filePath) !== null;
+var DESIGN_FILE_MIME_TYPES: Record<string, string>;
+const canSaveDesignFile = (filePath?: string): boolean =>
+  getDesignFileContentType(filePath as /* 运行时保证：调用方传入的是文件路径 */ string) !== null;
 const describeUnsupportedDesignFile = (filePath?: string) =>
   "\u201C" +
   filePath +
   "\u201D can\u2019t be saved with this canvas. Add it as a PNG, JPEG, WebP or SVG instead.";
-const isMissingRequiredDesignFile = (filePath?: string | undefined): Dynamic =>
+const isMissingRequiredDesignFile = (filePath: string): boolean =>
   isReservedProjectPath(
     "design",
     projectPathPrefix + filePath,
@@ -53,31 +283,31 @@ const describeMissingDesignFile = (filePath?: string) =>
   "\u201C" +
   filePath +
   "\u201D is missing from this canvas. Add it again under another name.";
-const describeUnsavableDesignFile = (filePath?: string) =>
+const describeUnsavableDesignFile = (filePath: string) =>
   isMissingRequiredDesignFile(filePath)
     ? describeMissingDesignFile(filePath)
     : describeUnsupportedDesignFile(filePath);
-var DESIGN_INDEX_FILE_PATH: Dynamic;
+var DESIGN_INDEX_FILE_PATH: string;
 const DESIGN_RESTART_MAX_ATTEMPTS = 6;
 const DESIGN_RESTART_DELAY_MS = 5e3;
 const DESIGN_BOOT_MAX_ATTEMPTS = 6;
 const DESIGN_BOOT_MAX_WAIT_MS = 15e3;
-const bytesToBase64 = (items?: Dynamic) => {
+const bytesToBase64 = (items: Uint8Array<ArrayBuffer>): string => {
   let text = "";
   for (let index = 0; index < items.length; index += 32768)
     text += String.fromCharCode(...items.subarray(index, index + 32768));
   return btoa(text);
 };
-const base64ToBytes = (base64?: Dynamic) =>
+const base64ToBytes = (base64: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.from(
     atob(base64),
-    (character?: Dynamic): Dynamic => character.charCodeAt(0),
+    (character: string): number => character.charCodeAt(0),
   );
 const FILE_READ_MAX_RETRIES = 3;
 const FILE_READ_TIMEOUT_MS = 3e4;
-var FILES_ERROR_DATABASE_ALIASES: Dynamic;
-function getDesignFileContentType(path?: Dynamic): Dynamic {
-  let extension: Dynamic = path
+var FILES_ERROR_DATABASE_ALIASES: Record<string, string>;
+function getDesignFileContentType(path: string): string | null {
+  let extension: string = path
     .slice(path.lastIndexOf(".") + 1)
     .toLowerCase();
   return (
@@ -87,8 +317,8 @@ function getDesignFileContentType(path?: Dynamic): Dynamic {
       : null)
   );
 }
-function validateListedDesignFile(file?: Dynamic): Dynamic {
-  let relativePath: Dynamic = fromProjectContentPath(
+function validateListedDesignFile(file: { path: string; size: number }): string | null {
+  let relativePath: string | undefined = fromProjectContentPath(
     file.path,
     "design",
   );
@@ -101,31 +331,31 @@ function validateListedDesignFile(file?: Dynamic): Dynamic {
     ? null
     : relativePath;
 }
-function encodeDesignPortFile(path?: Dynamic, text?: Dynamic): Dynamic {
-  let contentType: Dynamic = getDesignFileContentType(path) ?? "text/plain";
+function encodeDesignPortFile(path: string, text: unknown): PortFileEntry {
+  let contentType: string = getDesignFileContentType(path) ?? "text/plain";
   if (!BINARY_IMAGE_PATTERN.test(path))
     return {
-      content: text,
+      content: text as /* 运行时保证：文本文件内容由调用方以字符串传入 */ string,
       contentType: contentType,
     };
   try {
     return {
-      content: new Blob([base64ToBytes(text)], {
+      content: new Blob([base64ToBytes(text as /* 运行时保证：端口文件内容由调用方以字符串传入 */ string)], {
         type: contentType,
       }),
       contentType: contentType,
     };
   } catch {
     return {
-      content: text,
+      content: text as /* 运行时保证：文本文件内容由调用方以字符串传入 */ string,
       contentType: "text/plain",
     };
   }
 }
-function countPortContentBytes(files?: Dynamic): Dynamic {
-  let bytes: Dynamic = 0;
-  for (let file of Object.values(files) as Dynamic) {
-    let content: Dynamic =
+function countPortContentBytes(files: Record<string, PortFileEntry | string | Blob | null>): number {
+  let bytes: number = 0;
+  for (let file of Object.values(files)) {
+    let content: string | Blob | null =
       file !== null && typeof file == "object" && !(file instanceof Blob)
         ? file.content
         : file;
@@ -139,11 +369,11 @@ function countPortContentBytes(files?: Dynamic): Dynamic {
 }
 function describeSamePropertyConflict(
   conflict: string,
-  details: Dynamic,
+  details: unknown[],
   describeField: BoardMerge["describeField"],
-): Dynamic {
+): string {
   let properties = [
-      ...new Set(details.map((detail: Dynamic) => describeField(detail))),
+      ...new Set(details.map((detail) => describeField(detail))),
     ],
     propertySummary =
       properties.slice(0, 3).join(", ") +
@@ -158,44 +388,44 @@ function describeSamePropertyConflict(
     "). Theirs replaced yours."
   );
 }
-function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
-  let timers: Dynamic = documentOptions.timers ?? filesDocumentTimers,
-    canWrite: Dynamic = (documentOptions.canWrite ?? true) && documentOptions.port.canWrite,
-    hasPartialListing: Dynamic = false,
-    notice: Dynamic = (message?: Dynamic): Dynamic => documentOptions.onNotice?.(message),
-    defaultTitle: Dynamic =
+function createFilesDesignDocument(documentOptions: FilesDesignDocumentOptions): FilesDesignDocument {
+  let timers: FilesDocumentTimers = documentOptions.timers ?? filesDocumentTimers,
+    canWrite: boolean = (documentOptions.canWrite ?? true) && documentOptions.port.canWrite,
+    hasPartialListing: boolean = false,
+    notice: (message?: string) => void = (message?: string): void => documentOptions.onNotice?.(message),
+    defaultTitle: string =
       normalizeDocumentTitle(documentOptions.defaultTitle) ?? "Design",
-    state: Dynamic = {
+    state: DesignDocumentState = {
       title: defaultTitle,
       content: {
         files: {},
       },
       comments: [],
     },
-    loadState: Dynamic = "loading",
-    disposed: Dynamic = false,
-    lastSaveAt: Dynamic,
-    lastSaveError: Dynamic,
-    syncState: Dynamic = {
+    loadState: LoadState = "loading",
+    disposed: boolean = false,
+    lastSaveAt: number | undefined,
+    lastSaveError: { code: string; message: string } | undefined,
+    syncState: DocumentSyncState = {
       dirty: 0,
       inFlight: false,
     },
-    liveHashes: Dynamic = new Map(),
-    publishedHashes: Dynamic = new Map(),
-    loadedFiles: Dynamic = {},
-    missingBoards: Dynamic = new Set(),
-    savedFiles: Dynamic = {},
-    ownChangedHashes: Dynamic = new Map(),
-    undoHistory: Dynamic = [],
-    fileDirtyVersions: Dynamic = new Map(),
-    keptNoteIds: Dynamic = new Set(),
-    keptPageIds: Dynamic = new Set(),
-    knownArtboardFiles: Dynamic = new Set(),
-    clashes: Dynamic = createBoardClashes({
+    liveHashes: Map<string, string | null | undefined> = new Map(),
+    publishedHashes: Map<string, string | null | undefined> = new Map(),
+    loadedFiles: DesignFileTextMap = {},
+    missingBoards: Set<string> = new Set(),
+    savedFiles: DesignFileTextMap = {},
+    ownChangedHashes: Map<string, string | null> = new Map(),
+    undoHistory: unknown[] = [],
+    fileDirtyVersions: Map<string, unknown> = new Map(),
+    keptNoteIds: Set<string> = new Set(),
+    keptPageIds: Set<string> = new Set(),
+    knownArtboardFiles: Set<string> = new Set(),
+    clashes: BoardClashes = createBoardClashes({
       documentOptions: documentOptions,
       timers: timers,
-      liveHashes: liveHashes,
-      publishedHashes: publishedHashes,
+      liveHashes: liveHashes as /* 冲突流程只读写 string|null，undefined 由文档层处理 */ Map<string, string | null>,
+      publishedHashes: publishedHashes as /* 冲突流程只读写 string|null，undefined 由文档层处理 */ Map<string, string | null>,
       fileDirtyVersions: fileDirtyVersions,
       knownArtboardFiles: knownArtboardFiles,
       undoHistory: undoHistory,
@@ -209,29 +439,29 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       get bootMaxWaitMs() { return DESIGN_BOOT_MAX_WAIT_MS; },
       get restartDelayMs() { return DESIGN_RESTART_DELAY_MS; },
       notice: notice,
-      portVersion: (): Dynamic => trackedPort.version(),
-      readFiles: (paths): Promise<Dynamic> => readFiles(paths),
-      adoptRemoteFiles: (files): Dynamic => adoptRemoteFiles(files),
-      replaceDocument: (nextDocument): Dynamic => replaceDocument(nextDocument),
-      scheduleLocalSave: (): Dynamic => scheduleLocalSave(),
-      handleRemoteUpdate: (update): Dynamic => handleRemoteUpdate(update),
-      shouldHoldRemoteFile: (relativePath): Dynamic => shouldHoldRemoteFile(relativePath),
-      hasUnsavedFileEdits: (relativePath): Dynamic => hasUnsavedFileEdits(relativePath),
-      describeSamePropertyConflict: (conflict, details): Dynamic =>
+      portVersion: (): PortVersion => trackedPort.version(),
+      readFiles: (paths: string[]): Promise<DesignFileTextMap> => readFiles(paths),
+      adoptRemoteFiles: (files: DesignFileTextMap): void => adoptRemoteFiles(files),
+      replaceDocument: (nextDocument: DesignDocumentState): void => replaceDocument(nextDocument),
+      scheduleLocalSave: (): void => scheduleLocalSave(),
+      handleRemoteUpdate: (update: RemoteChangeSet): Promise<void> => handleRemoteUpdate(update),
+      shouldHoldRemoteFile: (relativePath: string): boolean => shouldHoldRemoteFile(relativePath),
+      hasUnsavedFileEdits: (relativePath: string): boolean => hasUnsavedFileEdits(relativePath),
+      describeSamePropertyConflict: (conflict: string, details: unknown[]): string =>
         describeSamePropertyConflict(conflict, details, documentOptions.boardMerge.describeField),
     }),
-    rememberArtboards: Dynamic = (files?: Dynamic): Dynamic => {
-      for (let filePath of Object.keys(files) as Dynamic)
+    rememberArtboards: (files: DesignFileTextMap) => void = (files: DesignFileTextMap): void => {
+      for (let filePath of Object.keys(files))
         isArtboardFile(filePath) &&
           knownArtboardFiles.add(filePath);
     },
-    removedNoteIds: Dynamic = new Set(),
-    removedPageIds: Dynamic = new Set(),
-    contentListeners: Dynamic = new Set(),
-    saveListeners: Dynamic = new Set(),
-    loadListeners: Dynamic = new Set(),
-    notifyContent: Dynamic = (isRemote?: Dynamic): Dynamic => {
-      for (let listener of [...contentListeners] as Dynamic)
+    removedNoteIds: Set<string> = new Set(),
+    removedPageIds: Set<string> = new Set(),
+    contentListeners: Set<ContentListener> = new Set(),
+    saveListeners: Set<(state: SaveState) => void> = new Set(),
+    loadListeners: Set<() => void> = new Set(),
+    notifyContent: (isRemote?: boolean) => void = (isRemote?: boolean): void => {
+      for (let listener of [...contentListeners])
         listener(
           isRemote
             ? {
@@ -240,25 +470,25 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
             : undefined,
         );
     },
-    notifySave: Dynamic = (): Dynamic => {
-      let saveState: Dynamic = getSaveState();
-      for (let listener of [...saveListeners] as Dynamic) listener(saveState);
+    notifySave: () => void = (): void => {
+      let saveState: SaveState = getSaveState();
+      for (let listener of [...saveListeners]) listener(saveState);
     },
-    trackedPort: Dynamic = Object.create(documentOptions.port, {
+    trackedPort: DesignFilesPort = Object.create(documentOptions.port, {
       publish: {
         value: async (
-          filesToPublish?: Dynamic,
-          publishOptions?: Dynamic,
-        ): Promise<Dynamic> => {
-          let debugSaveId: Dynamic = documentOptions.debug?.saveStart(
+          filesToPublish: PortFileMap,
+          publishOptions?: PublishOptions,
+        ): Promise<PublishResult> => {
+          let debugSaveId: unknown = documentOptions.debug?.saveStart(
               Object.keys(filesToPublish),
               countPortContentBytes(filesToPublish),
             ),
-            publishResult: Dynamic,
-            version: Dynamic = documentOptions.port.version().version;
+            publishResult: PublishResult,
+            version: string = documentOptions.port.version().version;
           try {
             publishResult = await documentOptions.port.publish(filesToPublish, publishOptions);
-          } catch (error: Dynamic) {
+          } catch (error: unknown) {
             throw (
               debugSaveId !== undefined &&
                 documentOptions.debug?.saveEnd(debugSaveId, {
@@ -272,7 +502,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
               error
             );
           }
-          let isOwnVersion: Dynamic =
+          let isOwnVersion: boolean =
             publishResult.ok &&
             publishResult.unchanged !== true &&
             publishResult.version !== version &&
@@ -300,33 +530,33 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
                   },
             );
           if (publishResult.ok) {
-            let computedShas: Dynamic =
+            let computedShas: Record<string, string> =
               publishResult.shas === undefined
                 ? await hashFileMap(filesToPublish)
                 : {};
-            for (let [absolutePath, file] of Object.entries(filesToPublish) as Dynamic) {
+            for (let [absolutePath, file] of Object.entries(filesToPublish)) {
               if (file === null) {
                 liveHashes.delete(absolutePath);
                 publishedHashes.set(absolutePath, null);
-                let removedPath: Dynamic = fromProjectContentPath(
+                let removedPath: string | undefined = fromProjectContentPath(
                   absolutePath,
                   "design",
                 );
                 removedPath !== undefined && clashes.forgetOverwrittenEdit(removedPath);
                 continue;
               }
-              let sha: Dynamic =
+              let sha: string =
                 publishResult.shas?.[absolutePath] ?? computedShas[absolutePath];
               if (sha === undefined) continue;
               liveHashes.set(absolutePath, sha);
               publishedHashes.set(absolutePath, sha);
-              let fileText: Dynamic =
+              let fileText: string | Blob | PortFileEntry =
                   file !== null &&
                   typeof file == "object" &&
                   !(file instanceof Blob)
                     ? file.content
                     : file,
-                relativePath: Dynamic = fromProjectContentPath(
+                relativePath: string | undefined = fromProjectContentPath(
                   absolutePath,
                   "design",
                 );
@@ -344,7 +574,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
                   }),
                 (savedFiles[relativePath] = fileText));
             }
-            for (let [absolutePath, file] of Object.entries(filesToPublish) as Dynamic)
+            for (let [absolutePath, file] of Object.entries(filesToPublish))
               ownChangedHashes.set(
                 absolutePath,
                 file === null ? null : (liveHashes.get(absolutePath) ?? null),
@@ -356,14 +586,14 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         },
       },
     }),
-    indexState: Dynamic = createIndexFileState({
+    indexState: IndexFileState<DesignIndexData> = createIndexFileState<DesignIndexData>({
       path: DESIGN_INDEX_FILE_PATH,
       port: trackedPort,
       schema: FILES_INDEX_MERGE_POLICY,
-      empty: (): Dynamic => createEmptyDesignIndex(),
+      empty: (): DesignIndexData => createEmptyDesignIndex(),
     }),
-    serializeIndex: Dynamic = indexState.serialize.bind(indexState);
-  indexState.serialize = (): Dynamic => (
+    serializeIndex: () => string = indexState.serialize.bind(indexState);
+  indexState.serialize = (): string => (
     indexState.baseSha() === null &&
       getStorageMigrationMarker(indexState.get()) === null &&
       (indexState.get()[CreatedOnFilesValue] = migrationTimestampMarker({
@@ -371,53 +601,53 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       })),
     serializeIndex()
   );
-  let mergeIndex: Dynamic = indexState.mergeFrom.bind(indexState),
-    pagesOverlap: Dynamic = false;
-  indexState.mergeFrom = (remoteIndex?: Dynamic): Dynamic => {
-    let baseIndex: Dynamic = indexState.base(),
-      localIndex: Dynamic = indexState.get();
+  let mergeIndex: (remoteIndex: DesignIndexData) => DesignIndexData = indexState.mergeFrom.bind(indexState),
+    pagesOverlap: boolean = false;
+  indexState.mergeFrom = (remoteIndex: DesignIndexData): DesignIndexData => {
+    let baseIndex: DesignIndexData = indexState.base(),
+      localIndex: DesignIndexData = indexState.get();
     trackMergedDeletions(baseIndex, localIndex, remoteIndex);
-    let pageMerge: Dynamic = mergeDesignPages(
+    let pageMerge: { pages: IndexPage[]; overlap: boolean } = mergeDesignPages(
       readIndexPages(baseIndex.pages),
       readIndexPages(localIndex.pages),
       readIndexPages(remoteIndex.pages),
     );
     pagesOverlap = pageMerge.overlap;
-    let mergedIndex: Dynamic = mergeIndex(remoteIndex);
+    let mergedIndex: DesignIndexData = mergeIndex(remoteIndex);
     Array.isArray(mergedIndex.pages)
       ? mergedIndex.pages.splice(0, mergedIndex.pages.length, ...pageMerge.pages)
       : (mergedIndex.pages = pageMerge.pages);
     return mergedIndex;
   };
-  let readIndexPages: Dynamic = (pages?: Dynamic): Dynamic =>
+  let readIndexPages: (pages?: unknown) => IndexPage[] = (pages?: unknown): IndexPage[] =>
       Array.isArray(pages)
         ? pages.filter(
-            (page?: Dynamic): Dynamic =>
+            (page: IndexPage): boolean =>
               typeof page == "object" &&
               page !== null &&
               typeof page.id == "string",
           )
         : [],
-    readIndexKeys: Dynamic = (table?: Dynamic): Dynamic =>
+    readIndexKeys: (table?: unknown) => string[] = (table?: unknown): string[] =>
       typeof table == "object" && table !== null && !Array.isArray(table)
         ? Object.keys(table)
         : [];
   function trackMergedDeletions(
-    baseIndex?: Dynamic,
-    localIndex?: Dynamic,
-    remoteIndex?: Dynamic,
-  ): Dynamic {
-    let remoteBoardPaths: Dynamic = new Set(readIndexKeys(remoteIndex.boards)),
-      remoteNoteIds: Dynamic = new Set(readIndexKeys(remoteIndex.notes)),
-      remotePageIds: Dynamic = new Set(
-        readIndexPages(remoteIndex.pages).map((page?: Dynamic): Dynamic => page.id),
+    baseIndex: DesignIndexData,
+    localIndex: DesignIndexData,
+    remoteIndex: DesignIndexData,
+  ): void {
+    let remoteBoardPaths: Set<string> = new Set(readIndexKeys(remoteIndex.boards)),
+      remoteNoteIds: Set<string> = new Set(readIndexKeys(remoteIndex.notes)),
+      remotePageIds: Set<string> = new Set(
+        readIndexPages(remoteIndex.pages).map((page: IndexPage): string => page.id),
       ),
-      baseBoardPaths: Dynamic = new Set(readIndexKeys(baseIndex.boards)),
-      baseNoteIds: Dynamic = new Set(readIndexKeys(baseIndex.notes)),
-      basePageIds: Dynamic = new Set(
-        readIndexPages(baseIndex.pages).map((page?: Dynamic): Dynamic => page.id),
+      baseBoardPaths: Set<string> = new Set(readIndexKeys(baseIndex.boards)),
+      baseNoteIds: Set<string> = new Set(readIndexKeys(baseIndex.notes)),
+      basePageIds: Set<string> = new Set(
+        readIndexPages(baseIndex.pages).map((page: IndexPage): string => page.id),
       );
-    for (let boardPath of baseBoardPaths as Dynamic)
+    for (let boardPath of baseBoardPaths)
       !remoteBoardPaths.has(boardPath) &&
         !fileDirtyVersions.has(boardPath) &&
         fileDirtyVersions.set(
@@ -426,23 +656,23 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
             localIndex.boards?.[boardPath] ?? baseIndex.boards[boardPath],
           ),
         );
-    for (let noteId of baseNoteIds as Dynamic)
+    for (let noteId of baseNoteIds)
       remoteNoteIds.has(noteId) ||
         (keptNoteIds.add(noteId), removedNoteIds.delete(noteId));
-    for (let pageId of basePageIds as Dynamic)
+    for (let pageId of basePageIds)
       remotePageIds.has(pageId) ||
         (keptPageIds.add(pageId), removedPageIds.delete(pageId));
-    for (let boardPath of remoteBoardPaths as Dynamic)
+    for (let boardPath of remoteBoardPaths)
       baseBoardPaths.has(boardPath) || fileDirtyVersions.delete(boardPath);
-    for (let noteId of remoteNoteIds as Dynamic)
+    for (let noteId of remoteNoteIds)
       baseNoteIds.has(noteId) || keptNoteIds.delete(noteId);
-    for (let pageId of remotePageIds as Dynamic)
+    for (let pageId of remotePageIds)
       basePageIds.has(pageId) || keptPageIds.delete(pageId);
   }
-  let notifyIndexMerge: Dynamic = (conflictKeys?: Dynamic): Dynamic => {
+  let notifyIndexMerge: (conflictKeys: string[]) => void = (conflictKeys: string[]): void => {
       if (documentOptions.sameBoardRule === "last") return;
-      let visibleConflicts: Dynamic = conflictKeys.filter(
-        (key?: Dynamic): Dynamic =>
+      let visibleConflicts: string[] = conflictKeys.filter(
+        (key: string): boolean =>
           (key !== "pages" || pagesOverlap) &&
           !key.startsWith(CreatedOnFilesValue + "/"),
       );
@@ -453,7 +683,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
             " at the same moment; their change was kept.",
         );
     },
-    publisher: Dynamic = createFilesPublisher({
+    publisher: FilesPublisher = createFilesPublisher({
       port: trackedPort,
       index: indexState,
       timers: timers,
@@ -467,11 +697,11 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
             paced: documentOptions.paced,
           }
         : {}),
-      onConflict: (conflict?: Dynamic): Dynamic => {
+      onConflict: (conflict: { path: string; theirsSha: string | null }): void => {
         clashes.handleBoardClash(conflict.path, conflict.theirsSha, "save-refused");
       },
       onIndexMerged: notifyIndexMerge,
-      onState(nextSyncState: Dynamic): Dynamic {
+      onState(nextSyncState: DocumentSyncState): void {
         syncState = nextSyncState;
         nextSyncState.lastError !== undefined &&
           (lastSaveError = {
@@ -479,12 +709,12 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
             message: nextSyncState.lastError,
           });
         nextSyncState.stuck === undefined && (reportedStuckSave = false);
-        let isIdle: Dynamic =
+        let isIdle: boolean =
           nextSyncState.dirty === 0 && !nextSyncState.inFlight && nextSyncState.stuck === undefined;
         if (isIdle)
-          for (let filePath of reportedUnsendablePaths as Dynamic)
+          for (let filePath of reportedUnsendablePaths)
             (nextSyncState.unsendable ?? []).some(
-              (edit?: Dynamic): Dynamic => edit.path === filePath,
+              (edit: UnsendableEdit): boolean => edit.path === filePath,
             ) || reportedUnsendablePaths.delete(filePath);
         ((nextSyncState.stuck !== undefined && !reportedStuckSave) ||
           (hasNewUnsendableEdits(nextSyncState) && (isIdle || nextSyncState.stuck !== undefined))) &&
@@ -492,26 +722,26 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         notifySave();
       },
     }),
-    reportedStuckSave: Dynamic = false,
-    reportedUnsendablePaths: Dynamic = new Set(),
-    hasNewUnsendableEdits: Dynamic = (saveState?: Dynamic): Dynamic =>
+    reportedStuckSave: boolean = false,
+    reportedUnsendablePaths: Set<string> = new Set(),
+    hasNewUnsendableEdits: (saveState: Pick<DocumentSyncState, "unsendable">) => boolean = (saveState: Pick<DocumentSyncState, "unsendable">): boolean =>
       (saveState.unsendable ?? []).some(
-        (edit?: Dynamic): Dynamic => !reportedUnsendablePaths.has(edit.path),
+        (edit: UnsendableEdit): boolean => !reportedUnsendablePaths.has(edit.path),
       ),
-    describeLeftOutEdits: Dynamic = (restSaved?: Dynamic): Dynamic =>
+    describeLeftOutEdits: (restSaved?: boolean) => string = (restSaved?: boolean): string =>
       describeUnsendableEdits(syncState.unsendable ?? [], {
         restSaved: restSaved,
         stashed: syncState.unsendableStashed === true,
       }),
-    describeSaveFailure: Dynamic = (stuckSave?: Dynamic): Dynamic =>
+    describeSaveFailure: (stuckSave?: StuckSave) => string = (stuckSave?: StuckSave): string =>
       describeStuckSave(stuckSave, timers.now()) +
       (syncState.unsendable !== undefined ? " " + describeLeftOutEdits(false) : ""),
-    saveStatusTimer: Dynamic;
-  function scheduleSaveStatusUpdate(): Dynamic {
+    saveStatusTimer: ReturnType<typeof setTimeout> | undefined;
+  function scheduleSaveStatusUpdate(): void {
     saveStatusTimer === undefined &&
-      (saveStatusTimer = timers.setTimeout((): Dynamic => {
+      (saveStatusTimer = timers.setTimeout((): void => {
         saveStatusTimer = undefined;
-        let latestSyncState: Dynamic = syncState;
+        let latestSyncState: DocumentSyncState = syncState;
         if (
           !(
             disposed ||
@@ -525,19 +755,19 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
             notice(describeLeftOutEdits(latestSyncState.stuck === undefined));
           else return;
           latestSyncState.stuck !== undefined && (reportedStuckSave = true);
-          for (let edit of (latestSyncState.unsendable ?? []) as Dynamic)
+          for (let edit of latestSyncState.unsendable ?? [])
             reportedUnsendablePaths.add(edit.path);
         }
       }, 1e3));
   }
-  function describeIndexConflictTarget(conflictKeys?: Dynamic): Dynamic {
-    let firstKey: Dynamic = conflictKeys[0] ?? "",
-      boardMatch: Dynamic = /^boards\/(.+)\/[^/]+$/.exec(firstKey);
+  function describeIndexConflictTarget(conflictKeys: string[]): string {
+    let firstKey: string = conflictKeys[0] ?? "",
+      boardMatch: RegExpExecArray | null = /^boards\/(.+)\/[^/]+$/.exec(firstKey);
     return boardMatch
       ? "\u201C" + boardMatch[1].replace(/\.dc\.html$/, "") + "\u201D"
       : "the canvas layout";
   }
-  function getSaveState(): Dynamic {
+  function getSaveState(): SaveState {
     return loadState === "loading"
       ? {
           status: "loading",
@@ -564,7 +794,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
                     status: "error",
                     message: describeLeftOutEdits(true),
                     leftOut: syncState.unsendable.map(
-                      (edit?: Dynamic): Dynamic => ({
+                      (edit: UnsendableEdit): { id: string; cause?: string } => ({
                         id: edit.path,
                         cause: edit.cause,
                       }),
@@ -583,7 +813,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
             atBoot: true,
           };
   }
-  function readWithRetry(read?: Dynamic): Dynamic {
+  function readWithRetry<T>(read: () => Promise<T>): Promise<T> {
     return retryAccessFailure(
       read,
       timers,
@@ -591,26 +821,26 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       FILE_READ_RETRY_DELAYS_MS,
     );
   }
-  async function readFile(relativePath?: Dynamic): Promise<Dynamic> {
-    let absolutePath: Dynamic = toProjectContentPath(relativePath);
+  async function readFile(relativePath: string): Promise<string> {
+    let absolutePath: string = toProjectContentPath(relativePath);
     if (BINARY_IMAGE_PATTERN.test(relativePath)) {
-      let binaryFile: Dynamic = await readWithRetry(
-        (): Dynamic => trackedPort.readBytes(absolutePath),
+      let binaryFile: PortBytes = await readWithRetry(
+        (): Promise<PortBytes> => trackedPort.readBytes(absolutePath),
       );
       return bytesToBase64(binaryFile.bytes);
     }
-    return (await readWithRetry((): Dynamic => trackedPort.readText(absolutePath)))
+    return (await readWithRetry((): Promise<PortReadText> => trackedPort.readText(absolutePath)))
       .text;
   }
-  async function readFiles(pathsToRead?: Dynamic): Promise<Dynamic> {
-    let files: Dynamic = {},
-      nextIndex: Dynamic = 0,
-      readNextBatch: Dynamic = async (): Promise<Dynamic> => {
+  async function readFiles(pathsToRead: string[]): Promise<DesignFileTextMap> {
+    let files: DesignFileTextMap = {},
+      nextIndex: number = 0,
+      readNextBatch: () => Promise<void> = async (): Promise<void> => {
         for (; nextIndex < pathsToRead.length; ) {
-          let filePath: Dynamic = pathsToRead[nextIndex++];
+          let filePath: string = pathsToRead[nextIndex++];
           try {
             files[filePath] = await readFile(filePath);
-          } catch (error: Dynamic) {
+          } catch (error: unknown) {
             console.warn(
               "design (files): could not read " +
                 toProjectContentPath(filePath) +
@@ -632,8 +862,8 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
     );
     return files;
   }
-  function composeFromFiles(files?: Dynamic): Dynamic {
-    let normalizedIndex: Dynamic = normalizeDesignIndex(
+  function composeFromFiles(files: DesignFileTextMap): { files: DesignFileTextMap } {
+    let normalizedIndex: DesignIndexData = normalizeDesignIndex(
       indexState.get(),
     );
     setDesignSystems(
@@ -645,13 +875,13 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
     );
     updateDesignSourceFile(normalizedIndex[INDEX_SOURCE_KEY]);
     missingBoards.clear();
-    for (let boardPath of Object.keys(normalizedIndex.boards) as Dynamic)
+    for (let boardPath of Object.keys(normalizedIndex.boards))
       files[boardPath] === undefined && missingBoards.add(boardPath);
     rememberArtboards(files);
-    let { [canvasMetadataFile]: _previousCanvasMetadata, ...contentFiles }: Dynamic =
+    let { [canvasMetadataFile]: _previousCanvasMetadata, ...contentFiles }: DesignFileTextMap =
         files,
-      indexWithLocalBoards: Dynamic = normalizedIndex;
-    for (let [boardPath, localBoard] of fileDirtyVersions as Dynamic)
+      indexWithLocalBoards: DesignIndexData = normalizedIndex;
+    for (let [boardPath, localBoard] of fileDirtyVersions)
       contentFiles[boardPath] === undefined ||
         boardPath in normalizedIndex.boards ||
         localBoard === undefined ||
@@ -673,13 +903,13 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       },
     };
   }
-  let lastComposedCanvasMetadata: Dynamic,
-    loadRetryCount: Dynamic = 0,
-    loadRetryTimer: Dynamic,
-    lastLoadFailure: Dynamic,
-    firstLoadFailureAt: Dynamic,
-    loadRetryAt: Dynamic = 0;
-  function scheduleLoadRetry(delayMs?: Dynamic): Dynamic {
+  let lastComposedCanvasMetadata: string,
+    loadRetryCount: number = 0,
+    loadRetryTimer: ReturnType<typeof setTimeout> | undefined,
+    lastLoadFailure: { error: unknown; at: number } | undefined,
+    firstLoadFailureAt: number | undefined,
+    loadRetryAt: number = 0;
+  function scheduleLoadRetry(delayMs: number): void {
     if (!disposed) {
       if (loadRetryTimer !== undefined) {
         if (timers.now() + delayMs >= loadRetryAt) return;
@@ -691,7 +921,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         attempt: loadRetryCount,
         error: lastSaveError?.message,
       });
-      loadRetryTimer = timers.setTimeout((): Dynamic => {
+      loadRetryTimer = timers.setTimeout((): void => {
         loadRetryTimer = undefined;
         retryFailedLoad();
       }, delayMs);
@@ -701,34 +931,34 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
     latestFileSha: (path) => latestFileSha(path),
     canRestore: () => canWrite && loadState === "live" && !disposed,
     show: (offer) => documentOptions.onStashOffer?.(offer),
-    restore: (stash) => applyStashedContent(stash),
+    restore: (stash) => applyStashedContent(stash as /* 运行时保证：stash 条目由崩溃暂存提供并包含 text */ CrashStashState),
     discard: () => {
       documentOptions.saveStash?.clearOffered();
       notifyContent(false);
     },
   });
-  async function loadFiles(isManualRetry: Dynamic = false): Promise<Dynamic> {
-    let loadStartedAt: Dynamic = timers.now();
+  async function loadFiles(isManualRetry: boolean = false): Promise<void> {
+    let loadStartedAt: number = timers.now();
     try {
-      let bootFiles: Dynamic = await readBootFiles({
+      let bootFiles: BootReadResult = await readBootFiles({
         port: trackedPort,
         indexPath: DESIGN_INDEX_FILE_PATH,
         timers: timers,
-        wants: (file?: Dynamic): Dynamic => {
-          let relativePath: Dynamic = validateListedDesignFile(file);
+        wants: (file: PortListedFile): boolean => {
+          let relativePath: string | null = validateListedDesignFile(file);
           return (
             relativePath !== null &&
             !BINARY_IMAGE_PATTERN.test(relativePath)
           );
         },
         mayWrite: documentOptions.canWrite ?? true,
-        onEvent: (event?: Dynamic): Dynamic =>
+        onEvent: (event: { type: string; [key: string]: unknown }): void =>
           documentOptions.debug?.event(event.type, event),
-      }).catch(async (bootError?: Dynamic): Promise<Dynamic> => {
+      }).catch(async (bootError: { narrowed?: boolean; [key: string]: unknown }): Promise<BootReadResult> => {
         if (classifyBootstrapFailure(bootError) !== "no_index")
           throw bootError;
-        let listing: Dynamic = await trackedPort.list(),
-          isPartialListing: Dynamic =
+        let listing: DesignFilesListing = await trackedPort.list(),
+          isPartialListing: boolean =
             bootError.narrowed ??
             isNarrowedFileContext(listing, trackedPort);
         if (isPartialListing && (documentOptions.canWrite ?? true))
@@ -741,30 +971,30 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
               narrowed: true,
             },
           );
-        let textFiles: Dynamic = new Map();
+        let textFiles: Map<string, PortReadText> = new Map();
         await Promise.all(
           listing
-            .filter((file?: Dynamic): Dynamic => {
-              let relativePath: Dynamic = validateListedDesignFile(file);
+            .filter((file: PortListedFile): boolean => {
+              let relativePath: string | null = validateListedDesignFile(file);
               return (
                 relativePath !== null &&
                 !BINARY_IMAGE_PATTERN.test(relativePath)
               );
             })
             .slice(0, MAX_LISTED_PROJECT_FILES - 1)
-            .map(async (file?: Dynamic): Promise<Dynamic> => {
+            .map(async (file: PortListedFile): Promise<void> => {
               try {
                 textFiles.set(
                   file.path,
                   await readWithRetry(
-                    (): Dynamic => trackedPort.readText(file.path),
+                    (): Promise<PortReadText> => trackedPort.readText(file.path),
                   ),
                 );
               } catch {}
             }),
         );
-        for (let file of listing as Dynamic) {
-          let relativePath: Dynamic = validateListedDesignFile(file);
+        for (let file of listing) {
+          let relativePath: string | null = validateListedDesignFile(file);
           relativePath === null ||
             !isArtboardFile(relativePath) ||
             isDesignSystemFile(relativePath) ||
@@ -790,57 +1020,58 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         (documentOptions.canWrite ?? true) &&
         documentOptions.port.canWrite &&
         !hasPartialListing;
-      for (let file of bootFiles.listing as Dynamic)
+      for (let file of bootFiles.listing)
         publishedHashes.set(file.path, file.sha256);
       bootFiles.index !== undefined &&
         (indexState.loadText !== undefined
           ? indexState.loadText(bootFiles.index.text, bootFiles.index.sha256)
           : await indexState.load(),
         liveHashes.set(DESIGN_INDEX_FILE_PATH, bootFiles.index.sha256));
-      let supportedFiles: Dynamic = bootFiles.listing
+      /** 运行时保证：前一行的 filter 已排除 null 的路径。 */
+      let supportedFiles: [PortListedFile, string][] = bootFiles.listing
           .map(
-            (file?: Dynamic): Dynamic => [
+            (file: PortListedFile): [PortListedFile, string | null] => [
               file,
               validateListedDesignFile(file),
             ],
           )
-          .filter((entry?: Dynamic): Dynamic => entry[1] !== null)
-          .slice(0, MAX_LISTED_PROJECT_FILES - 1),
-        files: Dynamic = {};
-      for (let [file, relativePath] of supportedFiles as Dynamic) {
-        let entry: Dynamic = bootFiles.files.get(file.path);
+          .filter((entry: [PortListedFile, string | null]): boolean => entry[1] !== null)
+          .slice(0, MAX_LISTED_PROJECT_FILES - 1) as [PortListedFile, string][],
+        files: DesignFileTextMap = {};
+      for (let [file, relativePath] of supportedFiles) {
+        let entry: PortReadText | undefined = bootFiles.files.get(file.path);
         entry !== undefined &&
           ((files[relativePath] = entry.text),
           liveHashes.set(file.path, entry.sha256));
       }
-      let binaryEntries: Dynamic = supportedFiles.filter(
-          ([, relativePath]: Dynamic): Dynamic =>
+      let binaryEntries: [PortListedFile, string][] = supportedFiles.filter(
+          ([, relativePath]: [PortListedFile, string]): boolean =>
             BINARY_IMAGE_PATTERN.test(relativePath),
         ),
-        binaryFiles: Dynamic = await readFiles(
-          binaryEntries.map(([, relativePath]: Dynamic): Dynamic => relativePath),
+        binaryFiles: DesignFileTextMap = await readFiles(
+          binaryEntries.map(([, relativePath]: [PortListedFile, string]): string => relativePath),
         );
-      for (let [file, relativePath] of binaryEntries as Dynamic)
+      for (let [file, relativePath] of binaryEntries)
         binaryFiles[relativePath] !== undefined &&
           ((files[relativePath] = binaryFiles[relativePath]),
           liveHashes.set(file.path, file.sha256));
       if (disposed) return;
-      let content: Dynamic = composeFromFiles(files);
+      let content: { files: DesignFileTextMap } = composeFromFiles(files);
       rememberManifestDeletions(
         parseCanvasMetadata(
           content.files[canvasMetadataFile],
           content.files,
         ),
       );
-      let omittedFiles: Dynamic = indexState.get()[INDEX_LEFT_OUT_KEY],
-        artboardReferencesFile: Dynamic = (filePath?: Dynamic): Dynamic =>
+      let omittedFiles: unknown = indexState.get()[INDEX_LEFT_OUT_KEY],
+        artboardReferencesFile: (filePath: string) => boolean = (filePath: string): boolean =>
           Object.entries(content.files).some(
-            ([boardPath, boardHtml]: Dynamic): Dynamic =>
+            ([boardPath, boardHtml]: [string, string]): boolean =>
               isArtboardFile(boardPath) &&
               boardHtml.includes(filePath.slice(filePath.lastIndexOf("/") + 1)),
           );
       if (canWrite && Array.isArray(omittedFiles))
-        for (let filePath of omittedFiles.slice(0, 3) as Dynamic)
+        for (let filePath of omittedFiles.slice(0, 3))
           typeof filePath == "string" &&
             !reportedUnsupportedPaths.has(filePath) &&
             artboardReferencesFile(filePath) &&
@@ -852,7 +1083,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       savedFiles = {
         ...files,
       };
-      let title: Dynamic =
+      let title: string =
         normalizeDocumentTitle(indexState.get().title.trim()) ??
         state.title;
       state = {
@@ -865,22 +1096,22 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       firstLoadFailureAt = undefined;
       lastLoadFailure = undefined;
       if (documentOptions.saveStash !== undefined && canWrite) {
-        let listedPaths: Dynamic = new Set(
-          bootFiles.listing.map((file?: Dynamic): Dynamic => file.path),
+        let listedPaths: Set<string> = new Set(
+          bootFiles.listing.map((file: PortListedFile): string => file.path),
         );
         stashOffer.current = await applyCrashStashEdits(
           documentOptions.saveStash,
-          (filePath?: Dynamic): Dynamic =>
+          (filePath: string): string | null | undefined =>
             filePath === DESIGN_INDEX_FILE_PATH
               ? indexState.serialize()
               : (bootFiles.files.get(filePath)?.text ??
                 (listedPaths.has(filePath) ? undefined : null)),
         );
-        let stashedIndex: Dynamic = stashOffer.current?.edits.find(
-            (edit?: Dynamic): Dynamic =>
+        let stashedIndex: CrashStashEdit | undefined = stashOffer.current?.edits.find(
+            (edit): boolean =>
               edit.path === DESIGN_INDEX_FILE_PATH,
-          ),
-          indexAlreadyMatches: Dynamic = false;
+          ) as /* 运行时保证：stash 条目由崩溃暂存提供并包含 text */ CrashStashEdit | undefined,
+          indexAlreadyMatches: boolean = false;
         try {
           indexAlreadyMatches =
             stashedIndex !== undefined &&
@@ -891,9 +1122,9 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
               );
         } catch {}
         if (stashOffer.current !== undefined && stashedIndex !== undefined && indexAlreadyMatches) {
-          let remainingEdits: Dynamic = stashOffer.current.edits.filter(
-            (edit?: Dynamic): Dynamic => edit !== stashedIndex,
-          );
+          let remainingEdits: CrashStashEdit[] = stashOffer.current.edits.filter(
+            (edit): boolean => edit !== stashedIndex,
+          ) as /* 运行时保证：stash 条目由崩溃暂存提供并包含 text */ CrashStashEdit[];
           remainingEdits.length === 0
             ? ((stashOffer.current = undefined), await documentOptions.saveStash.clearOffered())
             : (stashOffer.current = {
@@ -902,11 +1133,11 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
               });
         }
       }
-    } catch (error: Dynamic) {
+    } catch (error: unknown) {
       classifyBootstrapFailure(error) === "access_revoked" &&
         documentOptions.saveStash?.clearArtifact();
       firstLoadFailureAt ??= timers.now();
-      let delayMs: Dynamic = getBootstrapRetryDelay(
+      let delayMs: number | undefined = getBootstrapRetryDelay(
         error,
         loadRetryCount,
       );
@@ -925,66 +1156,66 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         message:
           error instanceof Error
             ? error.message
-            : String(error?.message ?? error),
+            : String((error as /* 运行时保证：非 Error 的抛出值按记录读取 message */ { message?: unknown })?.message ?? error),
       };
       delayMs !== undefined && (isManualRetry || loadRetryCount++, scheduleLoadRetry(delayMs));
     }
-    for (let listener of [...loadListeners] as Dynamic) listener();
+    for (let listener of [...loadListeners]) listener();
     notifyContent(true);
     notifySave();
     stashOffer.current !== undefined && loadState === "live" && stashOffer.offer();
   }
-  let localSaveTimer: Dynamic;
-  function scheduleLocalSave(): Dynamic {
+  let localSaveTimer: ReturnType<typeof setTimeout> | undefined;
+  function scheduleLocalSave(): void {
     localSaveTimer !== undefined ||
       !canWrite ||
       loadState !== "live" ||
-      ((localSaveTimer = timers.setTimeout((): Dynamic => {
+      ((localSaveTimer = timers.setTimeout((): void => {
         localSaveTimer = undefined;
         publishLocalChanges();
       }, 0)),
       notifySave());
   }
-  let hasNewerPublishedHash: Dynamic = (filePath?: Dynamic): Dynamic =>
+  let hasNewerPublishedHash: (filePath: string) => boolean = (filePath: string): boolean =>
     publishedHashes.has(filePath) &&
     (publishedHashes.get(filePath) ?? undefined) !== liveHashes.get(filePath) &&
     liveHashes.has(filePath);
   function parseCurrentManifest(
-    files?: Dynamic,
-    forComparison: Dynamic = false,
-  ): Dynamic {
-    let metadataText: Dynamic = files[canvasMetadataFile],
-      parsedManifest: Dynamic = parseCanvasMetadata(metadataText, files),
-      deletions: Dynamic = parseIndexDeletionSets(metadataText),
-      currentIndex: Dynamic = indexState.get();
+    files: DesignFileTextMap,
+    forComparison: boolean = false,
+  ): ParsedManifest {
+    let metadataText: string = files[canvasMetadataFile],
+      parsedManifest: CanvasMetadata = parseCanvasMetadata(metadataText, files),
+      deletions: IndexDeletionSets = parseIndexDeletionSets(metadataText) as /* 运行时保证：该函数只 add 经 typeof 校验的字符串 */ IndexDeletionSets,
+      currentIndex: DesignIndexData = indexState.get();
     if (metadataText !== lastComposedCanvasMetadata && !forComparison) {
-      for (let noteId of deletions.notes as Dynamic)
+      for (let noteId of deletions.notes)
         keptNoteIds.has(noteId) || removedNoteIds.add(noteId);
-      for (let pageId of deletions.pages as Dynamic)
+      for (let pageId of deletions.pages)
         keptPageIds.has(pageId) || removedPageIds.add(pageId);
     }
-    let keepBoards: Dynamic = new Set(missingBoards),
-      keepNotes: Dynamic = new Set(),
-      keepPages: Dynamic = new Set(),
-      foundUnrecordedDeletions: Dynamic = false;
-    for (let boardPath of Object.keys(currentIndex.boards) as Dynamic)
+    let keepBoards: Set<string> = new Set(missingBoards),
+      keepNotes: Set<string> = new Set(),
+      keepPages: Set<string> = new Set(),
+      foundUnrecordedDeletions: boolean = false;
+    for (let boardPath of Object.keys(currentIndex.boards))
       !deletions.boards.has(boardPath) &&
         !locallyDeletedBoards.has(boardPath) &&
         (keepBoards.add(boardPath),
         !missingBoards.has(boardPath) &&
           !isDesignSystemFile(boardPath) &&
           (foundUnrecordedDeletions = true));
-    for (let noteId of Object.keys(currentIndex.notes) as Dynamic)
+    for (let noteId of Object.keys(currentIndex.notes))
       !deletions.notes.has(noteId) &&
         !removedNoteIds.has(noteId) &&
         (keepNotes.add(noteId), (foundUnrecordedDeletions = true));
-    for (let page of readIndexPages(currentIndex.pages) as Dynamic)
+    for (let page of readIndexPages(currentIndex.pages))
       !deletions.pages.has(page.id) &&
         !removedPageIds.has(page.id) &&
         (keepPages.add(page.id), (foundUnrecordedDeletions = true));
-    let deletionSignature: Dynamic = [...keepBoards]
+    let deletionSignature: string = [...keepBoards]
       .filter(
-        (boardPath?: Dynamic): Dynamic =>
+        (boardPath: string): boolean =>
           !missingBoards.has(boardPath) &&
           !isDesignSystemFile(boardPath),
       )
@@ -993,9 +1224,9 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
 `);
     forComparison ||
       (foundUnrecordedDeletions && deletionSignature !== previousDeletionSignature && scheduleFileSave(), (previousDeletionSignature = deletionSignature));
-    let excludedFromWriteback: Dynamic = [],
-      artboards: Dynamic = parsedManifest.artboards.filter(
-        (artboard?: Dynamic): Dynamic =>
+    let excludedFromWriteback: string[] = [],
+      artboards: Artboard[] = parsedManifest.artboards.filter(
+        (artboard: Artboard): boolean =>
           fileDirtyVersions.has(artboard.file)
             ? (deletions.boards.has(artboard.file) &&
                 !clashes.hasClash(artboard.file) &&
@@ -1006,16 +1237,16 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
               false)
             : !(keepBoards.has(artboard.file) && !deletions.boards.has(artboard.file)),
       ),
-      annotations: Dynamic = parsedManifest.annotations?.filter(
-        (annotation?: Dynamic): Dynamic =>
+      annotations: CanvasAnnotation[] | undefined = parsedManifest.annotations?.filter(
+        (annotation: CanvasAnnotation): boolean =>
           keptNoteIds.has(annotation.id)
             ? (deletions.notes.has(annotation.id) &&
                 excludedFromWriteback.push("note " + annotation.id),
               false)
             : true,
       ),
-      pages: Dynamic = parsedManifest.pages?.filter(
-        (page?: Dynamic): Dynamic =>
+      pages: CanvasPage[] | undefined = parsedManifest.pages?.filter(
+        (page: CanvasPage): boolean =>
           keptPageIds.has(page.id)
             ? (deletions.pages.has(page.id) &&
                 excludedFromWriteback.push("page " + page.id),
@@ -1032,7 +1263,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       annotations: _originalAnnotations,
       pages: _originalPages,
       ...restOfManifest
-    }: Dynamic = parsedManifest;
+    }: CanvasMetadata = parsedManifest;
     return {
       manifest: {
         ...restOfManifest,
@@ -1054,10 +1285,10 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
     };
   }
   function serializeDocumentIndex(
-    parsed?: Dynamic,
-    title?: Dynamic,
-  ): Dynamic {
-    let indexCopy: Dynamic = cloneIndexValue(indexState.get());
+    parsed: ParsedManifest,
+    title: string,
+  ): string {
+    let indexCopy: unknown = cloneIndexValue(indexState.get());
     updateDesignIndexFromDocument(
       indexCopy,
       parsed.manifest,
@@ -1068,21 +1299,21 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
     );
     return stringifyCanonicalIndex(indexCopy);
   }
-  let locallyDeletedBoards: Dynamic = new Set();
-  function rememberManifestDeletions(manifest?: Dynamic): Dynamic {
-    for (let annotation of (manifest.annotations ?? []) as Dynamic)
+  let locallyDeletedBoards: Set<string> = new Set();
+  function rememberManifestDeletions(manifest: CanvasMetadata): void {
+    for (let annotation of manifest.annotations ?? [])
       keptNoteIds.has(annotation.id) || removedNoteIds.add(annotation.id);
-    for (let page of (manifest.pages ?? []) as Dynamic)
+    for (let page of manifest.pages ?? [])
       keptPageIds.has(page.id) || removedPageIds.add(page.id);
   }
-  let previousDeletionSignature: Dynamic = "",
-    reportedUnsupportedPaths: Dynamic = new Set(),
-    reportedReservedPaths: Dynamic = new Set(),
-    fileSaveTimer: Dynamic;
-  function scheduleFileSave(): Dynamic {
+  let previousDeletionSignature: string = "",
+    reportedUnsupportedPaths: Set<string> = new Set(),
+    reportedReservedPaths: Set<string> = new Set(),
+    fileSaveTimer: ReturnType<typeof setTimeout> | undefined;
+  function scheduleFileSave(): void {
     fileSaveTimer !== undefined ||
       disposed ||
-      (fileSaveTimer = timers.setTimeout((): Dynamic => {
+      (fileSaveTimer = timers.setTimeout((): void => {
         fileSaveTimer = undefined;
         !(disposed || loadState !== "live") &&
           (localSaveTimer !== undefined &&
@@ -1094,11 +1325,11 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
           }));
       }, 0));
   }
-  function publishLocalChanges(): Dynamic {
+  function publishLocalChanges(): void {
     if (disposed || !canWrite) return;
-    let files: Dynamic = state.content.files,
-      queuedEdits: Dynamic = false;
-    for (let [relativePath, fileContent] of Object.entries(files) as Dynamic) {
+    let files: DesignFileTextMap = state.content.files,
+      queuedEdits: boolean = false;
+    for (let [relativePath, fileContent] of Object.entries(files)) {
       if (
         relativePath === canvasMetadataFile ||
         loadedFiles[relativePath] === fileContent
@@ -1111,7 +1342,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
           documentOptions.onNotice?.(describeReservedDesignFilename(relativePath)));
         continue;
       }
-      let absolutePath: Dynamic = toProjectContentPath(relativePath);
+      let absolutePath: string = toProjectContentPath(relativePath);
       if (!clashes.isResolving(relativePath)) {
         if (fileDirtyVersions.has(relativePath) && !clashes.hasClash(relativePath)) {
           if (shouldHoldRemoteFile(relativePath)) {
@@ -1147,7 +1378,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         }
         publisher.markDirty(
           absolutePath,
-          (): Dynamic =>
+          (): PortFileEntry =>
             encodeDesignPortFile(
               relativePath,
               state.content.files[relativePath] ?? fileContent,
@@ -1157,32 +1388,32 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         queuedEdits = true;
       }
     }
-    for (let relativePath of Object.keys(loadedFiles) as Dynamic) {
+    for (let relativePath of Object.keys(loadedFiles)) {
       if (relativePath === canvasMetadataFile || relativePath in files)
         continue;
       delete loadedFiles[relativePath];
-      let absolutePath: Dynamic = toProjectContentPath(relativePath);
+      let absolutePath: string = toProjectContentPath(relativePath);
       !canSaveDesignFile(relativePath) ||
         isMissingRequiredDesignFile(relativePath) ||
         (publisher.markDirty(
           absolutePath,
-          (): Dynamic => null,
+          (): null => null,
           liveHashes.get(absolutePath) ?? null,
         ),
         isArtboardFile(relativePath) && locallyDeletedBoards.add(relativePath),
         (queuedEdits = true));
     }
-    for (let boardPath of [...locallyDeletedBoards] as Dynamic)
+    for (let boardPath of [...locallyDeletedBoards])
       boardPath in files && locallyDeletedBoards.delete(boardPath);
-    let parsed: Dynamic = parseCurrentManifest(files),
+    let parsed: ParsedManifest = parseCurrentManifest(files),
       {
         manifest: manifest,
         keepBoards: keepBoards,
         keepNotes: keepNotes,
         keepPages: keepPages,
-      }: Dynamic = parsed,
-      currentIndexText: Dynamic = indexState.serialize(),
-      wouldChangeIndex: Dynamic = (title?: Dynamic): Dynamic =>
+      }: ParsedManifest = parsed,
+      currentIndexText: string = indexState.serialize(),
+      wouldChangeIndex: (title: string) => boolean = (title: string): boolean =>
         serializeDocumentIndex(parsed, title) !== currentIndexText;
     !(
       indexState.baseSha() === null &&
@@ -1191,7 +1422,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
     ) &&
       wouldChangeIndex(state.title) &&
       (indexState.update(
-        (index?: Dynamic): Dynamic =>
+        (index: DesignIndexData): void =>
           updateDesignIndexFromDocument(
             index,
             manifest,
@@ -1202,14 +1433,14 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
           ),
       ),
       (queuedEdits = true));
-    let updatedIndex: Dynamic = indexState.get();
-    for (let noteId of [...removedNoteIds] as Dynamic)
+    let updatedIndex: DesignIndexData = indexState.get();
+    for (let noteId of [...removedNoteIds])
       noteId in updatedIndex.notes || removedNoteIds.delete(noteId);
-    for (let pageId of [...removedPageIds] as Dynamic)
+    for (let pageId of [...removedPageIds])
       readIndexPages(updatedIndex.pages).some(
-        (page?: Dynamic): Dynamic => page.id === pageId,
+        (page: IndexPage): boolean => page.id === pageId,
       ) || removedPageIds.delete(pageId);
-    for (let boardPath of [...locallyDeletedBoards] as Dynamic)
+    for (let boardPath of [...locallyDeletedBoards])
       boardPath in updatedIndex.boards || locallyDeletedBoards.delete(boardPath);
     loadedFiles[canvasMetadataFile] =
       files[canvasMetadataFile] ??
@@ -1218,19 +1449,19 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
     queuedEdits && publisher.commit();
     notifySave();
   }
-  function replaceDocument(nextDocument?: Dynamic): Dynamic {
+  function replaceDocument(nextDocument: DesignDocumentState): void {
     state = nextDocument;
     rememberArtboards(nextDocument.content.files);
     notifyContent(false);
     scheduleLocalSave();
   }
-  let shouldHoldRemoteFile: Dynamic = (relativePath?: Dynamic): Dynamic =>
+  let shouldHoldRemoteFile: (relativePath: string) => boolean = (relativePath: string): boolean =>
       documentOptions.holdRemote?.(relativePath) === true,
-    hasUnsavedFileEdits: Dynamic = (relativePath?: Dynamic): Dynamic =>
+    hasUnsavedFileEdits: (relativePath: string) => boolean = (relativePath: string): boolean =>
       state.content.files[relativePath] !== loadedFiles[relativePath];
-  function adoptRemoteFiles(files?: Dynamic): Dynamic {
-    for (let absolutePath of [...publisher.unsendable().keys()] as Dynamic) {
-      let relativePath: Dynamic = fromProjectContentPath(
+  function adoptRemoteFiles(files: DesignFileTextMap): void {
+    for (let absolutePath of [...publisher.unsendable().keys()]) {
+      let relativePath: string | undefined = fromProjectContentPath(
         absolutePath,
         "design",
       );
@@ -1239,12 +1470,12 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
           files[relativePath] === savedFiles[relativePath]) &&
         publisher.withdraw(absolutePath);
     }
-    let content: Dynamic = composeFromFiles(files);
+    let content: { files: DesignFileTextMap } = composeFromFiles(files);
     loadedFiles = {
       ...loadedFiles,
       [canvasMetadataFile]: content.files[canvasMetadataFile],
     };
-    let title: Dynamic =
+    let title: string =
       normalizeDocumentTitle(indexState.get().title.trim()) ??
       state.title;
     state = {
@@ -1254,9 +1485,9 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
     };
     notifyContent(true);
   }
-  async function handleRemoteUpdate(update?: Dynamic): Promise<Dynamic> {
+  async function handleRemoteUpdate(update: RemoteChangeSet): Promise<void> {
     if (loadState === "failed") {
-      let retryDelayMs: Dynamic =
+      let retryDelayMs: number | undefined =
         lastLoadFailure === undefined
           ? 0
           : getRestartDelay(
@@ -1270,26 +1501,26 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         : retryDelayMs !== undefined && scheduleLoadRetry(retryDelayMs);
     }
     loadState === "loading" &&
-      (await (retryLoadPromise ?? initialLoadPromise).catch((): Dynamic => {}));
+      (await (retryLoadPromise ?? initialLoadPromise).catch((): void => {}));
     if (disposed || loadState !== "live") return;
-    let applyStartedAt: Dynamic = timers.now(),
-      flushLocalSave: Dynamic = (): Dynamic => {
+    let applyStartedAt: number = timers.now(),
+      flushLocalSave: () => void = (): void => {
         localSaveTimer !== undefined &&
           (timers.clearTimeout(localSaveTimer),
           (localSaveTimer = undefined),
           publishLocalChanges());
       };
     flushLocalSave();
-    let retainedDeletedArtboards: Dynamic = new Set(),
-      changes: Dynamic = update.changed.filter(
-        (change?: Dynamic): Dynamic =>
+    let retainedDeletedArtboards: Set<string> = new Set(),
+      changes: RemoteFileChange[] = update.changed.filter(
+        (change: RemoteFileChange): boolean =>
           change.sha256 === null
             ? liveHashes.has(change.path) ||
               (publishedHashes.get(change.path) ?? null) !== null
             : liveHashes.get(change.path) !== change.sha256,
       ),
-      possibleStaleChanges: Dynamic = changes.filter(
-        (change?: Dynamic): Dynamic =>
+      possibleStaleChanges: RemoteFileChange[] = changes.filter(
+        (change: RemoteFileChange): boolean =>
           change.path !== DESIGN_INDEX_FILE_PATH &&
           ownChangedHashes.has(change.path) &&
           ownChangedHashes.get(change.path) ===
@@ -1297,13 +1528,13 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
           change.sha256 !== ownChangedHashes.get(change.path),
       );
     if (possibleStaleChanges.length > 0) {
-      let liveSha: Dynamic = documentOptions.port.liveSha,
-        wroteSinceAdopt: Dynamic = documentOptions.port.wroteSinceAdopt,
-        safeWriteCheck: Dynamic =
+      let liveSha: DesignFilesPort["liveSha"] | undefined = documentOptions.port.liveSha,
+        wroteSinceAdopt: DesignFilesPort["wroteSinceAdopt"] | undefined = documentOptions.port.wroteSinceAdopt,
+        safeWriteCheck: { call(receiver: DesignFilesPort, filePath: string): boolean } | undefined =
           typeof wroteSinceAdopt != "function"
             ? undefined
             : {
-                call: (_receiver?: Dynamic, filePath?: Dynamic): Dynamic => {
+                call: (_receiver: DesignFilesPort, filePath: string): boolean => {
                   try {
                     return (
                       wroteSinceAdopt.call(documentOptions.port, filePath) === true
@@ -1313,35 +1544,35 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
                   }
                 },
               },
-        readShaAfterOwnWrite: Dynamic = (filePath?: Dynamic): Dynamic =>
+        readShaAfterOwnWrite: (filePath: string) => string | null | undefined = (filePath: string): string | null | undefined =>
           safeWriteCheck !== undefined && safeWriteCheck.call(documentOptions.port, filePath) === true
             ? liveSha?.call(documentOptions.port, filePath)
             : undefined,
-        listedShas: Dynamic;
+        listedShas: Map<string, string | undefined> | undefined;
       safeWriteCheck !== undefined &&
         possibleStaleChanges.some(
-          (change?: Dynamic): Dynamic =>
+          (change: RemoteFileChange): boolean =>
             safeWriteCheck.call(documentOptions.port, change.path) === true &&
             liveSha?.call(documentOptions.port, change.path) === undefined,
         ) &&
-        (listedShas = await trackedPort.list().then(
-          (listing?: Dynamic): Dynamic =>
+        (listedShas = await trackedPort.list().then<Map<string, string | undefined> | undefined, undefined>(
+          (listing: DesignFilesListing): Map<string, string | undefined> =>
             new Map(
               listing.map(
-                (file?: Dynamic): Dynamic => [file.path, file.sha256],
+                (file: PortListedFile): [string, string] => [file.path, file.sha256],
               ),
             ),
-          (): Dynamic => {},
+          (): undefined => {},
         ));
       if (disposed) return;
-      let latestShas: Dynamic = {
-        get: (filePath?: Dynamic): Dynamic => {
+      let latestShas: { get(filePath: string): string | null | undefined } = {
+        get: (filePath: string): string | null | undefined => {
           if (
             safeWriteCheck === undefined ||
             safeWriteCheck.call(documentOptions.port, filePath) !== true
           )
             return;
-          let currentSha: Dynamic = readShaAfterOwnWrite(filePath);
+          let currentSha: string | null | undefined = readShaAfterOwnWrite(filePath);
           return currentSha !== undefined
             ? currentSha
             : listedShas === undefined
@@ -1350,17 +1581,17 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         },
       };
       {
-        let staleChanges: Dynamic = possibleStaleChanges.filter(
-          (change?: Dynamic): Dynamic =>
+        let staleChanges: RemoteFileChange[] = possibleStaleChanges.filter(
+          (change: RemoteFileChange): boolean =>
             latestShas.get(change.path) !== undefined &&
             (latestShas.get(change.path) ?? null) ===
               ownChangedHashes.get(change.path),
         );
         changes = changes.filter(
-          (change?: Dynamic): Dynamic => !staleChanges.includes(change),
+          (change: RemoteFileChange): boolean => !staleChanges.includes(change),
         );
-        for (let change of staleChanges as Dynamic) {
-          let relativePath: Dynamic = fromProjectContentPath(
+        for (let change of staleChanges) {
+          let relativePath: string | undefined = fromProjectContentPath(
             change.path,
             "design",
           );
@@ -1371,14 +1602,14 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         }
       }
     }
-    for (let change of changes as Dynamic)
+    for (let change of changes)
       publishedHashes.set(change.path, change.sha256);
-    let removedPaths: Dynamic = new Set(),
-      pathsToRead: Dynamic = [],
-      clashingPaths: Dynamic = [];
-    for (let change of changes as Dynamic) {
+    let removedPaths: Set<string> = new Set(),
+      pathsToRead: string[] = [],
+      clashingPaths: string[] = [];
+    for (let change of changes) {
       if (change.path === DESIGN_INDEX_FILE_PATH) continue;
-      let relativePath: Dynamic = fromProjectContentPath(
+      let relativePath: string | undefined = fromProjectContentPath(
         change.path,
         "design",
       );
@@ -1427,11 +1658,11 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         }
       }
     }
-    let readFilesByPath: Dynamic = await readFiles(pathsToRead),
-      indexChange: Dynamic = changes.find(
-        (change?: Dynamic): Dynamic => change.path === DESIGN_INDEX_FILE_PATH,
+    let readFilesByPath: DesignFileTextMap = await readFiles(pathsToRead),
+      indexChange: RemoteFileChange | undefined = changes.find(
+        (change: RemoteFileChange): boolean => change.path === DESIGN_INDEX_FILE_PATH,
       ),
-      indexMerged: Dynamic = false;
+      indexMerged: boolean = false;
     if (
       indexChange !== undefined &&
       indexChange.sha256 !== null &&
@@ -1442,16 +1673,16 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         notifyIndexMerge(await indexState.reloadAndMerge());
         liveHashes.set(DESIGN_INDEX_FILE_PATH, indexChange.sha256);
         indexMerged = true;
-      } catch (error: Dynamic) {
+      } catch (error: unknown) {
         console.warn(
           "design (files): canvas.json changed but could not be read \u2014 " +
             (error instanceof Error ? error.message : String(error)),
         );
       }
-    let newBoardPaths: Dynamic = indexMerged
+    let newBoardPaths: string[] = indexMerged
         ? Object.keys(indexState.get().boards)
             .filter(
-              (relativePath?: Dynamic): Dynamic =>
+              (relativePath: string): boolean =>
                 !(relativePath in state.content.files) &&
                 !pathsToRead.includes(relativePath) &&
                 !removedPaths.has(relativePath) &&
@@ -1473,14 +1704,14 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
               ),
             )
         : [],
-      newBoards: Dynamic = await readFiles(newBoardPaths);
+      newBoards: DesignFileTextMap = await readFiles(newBoardPaths);
     if (disposed) return;
     flushLocalSave();
-    let nextFiles: Dynamic = {
+    let nextFiles: DesignFileTextMap = {
         ...state.content.files,
       },
-      shouldRecompose: Dynamic = indexMerged;
-    for (let boardPath of newBoardPaths as Dynamic)
+      shouldRecompose: boolean = indexMerged;
+    for (let boardPath of newBoardPaths)
       newBoards[boardPath] === undefined ||
         boardPath in nextFiles ||
         ((nextFiles[boardPath] = newBoards[boardPath]),
@@ -1490,15 +1721,15 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
           toProjectContentPath(boardPath),
           publishedHashes.get(toProjectContentPath(boardPath)),
         ));
-    let recoveredEdits: Dynamic = [];
-    for (let relativePath of removedPaths as Dynamic)
+    let recoveredEdits: unknown[] = [];
+    for (let relativePath of removedPaths)
       relativePath in nextFiles &&
         (delete nextFiles[relativePath],
         delete loadedFiles[relativePath],
         delete savedFiles[relativePath],
         clashes.forgetOverwrittenEdit(relativePath),
         (shouldRecompose = true));
-    for (let relativePath of pathsToRead as Dynamic) {
+    for (let relativePath of pathsToRead) {
       if (readFilesByPath[relativePath] === undefined) continue;
       if (
         hasUnsavedFileEdits(relativePath) ||
@@ -1510,7 +1741,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         clashingPaths.push(relativePath);
         continue;
       }
-      let recoveredEdit: Dynamic = clashes.reapplyOverwrittenEdit(
+      let recoveredEdit: unknown = clashes.reapplyOverwrittenEdit(
         relativePath,
         readFilesByPath[relativePath],
       );
@@ -1526,13 +1757,13 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       shouldRecompose = true;
     }
     shouldRecompose && adoptRemoteFiles(nextFiles);
-    for (let boardPath of retainedDeletedArtboards as Dynamic) {
+    for (let boardPath of retainedDeletedArtboards) {
       fileDirtyVersions.delete(boardPath);
       delete loadedFiles[canvasMetadataFile];
     }
-    for (let edit of recoveredEdits as Dynamic)
+    for (let edit of recoveredEdits)
       clashes.offerOverwrittenEditNotice(edit);
-    for (let relativePath of clashingPaths as Dynamic)
+    for (let relativePath of clashingPaths)
       await clashes.handleBoardClash(
         toProjectContentPath(relativePath),
         publishedHashes.get(toProjectContentPath(relativePath)) ??
@@ -1541,10 +1772,10 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       );
     documentOptions.debug?.event("apply", {
       to: update.to.version,
-      rows: update.changed.map((change?: Dynamic): Dynamic => change.path),
+      rows: update.changed.map((change: RemoteFileChange): string => change.path),
       alreadyTrue: update.changed.length - changes.length,
       boardsReread: pathsToRead.filter(
-        (relativePath?: Dynamic): Dynamic => readFilesByPath[relativePath] !== undefined,
+        (relativePath: string): boolean => readFilesByPath[relativePath] !== undefined,
       ),
       removed: [...removedPaths],
       held: clashes.heldPaths(),
@@ -1554,27 +1785,27 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       ms: timers.now() - applyStartedAt,
     });
   }
-  let latestFileSha: Dynamic = (absolutePath?: Dynamic): Dynamic =>
+  let latestFileSha: (absolutePath: string) => string | null = (absolutePath: string): string | null =>
       absolutePath === DESIGN_INDEX_FILE_PATH
         ? (liveHashes.get(DESIGN_INDEX_FILE_PATH) ?? null)
         : publishedHashes.has(absolutePath)
           ? (publishedHashes.get(absolutePath) ?? null)
           : (liveHashes.get(absolutePath) ?? null);
-  function applyStashedContent(stash?: Dynamic): Dynamic {
-    let restoredFiles: Dynamic = {
+  function applyStashedContent(stash: CrashStashState): void {
+    let restoredFiles: DesignFileTextMap = {
         ...state.content.files,
       },
-      boardClashOffers: Dynamic = [],
-      skippedPaths: Dynamic = [],
-      conflictingBoardEdits: Dynamic = [],
-      duplicateBoardEdits: Dynamic = [];
-    for (let edit of stash.edits as Dynamic) {
-      let relativePath: Dynamic =
+      boardClashOffers: BoardClashOffer[] = [],
+      skippedPaths: string[] = [],
+      conflictingBoardEdits: BoardEdit[] = [],
+      duplicateBoardEdits: BoardEdit[] = [];
+    for (let edit of stash.edits) {
+      let relativePath: string | undefined =
         edit.path === DESIGN_INDEX_FILE_PATH
           ? undefined
           : fromProjectContentPath(edit.path, "design");
       if (relativePath === undefined) continue;
-      let remoteSha: Dynamic = latestFileSha(edit.path);
+      let remoteSha: string | null = latestFileSha(edit.path);
       if (edit.text === null) {
         edit.base !== null && edit.base === remoteSha && relativePath in restoredFiles
           ? delete restoredFiles[relativePath]
@@ -1629,11 +1860,11 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       }
       skippedPaths.push(relativePath);
     }
-    let stashedIndexEdit: Dynamic = stash.edits.find(
-      (edit?: Dynamic): Dynamic => edit.path === DESIGN_INDEX_FILE_PATH,
+    let stashedIndexEdit: CrashStashEdit | undefined = stash.edits.find(
+      (edit: CrashStashEdit): boolean => edit.path === DESIGN_INDEX_FILE_PATH,
     );
     if (stashedIndexEdit !== undefined && stashedIndexEdit.text !== null) {
-      let parsedIndex: Dynamic;
+      let parsedIndex: DesignIndexData | undefined;
       try {
         parsedIndex = normalizeDesignIndex(JSON.parse(stashedIndexEdit.text));
       } catch {
@@ -1644,9 +1875,9 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         stashedIndexEdit.base !== null &&
         stashedIndexEdit.base === (liveHashes.get(DESIGN_INDEX_FILE_PATH) ?? null)
       ) {
-        let restoredIndex: Dynamic = parsedIndex;
+        let restoredIndex: DesignIndexData = parsedIndex;
         indexState.update(
-          (index?: Dynamic): Dynamic =>
+          (index: DesignIndexData): void =>
             replaceIndexObjectProperties(
               index,
               cloneIndexValue(restoredIndex) as DataRecord,
@@ -1656,7 +1887,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       } else skippedPaths.push("the canvas layout");
     }
     adoptRemoteFiles(restoredFiles);
-    for (let offer of boardClashOffers as Dynamic)
+    for (let offer of boardClashOffers)
       clashes.offerBoardClashNotice(
         offer.p,
         offer.treePath,
@@ -1664,7 +1895,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         offer.theirs,
         "this is your unsaved edit from before the page reloaded, and the board has changed since",
       );
-    for (let edit of duplicateBoardEdits as Dynamic)
+    for (let edit of duplicateBoardEdits)
       notice(
         "Someone else made \u201C" +
           edit.p.replace(/\.dc\.html$/, "") +
@@ -1675,7 +1906,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
           ) +
           "\u201D.",
       );
-    for (let edit of conflictingBoardEdits as Dynamic)
+    for (let edit of conflictingBoardEdits)
       notice(
         edit.p.replace(/\.dc\.html$/, "") +
           " changed remotely; your unsaved edit is in \u201C" +
@@ -1687,7 +1918,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         "Some of your unsaved edits from before the page reloaded were not put back, because they changed since: " +
           skippedPaths
             .map(
-              (relativePath?: Dynamic): Dynamic =>
+              (relativePath: string): string =>
                 relativePath.replace(/\.dc\.html$/, ""),
             )
             .join(", ") +
@@ -1695,79 +1926,79 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       );
     documentOptions.debug?.event("stash-restored", {
       files: stash.edits.length,
-      asked: boardClashOffers.map((offer?: Dynamic): Dynamic => offer.p),
+      asked: boardClashOffers.map((offer: BoardClashOffer): string => offer.p),
       notBack: skippedPaths,
     });
     scheduleLocalSave();
     publisher.stashRestored();
   }
-  function releaseHeldFocusedFiles(focusedPath?: string): Dynamic {
-    for (let relativePath of clashes.heldPaths() as Dynamic)
+  function releaseHeldFocusedFiles(focusedPath?: string): void {
+    for (let relativePath of clashes.heldPaths())
       (artboardStorePath(relativePath) !== focusedPath &&
         relativePath !== focusedPath) ||
         shouldHoldRemoteFile(relativePath) ||
         clashes.releaseHeldFile(relativePath);
   }
-  let retryLoadPromise: Dynamic;
-  function retryFailedLoad(isManualRetry: Dynamic = false): Dynamic {
+  let retryLoadPromise: Promise<void> | undefined;
+  function retryFailedLoad(isManualRetry: boolean = false): void {
     if (!(loadState !== "failed" || disposed)) {
       loadRetryTimer !== undefined &&
         (timers.clearTimeout(loadRetryTimer), (loadRetryTimer = undefined));
       loadState = "loading";
-      for (let listener of [...loadListeners] as Dynamic) listener();
+      for (let listener of [...loadListeners]) listener();
       notifySave();
       retryLoadPromise = loadFiles(isManualRetry);
     }
   }
-  let hasLocalEditsToCollect: Dynamic = (): Dynamic =>
+  let hasLocalEditsToCollect: () => boolean = (): boolean =>
     localSaveTimer !== undefined || Object.keys(state.content.files).some(hasUnsavedFileEdits);
-  function flushBeforeExit(): Dynamic {
-    let hasLocalEdits: Dynamic = hasLocalEditsToCollect();
+  function flushBeforeExit(): void {
+    let hasLocalEdits: boolean = hasLocalEditsToCollect();
     localSaveTimer !== undefined &&
       (timers.clearTimeout(localSaveTimer), (localSaveTimer = undefined));
     hasLocalEdits && loadState === "live" && publishLocalChanges();
     publisher.flushNow();
   }
-  let onVisibilityChange: Dynamic = (): Dynamic => {
+  let onVisibilityChange: () => void = (): void => {
       typeof document !== "undefined" &&
-        (document as Dynamic).visibilityState !== "visible" &&
+        document.visibilityState !== "visible" &&
         flushBeforeExit();
     },
-    onPageHide: Dynamic = (): Dynamic => flushBeforeExit(),
-    hasPendingSave: Dynamic = (): Dynamic =>
+    onPageHide: () => void = (): void => flushBeforeExit(),
+    hasPendingSave: () => boolean = (): boolean =>
       syncState.dirty > 0 ||
       syncState.inFlight ||
       localSaveTimer !== undefined ||
       syncState.unsendable !== undefined,
-    onBeforeUnload: Dynamic = (event?: Dynamic): Dynamic => {
+    onBeforeUnload: (event: BeforeUnloadEvent) => void = (event: BeforeUnloadEvent): void => {
       hasPendingSave() &&
         (flushBeforeExit(), event.preventDefault(), (event.returnValue = ""));
     },
-    canListenToVisibility: Dynamic =
+    canListenToVisibility: boolean =
       typeof document !== "undefined" &&
-      typeof (document as Dynamic).addEventListener == "function";
+      typeof document.addEventListener == "function";
   typeof addEventListener == "function" &&
     (canListenToVisibility &&
-      (document as Dynamic).addEventListener("visibilitychange", onVisibilityChange),
+      document.addEventListener("visibilitychange", onVisibilityChange),
     addEventListener("pagehide", onPageHide),
     canWrite && addEventListener("beforeunload", onBeforeUnload));
-  let initialLoadPromise: Dynamic = loadFiles();
+  let initialLoadPromise: Promise<void> = loadFiles();
   return {
-    saveMode: (): Dynamic => "auto",
-    state: (): Dynamic => state,
-    content: (): Dynamic => state.content,
-    title: (): Dynamic => state.title,
-    comments: (): Dynamic => state.comments,
+    saveMode: (): string => "auto",
+    state: (): DesignDocumentState => state,
+    content: (): { files: DesignFileTextMap } => state.content,
+    title: (): string => state.title,
+    comments: (): unknown[] => state.comments,
     dirty: hasPendingSave,
-    readOnly: (): Dynamic => !canWrite,
+    readOnly: (): boolean => !canWrite,
     saveState: getSaveState,
-    commentSync: (): Dynamic => ({
+    commentSync: (): { status: "idle"; pending: number } => ({
       status: "idle",
       pending: 0,
     }),
-    pendingCommentIds: (): Dynamic => new Set(),
-    retryCommentPublish(): Dynamic {},
-    setContent(content: Dynamic): Dynamic {
+    pendingCommentIds: (): Set<unknown> => new Set(),
+    retryCommentPublish(): void {},
+    setContent(content: { files: DesignFileTextMap }): void {
       content !== state.content &&
         (replaceDocument({
           ...state,
@@ -1775,8 +2006,8 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         }),
         recordEdit());
     },
-    updateContent(update: Dynamic, updateOptions: Dynamic): Dynamic {
-      let content: Dynamic = update(state.content);
+    updateContent(update: (content: { files: DesignFileTextMap }) => { files: DesignFileTextMap }, updateOptions?: { auto?: boolean }): void {
+      let content: { files: DesignFileTextMap } = update(state.content);
       content !== state.content &&
         (replaceDocument({
           ...state,
@@ -1784,8 +2015,8 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         }),
         updateOptions?.auto !== true && recordEdit());
     },
-    setTitle(newTitle: Dynamic): Dynamic {
-      let title: Dynamic = normalizeNewDocumentTitle(newTitle);
+    setTitle(newTitle: string): void {
+      let title: string = normalizeNewDocumentTitle(newTitle);
       title.length === 0 ||
         title === state.title ||
         (replaceDocument({
@@ -1794,55 +2025,55 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         }),
         recordEdit());
     },
-    addComment: (): Dynamic => {},
-    removeComment(): Dynamic {},
-    documentBytes: (): Dynamic =>
+    addComment: (): void => {},
+    removeComment(): void {},
+    documentBytes: (): number =>
       Object.values(state.content.files).reduce(
-        (total?: Dynamic, content?: Dynamic): Dynamic => total + content.length,
+        (total: number, content: string): number => total + content.length,
         0,
       ),
-    async save(): Promise<Dynamic> {
+    async save(): Promise<void> {
       if (loadState === "failed") return retryFailedLoad(true);
       flushBeforeExit();
     },
-    stashOffer: (): Dynamic =>
+    stashOffer: (): { at: number } | undefined =>
       stashOffer.current === undefined
         ? undefined
         : {
             at: stashOffer.current.at,
           },
-    restoreStash(): Dynamic {
+    restoreStash(): void {
       stashOffer.restore();
     },
     discardStash: stashOffer.discard,
     restoreCount: stashOffer.restoreCount,
-    subscribe(listener: Dynamic): Dynamic {
+    subscribe(listener: ContentListener): () => void {
       contentListeners.add(listener);
-      return (): Dynamic => {
+      return (): void => {
         contentListeners.delete(listener);
       };
     },
-    subscribeSave(listener: Dynamic): Dynamic {
+    subscribeSave(listener: (state: SaveState) => void): () => void {
       saveListeners.add(listener);
-      return (): Dynamic => {
+      return (): void => {
         saveListeners.delete(listener);
       };
     },
-    debugState(): Dynamic {
-      let liveSha: Dynamic = documentOptions.port.liveSha,
-        conflictedFiles: Dynamic = publisher.conflicted?.() ?? new Map(),
-        fileDetails: Dynamic = [...liveHashes.keys()]
+    debugState(): DebugState {
+      let liveSha: DesignFilesPort["liveSha"] | undefined = documentOptions.port.liveSha,
+        conflictedFiles: Map<string, unknown> = publisher.conflicted?.() ?? new Map(),
+        fileDetails: DebugFileDetail[] = [...liveHashes.keys()]
           .sort()
-          .map((absolutePath?: Dynamic): Dynamic => {
-            let relativePath: Dynamic =
+          .map((absolutePath: string): DebugFileDetail => {
+            let relativePath: string =
                 absolutePath === DESIGN_INDEX_FILE_PATH
                   ? canvasMetadataFile
                   : absolutePath.startsWith(projectPathPrefix)
                     ? absolutePath.slice(projectPathPrefix.length)
                     : absolutePath,
-              fileText: Dynamic = state.content.files[relativePath],
-              remoteSha: Dynamic = liveSha?.call(documentOptions.port, absolutePath),
-              statuses: Dynamic = [];
+              fileText: string | undefined = state.content.files[relativePath],
+              remoteSha: string | null | undefined = liveSha?.call(documentOptions.port, absolutePath),
+              statuses: string[] = [];
             relativePath !== canvasMetadataFile &&
               hasUnsavedFileEdits(relativePath) &&
               statuses.push("dirty");
@@ -1873,13 +2104,13 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
               state: statuses.join(" "),
             };
           }),
-        dirtyPaths: Dynamic = Object.keys(state.content.files)
+        dirtyPaths: string[] = Object.keys(state.content.files)
           .filter(
-            (relativePath?: Dynamic): Dynamic =>
+            (relativePath: string): boolean =>
               relativePath !== canvasMetadataFile && hasUnsavedFileEdits(relativePath),
           )
           .map(
-            (relativePath?: Dynamic): Dynamic =>
+            (relativePath: string): string =>
               toProjectContentPath(relativePath),
           );
       return {
@@ -1913,21 +2144,21 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
         },
       };
     },
-    reconciles: (): Dynamic => undoHistory,
+    reconciles: (): unknown[] => undoHistory,
     editorSaw: rememberManifestDeletions,
-    retrySave: (): Dynamic => publisher.retryNow(),
+    retrySave: (): unknown => publisher.retryNow(),
     maxFileBytes: MAX_DESIGN_FILE_BYTES,
-    loadState: (): Dynamic => loadState,
-    shown: (): Dynamic => loadState === "live",
-    cachedSettled: (): Dynamic => false,
-    subscribeLoad(listener: Dynamic): Dynamic {
+    loadState: (): LoadState => loadState,
+    shown: (): boolean => loadState === "live",
+    cachedSettled: (): boolean => false,
+    subscribeLoad(listener: () => void): () => void {
       loadListeners.add(listener);
-      return (): Dynamic => {
+      return (): void => {
         loadListeners.delete(listener);
       };
     },
-    healthSource(): Dynamic {
-      let getHealthLoadState: Dynamic = (): Dynamic =>
+    healthSource(): DocumentHealthSource {
+      let getHealthLoadState: () => LoadState = (): LoadState =>
           loadState === "failed" &&
           loadRetryTimer !== undefined &&
           loadRetryCount < FILE_READ_MAX_RETRIES &&
@@ -1935,13 +2166,13 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
           timers.now() - (firstLoadFailureAt ?? lastLoadFailure.at) < FILE_READ_TIMEOUT_MS
             ? "loading"
             : loadState,
-        isRetryableSaveError: Dynamic = (): Dynamic =>
+        isRetryableSaveError: () => boolean = (): boolean =>
           loadState === "live" &&
           canWrite &&
           syncState.stuck === undefined &&
           syncState.unsendable === undefined &&
           syncState.lastError !== undefined,
-        saveStateForHealth: Dynamic = (saveState?: Dynamic): Dynamic =>
+        saveStateForHealth: (saveState: SaveState) => SaveState = (saveState: SaveState): SaveState =>
           saveState.status === "error" && isRetryableSaveError()
             ? {
                 status: "saving",
@@ -1949,24 +2180,24 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
             : saveState;
       return {
         loadState: getHealthLoadState,
-        cachedSettled: (): Dynamic => false,
-        subscribeLoad: (listener?: Dynamic): Dynamic => (
+        cachedSettled: (): boolean => false,
+        subscribeLoad: (listener: () => void): () => void => (
           loadListeners.add(listener),
-          (): Dynamic => {
+          (): void => {
             loadListeners.delete(listener);
           }
         ),
-        saveState: (): Dynamic => saveStateForHealth(getSaveState()),
-        subscribeSave: (listener?: Dynamic): Dynamic => {
-          let notifyHealthListener: Dynamic = (saveState?: Dynamic): Dynamic =>
+        saveState: (): SaveState => saveStateForHealth(getSaveState()),
+        subscribeSave: (listener: (state: SaveState) => void): () => void => {
+          let notifyHealthListener: (saveState: SaveState) => void = (saveState: SaveState): void =>
             listener(saveStateForHealth(saveState));
           saveListeners.add(notifyHealthListener);
-          return (): Dynamic => {
+          return (): void => {
             saveListeners.delete(notifyHealthListener);
           };
         },
-        syncDetail: (): Dynamic => {
-          let errorCode: Dynamic = syncState.stuck?.code ?? syncState.lastError;
+        syncDetail: (): HealthSyncDetail => {
+          let errorCode: string | undefined = syncState.stuck?.code ?? syncState.lastError;
           return errorCode !== undefined
             ? {
                 lastError: {
@@ -1977,17 +2208,17 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
               }
             : {};
         },
-        dirty: (): Dynamic => hasPendingSave(),
+        dirty: (): boolean => hasPendingSave(),
       };
     },
     flushNow: flushBeforeExit,
     retryLoad: retryFailedLoad,
-    storeUntouched: (): Dynamic => false,
+    storeUntouched: (): boolean => false,
     releaseHold: releaseHeldFocusedFiles,
-    theirsOnItsWay: (relativePath?: Dynamic): Dynamic =>
+    theirsOnItsWay: (relativePath: string): boolean =>
       clashes.isHeld(relativePath) ||
       hasNewerPublishedHash(toProjectContentPath(relativePath)),
-    syncDetail: (): Dynamic => ({
+    syncDetail: (): SyncDetail => ({
       pending: syncState.dirty + (localSaveTimer !== undefined ? 1 : 0),
       inflight: syncState.inFlight ? DESIGN_INDEX_FILE_PATH : null,
       flights: syncState.inFlight ? 1 : 0,
@@ -2002,7 +2233,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
           }
         : {}),
     }),
-    dispose(): Dynamic {
+    dispose(): void {
       disposed = true;
       clashes.dispose();
       fileSaveTimer !== undefined &&
@@ -2012,7 +2243,7 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       localSaveTimer !== undefined && timers.clearTimeout(localSaveTimer);
       typeof removeEventListener == "function" &&
         (canListenToVisibility &&
-          (document as Dynamic).removeEventListener(
+          document.removeEventListener(
             "visibilitychange",
             onVisibilityChange,
           ),
@@ -2022,41 +2253,41 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
     },
     ready: initialLoadPromise,
     applyRemote: handleRemoteUpdate,
-    heldShas: (): Dynamic => liveHashes,
-    async settle(): Promise<Dynamic> {
+    heldShas: (): Map<string, string | null | undefined> => liveHashes,
+    async settle(): Promise<void> {
       flushBeforeExit();
       await publisher.settle();
     },
     queue: publisher,
-    index: (): Dynamic => indexState.get(),
-    indexSaved: (): Dynamic => indexState.baseSha() !== null,
-    listedBoards(): Dynamic {
-      let normalizedIndex: Dynamic = normalizeDesignIndex(
+    index: (): DesignIndexData => indexState.get(),
+    indexSaved: (): boolean => indexState.baseSha() !== null,
+    listedBoards(): { listed: Set<string>; awaited: Artboard[] } {
+      let normalizedIndex: DesignIndexData = normalizeDesignIndex(
           indexState.get(),
         ),
-        files: Dynamic = state.content.files,
-        designBoards: Dynamic = Object.fromEntries(
+        files: DesignFileTextMap = state.content.files,
+        designBoards: Record<string, unknown> = Object.fromEntries(
           Object.entries(normalizedIndex.boards).filter(
-            ([relativePath]: Dynamic): Dynamic =>
+            ([relativePath]: [string, unknown]): boolean =>
               isArtboardFile(relativePath) &&
               !isDesignSystemFile(relativePath),
           ),
         ),
-        listedPaths: Dynamic = new Set(Object.keys(designBoards));
+        listedPaths: Set<string> = new Set(Object.keys(designBoards));
       if (hasPartialListing)
         return {
           listed: listedPaths,
           awaited: [],
         };
-      let remainingSlots: Dynamic =
+      let remainingSlots: number =
           MAX_LISTED_PROJECT_FILES -
           1 -
           Object.keys(files).length,
-        awaitedPaths: Dynamic = [];
+        awaitedPaths: string[] = [];
       for (let relativePath of orderedDesignMapKeys(
         normalizedIndex.order,
         designBoards,
-      ) as Dynamic) {
+      ) as /* 运行时保证：该函数返回字符串键列表 */ string[]) {
         if (awaitedPaths.length >= remainingSlots) break;
         !(relativePath in files) &&
           (publishedHashes.get(toProjectContentPath(relativePath)) ??
