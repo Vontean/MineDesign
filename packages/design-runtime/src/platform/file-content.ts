@@ -9,6 +9,20 @@ import {
 import { createDocumentStore } from "./document-store";
 import { requestHostCapability } from "./host-capabilities";
 import { isProjectMetadataFile } from "./project-paths";
+import type { Artboard, CanvasAnnotation, CanvasMetadata, CanvasPage } from "../contracts/canvas";
+
+/** 待校验的画板描述：来自 canvas.json 或画板 HTML 里嵌入的属性，file 已确认是字符串，其余字段逐个校验。 */
+type ArtboardSpecInput = { readonly file: string } & { readonly [K in Exclude<keyof Artboard, "file">]?: unknown };
+/** serializeCanvasMetadata 的输入：写出前逐项重新校验，所以只要求画板带 file，其余字段按原样交给各校验函数。 */
+interface CanvasMetadataInput {
+  artboards: readonly ArtboardSpecInput[];
+  annotations?: readonly unknown[];
+  pages?: unknown;
+  launch?: unknown;
+  cover?: unknown;
+  migrated?: unknown;
+  deviceChrome?: unknown;
+}
 import { PlatformSha256Encode, sha256 } from "./sha256";
 
 var PlatformFileContentLimit: Dynamic;
@@ -1202,7 +1216,7 @@ function parseShapeAnnotation(
     ...appearance,
   };
 }
-function parseAnnotation(rawAnnotation?: Dynamic): Dynamic {
+function parseAnnotation(rawAnnotation: unknown): CanvasAnnotation | null {
   if (rawAnnotation === null || typeof rawAnnotation != "object") return null;
   let annotation: Dynamic = rawAnnotation,
     id: Dynamic = parseCanvasItemId(annotation.id);
@@ -1291,7 +1305,7 @@ function parseAnnotation(rawAnnotation?: Dynamic): Dynamic {
     ...(spec !== undefined ? { spec } : {}),
   };
 }
-function parseDesignPages(rawPages?: Dynamic): Dynamic {
+function parseDesignPages(rawPages: unknown): CanvasPage[] {
   if (!Array.isArray(rawPages)) return [];
   let pages: Dynamic = [],
     seenPageIds: Dynamic = new Set();
@@ -1312,7 +1326,7 @@ function parseDesignPages(rawPages?: Dynamic): Dynamic {
   }
   return pages;
 }
-function parseArtboardSpec(spec?: Dynamic): Dynamic {
+function parseArtboardSpec(spec: ArtboardSpecInput): Artboard {
   let finiteOrFallback: Dynamic = (candidate?: Dynamic, fallback?: Dynamic): Dynamic =>
       typeof candidate == "number" && Number.isFinite(candidate) ? candidate : fallback,
     title: Dynamic = PlatformFileContentSlice(spec.title),
@@ -1459,9 +1473,9 @@ function nextArtboardPosition(items?: Dynamic): Dynamic {
   };
 }
 function parseCanvasMetadata(
-  metadataJson?: Dynamic,
-  files?: Dynamic,
-): Dynamic {
+  metadataJson: string | null | undefined,
+  files: Readonly<Record<string, string | undefined>>,
+): CanvasMetadata {
   let availableArtboardPaths: Dynamic = new Set(Object.keys(files).filter(isArtboardFile)),
     artboards: Dynamic = [],
     includedArtboardPaths: Dynamic = new Set(),
@@ -1538,7 +1552,7 @@ function parseCanvasMetadata(
     ...(deviceChrome && { deviceChrome }),
     ...(annotations.length > 0
       ? {
-          annotations: pruneDesignNoteBoards(
+          annotations: pruneDesignNoteBoards<CanvasAnnotation>(
             annotations.map(removeUnknownPage),
             new Set(artboards.map((artboard?: Dynamic): Dynamic => artboard.file)),
           ),
@@ -1566,7 +1580,7 @@ function parseCanvasMetadata(
       : {}),
   };
 }
-function serializeCanvasMetadata(metadata?: Dynamic): Dynamic {
+function serializeCanvasMetadata(metadata: CanvasMetadataInput): string {
   let pages: Dynamic = parseDesignPages(metadata.pages),
     launch: Dynamic = normalizeDesignLaunch(
       metadata.launch,
