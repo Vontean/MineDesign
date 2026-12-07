@@ -2,6 +2,8 @@ import { reactChromeTheme as React } from '../../editor/chrome/theme';
 import { boardSelectionItems, canvasElementSelectionCount, emptyCanvasSelection, filterSelectedElements } from '../../editor/selection/canvas-selection';
 import type { BoardSelection, CanvasSelection } from '../../editor/selection/canvas-selection';
 import { useCanvasKeyboardNavigation } from '../keyboard-navigation';
+import type { OutlineTrees } from '../../contracts/keyboard-navigation';
+import type { CanvasSelectionNode } from '../../contracts/canvas-artboard-entry';
 import type { CanvasManifest } from "../manifest-history";
 import type { FullscreenView } from "./playback";
 
@@ -35,6 +37,7 @@ interface OutlineNavigation {
   holdKey(file: string): boolean;
   abandon(): void;
   onTextEditEnded?: (...args: never[]) => unknown;
+  frameRebooted(file: string): string | false | undefined;
   readonly inside: string | null;
   readonly insideRef: Ref<string | null>;
 }
@@ -42,7 +45,10 @@ interface OutlineNavigation {
 /** 画板句柄里键盘导航使用的部分。 */
 interface OutlineArtboardEntry {
   isReady(): boolean;
-  setShownSelection(ids: Array<string | undefined> | null, root: string | null, token?: unknown): void;
+  isBlocked(): boolean;
+  describeTids(tids: number[]): CanvasSelectionNode[];
+  startTextEdit(name: string, tid: number, caret?: string): void;
+  setShownSelection(ids: Iterable<number | undefined> | null, root: string | null, token?: unknown): void;
 }
 
 interface OutlineKeyboardOptions {
@@ -56,14 +62,20 @@ interface OutlineKeyboardOptions {
   selectionGestureRef: Ref<unknown>;
   focusCanvasArtboardRef: Ref<(file: string) => void>;
   rootNameOf: (file: string) => string;
-  selectElementIn: unknown;
+  selectElementIn: (
+    file: string,
+    tid: number,
+    onPushed?: () => void,
+    gestureToken?: string,
+    onSettled?: (outcome: "superseded" | "landed" | "gave-up") => void,
+  ) => () => void;
   handleFramePick: () => void;
   setSelection: (selection: CanvasSelection | ((previous: CanvasSelection) => CanvasSelection)) => void;
   setBoardSelection: (selection: BoardSelection, mode: "replace") => void;
   bringArtboardIntoView: (file: string) => void;
-  stopOf: unknown;
-  sayUnreadable: unknown;
-  layerTrees: unknown;
+  stopOf: (file: string) => HTMLElement | null;
+  sayUnreadable: (file: string) => void;
+  layerTrees: OutlineTrees;
   selectedFile: string | null;
   selection: CanvasSelection;
   canEditSelection: boolean;
@@ -100,7 +112,7 @@ export function useCanvasOutlineKeyboard({
         },
         selectLayerNow: (
           file?: string,
-          elementId?: string,
+          elementId?: number,
           token?: unknown,
           advancesEpoch?: boolean,
         ): boolean | void => {

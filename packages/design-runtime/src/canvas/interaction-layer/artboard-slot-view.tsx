@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { DeviceChromeView } from "../device-chrome-view";
 import type { DeviceChromeLayout } from "../device-chrome-layout";
 import { ArtboardFocusOverlay } from "../focus-overlay";
@@ -63,7 +64,7 @@ export interface ArtboardSlotViewProps {
     canvasRootRef: { current: HTMLElement | null };
     getChromeSlotRef: (file: string) => ElementRef;
     options: {
-      artboardOverlay?(...args: never[]): unknown;
+      artboardOverlay?: (file: string, box: Size | null) => ReactNode;
       guidesVisible?: boolean;
       onPagePointer?(...args: never[]): unknown;
       onPageScroll?(...args: never[]): unknown;
@@ -109,7 +110,7 @@ export interface ArtboardSlotViewProps {
     onToggleTweaks?(file: string): void;
     onPlayArtboard: ((file: string | null) => void) | undefined;
     onExpandArtboard?(file: string): void;
-    artboardProblems: ReadonlyMap<string, readonly unknown[]> | undefined;
+    artboardProblems: ReadonlyMap<string, readonly string[]> | undefined;
     showProblems(file: string): void;
     toggleTweaks(file: string): void;
     togglePlayArtboard(file: string): void;

@@ -70,7 +70,7 @@ interface SelectionGesture {
   saidSelection(selection: CanvasSelection): boolean;
   noteSelection(file: string, tids: number[] | null, token?: string): boolean | void;
   abandon(): void;
-  frameRebooted(file: string): string | undefined;
+  frameRebooted(file: string): string | false | undefined;
   editBeganFromStop(): string | null;
   insideRef: Ref<string | null>;
 }

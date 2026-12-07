@@ -92,6 +92,7 @@ import type { RuntimeAssets } from "../preview/runtime-loading";
 import type { ProjectFiles } from "../preview/asset-rewriting";
 import type { DeviceChromeLayout } from "./device-chrome-layout";
 import type { ReactNode } from "react";
+import type { Size } from "../contracts/geometry";
 import type { Artboard } from "../contracts/canvas";
 
 
@@ -289,7 +290,7 @@ interface CanvasInteractionLayerProps {
   onCommenting: ((commenting: boolean) => void) | undefined;
   artboardLandingRef?: { current: unknown } | null;
   artboards?: unknown;
-  artboardOverlay?(...args: never[]): unknown;
+  artboardOverlay?: (file: string, box: Size | null) => ReactNode;
   boards?: unknown;
   box?: unknown;
   commentDocumentRef: { readonly current: CommentManifest };

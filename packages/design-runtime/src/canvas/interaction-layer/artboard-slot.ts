@@ -26,7 +26,7 @@ export interface ArtboardSlot {
   isLive: boolean;
   phoneHeaderTheme: { bg: string; lightInk: boolean } | null;
   hasCoverOverlay: boolean;
-  noticeContent: unknown;
+  noticeContent: ReactNode;
 }
 
 /** 画板标题配色。 */

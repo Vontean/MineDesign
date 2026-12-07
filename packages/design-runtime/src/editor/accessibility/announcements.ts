@@ -12,7 +12,7 @@ import { isShapeAnnotation } from "../../platform/file-content";
 
 
 /** 大纲里的一个节点；announcements 只读取展示字段。 */
-interface OutlineNode {
+export interface OutlineNode {
   tid: number;
   label: string;
   detail?: string;
@@ -21,7 +21,7 @@ interface OutlineNode {
 }
 
 /** findOutlineLocation 的结果：节点及其在兄弟里的位置。 */
-interface OutlineLocation {
+export interface OutlineLocation {
   node: OutlineNode;
   level: number;
   index: number;
@@ -500,7 +500,7 @@ function canvasSelectionKey(selection: CanvasSelectionView): string {
           .sort().join(`
 `);
 }
-function findOutlineNode(nodes: OutlineNode[] | undefined, tid: number): OutlineNode | null {
+function findOutlineNode(nodes: OutlineNode[] | null | undefined, tid: number): OutlineNode | null {
   if (!nodes) return null;
   for (let node of nodes) {
     if (node.tid === tid) return node;
@@ -527,7 +527,7 @@ function truncateAccessibleLabel(
 }
 function selectionAnnouncement(
   selection: CanvasSelectionView,
-  outlinesByArtboard: Record<string, OutlineNode[] | undefined>,
+  outlinesByArtboard: Record<string, OutlineNode[] | null | undefined>,
   getArtboardName: (artboardId: string) => unknown,
   getNoteKind: (noteId: string) => string = (): string => "note",
 ): string {

@@ -1,68 +1,84 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { CanvasSelection } from "../editor/selection/canvas-selection";
+import type { ModuleNamespace } from "../module-helpers";
+import type { OutlineEntry } from "../contracts/editor-model";
+import type {
+  ActiveOutlineStep,
+  CanvasKeyboardHost,
+  CanvasKeyboardNavigation,
+  OutlineDirection,
+  OutlineStep,
+  OutlineTrees,
+  PendingOutlineStep,
+} from "../contracts/keyboard-navigation";
+import type { OutlineLocation, OutlineNode } from "../editor/accessibility/announcements";
 import { load_react } from "../dependencies";
 import { editingTextHintMessage as textEditStartedAnnouncement, adjacentOutlineNode, artboardLoadFailureAnnouncement, artboardLoadingAnnouncement, deepestSingleOutlineNode, emptyArtboardSelectionAnnouncement, exitOutlineAnnouncement, findOutlineLocation, firstNestedOutlineNode, NoLayersInsideThisOneMessage, NothingSelectedMessage, outlineLayerAnnouncement, outlineLayerNavigationAnnouncement, outlineNodeDescription, selectingAnnouncement, selectionAnnouncement } from "../editor/accessibility/announcements";
 import { announce } from "../editor/accessibility/announcer";
 import { canvasElementSelectionCount, selectionFromArtboards } from "../editor/selection/canvas-selection";
 import { toModuleNamespace } from "../module-helpers";
 
-var react_ta: Dynamic;
-var canvasFocusAnnouncementDelayMs: Dynamic;
-var canvasFocusAnnouncementRepeatCount: Dynamic;
-var keyboardNavigationMode: Dynamic;
-var canvasKeyboardRepeatIntervalMs: Dynamic;
+/** 图层键盘光标：所在画板与图层。 */
+interface OutlineCursorPoint {
+  file: string;
+  tid: number;
+}
+
+var react_ta: ModuleNamespace<typeof import("react")>;
+var canvasFocusAnnouncementDelayMs: number;
+var canvasFocusAnnouncementRepeatCount: number;
+var keyboardNavigationMode: string;
+var canvasKeyboardRepeatIntervalMs: number;
 function useCanvasKeyboardNavigation(
-  host?: Dynamic,
-  outlineTrees?: Dynamic,
-): Dynamic {
-  let hostRef: Dynamic = (0, react_ta.useRef)(host);
+  host: CanvasKeyboardHost,
+  outlineTrees: OutlineTrees,
+): CanvasKeyboardNavigation {
+  let hostRef = (0, react_ta.useRef)(host);
   hostRef.current = host;
-  let outlineTreesRef: Dynamic = (0, react_ta.useRef)(outlineTrees);
+  let outlineTreesRef = (0, react_ta.useRef)(outlineTrees);
   outlineTreesRef.current = outlineTrees;
-  let [insideFile, setInsideFile]: Dynamic = (0, react_ta.useState)(null),
-    insideFileRef: Dynamic = (0, react_ta.useRef)(null),
-    setInsideFileNow: Dynamic = (file: string): Dynamic => {
+  let [insideFile, setInsideFile] = (0, react_ta.useState)<string | null>(null),
+    insideFileRef = (0, react_ta.useRef)<string | null>(null),
+    setInsideFileNow = (file: string | null): void => {
       insideFileRef.current = file;
       setInsideFile(file);
     },
-    cursorRef: Dynamic = (0, react_ta.useRef)(null),
-    cursorTreeRef: Dynamic = (0, react_ta.useRef)(undefined),
-    tokenCounterRef: Dynamic = (0, react_ta.useRef)(0),
-    activeStepRef: Dynamic = (0, react_ta.useRef)(null),
-    queuedStepRef: Dynamic = (0, react_ta.useRef)(null),
-    pendingSelectRef: Dynamic = (0, react_ta.useRef)(null),
-    selectSerialRef: Dynamic = (0, react_ta.useRef)(0),
-    holdTimeRef: Dynamic = (0, react_ta.useRef)(null),
-    holdTimerRef: Dynamic = (0, react_ta.useRef)(null),
-    expectedSelectionRef: Dynamic = (0, react_ta.useRef)(null),
-    pendingEnterFileRef: Dynamic = (0, react_ta.useRef)(null),
-    textEditFileRef: Dynamic = (0, react_ta.useRef)(null),
-    findCursorTid: Dynamic = (file?: string, tree?: Dynamic): Dynamic => {
-      let current: Dynamic = cursorRef.current;
+    cursorRef = (0, react_ta.useRef)<OutlineCursorPoint | null>(null),
+    cursorTreeRef = (0, react_ta.useRef)<OutlineTrees[string]>(undefined),
+    tokenCounterRef = (0, react_ta.useRef)(0),
+    activeStepRef = (0, react_ta.useRef)<ActiveOutlineStep | null>(null),
+    queuedStepRef = (0, react_ta.useRef)<OutlineStep | null>(null),
+    pendingSelectRef = (0, react_ta.useRef)<PendingOutlineStep | null>(null),
+    selectSerialRef = (0, react_ta.useRef)(0),
+    holdTimeRef = (0, react_ta.useRef)<number | null>(null),
+    holdTimerRef = (0, react_ta.useRef)<ReturnType<typeof setTimeout> | null>(null),
+    expectedSelectionRef = (0, react_ta.useRef)<OutlineCursorPoint | null>(null),
+    pendingEnterFileRef = (0, react_ta.useRef)<string | null>(null),
+    textEditFileRef = (0, react_ta.useRef)<string | null>(null),
+    findCursorTid = (file: string, tree: OutlineEntry[]): number | null => {
+      let current: OutlineCursorPoint | null = cursorRef.current;
       if (
         current != null &&
         current.file === file &&
         findOutlineLocation(tree, current.tid)
       )
         return current.tid;
-      let selectedTids: Dynamic =
+      let selectedTids: number[] | undefined =
         hostRef.current.megaSelRef.current.elements.get(file)?.tids;
       if (!selectedTids || selectedTids.length === 0) return null;
-      let selectedTidSet: Dynamic = new Set(selectedTids),
-        findSelectedTid: Dynamic = (nodes?: Dynamic): Dynamic => {
-          for (let node of nodes as Dynamic) {
+      let selectedTidSet = new Set(selectedTids),
+        findSelectedTid = (nodes: OutlineEntry[]): number | null => {
+          for (let node of nodes) {
             if (selectedTidSet.has(node.tid)) return node.tid;
-            let foundTid: Dynamic = findSelectedTid(node.children);
+            let foundTid = findSelectedTid(node.children);
             if (foundTid != null) return foundTid;
           }
           return null;
         };
       return findSelectedTid(tree);
     },
-    recordActiveStep: Dynamic = (step?: Dynamic, shouldRepeat?: Dynamic): Dynamic => {
-      let current: Dynamic = activeStepRef.current;
+    recordActiveStep = (step: OutlineStep, shouldRepeat?: boolean): void => {
+      let current: ActiveOutlineStep | null = activeStepRef.current;
       current?.token !== step.token &&
         ((!shouldRepeat && pendingSelectRef.current?.token !== step.token) ||
           (current?.timer && clearTimeout(current.timer),
@@ -73,12 +89,12 @@ function useCanvasKeyboardNavigation(
               : null,
           })));
     },
-    scheduleSelectStep: Dynamic = (step?: Dynamic, retriesLeft?: Dynamic): Dynamic => {
-      let timer: Dynamic = setTimeout((): Dynamic => {
-        let current: Dynamic = activeStepRef.current;
+    scheduleSelectStep = (step: OutlineStep, retriesLeft: number): ReturnType<typeof setTimeout> => {
+      let timer: ReturnType<typeof setTimeout> = setTimeout((): void => {
+        let current: ActiveOutlineStep | null = activeStepRef.current;
         if (current?.timer !== timer) return;
         current.timer = null;
-        let hostSnapshot: Dynamic = hostRef.current;
+        let hostSnapshot = hostRef.current;
         if (
           !(
             insideFileRef.current !== step.file ||
@@ -104,10 +120,10 @@ function useCanvasKeyboardNavigation(
       }, hostRef.current.echoWaitMs ?? canvasFocusAnnouncementDelayMs);
       return timer;
     },
-    selectWhenReady: Dynamic = (step?: Dynamic): Dynamic => {
+    selectWhenReady = (step: OutlineStep): void => {
       pendingSelectRef.current?.cancel();
-      let serial: Dynamic = ++selectSerialRef.current,
-        handleSettled: Dynamic = (outcome?: Dynamic): Dynamic => {
+      let serial = ++selectSerialRef.current,
+        handleSettled = (outcome?: "superseded" | "landed" | "gave-up"): void => {
           if (
             pendingSelectRef.current?.serial !== serial ||
             ((pendingSelectRef.current = null),
@@ -115,11 +131,11 @@ function useCanvasKeyboardNavigation(
           )
             return;
           if (activeStepRef.current?.token === step.token) {
-            let queuedStep: Dynamic = queuedStepRef.current;
+            let queuedStep: OutlineStep | null = queuedStepRef.current;
             queuedStep && (cancelAllSteps(), runStep(queuedStep, false));
             return;
           }
-          let current: Dynamic = cursorRef.current;
+          let current: OutlineCursorPoint | null = cursorRef.current;
           !current ||
             current.file !== step.file ||
             current.tid !== step.tid ||
@@ -130,10 +146,10 @@ function useCanvasKeyboardNavigation(
             ),
             (cursorRef.current = null));
         },
-        cancelSelect: Dynamic = hostRef.current.selectElementIn(
+        cancelSelect: () => void = hostRef.current.selectElementIn(
           step.file,
           step.tid,
-          (): Dynamic => recordActiveStep(step, false),
+          (): void => recordActiveStep(step, false),
           step.token,
           handleSettled,
         );
@@ -143,14 +159,14 @@ function useCanvasKeyboardNavigation(
         serial: serial,
       };
     },
-    isStepPending: Dynamic = (): Dynamic => {
-      let current: Dynamic = activeStepRef.current;
+    isStepPending = (): boolean => {
+      let current: ActiveOutlineStep | null = activeStepRef.current;
       return (
         current != null &&
         (current.timer != null || pendingSelectRef.current?.token === current.token)
       );
     },
-    runStep: Dynamic = (step?: Dynamic, selectOption?: Dynamic): Dynamic => {
+    runStep = (step: OutlineStep, selectOption: boolean): void => {
       hostRef.current.selectLayerNow(
         step.file,
         step.tid,
@@ -160,23 +176,23 @@ function useCanvasKeyboardNavigation(
         ? recordActiveStep(step, true)
         : selectWhenReady(step);
     },
-    cancelAllSteps: Dynamic = (): Dynamic => {
-      let current: Dynamic = activeStepRef.current;
+    cancelAllSteps = (): void => {
+      let current: ActiveOutlineStep | null = activeStepRef.current;
       current?.timer && clearTimeout(current.timer);
       activeStepRef.current = null;
       queuedStepRef.current = null;
       pendingSelectRef.current?.cancel();
       pendingSelectRef.current = null;
     },
-    replayQueuedStep: Dynamic = (): Dynamic => {
-      let current: Dynamic = queuedStepRef.current;
+    replayQueuedStep = (): void => {
+      let current: OutlineStep | null = queuedStepRef.current;
       cancelAllSteps();
       current && runStep(current, false);
     },
-    cancelPendingSteps: Dynamic = (): Dynamic => cancelAllSteps(),
-    settleArtboardSelection: Dynamic = (file: string): Dynamic => {
-      let current: Dynamic = hostRef.current,
-        pendingStep: Dynamic = activeStepRef.current ?? pendingSelectRef.current;
+    cancelPendingSteps = (): void => cancelAllSteps(),
+    settleArtboardSelection = (file: string): void => {
+      let current = hostRef.current,
+        pendingStep: OutlineStep | null = activeStepRef.current ?? pendingSelectRef.current;
       pendingStep &&
         pendingStep.file === file &&
         (current.megaSelRef.current.elements.has(file) ||
@@ -184,8 +200,8 @@ function useCanvasKeyboardNavigation(
       cancelPendingSteps();
       current.selectArtboard(file);
     },
-    selectWholeArtboard: Dynamic = (file: string): Dynamic => {
-      let current: Dynamic = hostRef.current;
+    selectWholeArtboard = (file: string): void => {
+      let current = hostRef.current;
       pendingEnterFileRef.current = null;
       cursorRef.current?.file === file && (cursorRef.current = null);
       setInsideFileNow(null);
@@ -201,45 +217,46 @@ function useCanvasKeyboardNavigation(
       current.sayUnreadable?.(file);
     };
   (0, react_ta.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    (): (() => void) => (): void => {
       cancelPendingSteps();
       holdTimerRef.current && clearTimeout(holdTimerRef.current);
     },
     [],
   );
-  let moveToNode: Dynamic = (
-      file?: Dynamic,
-      tid?: number,
-      announcement?: Dynamic,
-    ): Dynamic => {
+  let moveToNode = (
+    file: string,
+    tid: number,
+    announcement: string,
+  ): void => {
       cursorRef.current = {
         file: file,
         tid: tid,
       };
       cursorTreeRef.current = outlineTreesRef.current[file];
       announce(announcement);
-      let step: Dynamic = {
+      let step: OutlineStep = {
           file: file,
           tid: tid,
           token: keyboardNavigationMode + String(++tokenCounterRef.current),
           at: Date.now(),
           tree: outlineTreesRef.current[file],
         },
-        current: Dynamic = activeStepRef.current;
+        current: ActiveOutlineStep | null = activeStepRef.current;
       current && current.file === file && isStepPending()
         ? (queuedStepRef.current = step)
         : (cancelPendingSteps(), runStep(step, true));
     },
-    enterOutline: Dynamic = (0, react_ta.useCallback)(
-      (file: string): Dynamic => {
-        let current: Dynamic = hostRef.current,
-          tree: Dynamic = outlineTreesRef.current[file],
-          handle: Dynamic = current.handlesRef.current.get(file),
-          title: Dynamic = current.titleOf(file);
+    enterOutline = (0, react_ta.useCallback)(
+      (file: string): void => {
+        let current = hostRef.current,
+          tree: OutlineTrees[string] = outlineTreesRef.current[file],
+          handle = current.handlesRef.current.get(file),
+          title = current.titleOf(file);
         current.bringArtboardIntoView(file);
         textEditFileRef.current = null;
         (activeStepRef.current ?? pendingSelectRef.current) != null &&
-          (activeStepRef.current ?? pendingSelectRef.current).file !== file &&
+          // 运行时保证：上一行的 != null 保证 coalesce 结果存在，此处再取同一表达式。
+          (activeStepRef.current ?? pendingSelectRef.current)!.file !== file &&
           cancelPendingSteps();
         cursorRef.current?.file !== file && (cursorRef.current = null);
         if (handle?.isBlocked()) {
@@ -277,30 +294,31 @@ function useCanvasKeyboardNavigation(
         canvasElementSelectionCount(
           current.megaSelRef.current,
         ) && current.clearSelectionQuietly();
-        let cursorTid: Dynamic =
+        let cursorTid: number | null =
             current.focusedFileRef.current === file
               ? findCursorTid(file, tree)
               : null,
-          targetNode: Dynamic =
+          targetNode: OutlineNode | null =
             cursorTid != null
               ? findOutlineLocation(tree, cursorTid).node
               : deepestSingleOutlineNode(tree);
         moveToNode(
           file,
-          targetNode.tid,
+          // 运行时保证：上面已对 length === 0 返回，非空树必有最深层节点。
+          targetNode!.tid,
           outlineLayerNavigationAnnouncement(
-            findOutlineLocation(tree, targetNode.tid),
+            findOutlineLocation(tree, targetNode!.tid),
           ),
         );
       },
       [],
     );
-  (0, react_ta.useEffect)((): Dynamic => {
-    let current: Dynamic = pendingEnterFileRef.current;
+  (0, react_ta.useEffect)((): void => {
+    let current: string | null = pendingEnterFileRef.current;
     if (current == null || insideFileRef.current !== current) return;
-    let tree: Dynamic = outlineTrees[current],
-      hostNow: Dynamic = hostRef.current,
-      handle: Dynamic = hostNow.handlesRef.current.get(current);
+    let tree: OutlineTrees[string] = outlineTrees[current],
+      hostNow = hostRef.current,
+      handle = hostNow.handlesRef.current.get(current);
     if (handle?.isBlocked()) {
       pendingEnterFileRef.current = null;
       setInsideFileNow(null);
@@ -325,19 +343,20 @@ function useCanvasKeyboardNavigation(
       );
       return;
     }
-    let targetNode: Dynamic = deepestSingleOutlineNode(tree);
+    let targetNode: OutlineNode | null = deepestSingleOutlineNode(tree);
     moveToNode(
       current,
-      targetNode.tid,
+      // 运行时保证：上面已对 length === 0 返回，非空树必有最深层节点。
+      targetNode!.tid,
       outlineLayerNavigationAnnouncement(
-        findOutlineLocation(tree, targetNode.tid),
+        findOutlineLocation(tree, targetNode!.tid),
       ),
     );
   }, [outlineTrees, insideFile]);
-  let stepOutline: Dynamic = (0, react_ta.useCallback)(
-      (file?: Dynamic, direction?: Dynamic): Dynamic => {
+  let stepOutline = (0, react_ta.useCallback)(
+      (file: string, direction: OutlineDirection): void => {
         if (insideFileRef.current !== file) return;
-        let tree: Dynamic = outlineTreesRef.current[file];
+        let tree: OutlineTrees[string] = outlineTreesRef.current[file];
         if (tree === undefined) {
           announce(
             artboardLoadingAnnouncement(
@@ -347,13 +366,13 @@ function useCanvasKeyboardNavigation(
           return;
         }
         if (tree === null) return selectWholeArtboard(file);
-        let nextNode: Dynamic = adjacentOutlineNode(
+        let nextNode: OutlineNode | null = adjacentOutlineNode(
           tree,
           findCursorTid(file, tree),
           direction,
         );
         if (!nextNode) {
-          let current: Dynamic = hostRef.current;
+          let current = hostRef.current;
           pendingEnterFileRef.current = null;
           cursorRef.current = null;
           setInsideFileNow(null);
@@ -375,11 +394,11 @@ function useCanvasKeyboardNavigation(
       },
       [],
     ),
-    descendOutline: Dynamic = (0, react_ta.useCallback)(
-      (file: string): Dynamic => {
+    descendOutline = (0, react_ta.useCallback)(
+      (file: string): void => {
         if (insideFileRef.current !== file) return;
-        let current: Dynamic = hostRef.current,
-          tree: Dynamic = outlineTreesRef.current[file];
+        let current = hostRef.current,
+          tree: OutlineTrees[string] = outlineTreesRef.current[file];
         if (tree === undefined) {
           announce(
             artboardLoadingAnnouncement(current.titleOf(file)),
@@ -387,16 +406,16 @@ function useCanvasKeyboardNavigation(
           return;
         }
         if (tree === null) return selectWholeArtboard(file);
-        let cursorTid: Dynamic = findCursorTid(file, tree);
+        let cursorTid: number | null = findCursorTid(file, tree);
         if (cursorTid == null) {
           stepOutline(file, "first");
           return;
         }
-        let location: Dynamic = findOutlineLocation(
+        let location: OutlineLocation = findOutlineLocation(
             tree,
             cursorTid,
           ),
-          entry: Dynamic = current.handlesRef.current.get(file);
+          entry = current.handlesRef.current.get(file);
         if (
           current.canEditRef.current &&
           entry &&
@@ -416,7 +435,7 @@ function useCanvasKeyboardNavigation(
           announce(textEditStartedAnnouncement());
           return;
         }
-        let childNode: Dynamic = firstNestedOutlineNode(
+        let childNode: OutlineNode | null = firstNestedOutlineNode(
           location.node,
         );
         if (!childNode) {
@@ -433,9 +452,9 @@ function useCanvasKeyboardNavigation(
       },
       [stepOutline],
     ),
-    leaveOutline: Dynamic = (0, react_ta.useCallback)(
-      (file: string): Dynamic => {
-        let current: Dynamic = hostRef.current;
+    leaveOutline = (0, react_ta.useCallback)(
+      (file: string): void => {
+        let current = hostRef.current;
         pendingEnterFileRef.current = null;
         textEditFileRef.current = null;
         cursorRef.current = null;
@@ -448,10 +467,10 @@ function useCanvasKeyboardNavigation(
       },
       [],
     ),
-    ascendOutline: Dynamic = (0, react_ta.useCallback)(
-      (file: string): Dynamic => {
+    ascendOutline = (0, react_ta.useCallback)(
+      (file: string): void => {
         if (insideFileRef.current !== file) return;
-        let tree: Dynamic = outlineTreesRef.current[file];
+        let tree: OutlineTrees[string] = outlineTreesRef.current[file];
         if (tree === undefined) {
           announce(
             artboardLoadingAnnouncement(
@@ -461,12 +480,12 @@ function useCanvasKeyboardNavigation(
           return;
         }
         if (tree === null) return selectWholeArtboard(file);
-        let cursorTid: Dynamic = findCursorTid(file, tree);
+        let cursorTid: number | null = findCursorTid(file, tree);
         if (cursorTid == null) {
           stepOutline(file, "first");
           return;
         }
-        let location: Dynamic = findOutlineLocation(
+        let location: OutlineLocation = findOutlineLocation(
           tree,
           cursorTid,
         );
@@ -484,13 +503,13 @@ function useCanvasKeyboardNavigation(
       },
       [stepOutline, leaveOutline],
     ),
-    abandonOutline: Dynamic = (0, react_ta.useCallback)((): Dynamic => {
+    abandonOutline = (0, react_ta.useCallback)((): void => {
       if (insideFileRef.current == null && pendingEnterFileRef.current == null) return;
       pendingEnterFileRef.current = null;
       textEditFileRef.current = null;
       cursorRef.current = null;
-      let current: Dynamic = hostRef.current,
-        pendingStep: Dynamic = activeStepRef.current ?? pendingSelectRef.current;
+      let current = hostRef.current,
+        pendingStep: OutlineStep | null = activeStepRef.current ?? pendingSelectRef.current;
       pendingStep &&
         current.focusedFileRef.current === pendingStep.file &&
         (current.megaSelRef.current.elements.has(pendingStep.file) &&
@@ -500,19 +519,19 @@ function useCanvasKeyboardNavigation(
       cancelPendingSteps();
       setInsideFileNow(null);
     }, []),
-    handleTextEditEnded: Dynamic = (0, react_ta.useCallback)(
-      (file: string): Dynamic => {
-        let wasTextEdit: Dynamic = textEditFileRef.current === file;
+    handleTextEditEnded = (0, react_ta.useCallback)(
+      (file: string): void => {
+        let wasTextEdit: boolean = textEditFileRef.current === file;
         textEditFileRef.current = null;
         if (
           !wasTextEdit ||
           insideFileRef.current !== file ||
-          !(document as Dynamic).hasFocus()
+          !document.hasFocus()
         )
           return;
-        let activeElement: Dynamic = (document as Dynamic).activeElement;
+        let activeElement: Element | null = document.activeElement;
         (activeElement != null &&
-          activeElement !== (document as Dynamic).body &&
+          activeElement !== document.body &&
           activeElement.tagName !== "IFRAME") ||
           hostRef.current.stopOf(file)?.focus({
             preventScroll: true,
@@ -520,27 +539,27 @@ function useCanvasKeyboardNavigation(
       },
       [],
     ),
-    getTextEditFile: Dynamic = (0, react_ta.useCallback)(
-      (): Dynamic => textEditFileRef.current,
+    getTextEditFile = (0, react_ta.useCallback)(
+      (): string | null => textEditFileRef.current,
       [],
     ),
-    handleFrameRebooted: Dynamic = (0, react_ta.useCallback)(
-      (file: string): Dynamic => {
+    handleFrameRebooted = (0, react_ta.useCallback)(
+      (file: string): string | false => {
         expectedSelectionRef.current?.file === file && (expectedSelectionRef.current = null);
-        let trackedStep: Dynamic = activeStepRef.current ?? pendingSelectRef.current,
-          restartableStep: Dynamic =
+        let trackedStep: OutlineStep | null = activeStepRef.current ?? pendingSelectRef.current,
+          restartableStep: OutlineStep | null =
             queuedStepRef.current?.file === file
               ? queuedStepRef.current
               : trackedStep?.file === file
                 ? trackedStep
                 : null,
-          cursor: Dynamic =
+          cursor: OutlineCursorPoint | null =
             cursorRef.current?.file === file && insideFileRef.current === file
               ? cursorRef.current
               : null,
-          current: Dynamic = hostRef.current.megaSelRef.current,
-          entry: Dynamic = current.elements.get(file),
-          derivedStep: Dynamic =
+          current: CanvasSelection = hostRef.current.megaSelRef.current,
+          entry = current.elements.get(file),
+          derivedStep: OutlineStep | null =
             !restartableStep &&
             cursor &&
             entry &&
@@ -555,8 +574,8 @@ function useCanvasKeyboardNavigation(
                   tree: cursorTreeRef.current,
                 }
               : null,
-          stepToReplay: Dynamic = restartableStep ?? derivedStep,
-          currentTree: Dynamic = outlineTreesRef.current[file];
+          stepToReplay: OutlineStep | null = restartableStep ?? derivedStep,
+          currentTree: OutlineTrees[string] = outlineTreesRef.current[file];
         return stepToReplay && currentTree != null && stepToReplay.tree === currentTree
           ? (cancelAllSteps(), runStep(stepToReplay, false), "redriven")
           : (trackedStep?.file === file && cancelPendingSteps(),
@@ -564,25 +583,20 @@ function useCanvasKeyboardNavigation(
             !stepToReplay || insideFileRef.current !== file
               ? false
               : ([...current.elements.keys()].some(
-                  (otherFile?: Dynamic): Dynamic => otherFile !== file,
+                  (otherFile: string): boolean => otherFile !== file,
                 ) || announce(NothingSelectedMessage()),
                 "lost"));
       },
       [],
     ),
-    noteSelection: Dynamic = (0, react_ta.useCallback)(
-      (file?: Dynamic, tids?: Dynamic, selectionToken?: Dynamic): Dynamic => {
-        let isEmpty: Dynamic = tids == null || tids.length === 0,
-          current: Dynamic = activeStepRef.current;
+    noteSelection = (0, react_ta.useCallback)(
+      (file: string, tids: number[] | null, selectionToken?: string): boolean => {
+        let isEmpty: boolean = tids == null || tids.length === 0,
+          current: ActiveOutlineStep | null = activeStepRef.current;
         if (selectionToken != null && selectionToken.startsWith(keyboardNavigationMode)) {
           if (isEmpty) return false;
-          if (
-            current &&
-            current.token === selectionToken &&
-            current.file === file &&
-            tids.length === 1 &&
-            tids[0] === current.tid
-          ) {
+          // 运行时保证：上面 isEmpty 为假时 tids 一定不是空值。
+          if (current && current.token === selectionToken && current.file === file && tids!.length === 1 && tids![0] === current.tid) {
             expectedSelectionRef.current = {
               file: file,
               tid: current.tid,
@@ -605,7 +619,7 @@ function useCanvasKeyboardNavigation(
           )
             return false;
         }
-        let isSameFile: Dynamic =
+        let isSameFile: boolean =
           current?.file === file || pendingSelectRef.current?.file === file;
         if (isEmpty && isSameFile) return false;
         expectedSelectionRef.current = null;
@@ -615,31 +629,33 @@ function useCanvasKeyboardNavigation(
           cursorRef.current = null;
           return true;
         }
-        let cursor: Dynamic = cursorRef.current;
+        let cursor: OutlineCursorPoint | null = cursorRef.current;
+        // 运行时保证：上面 isEmpty 为假时 tids 一定不是空值。
         return cursor != null &&
           cursor.file === file &&
-          tids.length === 1 &&
-          tids[0] === cursor.tid
+          tids!.length === 1 &&
+          tids![0] === cursor.tid
           ? ((expectedSelectionRef.current = {
               file: file,
               tid: cursor.tid,
             }),
             true)
+          // 运行时保证：同上，isEmpty 为假的路径里 tids 非空。
           : ((cursor == null ||
               cursor.file !== file ||
-              !tids.includes(cursor.tid)) &&
+              !tids!.includes(cursor.tid)) &&
               ((cursorRef.current = {
                 file: file,
-                tid: tids[0],
+                tid: tids![0],
               }),
               (cursorTreeRef.current = outlineTreesRef.current[file])),
             true);
       },
       [],
     ),
-    consumeSaidSelection: Dynamic = (0, react_ta.useCallback)(
-      (selection?: Dynamic): Dynamic => {
-        let current: Dynamic = expectedSelectionRef.current;
+    consumeSaidSelection = (0, react_ta.useCallback)(
+      (selection: CanvasSelection): boolean => {
+        let current: OutlineCursorPoint | null = expectedSelectionRef.current;
         expectedSelectionRef.current = null;
         if (
           !current ||
@@ -647,7 +663,7 @@ function useCanvasKeyboardNavigation(
           selection.artboards.size + selection.notes.size > 0
         )
           return false;
-        let entry: Dynamic = selection.elements.get(current.file);
+        let entry = selection.elements.get(current.file);
         return (
           entry != null &&
           entry.tids.length === 1 &&
@@ -657,24 +673,24 @@ function useCanvasKeyboardNavigation(
       },
       [],
     ),
-    isSettling: Dynamic = (0, react_ta.useCallback)(
-      (file: string): Dynamic =>
+    isSettling = (0, react_ta.useCallback)(
+      (file: string): boolean =>
         activeStepRef.current?.file === file ||
         queuedStepRef.current?.file === file ||
         pendingSelectRef.current?.file === file,
       [],
     ),
-    holdKey: Dynamic = (0, react_ta.useCallback)(
-      (file: string): Dynamic => {
+    holdKey = (0, react_ta.useCallback)(
+      (file: string): boolean => {
         if (!isSettling(file)) return false;
-        let startedAt: Dynamic =
+        let startedAt: number =
           (queuedStepRef.current ?? activeStepRef.current ?? pendingSelectRef.current)?.at ??
           Date.now();
         if (holdTimeRef.current === startedAt) return true;
         holdTimeRef.current = startedAt;
-        let announceHeldNode: Dynamic = (): Dynamic => {
+        let announceHeldNode: () => void = (): void => {
             holdTimerRef.current = null;
-            let current: Dynamic = cursorRef.current;
+            let current: OutlineCursorPoint | null = cursorRef.current;
             if (
               holdTimeRef.current !== startedAt ||
               !isSettling(file) ||
@@ -682,8 +698,8 @@ function useCanvasKeyboardNavigation(
               current.file !== file
             )
               return;
-            let tree: Dynamic = outlineTreesRef.current[file],
-              location: Dynamic = tree
+            let tree: OutlineTrees[string] = outlineTreesRef.current[file],
+              location: OutlineLocation | null = tree
                 ? findOutlineLocation(tree, current.tid)
                 : null;
             location &&
@@ -693,7 +709,7 @@ function useCanvasKeyboardNavigation(
                 ),
               );
           },
-          elapsedMs: Dynamic = Date.now() - startedAt;
+          elapsedMs: number = Date.now() - startedAt;
         elapsedMs >= canvasKeyboardRepeatIntervalMs
           ? announceHeldNode()
           : (holdTimerRef.current && clearTimeout(holdTimerRef.current),
@@ -706,7 +722,7 @@ function useCanvasKeyboardNavigation(
       [isSettling],
     );
   return (0, react_ta.useMemo)(
-    (): Dynamic => ({
+    (): CanvasKeyboardNavigation => ({
       inside: insideFile,
       insideRef: insideFileRef,
       enter: enterOutline,
