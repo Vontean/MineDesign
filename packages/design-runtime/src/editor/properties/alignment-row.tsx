@@ -318,7 +318,7 @@ export function installEditorPropertiesAlignmentRow(): () => void {
         ...TypographyFontCatalogItems,
         ...TypographyFontCatalogWebFonts,
       ].map(
-        (fontEntry?) => [
+        (fontEntry) => [
           fontEntry.family.toLowerCase(),
           {
             family: fontEntry.family,

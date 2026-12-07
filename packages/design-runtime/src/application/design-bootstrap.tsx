@@ -1,8 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { selectDesignCover } from "./design-cover";
 import { isFrameCaptureDocument } from "../platform/frame-environment";
 import { waitForActiveDesignFramesReady, waitForDesignFramesReady } from "../canvas/frame-readiness";
@@ -17,11 +14,11 @@ import { setEditorOwnsUndoProbe, setUndoGestureObserver } from "../editor/histor
 import { configureHistoryRebase, markRecentFileEdit, getCapturedHistoryRebaseNow } from "../editor/model/history-rebase";
 import { describeMergeField, mergeDcDocuments } from "../editor/model/three-way-merge";
 import { currentEditingArtboardPath } from "../editor/session/artboard-state";
-import { toModuleNamespace } from "../module-helpers";
+import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
 import { listWritableFiles, retryAccessFailure } from "../platform/access-retry";
 import { restoreBrowserCrashStash } from "../platform/crash-stash";
-import { convertDatabaseDesignToFiles } from "../platform/database-conversion";
-import { createDesignFilesPort } from "../platform/design-files-port";
+import { convertDatabaseDesignToFiles, type DesignConversionFilePort } from "../platform/database-conversion";
+import { createDesignFilesPort, type DesignFilesPort, type PortListedFile } from "../platform/design-files-port";
 import { buildDesignDocumentFromIndex, normalizeDesignIndex, orderedDesignMapKeys } from "../platform/design-index";
 import { artboardStorePath, canvasMetadataFile, isArtboardFile, isDesignSystemFile } from "../platform/file-content";
 import { createFilesDesignDocument, hasUnstashedUnsendableEdits, validateListedDesignFile } from "../platform/files-design-document";
@@ -37,34 +34,71 @@ import { getStorageMigrationMarker, getStorageModeFromJson } from "../platform/s
 import { monitorDocumentLoadHealth, monitorDocumentSaveHealth } from "../platform/sync-health";
 import { completeThumbnailAfterPromise, waitForThumbnailPaint } from "../platform/thumbnail";
 import { resolveDesignWriteAccess } from "../platform/write-access";
-import type { FileListing } from "@minedesign/contracts/file-protocol";
+import type { StashPrompt } from "../platform/design-stash-offer";
+import type { BoardClashOffer } from "../contracts/board-clash";
+import type { Artboard } from "../contracts/canvas";
+import type { HotFilePort } from "../contracts/hot-reload";
+import type { DesignBootBuildArgs, DesignBootFactory, DesignBootListing, DesignBootListingEntry, DesignBootWriteAccess } from "../contracts/application-boot";
 
-var restoredDesignViewState: Dynamic;
-var lastFocusedDesignFile: Dynamic;
-var DESIGN_VIEW_STORAGE_KEY_PATTERN: Dynamic;
-var getRestoredDesignViewState: Dynamic;
-var recoveryJsxRuntime: Dynamic;
-var afterTwoAnimationFrames: Dynamic;
-var hasDesignFilesListing: Dynamic;
-var selectWritableBootListing: Dynamic;
-var pointerInteractionActive: Dynamic;
-var lastDesignInteractionAt: Dynamic;
-var initialDesignTitle: Dynamic;
-var DESIGN_FOCUS_WAIT_MS: Dynamic;
-var RELATIVE_ASSET_REFERENCE_PATTERN: Dynamic;
-var DESIGN_FILES_READ_FAILURE_MESSAGE: Dynamic;
-var loadDesignDocumentTree: Dynamic;
-function captureDesignViewState(): Dynamic {
-  let state: Dynamic = {};
+/** 会话里的视图快照：focused 与按存储键保存的视图值。 */
+interface DesignViewSnapshot {
+  focused?: unknown;
+  view?: Record<string, unknown> | null;
+}
+/** 恢复提示读取的字段。 */
+type CrashRecoveryPrompt = StashPrompt;
+/** 保存被覆盖时提示的编辑。 */
+interface DroppedEdit {
+  file: string;
+  putBack(): void;
+}
+/** 启动模式判定所需的文件读取入口。 */
+interface DesignBootstrapOptions {
+  embedded: boolean;
+  narrowed?: boolean;
+  ask?(path: string): Promise<string | null | undefined>;
+}
+/** 启动器注入的定时器。 */
+interface DesignBootstrapTimers {
+  setTimeout(timerTask: (value?: unknown) => void, delayMs?: number): unknown;
+}
+/** 热调试器与保存事件回调的签名。 */
+type HotDebuggerShape = ReturnType<typeof createNoopHotDebugger>;
+type SaveStartArgs = Parameters<HotDebuggerShape["saveStart"]>;
+type SaveEndArgs = Parameters<HotDebuggerShape["saveEnd"]>;
+type DebugSources = Parameters<HotDebuggerShape["provide"]>[0];
+/** 崩溃暂存句柄。 */
+type CrashStashShape = NonNullable<Awaited<ReturnType<typeof restoreBrowserCrashStash>>>;
+
+var restoredDesignViewState: { focused?: string } | undefined;
+var lastFocusedDesignFile: string | null;
+var DESIGN_VIEW_STORAGE_KEY_PATTERN: RegExp;
+var getRestoredDesignViewState: () => { focused?: string } | undefined;
+var recoveryJsxRuntime: ModuleNamespace<typeof import("react/jsx-runtime")>;
+var afterTwoAnimationFrames: (frameTask: () => void) => void;
+var hasDesignFilesListing: (listing: DesignBootListing | null | undefined) => boolean;
+var selectWritableBootListing: (
+  listing: DesignBootListing | null | undefined,
+  bootFlags: { hosted: boolean; capture: boolean; narrowed: boolean },
+) => DesignBootListing | undefined;
+var pointerInteractionActive: boolean;
+var lastDesignInteractionAt: number;
+var initialDesignTitle: string;
+var DESIGN_FOCUS_WAIT_MS: number;
+var RELATIVE_ASSET_REFERENCE_PATTERN: RegExp;
+var DESIGN_FILES_READ_FAILURE_MESSAGE: string;
+var loadDesignDocumentTree: (bootArgs: DesignBootBuildArgs) => Promise<DesignBootFactory | null>;
+function captureDesignViewState(): { view: Record<string, string>; focused?: string } {
+  let state: Record<string, string> = {};
   try {
-    for (let index: Dynamic = 0; index < sessionStorage.length; index++) {
-      let storageKey: Dynamic = sessionStorage.key(index);
+    for (let index = 0; index < sessionStorage.length; index++) {
+      let storageKey: string | null = sessionStorage.key(index);
       storageKey !== null &&
         DESIGN_VIEW_STORAGE_KEY_PATTERN.test(storageKey) &&
         (state[storageKey] = sessionStorage.getItem(storageKey) ?? "");
     }
   } catch {}
-  let focusedFile: Dynamic = lastFocusedDesignFile ?? decodeFocusedDesignRoute();
+  let focusedFile: string | null = lastFocusedDesignFile ?? decodeFocusedDesignRoute();
   return {
     view: state,
     ...(focusedFile !== null
@@ -74,12 +108,12 @@ function captureDesignViewState(): Dynamic {
       : {}),
   };
 }
-function decodeFocusedDesignRoute(): Dynamic {
-  let route: Dynamic = currentEditingArtboardPath();
+function decodeFocusedDesignRoute(): string | null {
+  let route: string | null = currentEditingArtboardPath();
   if (route === null) return null;
-  let encodedFile: Dynamic = route.slice(route.indexOf("/") + 1);
+  let encodedFile: string = route.slice(route.indexOf("/") + 1);
   try {
-    let focusedFile: Dynamic = decodeURIComponent(
+    let focusedFile: string = decodeURIComponent(
       encodedFile.replace(/~([0-9a-f]{2})/g, "%$1"),
     );
     return artboardStorePath(focusedFile) === route ? focusedFile : null;
@@ -87,9 +121,10 @@ function decodeFocusedDesignRoute(): Dynamic {
     return null;
   }
 }
-function restoreDesignViewState(snapshot?: Dynamic): Dynamic {
+function restoreDesignViewState(snapshot?: unknown): void {
   if (typeof snapshot != "object" || snapshot === null) return;
-  let state: Dynamic = snapshot;
+  // 快照来自会话存储，字段在下面逐个校验。
+  let state: DesignViewSnapshot = snapshot as DesignViewSnapshot;
   restoredDesignViewState = {
     ...(typeof state.focused == "string"
       ? {
@@ -99,17 +134,17 @@ function restoreDesignViewState(snapshot?: Dynamic): Dynamic {
   };
   if (!(typeof state.view != "object" || state.view === null))
     try {
-      for (let [storageKey, storedValue] of Object.entries(state.view) as Dynamic)
+      for (let [storageKey, storedValue] of Object.entries(state.view))
         DESIGN_VIEW_STORAGE_KEY_PATTERN.test(storageKey) &&
           typeof storedValue == "string" &&
           sessionStorage.getItem(storageKey) === null &&
           sessionStorage.setItem(storageKey, storedValue);
     } catch {}
 }
-function showCrashRecoveryNotice(recovery?: Dynamic): Dynamic {
-  let noticeId: Dynamic = 0,
-    singleFile: Dynamic = recovery.files === 1,
-    description: Dynamic = `${singleFile ? "An edit" : String(recovery.files) + " edits"} you made here earlier`;
+function showCrashRecoveryNotice(recovery: CrashRecoveryPrompt): void {
+  let noticeId: number = 0,
+    singleFile: boolean = recovery.files === 1,
+    description: string = `${singleFile ? "An edit" : String(recovery.files) + " edits"} you made here earlier`;
   noticeId = showEditorActionToast(
     recovery.changedSince === 0
       ? `${description} ${singleFile ? "was" : "were"} never saved. Put ${singleFile ? "it" : "them"} back?`
@@ -118,7 +153,7 @@ function showCrashRecoveryNotice(recovery?: Dynamic): Dynamic {
       <Button
         type={"button"}
         variant={"ghost"}
-        onClick={(): Dynamic => {
+        onClick={(): void => {
           closeEditorToast(noticeId);
           recovery.discard();
         }}
@@ -128,7 +163,7 @@ function showCrashRecoveryNotice(recovery?: Dynamic): Dynamic {
       <Button
         type={"button"}
         variant={"primary"}
-        onClick={(): Dynamic => {
+        onClick={(): void => {
           closeEditorToast(noticeId);
           recovery.restore();
         }}
@@ -138,18 +173,18 @@ function showCrashRecoveryNotice(recovery?: Dynamic): Dynamic {
     </span>,
   );
   recovery.whenAnswered(
-    (): Dynamic => closeEditorToast(noticeId),
+    (): void => closeEditorToast(noticeId),
   );
 }
-function showOverwrittenEditNotice(edit?: Dynamic): Dynamic {
-  let title: Dynamic = edit.file.replace(/\.dc\.html$/, ""),
-    noticeId: Dynamic = 0;
+function showOverwrittenEditNotice(edit: DroppedEdit): void {
+  let title = edit.file.replace(/\.dc\.html$/, ""),
+    noticeId: number = 0;
   noticeId = showEditorActionToast(
     uiMessage("canvas.designBootstrap.savedChangeOverwritten", { title: String(title) }),
     <Button
       type={"button"}
       variant={"primary"}
-      onClick={(): Dynamic => {
+      onClick={(): void => {
         closeEditorToast(noticeId);
         edit.putBack();
       }}
@@ -161,11 +196,11 @@ function showOverwrittenEditNotice(edit?: Dynamic): Dynamic {
 // 同一块画板一次只留一条三选一提示：长时间未回应时重新提示，先关掉旧的
 const boardClashNoticeIds: Map<string, number> = new Map();
 /** 同一处被双方改动、或正在编辑的画板被删除时，让用户选择保留哪个版本（#41）。 */
-function showBoardClashNotice(offer?: Dynamic): Dynamic {
-  let title: Dynamic = offer.file.replace(/\.dc\.html$/, ""),
-    previousId: Dynamic = boardClashNoticeIds.get(offer.file),
-    noticeId: Dynamic = 0,
-    choose: Dynamic = (resolve?: Dynamic): Dynamic => (): Dynamic => {
+function showBoardClashNotice(offer: BoardClashOffer): void {
+  let title = offer.file.replace(/\.dc\.html$/, ""),
+    previousId: number | undefined = boardClashNoticeIds.get(offer.file),
+    noticeId: number = 0,
+    choose = (resolve: () => void): (() => void) => (): void => {
       boardClashNoticeIds.delete(offer.file);
       closeEditorToast(noticeId);
       resolve();
@@ -186,26 +221,26 @@ function showBoardClashNotice(offer?: Dynamic): Dynamic {
         {uiMessage("canvas.designBootstrap.keepMineAsCopy")}
       </Button>
     </>,
-    (): Dynamic => {
+    (): void => {
       boardClashNoticeIds.get(offer.file) === noticeId && boardClashNoticeIds.delete(offer.file);
     },
   );
   boardClashNoticeIds.set(offer.file, noticeId);
 }
 function hasDesignIndexListing(
-  listing?: FileListing,
-  bootOptions: Dynamic = {
+  listing?: DesignBootListing | null,
+  bootOptions: DesignBootstrapOptions = {
     embedded: false,
   },
-): Dynamic {
+): boolean {
   return bootOptions.embedded || listing === null || listing === undefined
     ? false
     : Object.hasOwn(listing, projectMetadataPaths.design);
 }
-function getSkippedDesignFiles(listing?: Dynamic): Dynamic {
+function getSkippedDesignFiles(listing?: DesignBootListing | null): Record<string, DesignBootListingEntry> {
   return Object.fromEntries(
     Object.entries(listing ?? {}).filter(
-      ([path, listingEntry]: Dynamic): Dynamic =>
+      ([path, listingEntry]: [string, DesignBootListingEntry | undefined]): boolean =>
         path.startsWith(projectPathPrefix) &&
         !isReservedProjectPath("design", path) &&
         validateListedDesignFile({
@@ -216,26 +251,27 @@ function getSkippedDesignFiles(listing?: Dynamic): Dynamic {
   );
 }
 async function chooseDesignBootstrapMode(
-  listing?: Dynamic,
-  readIndex?: Dynamic,
-  bootOptions: Dynamic = {
+  listing: DesignBootListing | null | undefined,
+  readIndex: () => Promise<string | null | undefined>,
+  bootOptions: DesignBootstrapOptions = {
     embedded: false,
   },
-): Promise<Dynamic> {
-  let mayAskNarrowed: Dynamic =
+): Promise<{ boot: "store" | "unreadable" | "files" }> {
+  let mayAskNarrowed: boolean =
       bootOptions.narrowed === true &&
       bootOptions.ask !== undefined &&
       !bootOptions.embedded &&
       listing !== null &&
       listing !== undefined,
-    hasIndex: Dynamic = hasDesignIndexListing(listing, bootOptions);
+    hasIndex: boolean = hasDesignIndexListing(listing, bootOptions);
   if (!hasIndex && !mayAskNarrowed)
     return {
       boot: "store",
     };
-  let text: Dynamic = hasIndex
+  let text: string | null | undefined = hasIndex
     ? await readIndex()
-    : await bootOptions.ask(projectMetadataPaths.design);
+    // mayAskNarrowed 已确认 ask 存在。
+    : await bootOptions.ask!(projectMetadataPaths.design);
   if (text === undefined)
     return {
       boot: "unreadable",
@@ -246,10 +282,12 @@ async function chooseDesignBootstrapMode(
     };
   if (
     readDesignIndexKind(text) === "converted" &&
-    !Object.hasOwn(listing, readPortVersion)
+    // hasIndex 为真时 listing 一定存在。
+    !Object.hasOwn(listing as DesignBootListing, readPortVersion)
   ) {
-    let portVersionText: Dynamic = mayAskNarrowed
-      ? await bootOptions.ask(readPortVersion)
+    let portVersionText: string | null | undefined = mayAskNarrowed
+      // mayAskNarrowed 已确认 ask 存在。
+      ? await bootOptions.ask!(readPortVersion)
       : null;
     if (portVersionText === undefined)
       return {
@@ -265,36 +303,36 @@ async function chooseDesignBootstrapMode(
   };
 }
 function createBootstrapFileReader(
-  fetchFile?: Dynamic,
-  mayWrite?: Dynamic,
-  timers: Dynamic = {
-    setTimeout: (timerTask?: Dynamic, delayMs?: Dynamic): Dynamic =>
+  fetchFile: (url: string) => Promise<Response>,
+  mayWrite: () => Promise<boolean>,
+  timers: DesignBootstrapTimers = {
+    setTimeout: (timerTask: (value?: unknown) => void, delayMs?: number): unknown =>
       setTimeout(timerTask, delayMs),
   },
-): Dynamic {
-  return async (path: string): Promise<Dynamic> => {
-    if (!(await mayWrite().catch((): Dynamic => false)))
+): (path: string) => Promise<string | null | undefined> {
+  return async (path: string): Promise<string | null | undefined> => {
+    if (!(await mayWrite().catch((): boolean => false)))
       return fetchFile(path)
         .then(
-          (response?: Dynamic): Dynamic => (response.ok ? response.text() : null),
+          (response: Response): Promise<string> | null => (response.ok ? response.text() : null),
         )
-        .catch((): Dynamic => null);
-    for (let index: Dynamic = 0; ; index++) {
-      let response: Dynamic = await fetchFile(path).catch((): Dynamic => {}),
-        text: Dynamic =
+        .catch((): null => null);
+    for (let index = 0; ; index++) {
+      let response: Response | undefined = await fetchFile(path).catch((): undefined => {}),
+        text: string | undefined =
           response?.ok === true
-            ? await response.text().catch((): Dynamic => {})
+            ? await response.text().catch((): undefined => {})
             : undefined;
       if (text !== undefined) return text;
       if (response?.status === 404) return null;
       if (index >= PlatformFilesHotReloadItems.length) return;
-      await new Promise((resolve?: Dynamic): Dynamic => {
+      await new Promise((resolve: (value?: unknown) => void): void => {
         timers.setTimeout(resolve, PlatformFilesHotReloadItems[index]);
       });
     }
   };
 }
-function readDesignIndexKind(indexText?: Dynamic): Dynamic {
+function readDesignIndexKind(indexText: string): string | undefined {
   try {
     return getStorageMigrationMarker(JSON.parse(indexText))
       ?.kind;
@@ -302,25 +340,25 @@ function readDesignIndexKind(indexText?: Dynamic): Dynamic {
     return;
   }
 }
-function trackPointerInteractions(): Dynamic {
+function trackPointerInteractions(): void {
   if (!(typeof window === "undefined")) {
-    (window as Dynamic).addEventListener(
+    window.addEventListener(
       "pointerdown",
-      (): Dynamic => (pointerInteractionActive = true),
+      (): boolean => (pointerInteractionActive = true),
       true,
     );
-    for (let eventName of ["pointerup", "pointercancel", "blur"] as Dynamic)
-      (window as Dynamic).addEventListener(
+    for (let eventName of ["pointerup", "pointercancel", "blur"])
+      window.addEventListener(
         eventName,
-        (): Dynamic => (pointerInteractionActive = false),
+        (): boolean => (pointerInteractionActive = false),
         true,
       );
   }
 }
-function hasActiveEditorInteraction(): Dynamic {
+function hasActiveEditorInteraction(): boolean {
   if (pointerInteractionActive || typeof document === "undefined")
     return pointerInteractionActive;
-  let activeElement: Dynamic = (document as Dynamic).activeElement;
+  let activeElement: Element | null = document.activeElement;
   return (
     activeElement instanceof HTMLElement &&
     (activeElement.isContentEditable ||
@@ -328,18 +366,18 @@ function hasActiveEditorInteraction(): Dynamic {
       activeElement.tagName === "TEXTAREA")
   );
 }
-function shouldDeferDesignRestart(): Dynamic {
+function shouldDeferDesignRestart(): boolean {
   if (hasActiveEditorInteraction()) return true;
   if (typeof document === "undefined") return false;
   if (
-    (document as Dynamic).querySelector(
+    document.querySelector(
       "[data-mega-frames-inert], [data-mega-grabbing]",
     ) !== null
   )
     return true;
-  for (let frame of (document as Dynamic).querySelectorAll(
+  for (let frame of document.querySelectorAll(
     "iframe",
-  ) as Dynamic)
+  ))
     try {
       if (
         frame.contentDocument?.querySelector(
@@ -358,12 +396,12 @@ function shouldDeferDesignRestart(): Dynamic {
   );
 }
 function createDesignBootstrapDebugger(
-  bootMode?: Dynamic,
-  isEmbedded?: Dynamic,
-): Dynamic {
+  bootMode: string,
+  isEmbedded: boolean,
+): ReturnType<typeof createNoopHotDebugger> {
   if (isEmbedded || bootMode !== "files")
     return createNoopHotDebugger();
-  let hotDebugger: Dynamic = createHotDebugger({
+  let hotDebugger = createHotDebugger({
     product: "design",
     hot: getHotCapability(),
     bootStartedAt: applicationBootTime,
@@ -371,25 +409,28 @@ function createDesignBootstrapDebugger(
   hotDebugger.mount(bootMode);
   return hotDebugger;
 }
-function deferCrashStashAccess(stashPromise?: Dynamic): Dynamic {
-  let resolvedStash: Dynamic = stashPromise.catch((): Dynamic => null);
+function deferCrashStashAccess(stashPromise: ReturnType<typeof restoreBrowserCrashStash>) {
+  let resolvedStash = stashPromise.catch((): null => null);
   return {
-    put: async (payload?: Dynamic, putOptions?: Dynamic): Promise<Dynamic> =>
+    put: async (
+      payload: Parameters<CrashStashShape["put"]>[0],
+      putOptions: Parameters<CrashStashShape["put"]>[1],
+    ): Promise<boolean> =>
       (await resolvedStash)?.put(payload, putOptions) ?? false,
-    read: async (): Promise<Dynamic> => (await resolvedStash)?.read(),
-    clear: async (): Promise<Dynamic> => (await resolvedStash)?.clear(),
-    clearOffered: async (): Promise<Dynamic> =>
+    read: async (): Promise<unknown> => (await resolvedStash)?.read(),
+    clear: async (): Promise<void> => (await resolvedStash)?.clear(),
+    clearOffered: async (): Promise<void> =>
       (await resolvedStash)?.clearOffered(),
-    clearArtifact: async (): Promise<Dynamic> =>
+    clearArtifact: async (): Promise<void> =>
       (await resolvedStash)?.clearArtifact(),
-    purgeOtherViewers: async (): Promise<Dynamic> =>
+    purgeOtherViewers: async (): Promise<void> =>
       (await resolvedStash)?.purgeOtherViewers(),
   };
 }
 async function readDesignIndexWithRetry(
-  fetchFile?: Dynamic,
-): Promise<Dynamic> {
-  let retryWaits: Dynamic = [
+  fetchFile: (url: string) => Promise<Response>,
+): Promise<string | null | undefined> {
+  let retryWaits: number[] = [
     0,
     ...(hotReloadController.queued.length > 0
       ? PlatformFilesHotReloadItems
@@ -398,13 +439,13 @@ async function readDesignIndexWithRetry(
           PlatformFilesHotReloadLimit,
         )),
   ];
-  for (let waitMs of retryWaits as Dynamic) {
+  for (let waitMs of retryWaits) {
     waitMs > 0 &&
       (await new Promise(
-        (resolve?: Dynamic): Dynamic => setTimeout(resolve, waitMs),
+        (resolve: (value?: unknown) => void) => setTimeout(resolve, waitMs),
       ));
     try {
-      let response: Dynamic = await fetchFile(
+      let response: Response = await fetchFile(
         projectMetadataPaths.design,
       );
       if (response.ok) return await response.text();
@@ -417,15 +458,15 @@ async function readDesignIndexWithRetry(
   }
 }
 function createBootDesignFilesPort(
-  fetchFile?: Dynamic,
-  listing?: FileListing,
-  canWrite?: Dynamic,
-  debugContext?: Dynamic,
-  narrowed: Dynamic = false,
-): Dynamic {
+  fetchFile: (url: string) => Promise<Response>,
+  listing: DesignBootListing | null | undefined,
+  canWrite: boolean | undefined,
+  debugContext: { dbg: ReturnType<typeof createNoopHotDebugger> },
+  narrowed: boolean = false,
+): DesignFilesPort {
   return createDesignFilesPort({
     fetch: fetchFile,
-    fetchFresh: (url: string): Dynamic =>
+    fetchFresh: (url: string): Promise<Response> =>
       fetch(url, {
         credentials: "same-origin",
         cache: "no-store",
@@ -439,12 +480,12 @@ function createBootDesignFilesPort(
       : {}),
     canWrite: canWrite,
     onRead: (
-      readFile?: Dynamic,
-      readKind?: Dynamic,
-      readDetail?: Dynamic,
-      readResult?: Dynamic,
-    ): Dynamic => debugContext.dbg.read(readFile, readKind, readDetail, readResult),
-    onPublishError: (publishError?: Dynamic): Dynamic =>
+      readFile: string,
+      readKind: number,
+      readDetail: number,
+      readResult: boolean,
+    ): void => debugContext.dbg.read(readFile, readKind, readDetail, readResult),
+    onPublishError: (publishError: Parameters<HotDebuggerShape["event"]>[1]): void =>
       debugContext.dbg.event(
         "publish-raw-error",
         publishError instanceof Error
@@ -455,7 +496,7 @@ function createBootDesignFilesPort(
       ),
   });
 }
-function wrapBootFilesListing(listing?: Dynamic): Dynamic {
+function wrapBootFilesListing(listing?: DesignBootListing | null): { bootFiles?: DesignBootListing } {
   return listing === undefined
     ? {}
     : {
@@ -464,11 +505,11 @@ function wrapBootFilesListing(listing?: Dynamic): Dynamic {
 }
 function focusDesignArtboard(
   file?: string,
-  targetDocument: Dynamic = typeof document === "undefined" ? undefined : document,
-): Dynamic {
-  let canvas: Dynamic =
+  targetDocument: Document | undefined = typeof document === "undefined" ? undefined : document,
+): void {
+  let canvas: Element | null =
       targetDocument?.querySelector('main[aria-label="Canvas"]') ?? null,
-    handle: Dynamic =
+    handle: Element | null =
       // @ts-expect-error -- TS 7 reads `x ?? null` as always nullish (TS2871); the original expression is kept as is.
       (file !== undefined && file !== ""
         ? ([
@@ -476,49 +517,58 @@ function focusDesignArtboard(
               '[data-testid^="mega-artboard-handle-"]',
             ) ?? []),
           ].find(
-            (element: Element): Dynamic =>
+            (element: Element): boolean =>
               element.getAttribute("data-testid") ===
               "mega-artboard-handle-" + file,
           ) ?? null)
         : null) ?? canvas;
   handle !== null &&
     (handle.hasAttribute("tabindex") || handle.setAttribute("tabindex", "-1"),
-    handle.focus({
+    // 画板手柄与画布容器都是 HTMLElement。
+    (handle as HTMLElement).focus({
       preventScroll: true,
     }));
 }
 function focusDesignArtboardWhenWindowActive(
   file?: string,
-  focusOptions: Dynamic = {},
-): Dynamic {
-  let targetDocument: Dynamic =
+  focusOptions: {
+    doc?: Document;
+    win?: Window;
+    timers?: {
+      setTimeout(handler: () => void, delayMs?: number): unknown;
+      clearTimeout(timerId: unknown): void;
+    };
+  } = {},
+): void {
+  let targetDocument: Document | undefined =
     focusOptions.doc ?? (typeof document === "undefined" ? undefined : document);
   if (targetDocument === undefined || targetDocument.hasFocus())
     return focusDesignArtboard(file, targetDocument);
-  let targetWindow: Dynamic =
+  let targetWindow: Window | undefined =
     focusOptions.win ?? (typeof window === "undefined" ? undefined : window);
   if (targetWindow === undefined) return;
-  let timers: Dynamic = focusOptions.timers ?? {
-      setTimeout: (handler?: Dynamic, delayMs?: Dynamic): Dynamic =>
+  let timers = focusOptions.timers ?? {
+      setTimeout: (handler: () => void, delayMs?: number): unknown =>
         setTimeout(handler, delayMs),
-      clearTimeout: (timerId?: Dynamic): Dynamic => clearTimeout(timerId),
+      // 待清理的句柄来自上面的 setTimeout。
+      clearTimeout: (timerId: unknown): void => clearTimeout(timerId as ReturnType<typeof setTimeout>),
     },
-    isWaiting: Dynamic = true,
-    pendingTimerId: Dynamic,
-    stopWaiting: Dynamic = (): Dynamic => {
+    isWaiting: boolean = true,
+    pendingTimerId: unknown,
+    stopWaiting = (): void => {
       if (isWaiting) {
         isWaiting = false;
         timers.clearTimeout(pendingTimerId);
         targetDocument.removeEventListener?.("visibilitychange", onVisibilityChange);
         targetWindow.removeEventListener("focus", onWindowFocus);
-        for (let eventName of ["keydown", "pointerdown"] as Dynamic)
+        for (let eventName of ["keydown", "pointerdown"])
           targetWindow.removeEventListener(eventName, stopWaiting, true);
       }
     },
-    onWindowFocus: Dynamic = (): Dynamic => {
+    onWindowFocus = (): void => {
       isWaiting && (stopWaiting(), focusDesignArtboard(file, targetDocument));
     },
-    onVisibilityChange: Dynamic = (): Dynamic => {
+    onVisibilityChange = (): void => {
       timers.clearTimeout(pendingTimerId);
       pendingTimerId =
         (targetDocument.visibilityState ?? "visible") === "visible"
@@ -526,20 +576,20 @@ function focusDesignArtboardWhenWindowActive(
           : undefined;
     };
   targetWindow.addEventListener("focus", onWindowFocus);
-  for (let eventName of ["keydown", "pointerdown"] as Dynamic)
+  for (let eventName of ["keydown", "pointerdown"])
     targetWindow.addEventListener(eventName, stopWaiting, true);
   targetDocument.addEventListener?.("visibilitychange", onVisibilityChange);
   onVisibilityChange();
 }
 async function buildFallbackDesignFileListing(
-  fetchFile?: Dynamic,
-): Promise<Dynamic> {
+  fetchFile: (url: string) => Promise<Response>,
+): Promise<DesignBootListing | null> {
   try {
-    let indexResponse: Dynamic = await fetchFile(projectMetadataPaths.design);
+    let indexResponse: Response = await fetchFile(projectMetadataPaths.design);
     if (!indexResponse.ok) return null;
-    let indexText: Dynamic = await indexResponse.text(),
-      designIndex: Dynamic = normalizeDesignIndex(JSON.parse(indexText)),
-      fallbackListing: Dynamic = {
+    let indexText: string = await indexResponse.text(),
+      designIndex = normalizeDesignIndex(JSON.parse(indexText)),
+      fallbackListing: DesignBootListing = {
         [projectMetadataPaths.design]: {
           sha256: "",
           size: indexText.length,
@@ -552,23 +602,23 @@ async function buildFallbackDesignFileListing(
         sha256: "",
       };
     }
-    let boardFiles: Dynamic = orderedDesignMapKeys(
+    let boardFiles = orderedDesignMapKeys(
         designIndex.order,
         designIndex.boards,
       ).filter(
-        (file: string): Dynamic =>
+        (file: string): boolean =>
           validateListedDesignFile({
             path: projectPathPrefix + file,
             size: 0,
           }) === file,
       ),
-      selectSnapshotFiles: Dynamic = (excludedFiles?: Dynamic): Dynamic => {
-        let placeholderFiles: Dynamic = Object.fromEntries(
+      selectSnapshotFiles = (excludedFiles: Set<string>): { files: string[]; snapshot: boolean } => {
+        let placeholderFiles: Record<string, string> = Object.fromEntries(
             boardFiles
-              .filter((file: string): Dynamic => !excludedFiles.has(file))
-              .map((file: string): Dynamic => [file, ""]),
+              .filter((file: string): boolean => !excludedFiles.has(file))
+              .map((file: string): [string, string] => [file, ""]),
           ),
-          cover: Dynamic = selectDesignCover({
+          cover = selectDesignCover({
             files: {
               ...placeholderFiles,
               [canvasMetadataFile]: buildDesignDocumentFromIndex(designIndex, placeholderFiles),
@@ -576,46 +626,46 @@ async function buildFallbackDesignFileListing(
           });
         return {
           files:
-            cover?.boards.map((board?: Dynamic): Dynamic => board.file) ??
+            cover?.boards.map((board: Artboard): string => board.file) ??
             [],
           snapshot: cover?.snapshot === true,
         };
       },
-      entries: Dynamic = new Map(),
-      missingFiles: Dynamic = new Set(),
-      initialSelection: Dynamic = selectSnapshotFiles(missingFiles),
-      files: Dynamic = initialSelection.files;
-    for (let index: Dynamic = 0; initialSelection.snapshot; index += 1) {
+      entries: Map<string, Response | undefined> = new Map(),
+      missingFiles: Set<string> = new Set(),
+      initialSelection = selectSnapshotFiles(missingFiles),
+      files: string[] = initialSelection.files;
+    for (let index = 0; initialSelection.snapshot; index += 1) {
       await Promise.all(
         files
-          .filter((file: string): Dynamic => !entries.has(file))
+          .filter((file: string): boolean => !entries.has(file))
           .map(
-            async (file: string): Promise<Dynamic> =>
+            async (file: string): Promise<unknown> =>
               entries.set(
                 file,
                 await fetchFile(projectPathPrefix + file).catch(
-                  (): Dynamic => {},
+                  (): undefined => {},
                 ),
               ),
           ),
       );
-      let newlyMissing: Dynamic = files.filter(
-        (file: string): Dynamic => entries.get(file)?.status === 404,
+      let newlyMissing: string[] = files.filter(
+        (file: string): boolean => entries.get(file)?.status === 404,
       );
       if (newlyMissing.length === 0) break;
-      for (let file of newlyMissing as Dynamic) missingFiles.add(file);
-      let nextSelection: Dynamic =
+      for (let file of newlyMissing) missingFiles.add(file);
+      let nextSelection: { files: string[]; snapshot: boolean } =
         index < 3
           ? selectSnapshotFiles(missingFiles)
           : {
               files: files.filter(
-                (file: string): Dynamic => !missingFiles.has(file),
+                (file: string): boolean => !missingFiles.has(file),
               ),
               snapshot: true,
             };
       if (!nextSelection.snapshot || nextSelection.files.length === 0) {
-        let remainingFiles: Dynamic = initialSelection.files.filter(
-          (file: string): Dynamic => !missingFiles.has(file),
+        let remainingFiles: string[] = initialSelection.files.filter(
+          (file: string): boolean => !missingFiles.has(file),
         );
         files = remainingFiles.length > 0 ? remainingFiles : initialSelection.files;
         break;
@@ -623,20 +673,20 @@ async function buildFallbackDesignFileListing(
       files = nextSelection.files;
       if (index === 3) break;
     }
-    for (let file of files as Dynamic)
+    for (let file of files)
       fallbackListing[projectPathPrefix + file] = {
         sha256: "",
         contentType: "text/html",
       };
-    let firstFile: Dynamic = files[0];
+    let firstFile: string | undefined = files[0];
     if (firstFile === undefined) return fallbackListing;
     await Promise.all(
       boardFiles
         .filter(isDesignSystemFile)
-        .map(async (file: string): Promise<Dynamic> => {
+        .map(async (file: string): Promise<void> => {
           (
             await fetchFile(projectPathPrefix + file).catch(
-              (): Dynamic => {},
+              (): undefined => {},
             )
           )?.ok === true &&
             (fallbackListing[projectPathPrefix + file] = {
@@ -645,22 +695,22 @@ async function buildFallbackDesignFileListing(
             });
         }),
     );
-    let firstFileResponse: Dynamic = initialSelection.snapshot
+    let firstFileResponse: Response | undefined = initialSelection.snapshot
       ? entries.get(firstFile)
       : await fetchFile(projectPathPrefix + firstFile);
     if (firstFileResponse?.ok !== true) return fallbackListing;
-    let fileDirectory: Dynamic = firstFile.includes("/")
+    let fileDirectory: string = firstFile.includes("/")
       ? firstFile.slice(0, firstFile.lastIndexOf("/") + 1)
       : "";
     for (let match of (await firstFileResponse.text()).matchAll(
       RELATIVE_ASSET_REFERENCE_PATTERN,
-    ) as Dynamic) {
-      let items: Dynamic = [];
-      for (let segment of (fileDirectory + match[1]).split("/") as Dynamic)
+    )) {
+      let items: string[] = [];
+      for (let segment of (fileDirectory + match[1]).split("/"))
         segment === ".."
           ? items.pop()
           : segment !== "." && segment !== "" && items.push(segment);
-      let resolvedPath: Dynamic = items.join("/");
+      let resolvedPath: string = items.join("/");
       (initialSelection.snapshot &&
         isArtboardFile(resolvedPath) &&
         !files.includes(resolvedPath)) ||
@@ -683,49 +733,49 @@ async function bootDesignDocument({
   listing: listingPromise,
   narrowed: isNarrowed,
   embedded: embedded,
-}: Dynamic): Promise<Dynamic> {
-  let isEmbedded: Dynamic = embedded || isEmbeddedApplication,
-    debugContext: Dynamic = {
+}: DesignBootBuildArgs): Promise<DesignBootFactory | null> {
+  let isEmbedded: boolean = embedded || isEmbeddedApplication,
+    debugContext = {
       dbg: createNoopHotDebugger(),
     },
-    listing: Dynamic = await listingPromise;
+    listing: DesignBootListing | null | undefined = await listingPromise;
   !isEmbedded &&
     isFrameCaptureDocument() &&
     !hasDesignIndexListing(listing) &&
     (listing = (await buildFallbackDesignFileListing(fetchFile)) ?? listing);
-  let narrowed: Dynamic =
+  let narrowed: boolean =
       isNarrowed?.() === true && listing === (await listingPromise),
-    bootDecision: Dynamic = await chooseDesignBootstrapMode(
+    bootDecision = await chooseDesignBootstrapMode(
       listing,
-      (): Dynamic => readDesignIndexWithRetry(fetchFile),
+      (): Promise<string | null | undefined> => readDesignIndexWithRetry(fetchFile),
       {
         embedded: isEmbedded,
         narrowed: narrowed,
         ask: createBootstrapFileReader(
           fetchFile,
-          (): Dynamic =>
+          (): Promise<boolean> =>
             resolveDesignWriteAccess().then(
-              (writeAccess?: Dynamic): Dynamic => writeAccess.canWrite,
+              (writeAccess): boolean => writeAccess.canWrite,
             ),
         ),
       },
     ),
-    mode: Dynamic = isEmbedded
+    mode = isEmbedded
       ? bootDecision
       : bootDecision.boot === "store"
         ? {
-            boot: "files",
+            boot: "files" as const,
           }
         : bootDecision;
   if (mode.boot === "unreadable") {
     hotReloadController.detach();
-    return (): Dynamic => {
+    return (): ReturnType<DesignBootFactory> => {
       throw new Error(DESIGN_FILES_READ_FAILURE_MESSAGE);
     };
   }
   if (mode.boot === "store") {
-    let hasQueuedUpdate: Dynamic = hotReloadController.queued.length > 0,
-      hasOwedRestart: Dynamic = hotReloadController.owed() !== undefined;
+    let hasQueuedUpdate: boolean = hotReloadController.queued.length > 0,
+      hasOwedRestart: boolean = hotReloadController.owed() !== undefined;
     hotReloadController.detach();
     if (hasQueuedUpdate && !hasOwedRestart)
       try {
@@ -735,37 +785,39 @@ async function bootDesignDocument({
       } catch {}
     return null;
   }
-  let port: Dynamic,
-    conversionAttempted: Dynamic = false,
-    converted: Dynamic = false;
+  let port: (DesignFilesPort & DesignConversionFilePort) | undefined,
+    conversionAttempted: boolean = false,
+    converted: boolean = false;
   if (
     !isEmbedded &&
     !hasDesignFilesListing(listing) &&
     !isFrameCaptureDocument()
   ) {
-    let holdOffReason: Dynamic =
+    let holdOffReason: string | undefined =
         hotReloadController.queued.length > 0
           ? "an update was adopted during this open"
           : undefined,
-      conversionResult: Dynamic = await convertDatabaseDesignToFiles({
+      conversionResult = await convertDatabaseDesignToFiles({
         listing: narrowed ? undefined : listing,
-        canWrite: (): Dynamic =>
+        canWrite: (): Promise<boolean> =>
           resolveDesignWriteAccess().then(
-            (writeAccess?: Dynamic): Dynamic => writeAccess.canWrite,
+            (writeAccess): boolean => writeAccess.canWrite,
           ),
-        port: (): Dynamic =>
+        // 转换只用到发布方法；端口对象本身同时满足文档与热更新的读写端口。
+        port: (): DesignConversionFilePort =>
           (port ??= createBootDesignFilesPort(
             fetchFile,
             listing,
             true,
             debugContext,
             narrowed,
-          )),
-        store: (): Dynamic => getSnapshotDatabaseAdapter(),
-        readBlob: async (url: string): Promise<Dynamic> => {
-          for (let index: Dynamic = 0; ; index += 1)
+            // 端口对象同时满足文档与转换端口的读写方法。
+          ) as DesignFilesPort & DesignConversionFilePort),
+        store: (): ReturnType<typeof getSnapshotDatabaseAdapter> => getSnapshotDatabaseAdapter(),
+        readBlob: async (url: string): Promise<string> => {
+          for (let index = 0; ; index += 1)
             try {
-              let response: Dynamic = await fetch(url, {
+              let response: Response = await fetch(url, {
                 credentials: "same-origin",
                 signal: AbortSignal.timeout(12e4),
               });
@@ -774,7 +826,7 @@ async function bootDesignDocument({
                   "upload not readable: " + String(response.status),
                 );
               return await response.text();
-            } catch (error: Dynamic) {
+            } catch (error: unknown) {
               if (index >= 1) throw error;
             }
         },
@@ -797,7 +849,7 @@ async function bootDesignDocument({
     converted = conversionResult.did === "restored";
   }
   hotReloadController.armReady();
-  let hotDebugger: Dynamic = (debugContext.dbg = createDesignBootstrapDebugger(
+  let hotDebugger = (debugContext.dbg = createDesignBootstrapDebugger(
     "files",
     isEmbedded,
   ));
@@ -806,24 +858,25 @@ async function bootDesignDocument({
     "mode",
     "files \xB7 " + String(Object.keys(listing ?? {}).length) + " listed",
   );
-  let inplaceOption: Dynamic = hotDebugger.option(
+  let inplaceOption: () => boolean = hotDebugger.option(
     "inplace",
     "apply a remote board change in place (__dcUpdate) instead of rebuilding its iframe",
   );
   setEditorOwnsUndoProbe(inplaceOption);
   setUndoGestureObserver(
-    (eventName?: Dynamic, eventPayload?: Dynamic): Dynamic =>
-      hotDebugger.event(eventName, eventPayload),
+    (eventName?: string, eventPayload?: unknown): void =>
+      // 撤销手势的事件名与附带数据由编辑器提供。
+      hotDebugger.event(eventName as string, eventPayload as Parameters<HotDebuggerShape["event"]>[1]),
   );
   configureHistoryRebase(
     true,
-    (board?: Dynamic, rebasePayload?: Dynamic): Dynamic =>
+    (board: string, rebasePayload): void =>
       hotDebugger.event("undo-rebased", {
         board: board,
         ...rebasePayload,
       }),
   );
-  return (writeAccess?: Dynamic): Dynamic => {
+  return (writeAccess: DesignBootWriteAccess) => {
     if (
       converted &&
       hotReloadController.queued.length > 0 &&
@@ -834,12 +887,12 @@ async function bootDesignDocument({
           note: "design: an update arrived while the old store was being copied",
         });
       } catch {}
-    let revealReady: Dynamic = (): Dynamic => {},
-      revealPromise: Dynamic = new Promise((resolve?: Dynamic): Dynamic => {
+    let revealReady: (value?: unknown) => void = (): void => {},
+      revealPromise: Promise<unknown> = new Promise((resolve: (value?: unknown) => void): void => {
         revealReady = resolve;
       });
     try {
-      let filesPort: Dynamic =
+      let filesPort: DesignFilesPort =
         port ??
         createBootDesignFilesPort(
           fetchFile,
@@ -856,9 +909,9 @@ async function bootDesignDocument({
           : "no" +
               (writeAccess.reason !== undefined ? " \xB7 " + writeAccess.reason : ""),
       );
-      let designDoc: Dynamic = createFilesDesignDocument({
+      let designDoc = createFilesDesignDocument({
         port: filesPort,
-        defaultTitle: (document as Dynamic).title || "Design",
+        defaultTitle: document.title || "Design",
         canWrite: writeAccess.canWrite && !conversionAttempted,
         ...(conversionAttempted
           ? {
@@ -869,7 +922,7 @@ async function bootDesignDocument({
                 readOnlyReason: writeAccess.reason,
               }
             : {}),
-        holdRemote: (file: string): Dynamic =>
+        holdRemote: (file: string): boolean =>
           artboardStorePath(file) ===
             currentEditingArtboardPath() &&
           shouldDeferDesignRestart(),
@@ -877,9 +930,9 @@ async function bootDesignDocument({
         onBoardClash: showBoardClashNotice,
         // 合并与历史重定基属于编辑器层；转发调用，保持在调用时读取模块值
         boardMerge: {
-          merge: (base: string, mine: string, theirs: string): Dynamic => mergeDcDocuments(base, mine, theirs),
+          merge: (base: string, mine: string, theirs: string): unknown => mergeDcDocuments(base, mine, theirs),
           rebaseHistory: (relativePath: string): void => markRecentFileEdit(relativePath),
-          describeField: (detail: Dynamic): string => describeMergeField(detail),
+          describeField: (detail: unknown): string => describeMergeField(detail),
         },
         onSaveDropped: showOverwrittenEditNotice,
         saveStash: deferCrashStashAccess(
@@ -891,51 +944,55 @@ async function bootDesignDocument({
               paced: true,
             }),
         onStashOffer: showCrashRecoveryNotice,
-        onNotice: (message?: Dynamic): Dynamic => {
+        onNotice: (message?: string): void => {
           hotDebugger.event("notice", {
             message: message,
           });
           showEditorToast(message);
         },
         debug: createSaveEventReporter({
-          saveStart: (file?: string, saveInfo?: Dynamic): Dynamic => (
+          saveStart: (file: SaveStartArgs[0], saveInfo: SaveStartArgs[1]): number => (
             removePublishedFiles(file),
             hotDebugger.saveStart(file, saveInfo)
           ),
-          saveEnd: (file?: string, version?: Dynamic): Dynamic => (
+          saveEnd: (file: SaveEndArgs[0], version: SaveEndArgs[1]): void => (
             recordPublishedVersion(version),
             hotDebugger.saveEnd(file, version)
           ),
-          event: (eventName?: Dynamic, eventPayload?: Dynamic): Dynamic =>
+          event: (eventName: string, eventPayload: Parameters<HotDebuggerShape["event"]>[1]): void =>
             hotDebugger.event(eventName, eventPayload),
         }),
       });
       hotDebugger.provide({
-        files: (): Dynamic => designDoc.debugState().files,
-        queue: (): Dynamic => designDoc.debugState().queue,
+        files: (): ReturnType<NonNullable<DebugSources["files"]>> => designDoc.debugState().files,
+        queue: (): ReturnType<NonNullable<DebugSources["queue"]>> => designDoc.debugState().queue,
       });
-      let healthSource: Dynamic = designDoc.healthSource(),
-        stopLoadMonitor: Dynamic = monitorDocumentLoadHealth(
-          healthSource,
-          (reportArgs?: Dynamic): Dynamic =>
-            healthReporter.report(...reportArgs),
+      let healthSource = designDoc.healthSource(),
+        stopLoadMonitor: () => void = monitorDocumentLoadHealth(
+          // 健康监控只读保存状态；文件文档的 leftOut.cause 是可选的。
+          healthSource as Parameters<typeof monitorDocumentLoadHealth>[0],
+          (reportArgs: string[]): void =>
+            // 健康监控上报的指标固定是 [事件, 结果, 原因?]。
+            healthReporter.report(...(reportArgs as [string, string, string?])),
         ),
-        stopSaveMonitor: Dynamic = monitorDocumentSaveHealth(
-          healthSource,
-          (reportArgs?: Dynamic): Dynamic =>
-            healthReporter.report(...reportArgs),
+        stopSaveMonitor: () => void = monitorDocumentSaveHealth(
+          // 健康监控只读保存状态；文件文档的 leftOut.cause 是可选的。
+          healthSource as Parameters<typeof monitorDocumentSaveHealth>[0],
+          (reportArgs: string[]): void =>
+            // 健康监控上报的指标固定是 [事件, 结果, 原因?]。
+            healthReporter.report(...(reportArgs as [string, string, string?])),
         ),
-        originalDispose: Dynamic = designDoc.dispose.bind(designDoc);
-      designDoc.dispose = (): Dynamic => {
+        originalDispose = designDoc.dispose.bind(designDoc);
+      designDoc.dispose = (): void => {
         stopLoadMonitor();
         stopSaveMonitor();
         originalDispose();
       };
-      designDoc.subscribe((change?: Dynamic): Dynamic => {
+      designDoc.subscribe((change?: { remote?: boolean }): void => {
         change?.remote !== true &&
           (lastDesignInteractionAt = performance.now());
       });
-      let skippedFiles: Dynamic = getSkippedDesignFiles(listing);
+      let skippedFiles = getSkippedDesignFiles(listing);
       setPublishedFileReferences(skippedFiles);
       resetPublishedFileIndex(
         selectWritableBootListing(listing, {
@@ -946,28 +1003,29 @@ async function bootDesignDocument({
       );
       if ((narrowed && writeAccess.canWrite) || listing === undefined) {
         clearPendingFileOverlay();
-        let listFiles: Dynamic =
+        let listFiles: () => ReturnType<DesignFilesPort["list"]> =
             listing === undefined
-              ? (): Dynamic => filesPort.list()
-              : (): Dynamic =>
+              ? (): ReturnType<DesignFilesPort["list"]> => filesPort.list()
+              : (): ReturnType<DesignFilesPort["list"]> =>
                   retryAccessFailure(
-                    (): Dynamic => listWritableFiles(filesPort),
+                    // 文件端口返回带 path 的列表行。
+                    (): ReturnType<typeof listWritableFiles<PortListedFile>> => listWritableFiles<PortListedFile>(filesPort),
                   ),
-          liveReady: Dynamic = new Promise((resolve?: Dynamic): Dynamic => {
+          liveReady: Promise<void> = new Promise<void>((resolve: (value: void | PromiseLike<void>) => void): void => {
             if (designDoc.loadState() === "live") return resolve();
-            let unsubscribe: Dynamic = designDoc.subscribeLoad((): Dynamic => {
+            let unsubscribe: () => void = designDoc.subscribeLoad((): void => {
               designDoc.loadState() === "live" && (unsubscribe(), resolve());
             });
           });
         (listing === undefined ? liveReady : designDoc.ready)
           .then(listFiles)
           .then(
-            (files?: Dynamic): Dynamic =>
+            (files: { path: string; sha256: string; size: number; contentType: string }[]): void =>
               setPublishedFileReferences(
                 getSkippedDesignFiles(
                   Object.fromEntries(
                     files.map(
-                      (file?: Dynamic): Dynamic => [
+                      (file): [string, DesignBootListingEntry] => [
                         file.path,
                         {
                           sha256: file.sha256,
@@ -980,65 +1038,70 @@ async function bootDesignDocument({
                 ),
               ),
           )
-          .catch((): Dynamic => {});
+          .catch((): void => {});
       }
       trackPointerInteractions();
       createFilesHotReloadController({
-        port: filesPort,
-        applyRemote: async (change?: Dynamic): Promise<Dynamic> => {
+        // 同一个文件端口对象同时提供给文档与热更新控制器；热更新只调用 list/readBytes。
+        port: filesPort as DesignFilesPort & HotFilePort,
+        applyRemote: async (change): Promise<void> => {
           updatePublishedFileIndex(change.changed);
           await designDoc.applyRemote(change);
           afterTwoAnimationFrames(
-            (): Dynamic => hotDebugger.visible(change.to.version, "adopted"),
+            (): void => hotDebugger.visible(change.to.version, "adopted"),
           );
         },
-        isBusy: (): Dynamic =>
+        isBusy: (): boolean =>
           hasActiveEditorInteraction() ||
           hasUnstashedUnsendableEdits(designDoc.queue.state()),
-        snapshot: (): Dynamic => captureDesignViewState(),
-        restore: (snapshot?: Dynamic): Dynamic =>
+        snapshot: (): { view: Record<string, string>; focused?: string } => captureDesignViewState(),
+        restore: (snapshot?: unknown): void =>
           restoreDesignViewState(snapshot),
         reveal: revealPromise,
-        onEvent: (hotEvent?: Dynamic): Dynamic => {
-          let metric: Dynamic = classifyHotEditMetric(hotEvent);
-          metric !== null && healthReporter.report(...metric);
-          hotDebugger.hotEvent(hotEvent);
+        onEvent: (hotEvent): void => {
+          // 热更新事件与调试事件都是同一条带 type 的事件记录。
+          let metric = classifyHotEditMetric(hotEvent as Parameters<typeof classifyHotEditMetric>[0]);
+          metric !== null &&
+            // 编辑指标固定是 [事件, 结果, 原因?]。
+            healthReporter.report(...(metric as [string, string, string?]));
+          // 热更新事件与调试事件都是同一条带 type 的事件记录。
+          hotDebugger.hotEvent(hotEvent as Parameters<HotDebuggerShape["hotEvent"]>[0]);
         },
-        onBeforeRestart: (restartInfo?: Dynamic): Dynamic => {
+        onBeforeRestart: (restartInfo: string): void => {
           hotDebugger.beforeRestart(restartInfo);
           designDoc.flushNow();
         },
       });
       completeThumbnailAfterPromise(
-        (): Dynamic =>
+        (): Promise<void> =>
           waitForActiveDesignFramesReady().then(
-            (): Dynamic => waitForThumbnailPaint(),
+            (): Promise<void> => waitForThumbnailPaint(),
           ),
       );
-      designDoc.ready.then((): Dynamic => {
+      designDoc.ready.then((): void => {
         hotDebugger.phase(
           "document ready (" +
             String(Object.keys(designDoc.content().files).length) +
             " files)",
         );
-        let isLive: Dynamic = designDoc.loadState() === "live";
+        let isLive: boolean = designDoc.loadState() === "live";
         (!isLive ||
           !Object.keys(designDoc.content().files).some(
-            (file: string): Dynamic =>
+            (file: string): boolean =>
               isArtboardFile(file) &&
               !isDesignSystemFile(file),
           )) &&
           revealReady();
         !isLive || isEmbedded || isFrameCaptureDocument();
       });
-      waitForDesignFramesReady().then((): Dynamic => {
+      waitForDesignFramesReady().then((): void => {
         hotDebugger.phase("first artboard painted");
-        afterTwoAnimationFrames((): Dynamic => {
+        afterTwoAnimationFrames((): void => {
           revealReady();
           announceMigrationReopen({
-            say: (message?: Dynamic): Dynamic => announce(message),
+            say: (message?: string): void => announce(message),
             canWrite: writeAccess.canWrite,
-            focus: (file: string): Dynamic =>
+            focus: (file: string): void =>
               focusDesignArtboardWhenWindowActive(
                 file ?? getRestoredDesignViewState()?.focused,
               ),
@@ -1047,10 +1110,10 @@ async function bootDesignDocument({
             hotDebugger.visible(filesPort.version().version, "restarted");
         });
         waitForThumbnailPaint().then(
-          (): Dynamic => hotDebugger.phase("all painted"),
+          (): void => hotDebugger.phase("all painted"),
         );
       });
-      let restoredViewState: Dynamic = getRestoredDesignViewState();
+      let restoredViewState = getRestoredDesignViewState();
       return {
         doc: designDoc,
         census: {
@@ -1064,7 +1127,7 @@ async function bootDesignDocument({
             }
           : {}),
       };
-    } catch (error: Dynamic) {
+    } catch (error: unknown) {
       throw (hotReloadController.detach(), error);
     }
   };
@@ -1112,46 +1175,46 @@ export function installApplicationDesignBootstrap(): () => void {
   return () => {
     lastFocusedDesignFile = null;
     DESIGN_VIEW_STORAGE_KEY_PATTERN = /^design-view\//;
-    getRestoredDesignViewState = (): Dynamic => restoredDesignViewState;
+    getRestoredDesignViewState = (): { focused?: string } | undefined => restoredDesignViewState;
     initializeCdsIndex();
     recoveryJsxRuntime = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
-    afterTwoAnimationFrames = (frameTask?: Dynamic): Dynamic => {
+    afterTwoAnimationFrames = (frameTask: () => void): void => {
       if (typeof requestAnimationFrame != "function")
         return void setTimeout(frameTask, 0);
-      requestAnimationFrame((): Dynamic => requestAnimationFrame(frameTask));
+      requestAnimationFrame((): number => requestAnimationFrame(frameTask));
     };
-    hasDesignFilesListing = (listing: FileListing): Dynamic =>
+    hasDesignFilesListing = (listing: DesignBootListing | null | undefined): boolean =>
       hasDesignIndexListing(listing) ||
       (listing != null && Object.hasOwn(listing, "canvas.json"));
     selectWritableBootListing = (
-      listing?: FileListing,
-      bootFlags?: Dynamic,
-    ): Dynamic =>
+      listing: DesignBootListing | null | undefined,
+      bootFlags: { hosted: boolean; capture: boolean; narrowed: boolean },
+    ): DesignBootListing | undefined =>
       bootFlags.hosted || bootFlags.capture || bootFlags.narrowed || listing == null
         ? undefined
         : listing;
     pointerInteractionActive = false;
     lastDesignInteractionAt = -1 / 0;
     initialDesignTitle =
-      (typeof document === "undefined" ? "" : (document as Dynamic).title) ||
+      (typeof document === "undefined" ? "" : document.title) ||
       "Design";
     DESIGN_FOCUS_WAIT_MS = 5e3;
     RELATIVE_ASSET_REFERENCE_PATTERN =
       /(?:\b(?:href|src)\s*=\s*["']|url\(\s*["']?)(?!(?:[a-z][a-z0-9+.-]*:|\/|#))([^"'()?#\s]+)/gi;
     DESIGN_FILES_READ_FAILURE_MESSAGE =
       "Couldn\u2019t read this canvas\u2019s files. Reload to try again.";
-    loadDesignDocumentTree = async (bootArgs?: Dynamic): Promise<Dynamic> => {
+    loadDesignDocumentTree = async (bootArgs: DesignBootBuildArgs): Promise<DesignBootFactory | null> => {
       try {
         return await bootDesignDocument(bootArgs);
-      } catch (error: Dynamic) {
+      } catch (error: unknown) {
         console.warn("design: the files boot failed", error);
         hotReloadController.detach();
         return bootArgs.embedded || isEmbeddedApplication
           ? null
-          : (): Dynamic => {
+          : (): ReturnType<DesignBootFactory> => {
               throw new Error(DESIGN_FILES_READ_FAILURE_MESSAGE);
             };
       }

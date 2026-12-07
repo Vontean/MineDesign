@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { bootstrapArtifactApplication } from "./bootstrap";
 import { loadDesignDocumentTree } from "./design-bootstrap";
 import { claimCustomAnchors } from "../comments/host-controller";

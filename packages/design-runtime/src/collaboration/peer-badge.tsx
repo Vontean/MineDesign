@@ -1,38 +1,67 @@
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { PeerCursorGlyph } from "./peer-cursors";
 import { load_react, load_react_jsx_runtime } from "../dependencies";
-import { toModuleNamespace } from "../module-helpers";
+import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
+import type { CSSProperties, ReactNode } from "react";
 
-var reactCollaborationPeerBadge: Dynamic;
-var jsxCollaborationPeerBadge: Dynamic;
-var CollaborationPeerBadgeConstant: Dynamic;
-var defaultCrossfadeInMs: Dynamic;
-var reactForSessionStripPopover: Dynamic;
+/** 跨淡入文字的两行状态。 */
+interface CrossfadeLines {
+  a: string;
+  b: string;
+  front: "a" | "b";
+  [key: string]: string;
+}
+/** 量到的标签宽度。 */
+interface CrossfadeMeasuredSize {
+  width: number;
+  narrows: boolean;
+}
+/** 协作徽标显示的名字或状态文字。 */
+export interface PeerBadgeLabelValue {
+  kind: "name" | "words";
+  text: string;
+  index?: number;
+  outMs?: number;
+  inMs?: number;
+  shimmer?: boolean;
+}
+
+var reactCollaborationPeerBadge: ModuleNamespace<typeof import("react")>;
+var jsxCollaborationPeerBadge: ModuleNamespace<typeof import("react/jsx-runtime")>;
+var CollaborationPeerBadgeConstant: number;
+var defaultCrossfadeInMs: number;
+var reactForSessionStripPopover: ModuleNamespace<typeof import("react")>;
 function CrossfadeLabel({
   text: text,
   outMs: outMs,
   inMs: inMs,
   shimmer: shimmer,
-}: Dynamic): Dynamic {
+}: {
+  text: string;
+  outMs: number;
+  inMs: number;
+  shimmer: boolean;
+}): ReactNode {
   useUiLocale();
-  let [value, setLines]: Dynamic = (0, reactCollaborationPeerBadge.useState)({
+  // 初始两行文字的状态：第一行显示传入的文字。
+  let [value, setLines] = (0, reactCollaborationPeerBadge.useState)({
       a: text,
       b: "",
       front: "a",
-    }),
-    sizerRef: Dynamic = (0, reactCollaborationPeerBadge.useRef)(null),
-    [measuredSize, setMeasuredSize]: Dynamic = (0, reactCollaborationPeerBadge.useState)(
-      null,
+      // 初始两行文字的状态由 CrossfadeLines 描述。
+    } as CrossfadeLines),
+    sizerRef: { current: HTMLSpanElement | null } = (0, reactCollaborationPeerBadge.useRef)(null),
+    // 初始还没量到宽度；measuredSize 的类型为 CrossfadeMeasuredSize | null。
+    [measuredSize, setMeasuredSize] = (0, reactCollaborationPeerBadge.useState)(
+      // 初始还没量到宽度；measuredSize 的类型为 CrossfadeMeasuredSize | null。
+      null as CrossfadeMeasuredSize | null,
     ),
-    [fontsReadyTick, setFontsReadyTick]: Dynamic = (0, reactCollaborationPeerBadge.useState)(0);
-  (0, reactCollaborationPeerBadge.useEffect)((): Dynamic => {
+    [fontsReadyTick, setFontsReadyTick] = (0, reactCollaborationPeerBadge.useState)(0);
+  (0, reactCollaborationPeerBadge.useEffect)((): void => {
     setLines(
-      (current?: Dynamic): Dynamic =>
+      (current): CrossfadeLines =>
         (current.front === "a" ? current.a : current.b) === text
           ? current
           : current.front === "a"
@@ -48,23 +77,23 @@ function CrossfadeLabel({
               },
     );
   }, [text]);
-  (0, reactCollaborationPeerBadge.useEffect)((): Dynamic => {
-    let flag: Dynamic = true;
+  (0, reactCollaborationPeerBadge.useEffect)((): (() => void) => {
+    let flag: boolean = true;
     (typeof document !== "undefined"
-      ? (document as Dynamic).fonts?.ready
+      ? document.fonts?.ready
       : undefined
-    )?.then((): Dynamic => {
-      flag && setFontsReadyTick((count: number): Dynamic => count + 1);
+    )?.then((): void => {
+      flag && setFontsReadyTick((count: number): number => count + 1);
     });
-    return (): Dynamic => {
+    return (): void => {
       flag = false;
     };
   }, []);
-  (0, reactCollaborationPeerBadge.useLayoutEffect)((): Dynamic => {
+  (0, reactCollaborationPeerBadge.useLayoutEffect)((): void => {
     if (!sizerRef.current) return;
-    let measuredWidth: Dynamic = sizerRef.current.offsetWidth + 1;
+    let measuredWidth: number = sizerRef.current.offsetWidth + 1;
     setMeasuredSize(
-      (previous?: Dynamic): Dynamic =>
+      (previous): CrossfadeMeasuredSize =>
         previous !== null && previous.width === measuredWidth
           ? previous
           : {
@@ -73,7 +102,7 @@ function CrossfadeLabel({
             },
     );
   }, [value, fontsReadyTick]);
-  let containerTransitionStyle: Dynamic =
+  let containerTransitionStyle: CSSProperties =
       measuredSize?.narrows === true
         ? {
             transitionDuration: inMs + "ms",
@@ -83,7 +112,7 @@ function CrossfadeLabel({
             transitionDuration: outMs + "ms",
             transitionDelay: "0ms",
           },
-    callback: Dynamic = (isFront?: Dynamic): Dynamic =>
+    callback = (isFront: boolean): CSSProperties =>
       isFront
         ? {
             transitionDuration: inMs + "ms",
@@ -93,7 +122,7 @@ function CrossfadeLabel({
             transitionDuration: outMs + "ms",
             transitionDelay: "0ms",
           },
-    frontText: Dynamic = value.front === "a" ? value.a : value.b;
+    frontText: string = value.front === "a" ? value.a : value.b;
   return (
     <span
       className={"mc-tip-fade"}
@@ -106,7 +135,7 @@ function CrossfadeLabel({
         {frontText}
       </span>
       {["a", "b"].map(
-        (lineKey?: Dynamic): Dynamic => (
+        (lineKey: string): ReactNode => (
           <span
             key={lineKey}
             className={shimmer ? "mc-tip-line mc-tip-shimmer" : "mc-tip-line"}
@@ -120,9 +149,9 @@ function CrossfadeLabel({
     </span>
   );
 }
-function PeerBadgeLabel({ tint: tint, label: label }: Dynamic): Dynamic {
+function PeerBadgeLabel({ tint: tint, label: label }: { tint: string; label: PeerBadgeLabelValue }): ReactNode {
   useUiLocale();
-  let value: Dynamic = "var(--cds-" + tint + "-500)";
+  let value: string = "var(--cds-" + tint + "-500)";
   return label.kind === "name" ? (
     <span
       aria-hidden={"true"}
@@ -159,19 +188,29 @@ function PeerBadge({
   glyphScale: glyphScale,
   hidden = false,
   arrowRef: arrowRef,
-}: Dynamic): Dynamic {
+}: {
+  tint: string;
+  label: PeerBadgeLabelValue;
+  at?: { left: number; top: number };
+  align?: "arrow" | "centre";
+  glideMs?: number;
+  glyphScale?: number;
+  hidden?: boolean;
+  arrowRef?: { current: HTMLDivElement | null };
+}): ReactNode {
   useUiLocale();
-  let value: Dynamic =
+  let value: number =
       glyphScale !== undefined &&
       Number.isFinite(glyphScale) &&
       glyphScale > 0
         ? glyphScale
         : 1,
-    isGliding: Dynamic = at !== undefined && glideMs > 0,
-    scaleSuffix: Dynamic = value === 1 ? "" : " scale(" + String(value) + ")",
-    cursorStyle: Dynamic =
+    isGliding: boolean = at !== undefined && glideMs > 0,
+    scaleSuffix: string = value === 1 ? "" : " scale(" + String(value) + ")",
+    cursorStyle: CSSProperties | undefined =
       at !== undefined
-        ? {
+        ? // 光标气泡的自定义 CSS 变量由协作样式定义。
+          ({
             transform:
               "translate(" +
               String(at.left) +
@@ -185,7 +224,8 @@ function PeerBadge({
                   "--mc-claude-glide": String(glideMs) + "ms",
                 }
               : {}),
-          }
+            // 光标气泡的自定义 CSS 变量由协作样式定义。
+          } as CSSProperties)
         : value === 1
           ? undefined
           : {

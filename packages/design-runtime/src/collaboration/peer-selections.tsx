@@ -1,64 +1,84 @@
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { SelectionRing } from "@minedesign/cds/components/selection-ring";
 import { peerCollaboratorIndex, reactForUsePeerSelectionGroups } from "./peer-cursors";
 import { load_react_jsx_runtime } from "../dependencies";
-import { toModuleNamespace } from "../module-helpers";
+import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
 import { roomPeersStore } from "../platform/file-content";
+import type { ReactNode } from "react";
 
-var jsxCollaborationPeerSelections: Dynamic;
-var CollaborationPeerSelectionsConstant: Dynamic;
-var CollaborationPeerSelectionsLimit: Dynamic;
-function normalizePeerSelectionPaths(paths?: Dynamic): Dynamic {
+/** 房间成员（文件内容层维护的 peer 记录）。 */
+type RoomPeer = ReturnType<typeof roomPeersStore.getSnapshot>[number];
+/** 单个协作者选中的元素路径与各列表路径。 */
+export interface PeerSelectionGroup {
+  peer: string;
+  collaborator: number;
+  selected: string[];
+  lists: Record<string, string[]>;
+}
+/** 一条协作选区矩形。 */
+interface PeerSelectionRing {
+  key: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  collaborator?: number;
+  rotation?: number;
+}
+
+var jsxCollaborationPeerSelections: ModuleNamespace<typeof import("react/jsx-runtime")>;
+var CollaborationPeerSelectionsConstant: number;
+var CollaborationPeerSelectionsLimit: number;
+function normalizePeerSelectionPaths(paths?: unknown): string[] {
   if (!Array.isArray(paths)) return [];
-  let validPaths: Dynamic = paths.filter(
-    (items?: Dynamic): Dynamic =>
+  let validPaths: string[] = paths.filter(
+    (items: unknown): items is string =>
       typeof items == "string" &&
       items.length <= CollaborationPeerSelectionsLimit,
   );
   return validPaths
     .filter(
-      (path?: string, index?: Dynamic): Dynamic =>
+      (path: string, index: number): boolean =>
         validPaths.lastIndexOf(path) === index,
     )
     .slice(-CollaborationPeerSelectionsConstant);
 }
 function getPeerSelectionGroups(
-  peers?: Dynamic,
-  scopeFilter?: Dynamic,
-  listKeys: Dynamic = [],
-): Dynamic {
-  let items: Dynamic = [];
-  for (let peer of peers as Dynamic) {
+  peers: readonly RoomPeer[],
+  scopeFilter: Record<string, unknown>,
+  listKeys: string[] = [],
+): PeerSelectionGroup[] {
+  let items: PeerSelectionGroup[] = [];
+  for (let peer of peers) {
     if (peer.sameTab) continue;
-    let presenceContext: Dynamic = peer.presence.context;
+    let presenceContext: unknown = peer.presence.context;
     if (
       typeof presenceContext != "object" ||
       presenceContext === null ||
       Array.isArray(presenceContext)
     )
       continue;
-    let peerContext: Dynamic = presenceContext;
+    // presence.context 由协作端写入，字段在下面逐个校验。
+    let peerContext: Record<string, unknown> = presenceContext as Record<string, unknown>;
     if (
       Object.keys(scopeFilter).some(
-        (key?: Dynamic): Dynamic => peerContext[key] !== scopeFilter[key],
+        (key: string): boolean => peerContext[key] !== scopeFilter[key],
       )
     )
       continue;
-    let selectedPaths: Dynamic = normalizePeerSelectionPaths(peerContext.selected),
-      state: Dynamic = {},
-      hasSelection: Dynamic = selectedPaths.length > 0;
-    for (let listKey of listKeys as Dynamic) {
-      let listPaths: Dynamic = normalizePeerSelectionPaths(peerContext[listKey]);
+    let selectedPaths: string[] = normalizePeerSelectionPaths(peerContext.selected),
+      state: Record<string, string[]> = {},
+      hasSelection: boolean = selectedPaths.length > 0;
+    for (let listKey of listKeys) {
+      let listPaths: string[] = normalizePeerSelectionPaths(peerContext[listKey]);
       state[listKey] = listPaths;
       listPaths.length > 0 && (hasSelection = true);
     }
     if (!hasSelection) continue;
-    let who: Dynamic = peer.presence.who,
-      whoInfo: Dynamic = typeof who == "object" && who !== null ? who : {};
+    let who: unknown = peer.presence.who,
+      // presence.who 由协作端写入，字段在下面逐个校验。
+      whoInfo: Record<string, unknown> = typeof who == "object" && who !== null ? who as Record<string, unknown> : {};
     items.push({
       peer: peer.peer,
       collaborator: peerCollaboratorIndex(whoInfo.c, peer.peer),
@@ -68,8 +88,8 @@ function getPeerSelectionGroups(
   }
   return items;
 }
-function usePeerSelectionGroups(scopeFilter?: Dynamic, listKeys?: Dynamic): Dynamic {
-  let peers: Dynamic = (0,
+function usePeerSelectionGroups(scopeFilter: Record<string, unknown>, listKeys?: string[]): PeerSelectionGroup[] {
+  let peers = (0,
   reactForUsePeerSelectionGroups.useSyncExternalStore)(
     roomPeersStore.subscribe,
     roomPeersStore.getSnapshot,
@@ -80,9 +100,12 @@ function usePeerSelectionGroups(scopeFilter?: Dynamic, listKeys?: Dynamic): Dyna
 function PeerSelectionRings({
   rings: rings,
   scale: scale,
-}: Dynamic): Dynamic {
+}: {
+  rings: readonly PeerSelectionRing[];
+  scale: number;
+}): ReactNode {
   useUiLocale();
-  let ringScale: Dynamic = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  let ringScale: number = Number.isFinite(scale) && scale > 0 ? scale : 1;
   return (
     <div
       aria-hidden={"true"}
@@ -94,7 +117,7 @@ function PeerSelectionRings({
       }}
     >
       {rings.map(
-        (ring?: Dynamic): Dynamic =>
+        (ring: PeerSelectionRing): ReactNode =>
           (() => {
             const _Component = SelectionRing;
             const _props = {

@@ -1,47 +1,90 @@
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { ViewportScale } from "../canvas/viewport-store";
 import { reactCollaborationPeerCursors } from "./peer-cursors";
 import { PeerSelectionRings, usePeerSelectionGroups } from "./peer-selections";
 import { load_react_jsx_runtime } from "../dependencies";
 import { pickerPeerRects } from "../editor/picker/bridge";
-import { toModuleNamespace } from "../module-helpers";
+import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
 import { embedMemoryPrefix } from "../platform/file-content";
 import { createPreviewHandle } from "../preview/evaluation";
+import type { Artboard } from "../contracts/canvas";
+import type { Rectangle } from "../contracts/geometry";
+import type { PageScrollStore } from "../comments/page-surfaces";
+import type { ComponentType, ReactNode } from "react";
 
-var AZaZ0909AF21200Value: Dynamic;
-var encodedArtboardPathPattern: Dynamic;
-var encodedElementPathPattern: Dynamic;
-var CollaborationSelectionPathsLimit: Dynamic;
-var jsxCollaborationSelectionPaths: Dynamic;
-var CollaborationSelectionPathsConstant: Dynamic;
-var selectionRefreshDirtyDelayMs: Dynamic;
-var CollaborationSelectionPathsItems: Dynamic;
-var CollaborationSelectionPathsCache: Dynamic;
-var CanvasPeerSelectionRings: Dynamic;
-function parseSelectedElementPath(path: string): Dynamic {
+/** 一条画板选区的元素选择路径（编码后的画板名 + 元素序号）。 */
+export interface ParsedElementPath {
+  name: string;
+  tid: number;
+}
+/** 一条要画的协作选区。 */
+export interface PeerRing {
+  key: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  collaborator: number;
+}
+/** 单个协作者的选区：元素路径与各列表路径。 */
+export interface PeerSelectionGroup {
+  peer: string;
+  collaborator: number;
+  selected: string[];
+  lists: Record<string, string[]>;
+}
+/** 画板选区存储：按文件存放选区矩形。 */
+export interface PeerSelectionStore {
+  get(): Map<string, PeerRing[]>;
+  set(entries: Map<string, PeerRing[]>): void;
+  subscribe(listener: () => void): (() => boolean);
+}
+/** 画板预览入口中本模块用到的部分。 */
+export interface ArtboardPreviewEntry {
+  isReady(): boolean;
+  isBlocked(): boolean;
+  previewFrameRef: { current: HTMLIFrameElement | null };
+}
+/** 已量到的元素矩形：文件 → 元素序号 → 矩形。 */
+type PeerRectIndex = Map<string, Map<number, Rectangle[]>>;
+/** 一次测量结果：整文件视图对应的文件与矩形。 */
+interface PeerMeasurement {
+  full: string | null;
+  rects: PeerRectIndex;
+}
+
+var AZaZ0909AF21200Value: string;
+var encodedArtboardPathPattern: RegExp;
+var encodedElementPathPattern: RegExp;
+var CollaborationSelectionPathsLimit: number;
+var jsxCollaborationSelectionPaths: ModuleNamespace<typeof import("react/jsx-runtime")>;
+var CollaborationSelectionPathsConstant: number;
+var selectionRefreshDirtyDelayMs: number;
+var CollaborationSelectionPathsItems: PeerSelectionGroup[];
+var CollaborationSelectionPathsCache: PeerRectIndex;
+var CanvasPeerSelectionRings: ComponentType<{ store: PeerSelectionStore; file: string }>;
+function parseSelectedElementPath(path: string): ParsedElementPath | null {
   if (!encodedElementPathPattern.test(path)) return null;
-  let hashIndex: Dynamic = path.indexOf("#");
+  let hashIndex: number = path.indexOf("#");
   return {
     name: path.slice(0, hashIndex),
     tid: parseInt(path.slice(hashIndex + 1), 10),
   };
 }
-function normalizeSelectedArtboardPaths(paths?: Dynamic): Dynamic {
-  let items: Dynamic = [];
-  for (let path of paths as Dynamic) {
-    let encodedPath: Dynamic = encodeArtboardSelectionPath(path);
+function normalizeSelectedArtboardPaths(paths?: readonly string[]): string[] {
+  let items: string[] = [];
+  // 调用方只在有路径时传入；未传时与原来一样抛错。
+  for (let path of paths as readonly string[]) {
+    let encodedPath: string | null = encodeArtboardSelectionPath(path);
     encodedPath !== null && items.push(encodedPath);
     if (items.length === 20) break;
   }
   return items;
 }
-function encodeArtboardSelectionPath(path: string): Dynamic {
+function encodeArtboardSelectionPath(path: string): string | null {
   if (!path.endsWith(".dc.html")) return null;
-  let encoded: Dynamic;
+  let encoded: string;
   try {
     encoded = encodeURIComponent(path.slice(0, -8)) + ".dc.html";
   } catch {
@@ -52,50 +95,50 @@ function encodeArtboardSelectionPath(path: string): Dynamic {
     ? encoded
     : null;
 }
-function createPeerSelectionStore(): Dynamic {
-  let entries: Dynamic = new Map(),
-    values: Dynamic = new Set();
+function createPeerSelectionStore(): PeerSelectionStore {
+  let entries: Map<string, PeerRing[]> = new Map(),
+    values: Set<() => void> = new Set();
   return {
-    get: (): Dynamic => entries,
-    set(nextEntries: Dynamic): Dynamic {
+    get: (): Map<string, PeerRing[]> => entries,
+    set(nextEntries: Map<string, PeerRing[]>): void {
       entries = nextEntries;
-      for (let listener of [...values] as Dynamic) listener();
+      for (let listener of [...values]) listener();
     },
-    subscribe(listener: Dynamic): Dynamic {
+    subscribe(listener: () => void): () => boolean {
       values.add(listener);
-      return (): Dynamic => values.delete(listener);
+      return (): boolean => values.delete(listener);
     },
   };
 }
 function resolvePeerElementSelections(
-  groups?: Dynamic,
-  artboardsByName?: Dynamic,
-  rectsByFile?: Dynamic,
-  targetFile: Dynamic = null,
-): Dynamic {
-  let entries: Dynamic = new Map();
-  for (let group of groups as Dynamic) {
-    let items: Dynamic = [],
-      values: Dynamic = new Set();
-    for (let selectedPath of group.selected as Dynamic) {
-      let parsedPath: Dynamic = parseSelectedElementPath(selectedPath),
-        artboard: Dynamic = parsedPath ? artboardsByName.get(parsedPath.name) : undefined;
+  groups: readonly PeerSelectionGroup[],
+  artboardsByName: Map<string, Artboard>,
+  rectsByFile: PeerRectIndex,
+  targetFile: string | null = null,
+): Map<string, PeerRing[]> {
+  let entries: Map<string, PeerRing[]> = new Map();
+  for (let group of groups) {
+    let items: { file: string; ring: PeerRing }[] = [],
+      values: Set<string> = new Set();
+    for (let selectedPath of group.selected) {
+      let parsedPath = parseSelectedElementPath(selectedPath),
+        artboard: Artboard | undefined = parsedPath ? artboardsByName.get(parsedPath.name) : undefined;
       if (!parsedPath || !artboard || (targetFile !== null && artboard.file !== targetFile))
         continue;
-      let isFullCanvas: Dynamic = targetFile === null;
+      let isFullCanvas: boolean = targetFile === null;
       (rectsByFile.get(artboard.file)?.get(parsedPath.tid) ?? []).forEach(
-        (rect?: Dynamic, rectIndex?: Dynamic): Dynamic => {
-          let left: Dynamic = isFullCanvas ? Math.max(0, rect.x) : rect.x,
-            top: Dynamic = isFullCanvas ? Math.max(0, rect.y) : rect.y,
-            right: Dynamic = isFullCanvas
+        (rect: Rectangle, rectIndex: number): void => {
+          let left: number = isFullCanvas ? Math.max(0, rect.x) : rect.x,
+            top: number = isFullCanvas ? Math.max(0, rect.y) : rect.y,
+            right: number = isFullCanvas
               ? Math.min(artboard.w, rect.x + rect.w)
               : rect.x + rect.w,
-            bottom: Dynamic = isFullCanvas
+            bottom: number = isFullCanvas
               ? Math.min(artboard.h, rect.y + rect.h)
               : rect.y + rect.h;
           if (right <= left || bottom <= top) return;
           values.add(parsedPath.name);
-          let state: Dynamic = {
+          let state: PeerRing = {
             key: group.peer + "|" + selectedPath + "|" + String(rectIndex),
             x: left,
             y: top,
@@ -110,11 +153,11 @@ function resolvePeerElementSelections(
         },
       );
     }
-    let artboardItems: Dynamic = [];
+    let artboardItems: { file: string; ring: PeerRing }[] = [];
     for (let artboardName of (targetFile !== null
       ? []
-      : (group.lists.selectedArtboards ?? [])) as Dynamic) {
-      let entry: Dynamic = artboardsByName.get(artboardName);
+      : (group.lists.selectedArtboards ?? []))) {
+      let entry: Artboard | undefined = artboardsByName.get(artboardName);
       !entry ||
         values.has(artboardName) ||
         artboardItems.push({
@@ -132,8 +175,8 @@ function resolvePeerElementSelections(
     for (let { file: file, ring: ring } of [
       ...artboardItems,
       ...items,
-    ] as Dynamic) {
-      let entry: Dynamic = entries.get(file);
+    ]) {
+      let entry: PeerRing[] | undefined = entries.get(file);
       entry ? entry.push(ring) : entries.set(file, [ring]);
     }
   }
@@ -145,77 +188,86 @@ function useCanvasPeerSelections({
   handlesRef: handlesRef,
   store: store,
   fullFile = null,
-}: Dynamic): Dynamic {
-  let liveGroups: Dynamic = usePeerSelectionGroups(
+}: {
+  pageId: string;
+  artboards: readonly Artboard[];
+  handlesRef: { current: Map<string, ArtboardPreviewEntry> };
+  store: PeerSelectionStore;
+  fullFile?: string | null;
+}): null {
+  let liveGroups: PeerSelectionGroup[] = usePeerSelectionGroups(
       {
         page: pageId === "" ? null : pageId,
       },
       ["selectedArtboards"],
     ),
-    visibleGroups: Dynamic =
+    visibleGroups: PeerSelectionGroup[] =
       embedMemoryPrefix() === ""
         ? liveGroups
         : CollaborationSelectionPathsItems,
-    artboardsByName: Dynamic = (0,
-    reactCollaborationPeerCursors.useMemo)((): Dynamic => {
-      let byName: Dynamic = new Map();
-      for (let artboardItem of artboards as Dynamic) {
-        let encodedFile: Dynamic = encodeArtboardSelectionPath(artboardItem.file);
+    artboardsByName = (0,
+    reactCollaborationPeerCursors.useMemo)((): Map<string, Artboard> => {
+      let byName: Map<string, Artboard> = new Map();
+      for (let artboardItem of artboards) {
+        let encodedFile: string | null = encodeArtboardSelectionPath(artboardItem.file);
         encodedFile !== null && byName.set(encodedFile, artboardItem);
       }
       return byName;
     }, [artboards]),
-    entries: Dynamic = new Map();
-  for (let group of visibleGroups as Dynamic)
-    for (let selectedPath of group.selected as Dynamic) {
-      let parsedPath: Dynamic = parseSelectedElementPath(selectedPath),
-        artboardEntry: Dynamic = parsedPath ? artboardsByName.get(parsedPath.name) : undefined;
+    entries: Map<string, number[]> = new Map();
+  for (let group of visibleGroups)
+    for (let selectedPath of group.selected) {
+      let parsedPath = parseSelectedElementPath(selectedPath),
+        artboardEntry: Artboard | undefined = parsedPath ? artboardsByName.get(parsedPath.name) : undefined;
       if (
         !parsedPath ||
         !artboardEntry ||
         (fullFile !== null && artboardEntry.file !== fullFile)
       )
         continue;
-      let tids: Dynamic = entries.get(artboardEntry.file) ?? [];
+      let tids: number[] = entries.get(artboardEntry.file) ?? [];
       tids.includes(parsedPath.tid) || tids.push(parsedPath.tid);
       entries.set(artboardEntry.file, tids);
     }
-  for (let tidList of entries.values() as Dynamic)
+  for (let tidList of entries.values())
     tidList.sort(
-      (first?: Dynamic, second?: Dynamic): Dynamic => first - second,
+      (first: number, second: number): number => first - second,
     );
-  let selectionKey: Dynamic = JSON.stringify([
+  let selectionKey: string = JSON.stringify([
       fullFile,
       ...[...entries].sort(
-        ([fileA]: Dynamic, [fileB]: Dynamic): Dynamic =>
+        ([fileA]: [string, number[]], [fileB]: [string, number[]]): number =>
           fileA < fileB ? -1 : fileA > fileB ? 1 : 0,
       ),
     ]),
-    fullFileRef: Dynamic = (0, reactCollaborationPeerCursors.useRef)(
+    fullFileRef: { current: string | null } = (0, reactCollaborationPeerCursors.useRef)(
       fullFile,
     );
   fullFileRef.current = fullFile;
-  let selectedTidsRef: Dynamic = (0, reactCollaborationPeerCursors.useRef)(
+  let selectedTidsRef: { current: Map<string, number[]> } = (0, reactCollaborationPeerCursors.useRef)(
     entries,
   );
   selectedTidsRef.current = entries;
-  let hasSelection: Dynamic = entries.size > 0,
-    [measured, setMeasured]: Dynamic = (0,
+  let hasSelection: boolean = entries.size > 0,
+    [measured, setMeasured]: [
+      PeerMeasurement,
+      (value: PeerMeasurement | ((previous: PeerMeasurement) => PeerMeasurement)) => void,
+    ] = (0,
     reactCollaborationPeerCursors.useState)({
-      full: null,
+      // 初始没有测量对象；full 的类型为 string | null。
+      full: null as string | null,
       rects: CollaborationSelectionPathsCache,
     }),
-    currentRects: Dynamic =
-      measured.full === fullFile
+    currentRects = measured.full === fullFile
         ? measured.rects
         : CollaborationSelectionPathsCache,
-    scheduleRefreshRef: Dynamic = (0, reactCollaborationPeerCursors.useRef)(
-      (): Dynamic => {},
+    scheduleRefreshRef: { current: () => void } = (0, reactCollaborationPeerCursors.useRef)(
+      (): void => {},
     );
-  (0, reactCollaborationPeerCursors.useEffect)((): Dynamic => {
+  (0, reactCollaborationPeerCursors.useEffect)((): (() => void) | undefined => {
     if (!hasSelection) {
       setMeasured(
-        (prev?: Dynamic): Dynamic =>
+        (prev): PeerMeasurement =>
           prev.rects.size === 0
             ? prev
             : {
@@ -225,37 +277,37 @@ function useCanvasPeerSelections({
       );
       return;
     }
-    let flag: Dynamic = false,
-      isMeasuring: Dynamic = false,
-      isRefreshQueued: Dynamic = false,
-      lastRunAt: Dynamic = 0,
-      refreshTimer: Dynamic,
-      scheduleMeasure: Dynamic = (delayMs: number): Dynamic => {
+    let flag: boolean = false,
+      isMeasuring: boolean = false,
+      isRefreshQueued: boolean = false,
+      lastRunAt: number = 0,
+      refreshTimer: ReturnType<typeof setTimeout> | undefined,
+      scheduleMeasure = (delayMs: number): void => {
         clearTimeout(refreshTimer);
-        refreshTimer = setTimeout((): Dynamic => {
+        refreshTimer = setTimeout((): void => {
           measureRects();
         }, delayMs);
       },
-      measureRects: Dynamic = async (): Promise<Dynamic> => {
+      measureRects = async (): Promise<void> => {
         isMeasuring = true;
         isRefreshQueued = false;
         lastRunAt = Date.now();
-        let targets: Dynamic = selectedTidsRef.current,
-          activeFullFile: Dynamic = fullFileRef.current,
-          measuredRects: Dynamic = new Map();
+        let targets: Map<string, number[]> = selectedTidsRef.current,
+          activeFullFile: string | null = fullFileRef.current,
+          measuredRects: PeerRectIndex = new Map();
         try {
           await Promise.all(
             [...targets].map(
-              async ([file, tids]: Dynamic): Promise<Dynamic> => {
-                let entry: Dynamic = handlesRef.current.get(file),
-                  handle: Dynamic =
+              async ([file, tids]): Promise<void> => {
+                let entry: ArtboardPreviewEntry | undefined = handlesRef.current.get(file),
+                  handle =
                     entry?.isReady() && !entry.isBlocked()
                       ? createPreviewHandle(
                           entry.previewFrameRef.current,
                         )
                       : null;
                 if (!handle) return;
-                let rects: Dynamic = await pickerPeerRects(
+                let rects: Rectangle[][] | null = await pickerPeerRects(
                   handle,
                   tids,
                   file === activeFullFile,
@@ -265,7 +317,7 @@ function useCanvasPeerSelections({
                     file,
                     new Map(
                       rects.map(
-                        (rect?: Dynamic, index?: Dynamic): Dynamic => [
+                        (rect: Rectangle[], index: number): [number, Rectangle[]] => [
                           tids[index],
                           rect,
                         ],
@@ -286,21 +338,21 @@ function useCanvasPeerSelections({
         }
         flag ||
           activeFullFile !== fullFileRef.current ||
-          setMeasured((prev?: Dynamic): Dynamic => {
-            let prevRects: Dynamic =
+          setMeasured((prev): PeerMeasurement => {
+            let prevRects: PeerRectIndex =
                 prev.full === activeFullFile
                   ? prev.rects
                   : CollaborationSelectionPathsCache,
-              nextRects: Dynamic = new Map();
-            for (let file of selectedTidsRef.current.keys() as Dynamic) {
-              let fileRects: Dynamic =
+              nextRects: PeerRectIndex = new Map();
+            for (let file of selectedTidsRef.current.keys()) {
+              let fileRects: Map<number, Rectangle[]> | undefined =
                 measuredRects.get(file) ?? prevRects.get(file);
               fileRects && nextRects.set(file, fileRects);
             }
             return prev.full === activeFullFile &&
               JSON.stringify(
                 [...prevRects].map(
-                  ([file, rects]: Dynamic): Dynamic => [
+                  ([file, rects]): [string, [number, Rectangle[]][]] => [
                     file,
                     [...rects],
                   ],
@@ -308,7 +360,7 @@ function useCanvasPeerSelections({
               ) ===
                 JSON.stringify(
                   [...nextRects].map(
-                    ([file, rects]: Dynamic): Dynamic => [
+                    ([file, rects]): [string, [number, Rectangle[]][]] => [
                       file,
                       [...rects],
                     ],
@@ -321,7 +373,7 @@ function useCanvasPeerSelections({
                 };
           });
       };
-    scheduleRefreshRef.current = (): Dynamic => {
+    scheduleRefreshRef.current = (): void => {
       isMeasuring
         ? (isRefreshQueued = true)
         : scheduleMeasure(
@@ -335,46 +387,46 @@ function useCanvasPeerSelections({
           );
     };
     scheduleMeasure(0);
-    return (): Dynamic => {
+    return (): void => {
       flag = true;
       clearTimeout(refreshTimer);
-      scheduleRefreshRef.current = (): Dynamic => {};
+      scheduleRefreshRef.current = (): void => {};
     };
   }, [hasSelection]);
   (0, reactCollaborationPeerCursors.useEffect)(
-    (): Dynamic => scheduleRefreshRef.current(),
+    (): void => scheduleRefreshRef.current(),
     [selectionKey],
   );
-  let peerRings: Dynamic = resolvePeerElementSelections(
+  let peerRings = resolvePeerElementSelections(
       visibleGroups,
       artboardsByName,
       currentRects,
       fullFile,
     ),
-    ringsKey: Dynamic = JSON.stringify([...peerRings]),
-    lastRingsKeyRef: Dynamic = (0, reactCollaborationPeerCursors.useRef)(
+    ringsKey: string = JSON.stringify([...peerRings]),
+    lastRingsKeyRef: { current: string | null } = (0, reactCollaborationPeerCursors.useRef)(
       null,
     );
-  (0, reactCollaborationPeerCursors.useLayoutEffect)((): Dynamic => {
+  (0, reactCollaborationPeerCursors.useLayoutEffect)((): void => {
     ringsKey !== lastRingsKeyRef.current &&
       ((lastRingsKeyRef.current = ringsKey), store.set(peerRings));
   });
   (0, reactCollaborationPeerCursors.useEffect)(
-    (): Dynamic => (): Dynamic => store.set(new Map()),
+    (): (() => void) => (): void => store.set(new Map()),
     [store],
   );
   return null;
 }
 function clipPeerRects(
-  rects?: Dynamic,
-  scroll?: Dynamic,
-  box?: Dynamic,
-): Dynamic {
-  return rects.flatMap((rect?: Dynamic): Dynamic => {
-    let left: Dynamic = Math.max(0, rect.x - scroll.x),
-      top: Dynamic = Math.max(0, rect.y - scroll.y),
-      right: Dynamic = Math.min(box.w, rect.x - scroll.x + rect.w),
-      bottom: Dynamic = Math.min(box.h, rect.y - scroll.y + rect.h);
+  rects: readonly PeerRing[],
+  scroll: { x: number; y: number },
+  box: { w: number; h: number },
+): PeerRing[] {
+  return rects.flatMap((rect: PeerRing): PeerRing[] => {
+    let left: number = Math.max(0, rect.x - scroll.x),
+      top: number = Math.max(0, rect.y - scroll.y),
+      right: number = Math.min(box.w, rect.x - scroll.x + rect.w),
+      bottom: number = Math.min(box.h, rect.y - scroll.y + rect.h);
     return right <= left || bottom <= top
       ? []
       : [
@@ -393,24 +445,29 @@ function ArtboardPeerSelectionRings({
   file: file,
   box: box,
   scroll: scroll,
-}: Dynamic): Dynamic {
+}: {
+  store: PeerSelectionStore;
+  file: string;
+  box: { w: number; h: number };
+  scroll: PageScrollStore;
+}): ReactNode {
   useUiLocale();
-  let entry: Dynamic = (0,
+  let entry: PeerRing[] | undefined = (0,
     reactCollaborationPeerCursors.useSyncExternalStore)(
       store.subscribe,
       store.get,
       store.get,
     ).get(file),
-    scrollOffset: Dynamic = (0,
+    scrollOffset = (0,
     reactCollaborationPeerCursors.useSyncExternalStore)(
       scroll.subscribe,
-      (): Dynamic => scroll.get(file),
-      (): Dynamic => scroll.get(file),
+      (): { x: number; y: number } => scroll.get(file),
+      (): { x: number; y: number } => scroll.get(file),
     ),
-    clippedRects: Dynamic = entry ? clipPeerRects(entry, scrollOffset, box) : [];
+    clippedRects: PeerRing[] = entry ? clipPeerRects(entry, scrollOffset, box) : [];
   return clippedRects.length > 0 ? (
     <ViewportScale>
-      {(scale?: Dynamic): Dynamic => (
+      {(scale: number): ReactNode => (
         <PeerSelectionRings rings={clippedRects} scale={scale} />
       )}
     </ViewportScale>
@@ -456,8 +513,8 @@ export function installCollaborationSelectionPaths(): () => void {
     CollaborationSelectionPathsItems = [];
     CollaborationSelectionPathsCache = new Map();
     CanvasPeerSelectionRings = (0, reactCollaborationPeerCursors.memo)(
-      function ({ store: store, file: file }: Dynamic): Dynamic {
-        let entry: Dynamic = (0,
+      function ({ store: store, file: file }: { store: PeerSelectionStore; file: string }): ReactNode {
+        let entry: PeerRing[] | undefined = (0,
         reactCollaborationPeerCursors.useSyncExternalStore)(
           store.subscribe,
           store.get,
@@ -465,7 +522,7 @@ export function installCollaborationSelectionPaths(): () => void {
         ).get(file);
         return entry && entry.length > 0 ? (
           <ViewportScale>
-            {(scale?: Dynamic): Dynamic => (
+            {(scale: number): ReactNode => (
               <PeerSelectionRings rings={entry} scale={scale} />
             )}
           </ViewportScale>

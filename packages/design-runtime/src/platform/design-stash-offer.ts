@@ -7,7 +7,7 @@ interface CrashStash {
   edits: StashEdit[];
   [key: string]: unknown;
 }
-interface StashPrompt {
+export interface StashPrompt {
   files: number;
   changedSince: number;
   at: number;

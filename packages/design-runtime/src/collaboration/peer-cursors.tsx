@@ -1,35 +1,90 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { tokens } from "@minedesign/cds/theme/tokens";
 import { load_react, load_react_jsx_runtime } from "../dependencies";
-import { toModuleNamespace } from "../module-helpers";
+import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
 import { cachedRoomCapability, hasRoomCapability, roomPeersStore } from "../platform/file-content";
 import { getUserNames } from "../platform/user-capabilities";
+import type { ComponentType, ReactNode } from "react";
 
-var reactCollaborationPeerCursors: Dynamic;
-var reactForUsePeerSelectionGroups: Dynamic;
-var reactForUsePresenceComposer: Dynamic;
-var jsxCollaborationPeerCursors: Dynamic;
-var CollaborationPeerCursorsResolvedValue: Dynamic;
-var CollaborationPeerCursorsLimit: Dynamic;
-var CollaborationPeerCursorsDelayMs: Dynamic;
-var CollaborationPeerCursorsItems: Dynamic;
-var CollaborationPeerCursorsPattern: Dynamic;
-var CollaborationPeerCursorsCache: Dynamic;
-var CollaborationPeerCursorsConstant: Dynamic;
-var peerMessageMaxLength: Dynamic;
-var peerChatHoldMs: Dynamic;
-var peerChatFadeMs: Dynamic;
-var peerChatExitDelayMs: Dynamic;
-var CollaborationPeerCursorsMcChatHoldMcChatFadeMcChatExitConfig: Dynamic;
-var PeerCursorLabel: Dynamic;
-var emptyPeerUserNames: Dynamic;
-function PeerCursorGlyph({ color: color }: Dynamic): Dynamic {
+/** 房间成员（文件内容层维护的 peer 记录）。 */
+type RoomPeer = ReturnType<typeof roomPeersStore.getSnapshot>[number];
+/** 一条待显示的远端光标。 */
+export interface PeerCursor {
+  peer: string;
+  x: number;
+  y: number;
+  name: string;
+  collaborator: number;
+  idleMs: number;
+  message: string;
+}
+/** 光标位置（上报与本地缓存共用）。 */
+interface PeerPosition {
+  s: string;
+  x: number;
+  y: number;
+}
+/** 带上报时间的光标位置。 */
+interface PeerSentPosition extends PeerPosition {
+  at: number;
+}
+/** presence 上报的载荷。 */
+type PresencePayload =
+  | {
+      cursor: {
+        s: string;
+        x: number;
+        y: number;
+        t: number;
+        m?: string;
+      } | null;
+    }
+  | {
+      who: {
+        n: string;
+        c: string;
+      };
+    };
+/** 本机光标的上报器。 */
+export interface PresenceReporter {
+  move(surfaceId: string, x: number, y: number): void;
+  say(message: string): void | boolean;
+  live(): boolean;
+  clear(): void;
+  setWho(name: string, color: string): void;
+  dispose(): void;
+}
+/** 消息气泡的淡入模式下共享的 CSS 时长变量。 */
+type PeerChatTimingStyle = Record<"--mc-chat-hold" | "--mc-chat-fade" | "--mc-chat-exit", string>;
+
+var reactCollaborationPeerCursors: ModuleNamespace<typeof import("react")>;
+var reactForUsePeerSelectionGroups: ModuleNamespace<typeof import("react")>;
+var reactForUsePresenceComposer: ModuleNamespace<typeof import("react")>;
+var jsxCollaborationPeerCursors: ModuleNamespace<typeof import("react/jsx-runtime")>;
+var CollaborationPeerCursorsResolvedValue: number;
+var CollaborationPeerCursorsLimit: number;
+var CollaborationPeerCursorsDelayMs: number;
+var CollaborationPeerCursorsItems: string[];
+var CollaborationPeerCursorsPattern: RegExp;
+var CollaborationPeerCursorsCache: Map<string, number>;
+var CollaborationPeerCursorsConstant: number;
+var peerMessageMaxLength: number;
+var peerChatHoldMs: number;
+var peerChatFadeMs: number;
+var peerChatExitDelayMs: number;
+var CollaborationPeerCursorsMcChatHoldMcChatFadeMcChatExitConfig: PeerChatTimingStyle;
+var PeerCursorLabel: ComponentType<{
+  name: string;
+  color: string;
+  message: string;
+  dim: boolean;
+  working: boolean;
+}>;
+var emptyPeerUserNames: Map<string, string>;
+function PeerCursorGlyph({ color: color }: { color: string }): ReactNode {
   useUiLocale();
   return (
     <svg
@@ -49,9 +104,9 @@ function PeerCursorGlyph({ color: color }: Dynamic): Dynamic {
     </svg>
   );
 }
-function peerColor(items?: Dynamic): Dynamic {
-  let index: Dynamic = 0;
-  for (let charIndex: Dynamic = 0; charIndex < items.length; charIndex++)
+function peerColor(items: string): string {
+  let index: number = 0;
+  for (let charIndex = 0; charIndex < items.length; charIndex++)
     index = (index * 31 + items.charCodeAt(charIndex)) >>> 0;
   return (
     CollaborationPeerCursorsItems[
@@ -59,7 +114,7 @@ function peerColor(items?: Dynamic): Dynamic {
     ] ?? "#788c5d"
   );
 }
-function peerCollaboratorIndex(colorHex?: Dynamic, peerId?: Dynamic): Dynamic {
+function peerCollaboratorIndex(colorHex: unknown, peerId: string): number {
   return (
     (typeof colorHex == "string" && CollaborationPeerCursorsPattern.test(colorHex)
       ? CollaborationPeerCursorsCache.get(colorHex.toLowerCase())
@@ -68,35 +123,35 @@ function peerCollaboratorIndex(colorHex?: Dynamic, peerId?: Dynamic): Dynamic {
     1
   );
 }
-function peerCollaboratorToken(collaboratorIndex?: Dynamic): Dynamic {
+function peerCollaboratorToken(collaboratorIndex: number): string {
   return (
     tokens.editor.collaborator[collaboratorIndex]?.cssVar ??
     tokens.editor.collaborator[1].cssVar
   );
 }
-function peerMotionReduced(): Dynamic {
+function peerMotionReduced(): boolean {
   return (
     typeof matchMedia == "function" &&
     matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }
-function usePeerMessageVisibility(messageShape?: Dynamic): Dynamic {
-  let elementRef: Dynamic = (0, reactForUsePresenceComposer.useRef)(null),
-    lastLayoutRef: Dynamic = (0, reactForUsePresenceComposer.useRef)(null),
-    current: Dynamic = elementRef.current,
-    isFaded: Dynamic =
+function usePeerMessageVisibility(messageShape?: string): { current: HTMLSpanElement | null } {
+  let elementRef: { current: HTMLSpanElement | null } = (0, reactForUsePresenceComposer.useRef)(null),
+    lastLayoutRef: { current: { w: number; h: number; shape?: string } | null } = (0, reactForUsePresenceComposer.useRef)(null),
+    current = elementRef.current,
+    isFaded: boolean =
       current != null &&
       typeof getComputedStyle == "function" &&
       parseFloat(getComputedStyle(current).opacity) < 0.2;
-  (0, reactForUsePresenceComposer.useLayoutEffect)((): Dynamic => {
-    let element: Dynamic = elementRef.current;
+  (0, reactForUsePresenceComposer.useLayoutEffect)((): void => {
+    let element = elementRef.current;
     if (!element) return;
-    let state: Dynamic = {
+    let state = {
         w: element.offsetWidth,
         h: element.offsetHeight,
         shape: messageShape,
       },
-      previousLayout: Dynamic = lastLayoutRef.current;
+      previousLayout = lastLayoutRef.current;
     lastLayoutRef.current = state;
     if (
       !previousLayout ||
@@ -106,8 +161,9 @@ function usePeerMessageVisibility(messageShape?: Dynamic): Dynamic {
       typeof element.animate != "function"
     )
       return;
-    for (let animation of (element.getAnimations?.() ?? []) as Dynamic)
-      animation.animationName || animation.cancel();
+    for (let animation of element.getAnimations?.() ?? [])
+      // 动画由光标气泡的 CSS keyframes 生成，运行时可读 animationName。
+      (animation as CSSAnimation).animationName || animation.cancel();
     if (isFaded || peerMotionReduced()) {
       element.animate(
         [
@@ -125,14 +181,14 @@ function usePeerMessageVisibility(messageShape?: Dynamic): Dynamic {
       );
       return;
     }
-    let startScale: Dynamic = Math.min(
+    let startScale: number = Math.min(
         2,
         Math.max(
           0.5,
           Math.sqrt((previousLayout.w / state.w) * (previousLayout.h / state.h)),
         ),
       ),
-      isLineShape: Dynamic = messageShape === "line";
+      isLineShape: boolean = messageShape === "line";
     element.animate(
       [
         {
@@ -152,8 +208,8 @@ function usePeerMessageVisibility(messageShape?: Dynamic): Dynamic {
   });
   return elementRef;
 }
-function normalizePeerMessage(message?: Dynamic): Dynamic {
-  let normalized: Dynamic = Array.from(
+function normalizePeerMessage(message: string): string {
+  let normalized: string = Array.from(
     message
       .replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, " ")
       .replace(/[^\P{Cf}\u200C\u200D]+/gu, ""),
@@ -164,37 +220,43 @@ function normalizePeerMessage(message?: Dynamic): Dynamic {
     ? ""
     : normalized;
 }
-function createPresenceReporter(reporterOptions: Dynamic = {}): Dynamic {
-  let getNow: Dynamic = reporterOptions.now ?? ((): Dynamic => Date.now()),
-    minDelta: Dynamic = reporterOptions.minDelta ?? 0.002,
-    idleNullMs: Dynamic =
+function createPresenceReporter(reporterOptions: {
+  now?: () => number;
+  minDelta?: number;
+  idleNullMs?: number;
+} = {}): PresenceReporter {
+  let getNow: () => number = reporterOptions.now ?? ((): number => Date.now()),
+    minDelta: number = reporterOptions.minDelta ?? 0.002,
+    idleNullMs: number =
       reporterOptions.idleNullMs ?? CollaborationPeerCursorsResolvedValue,
-    isDisabled: Dynamic = !hasRoomCapability(),
-    lastSent: Dynamic,
-    lastPosition: Dynamic,
-    pendingTimer: Dynamic,
-    pendingMove: Dynamic,
-    idleTimer: Dynamic,
-    flag: Dynamic = false,
-    text: Dynamic = "";
-  async function sendPresence(payload?: Dynamic): Promise<Dynamic> {
+    isDisabled: boolean = !hasRoomCapability(),
+    lastSent: PeerSentPosition | undefined,
+    lastPosition: PeerPosition | undefined,
+    pendingTimer: ReturnType<typeof setTimeout> | undefined,
+    pendingMove: PeerPosition | undefined,
+    idleTimer: ReturnType<typeof setTimeout> | undefined,
+    flag: boolean = false,
+    text: string = "";
+  async function sendPresence(payload: PresencePayload): Promise<void> {
     if (isDisabled) return;
-    let roomCapability: Dynamic = await cachedRoomCapability();
+    let roomCapability = await cachedRoomCapability();
     if (typeof roomCapability?.presence != "function") {
       isDisabled = true;
       return;
     }
     try {
       await roomCapability.presence.call(roomCapability, payload);
-    } catch (error: Dynamic) {
-      let errorCode: Dynamic =
-        typeof error == "object" && error !== null ? error.code : "";
+    } catch (error: unknown) {
+      // 宿主错误是带 code 的对象；非对象按无 code 处理。
+      let errorCode: unknown =
+        // 宿主错误是带 code 的对象；非对象按无 code 处理。
+        typeof error == "object" && error !== null ? (error as { code?: unknown }).code : "";
       errorCode !== "upstream_error" &&
         errorCode !== "invalid_argument" &&
         (isDisabled = true);
     }
   }
-  function clearPresence(): Dynamic {
+  function clearPresence(): void {
     idleTimer !== undefined && clearTimeout(idleTimer);
     idleTimer = undefined;
     pendingMove = undefined;
@@ -206,11 +268,11 @@ function createPresenceReporter(reporterOptions: Dynamic = {}): Dynamic {
       }));
   }
   function reportCursor(
-    surfaceId?: Dynamic,
-    x?: Dynamic,
-    y?: Dynamic,
-  ): Dynamic {
-    let timestamp: Dynamic = getNow();
+    surfaceId: string,
+    x: number,
+    y: number,
+  ): void {
+    let timestamp: number = getNow();
     lastSent = {
       s: surfaceId,
       x: x,
@@ -223,7 +285,7 @@ function createPresenceReporter(reporterOptions: Dynamic = {}): Dynamic {
       y: y,
     };
     flag = true;
-    let roundCoordinate: Dynamic = (coordinate?: Dynamic): Dynamic =>
+    let roundCoordinate = (coordinate: number): number =>
       Math.round(coordinate * 1e4) / 1e4;
     sendPresence({
       cursor: {
@@ -241,11 +303,11 @@ function createPresenceReporter(reporterOptions: Dynamic = {}): Dynamic {
     idleTimer !== undefined && clearTimeout(idleTimer);
     idleTimer = setTimeout(clearPresence, idleNullMs);
   }
-  let callback: Dynamic = (): Dynamic => state.clear();
+  let callback = (): void => state.clear();
   typeof addEventListener == "function" &&
     addEventListener("pagehide", callback);
-  let state: Dynamic = {
-    move(surfaceId: Dynamic, x: Dynamic, y: Dynamic): Dynamic {
+  let state: PresenceReporter = {
+    move(surfaceId: string, x: number, y: number): void {
       if (
         isDisabled ||
         !Number.isFinite(x) ||
@@ -256,7 +318,7 @@ function createPresenceReporter(reporterOptions: Dynamic = {}): Dynamic {
           Math.abs(lastSent.y - y) < minDelta)
       )
         return;
-      let timestamp: Dynamic = getNow();
+      let timestamp: number = getNow();
       if (
         lastSent &&
         lastSent.s === surfaceId &&
@@ -267,9 +329,9 @@ function createPresenceReporter(reporterOptions: Dynamic = {}): Dynamic {
           x: x,
           y: y,
         };
-        pendingTimer ??= setTimeout((): Dynamic => {
+        pendingTimer ??= setTimeout((): void => {
           pendingTimer = undefined;
-          let pendingPosition: Dynamic = pendingMove;
+          let pendingPosition = pendingMove;
           pendingMove = undefined;
           pendingPosition && reportCursor(pendingPosition.s, pendingPosition.x, pendingPosition.y);
         }, CollaborationPeerCursorsDelayMs);
@@ -278,22 +340,22 @@ function createPresenceReporter(reporterOptions: Dynamic = {}): Dynamic {
       pendingMove = undefined;
       reportCursor(surfaceId, x, y);
     },
-    say(message: Dynamic): Dynamic {
-      let normalizedMessage: Dynamic = normalizePeerMessage(message);
+    say(message: string): boolean {
+      let normalizedMessage: string = normalizePeerMessage(message);
       if (isDisabled || normalizedMessage === text || !lastPosition) return false;
       text = normalizedMessage;
-      let position: Dynamic = pendingMove ?? lastPosition;
+      let position: PeerPosition = pendingMove ?? lastPosition;
       pendingMove = undefined;
       reportCursor(position.s, position.x, position.y);
       return true;
     },
-    live: (): Dynamic => !isDisabled && lastPosition !== undefined,
-    clear(): Dynamic {
+    live: (): boolean => !isDisabled && lastPosition !== undefined,
+    clear(): void {
       clearPresence();
     },
-    setWho(name: string, color: Dynamic): Dynamic {
-      let displayName: Dynamic = Array.from(name).slice(0, 40).join(""),
-        colorHex: Dynamic = CollaborationPeerCursorsPattern.test(color)
+    setWho(name: string, color: string): void {
+      let displayName: string = Array.from(name).slice(0, 40).join(""),
+        colorHex: string = CollaborationPeerCursorsPattern.test(color)
           ? color
           : "";
       (displayName === "" && colorHex === "") ||
@@ -304,7 +366,7 @@ function createPresenceReporter(reporterOptions: Dynamic = {}): Dynamic {
           },
         });
     },
-    dispose(): Dynamic {
+    dispose(): void {
       clearPresence();
       isDisabled = true;
       pendingTimer !== undefined && clearTimeout(pendingTimer);
@@ -315,27 +377,28 @@ function createPresenceReporter(reporterOptions: Dynamic = {}): Dynamic {
   return state;
 }
 function getPeerCursors(
-  peers?: Dynamic,
-  surfaceId?: Dynamic,
-  nowMs?: Dynamic,
-  userNames: Dynamic = emptyPeerUserNames,
-): Dynamic {
-  let items: Dynamic = [];
-  for (let peer of peers as Dynamic) {
+  peers: readonly RoomPeer[],
+  surfaceId: string,
+  nowMs: number,
+  userNames: Map<string, string> = emptyPeerUserNames,
+): PeerCursor[] {
+  let items: PeerCursor[] = [];
+  for (let peer of peers) {
     if (peer.sameTab) continue;
-    let cursor: Dynamic = peer.presence.cursor;
+    let cursor: unknown = peer.presence.cursor;
     if (typeof cursor != "object" || cursor === null) continue;
-    let peerCursor: Dynamic = cursor;
+    // presence.cursor 由本模块写入，字段在下面逐个校验。
+    let peerCursor: Record<string, unknown> = cursor as Record<string, unknown>;
     if (peerCursor.s !== surfaceId) continue;
-    let t: Dynamic = peerCursor.t,
-      reportedAt: Dynamic =
+    let t: unknown = peerCursor.t,
+      reportedAt: number =
         typeof t == "number" && Number.isFinite(t)
           ? Math.min(t, nowMs)
           : peer.updatedAt,
-      ageMs: Dynamic = nowMs - reportedAt;
+      ageMs: number = nowMs - reportedAt;
     if (ageMs >= CollaborationPeerCursorsResolvedValue) continue;
-    let x: Dynamic = peerCursor.x,
-      y3: Dynamic = peerCursor.y;
+    let x: unknown = peerCursor.x,
+      y3: unknown = peerCursor.y;
     if (
       typeof x != "number" ||
       typeof y3 != "number" ||
@@ -343,16 +406,17 @@ function getPeerCursors(
       !Number.isFinite(y3)
     )
       continue;
-    let who: Dynamic = peer.presence.who,
-      whoInfo: Dynamic = typeof who == "object" && who !== null ? who : {},
-      displayName: Dynamic = (
+    let who: unknown = peer.presence.who,
+      // presence.who 由本模块写入，字段在下面逐个校验。
+      whoInfo: Record<string, unknown> = typeof who == "object" && who !== null ? who as Record<string, unknown> : {},
+      displayName: string = (
         (peer.by !== null && userNames.get(peer.by)) ||
         (typeof whoInfo.n == "string" ? whoInfo.n : "")
       ).slice(0, 40),
-      collaboratorIndex: Dynamic = peerCollaboratorIndex(whoInfo.c, peer.peer),
-      messageAgeMs: Dynamic =
+      collaboratorIndex: number = peerCollaboratorIndex(whoInfo.c, peer.peer),
+      messageAgeMs: number =
         peer.updatedAt > 0 ? nowMs - peer.updatedAt : ageMs,
-      message: Dynamic =
+      message: string =
         typeof peerCursor.m == "string" &&
         messageAgeMs <
           peerChatHoldMs +
@@ -371,52 +435,52 @@ function getPeerCursors(
   }
   return items;
 }
-function usePeerProfiles(peers?: Dynamic): Dynamic {
-  let userIdsKey: Dynamic = [
+function usePeerProfiles(peers: readonly RoomPeer[]): Map<string, string> {
+  let userIdsKey: string = [
       ...new Set(
         peers.flatMap(
-          (peer?: Dynamic): Dynamic =>
+          (peer: RoomPeer): string[] =>
             peer.by !== null && !peer.sameTab ? [peer.by] : [],
         ),
       ),
     ].sort().join(`
 `),
-    [userNames, setUserNames]: Dynamic = (0, reactForUsePresenceComposer.useState)(
+    [userNames, setUserNames] = (0, reactForUsePresenceComposer.useState)(
       emptyPeerUserNames,
     );
-  (0, reactForUsePresenceComposer.useEffect)((): Dynamic => {
+  (0, reactForUsePresenceComposer.useEffect)((): (() => void) | undefined => {
     if (userIdsKey === "") return;
-    let flag: Dynamic = true;
+    let flag: boolean = true;
     getUserNames(
       userIdsKey.split(`
 `),
-    ).then((names?: Dynamic): Dynamic => {
+    ).then((names: Map<string, string>): void => {
       flag && setUserNames(names);
     });
-    return (): Dynamic => {
+    return (): void => {
       flag = false;
     };
   }, [userIdsKey]);
   return userNames;
 }
 function usePeerCursors(
-  surfaceId?: Dynamic,
-  getNow: Dynamic = Date.now,
-): Dynamic {
-  let peers: Dynamic = (0,
+  surfaceId: string,
+  getNow: () => number = Date.now,
+): PeerCursor[] {
+  let peers = (0,
     reactForUsePresenceComposer.useSyncExternalStore)(
       roomPeersStore.subscribe,
       roomPeersStore.getSnapshot,
       roomPeersStore.getSnapshot,
     ),
-    userNames: Dynamic = usePeerProfiles(peers),
-    [, setTick]: Dynamic = (0, reactForUsePresenceComposer.useState)(0);
-  (0, reactForUsePresenceComposer.useEffect)((): Dynamic => {
-    let intervalId: Dynamic = setInterval(
-      (): Dynamic => setTick((tick?: Dynamic): Dynamic => tick + 1),
+    userNames: Map<string, string> = usePeerProfiles(peers),
+    [, setTick] = (0, reactForUsePresenceComposer.useState)(0);
+  (0, reactForUsePresenceComposer.useEffect)((): (() => void) => {
+    let intervalId = setInterval(
+      (): void => setTick((tick: number): number => tick + 1),
       5e3,
     );
-    return (): Dynamic => clearInterval(intervalId);
+    return (): void => clearInterval(intervalId);
   }, []);
   return getPeerCursors(peers, surfaceId, getNow(), userNames);
 }
@@ -427,10 +491,17 @@ function PeerCursors({
   className: className,
   now: now,
   working: working,
-}: Dynamic): Dynamic {
+}: {
+  surface: string;
+  toLocal: (x: number, y: number) => { left: number; top: number } | null;
+  glyphScale?: number;
+  className?: string;
+  now?: () => number;
+  working?: Set<string>;
+}): ReactNode {
   useUiLocale();
-  let cursors: Dynamic = usePeerCursors(surface, now),
-    glyphScaleFactor: Dynamic =
+  let cursors: PeerCursor[] = usePeerCursors(surface, now),
+    glyphScaleFactor: number =
       glyphScale !== undefined &&
       Number.isFinite(glyphScale) &&
       glyphScale > 0
@@ -441,11 +512,11 @@ function PeerCursors({
       aria-hidden={"true"}
       className={"mc-peer-cursors " + (className ?? "")}
     >
-      {cursors.map((cursor?: Dynamic): Dynamic => {
-        let localPosition: Dynamic = toLocal(cursor.x, cursor.y);
+      {cursors.map((cursor: PeerCursor): ReactNode => {
+        let localPosition: { left: number; top: number } | null = toLocal(cursor.x, cursor.y);
         if (localPosition === null) return null;
-        let isIdle: Dynamic = cursor.idleMs >= CollaborationPeerCursorsLimit,
-          cursorColor: Dynamic = peerCollaboratorToken(cursor.collaborator);
+        let isIdle: boolean = cursor.idleMs >= CollaborationPeerCursorsLimit,
+          cursorColor: string = peerCollaboratorToken(cursor.collaborator);
         return (() => {
           const _Component = "div";
           const _props = {
@@ -568,8 +639,14 @@ export function installCollaborationPeerCursors(): () => void {
       message: message,
       dim: dim,
       working: working,
-    }: Dynamic): Dynamic {
-      let messageStateRef: Dynamic = (0, reactForUsePresenceComposer.useRef)({
+    }: {
+      name: string;
+      color: string;
+      message: string;
+      dim: boolean;
+      working: boolean;
+    }): ReactNode {
+      let messageStateRef: { current: { m: string; n: number } } = (0, reactForUsePresenceComposer.useRef)({
         m: "",
         n: 0,
       });
@@ -578,11 +655,10 @@ export function installCollaborationPeerCursors(): () => void {
           m: message,
           n: message === "" ? messageStateRef.current.n : messageStateRef.current.n + 1,
         });
-      let [seenBeat, setSeenBeat]: Dynamic = (0,
+      let [seenBeat, setSeenBeat] = (0,
         reactForUsePresenceComposer.useState)(0),
-        mode: Dynamic =
-          message !== "" && seenBeat !== messageStateRef.current.n ? "line" : "name",
-        labelRef: Dynamic = usePeerMessageVisibility(mode);
+        mode = message !== "" && seenBeat !== messageStateRef.current.n ? "line" : "name",
+        labelRef = usePeerMessageVisibility(mode);
       return dim && mode === "name" && !working ? null : (
         <span
           ref={labelRef}
@@ -597,7 +673,7 @@ export function installCollaborationPeerCursors(): () => void {
             background: color,
             ...CollaborationPeerCursorsMcChatHoldMcChatFadeMcChatExitConfig,
           }}
-          onAnimationEnd={(event?: Dynamic): Dynamic => {
+          onAnimationEnd={(event): void => {
             event.target === event.currentTarget &&
               event.animationName ===
                 "mc-cursor-chat-fade-" + (messageStateRef.current.n % 2) &&

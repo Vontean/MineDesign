@@ -1,25 +1,41 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 
-var builtInUtilityCss: Dynamic;
-var TypographyFontCatalogItems: Dynamic;
-var GOOGLE_FONT_CATALOG: Dynamic;
-var TypographyFontCatalogMapValue: Dynamic;
-var TypographyFontCatalogCache: Dynamic;
-var TypographyFontCatalogFromEntriesValue: Dynamic;
-var TypographyFontCatalogAZaZAZaZPattern: Dynamic;
-var TypographyFontCatalogSerifSansSerifPattern: Dynamic;
-function getKnownWebFont(familyName?: Dynamic): Dynamic {
+/** 字体目录条目：内置目录只带 family 与 generic。 */
+export interface FontCatalogItem {
+  family: string;
+  generic: string;
+}
+/** Google 字体目录条目：额外描述可用字重与斜体。 */
+export interface GoogleFontCatalogEntry extends FontCatalogItem {
+  weights?: number[];
+  wght?: [number, number];
+  statics?: number[];
+  italic?: boolean;
+}
+/** 预览运行时使用的字体变体表条目。 */
+export interface WebFontVariantEntry {
+  wght?: [number, number];
+  statics?: number[];
+  italic?: boolean;
+}
+
+var builtInUtilityCss: string;
+var TypographyFontCatalogItems: FontCatalogItem[];
+var GOOGLE_FONT_CATALOG: GoogleFontCatalogEntry[];
+var TypographyFontCatalogMapValue: string[];
+var TypographyFontCatalogCache: Map<string, GoogleFontCatalogEntry>;
+var TypographyFontCatalogFromEntriesValue: Record<string, WebFontVariantEntry>;
+var TypographyFontCatalogAZaZAZaZPattern: RegExp;
+var TypographyFontCatalogSerifSansSerifPattern: RegExp;
+function getKnownWebFont(familyName: string): GoogleFontCatalogEntry | undefined {
   return TypographyFontCatalogCache.get(familyName.trim().toLowerCase());
 }
-function knownWebFontFamily(familyName?: Dynamic): Dynamic {
+function knownWebFontFamily(familyName: string): string | undefined {
   return getKnownWebFont(familyName)?.family;
 }
-function buildGoogleFontsUrl(familyName?: Dynamic): Dynamic {
-  let value: Dynamic = getKnownWebFont(familyName),
-    weightQuery: Dynamic = value
+function buildGoogleFontsUrl(familyName: string): string {
+  let value: GoogleFontCatalogEntry | undefined = getKnownWebFont(familyName),
+    weightQuery: string = value
       ? ":wght@" + (value.weights ?? [400, 500, 600, 700]).join(";")
       : "";
   return (
@@ -29,16 +45,16 @@ function buildGoogleFontsUrl(familyName?: Dynamic): Dynamic {
     "&display=swap"
   );
 }
-function ensureWebFonts(fontFamilies?: Dynamic, doc: Dynamic = document): Dynamic {
-  for (let value of fontFamilies as Dynamic) {
+function ensureWebFonts(fontFamilies: Iterable<string>, doc: Document = document): void {
+  for (let value of fontFamilies) {
     if (
       TypographyFontCatalogSerifSansSerifPattern.test(value) ||
       !TypographyFontCatalogAZaZAZaZPattern.test(value)
     )
       continue;
-    let fontUrl: Dynamic = buildGoogleFontsUrl(value);
+    let fontUrl: string = buildGoogleFontsUrl(value);
     if (doc.head.querySelector('link[href="' + fontUrl + '"]')) continue;
-    let linkElement: Dynamic = doc.createElement("link");
+    let linkElement: HTMLLinkElement = doc.createElement("link");
     linkElement.rel = "stylesheet";
     linkElement.href = fontUrl;
     doc.head.appendChild(linkElement);
@@ -209,16 +225,16 @@ export function installEditorTypographyFontCatalog(): () => void {
       },
     ];
     TypographyFontCatalogMapValue = GOOGLE_FONT_CATALOG.map(
-      (font?: Dynamic): Dynamic => font.family,
+      (font: GoogleFontCatalogEntry): string => font.family,
     );
     TypographyFontCatalogCache = new Map(
       GOOGLE_FONT_CATALOG.map(
-        (font?: Dynamic): Dynamic => [font.family.toLowerCase(), font],
+        (font: GoogleFontCatalogEntry): [string, GoogleFontCatalogEntry] => [font.family.toLowerCase(), font],
       ),
     );
     TypographyFontCatalogFromEntriesValue = Object.fromEntries(
       GOOGLE_FONT_CATALOG.map(
-        (font?: Dynamic): Dynamic => [
+        (font: GoogleFontCatalogEntry): [string, WebFontVariantEntry] => [
           font.family.toLowerCase(),
           {
             ...(font.wght !== undefined

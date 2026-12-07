@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { DesignCover } from "./design-cover";
 import { DesignDocumentRoot } from "./document-root";
 import { isFrameCaptureDocument } from "../platform/frame-environment";
@@ -13,7 +10,7 @@ import { showEditorActionToast, showEditorToast } from "../editor/chrome/pending
 import { announce } from "../editor/accessibility/announcer";
 import { currentEditingArtboard, currentEditingArtboardPath } from "../editor/session/artboard-state";
 import { renderFailureReport } from "../editor/capture/outcomes";
-import { toModuleNamespace } from "../module-helpers";
+import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
 import { getRealtimeDatabaseAdapter } from "../platform/database-adapter";
 import { initializeDatabaseRuntime } from "../platform/database-runtime";
 import { designDocumentStorageAdapter, isLoadingArtboardHtml } from "../platform/design-document-adapter";
@@ -24,7 +21,7 @@ import { createDesignDocumentStore, createDocumentKvAdapter, dispatchDesignReady
 import { fetchPublishedFileIndex } from "../platform/file-references";
 import { CANVAS_LOAD_ERROR_TITLE, createErrorDocumentState, logFilesBootstrapError } from "../platform/files-fallback";
 import { frameAnalyticsReporter, healthReporter } from "../platform/health-and-analytics";
-import { createLiveDocument } from "../platform/live-document";
+import { createLiveDocument, type LiveDocumentDatabase } from "../platform/live-document";
 import { CouldnTLoadThisCanvasReloadToMessage, CouldnTOpenTheCurrentVersionOfMessage, isMovedToFiles, setCanvasLoadFailure } from "../platform/migration-input";
 import { installMigrationRestartHandler, markMigrationLoaded, PlatformMigrationStateNow, wasMigrationEventRecent, subscribeMigrationRestart, subscribeMovedToFiles, ThisCanvasNowSavesInAMessage } from "../platform/migration-state";
 import { reactDomClientPlatformReactRuntime, runtimeEmbeddedReact } from "../platform/react-runtime";
@@ -33,42 +30,55 @@ import { completeThumbnailAfterPromise, initializeDatabaseThumbnail, waitForThum
 import { getTombstoneAction } from "../platform/tombstone-actions";
 import { createEmbeddedReadonlyState, resolveDesignWriteAccess, SIGN_IN_REQUIRED_REASON } from "../platform/write-access";
 import { preparePreviewRuntime, probeBlobScriptSupport } from "../preview/runtime-loading";
+import type { ReactNode } from "react";
+import type { ApplicationBootDocument, ApplicationBootOptions, ApplicationBootState, DesignBootDocumentDatabase, DesignBootFactory, DesignBootListing, DesignBootWriteAccess } from "../contracts/application-boot";
+import type { RuntimeAssets } from "../preview/runtime-loading";
 
-var bootstrapJsxRuntime: Dynamic;
-var EMPTY_BOOT_CONTENT: Dynamic;
-var fetchArtifactFile: Dynamic;
-function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
+/** 启动时读到的发布索引：文件清单加“列表被收窄”标记。 */
+interface FetchedDesignFileIndex {
+  files: Record<string, unknown> | null | undefined;
+  narrowed: boolean;
+}
+/** 健康监控读取的文档端口（实时文档的保存状态多出 cached/dirty 两种显示状态）。 */
+type HealthDocument = Parameters<typeof monitorDocumentLoadHealth>[0];
+
+var bootstrapJsxRuntime: ModuleNamespace<typeof import("react/jsx-runtime")>;
+var EMPTY_BOOT_CONTENT: { files: Record<string, string> };
+var fetchArtifactFile: (url: string) => Promise<Response>;
+function bootstrapArtifactApplication(bootOptions: ApplicationBootOptions = {}): void {
   applyDocumentCdsTheme(document);
-  let startedAt: Dynamic = performance.now(),
-    framePokeAt: Dynamic,
-    onFramePoke: Dynamic;
-  (window as Dynamic).addEventListener(
+  let startedAt: number = performance.now(),
+    framePokeAt: number | undefined,
+    onFramePoke: (() => void) | undefined;
+  window.addEventListener(
     "message",
-    function onFramePokeMessage(messageEvent?: Dynamic): Dynamic {
-      let data: Dynamic = messageEvent.data;
+    function onFramePokeMessage(messageEvent: MessageEvent): void {
+      let data: unknown = messageEvent.data;
       data !== null &&
         typeof data == "object" &&
         "__frame_size_poke" in data &&
-        ((window as Dynamic).removeEventListener("message", onFramePokeMessage),
+        (window.removeEventListener("message", onFramePokeMessage),
         (framePokeAt = performance.now()),
         onFramePoke?.());
     },
   );
-  let embedContext: Dynamic =
+  let embedContext: ReturnType<typeof getEmbedContext> =
       bootOptions.document !== undefined ? null : getEmbedContext(),
-    isNarrowed: Dynamic = false,
-    getIsNarrowed: Dynamic = (): Dynamic => isNarrowed,
-    fetchFileIndex: Dynamic = (): Dynamic =>
+    isNarrowed: boolean = false,
+    getIsNarrowed = (): boolean => isNarrowed,
+    fetchFileIndex = (): Promise<FetchedDesignFileIndex> =>
       fetchPublishedFileIndex(fetchArtifactFile).catch(
-        (): Dynamic => ({
+        (): FetchedDesignFileIndex => ({
           files: undefined,
           narrowed: false,
         }),
       ),
-    fileListing: Dynamic = fetchFileIndex().then(
-      (index?: Dynamic): Dynamic => ((isNarrowed = index.narrowed), index.files),
+    // _files.json 的 files 是文件清单，条目字段在使用前逐个校验。
+    fileListing: Promise<DesignBootListing | null | undefined> = fetchFileIndex().then(
+      // _files.json 的 files 是文件清单，条目字段在使用前逐个校验。
+      (index: FetchedDesignFileIndex): DesignBootListing | null | undefined => ((isNarrowed = index.narrowed), index.files as DesignBootListing | null | undefined),
     ),
-    treeBuilderPromise: Dynamic =
+    treeBuilderPromise: Promise<DesignBootFactory | null> | null =
       bootOptions.tree === undefined || bootOptions.document !== undefined
         ? null
         : bootOptions
@@ -78,8 +88,8 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
               narrowed: getIsNarrowed,
               embedded: embedContext !== null,
             })
-            .catch((): Dynamic => null),
-    documentBuilderPromise: Dynamic =
+            .catch((): null => null),
+    documentBuilderPromise: Promise<() => ApplicationBootState | Promise<ApplicationBootState>> | null =
       bootOptions.document === undefined
         ? null
         : bootOptions.document({
@@ -87,12 +97,12 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
             listing: fileListing,
             narrowed: getIsNarrowed,
           });
-  documentBuilderPromise?.catch((): Dynamic => {});
-  function retryFileIndex(canWrite?: Dynamic, attempt: Dynamic = 0): Dynamic {
-    let retryDelayMs: Dynamic = [3e3, 15e3, 6e4][attempt];
+  documentBuilderPromise?.catch((): void => {});
+  function retryFileIndex(canWrite?: boolean, attempt: number = 0): void {
+    let retryDelayMs: number | undefined = [3e3, 15e3, 6e4][attempt];
     retryDelayMs !== undefined &&
-      setTimeout((): Dynamic => {
-        fetchFileIndex().then((index?: Dynamic): Dynamic => {
+      setTimeout((): void => {
+        fetchFileIndex().then((index: FetchedDesignFileIndex): void => {
           index.files !== undefined &&
             setPublishedFileReferences(index.files);
           (index.files === undefined || (index.narrowed && canWrite)) &&
@@ -101,16 +111,19 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
         });
       }, retryDelayMs);
   }
-  async function buildBootState(): Promise<Dynamic> {
-    let backendPromise: Dynamic =
+  async function buildBootState(): Promise<ApplicationBootState> {
+    let backendPromise: Promise<[
+          Awaited<ReturnType<typeof getRealtimeDatabaseAdapter>>,
+          DesignBootWriteAccess,
+        ]> | null =
       documentBuilderPromise !== null
         ? null
         : Promise.all([
             getRealtimeDatabaseAdapter(),
             resolveDesignWriteAccess(),
           ]);
-    backendPromise?.catch((): Dynamic => {});
-    let buildFromTree: Dynamic = treeBuilderPromise === null ? null : await treeBuilderPromise;
+    backendPromise?.catch((): void => {});
+    let buildFromTree: DesignBootFactory | null = treeBuilderPromise === null ? null : await treeBuilderPromise;
     if (buildFromTree !== null)
       try {
         return buildFromTree(
@@ -118,16 +131,17 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
             ? (await backendPromise)[1]
             : await resolveDesignWriteAccess(),
         );
-      } catch (error: Dynamic) {
+      } catch (error: unknown) {
         console.error(
           "design: this canvas\u2019s files document could not be built",
           error,
         );
-        let errorMessage: Dynamic =
+        let errorMessage: string =
           error instanceof Error ? error.message : String(error);
         completeThumbnailAfterPromise();
         healthReporter.report("render", "failure", "internal");
         return {
+          // createDesignDocumentStore 由 createDocumentStore 构造，返回文档对象（platform/file-content）。
           doc: createDesignDocumentStore({
             ...logFilesBootstrapError({
               state: {},
@@ -138,7 +152,8 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
               CANVAS_LOAD_ERROR_TITLE,
               "Reload to try again.",
             ),
-          }),
+          // createDesignDocumentStore 由 createDocumentStore 构造，返回文档对象（platform/file-content）。
+          }) as ApplicationBootDocument,
           census: null,
         };
       }
@@ -148,16 +163,17 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
           ...(await documentBuilderPromise)(),
           census: null,
         };
-      } catch (error: Dynamic) {
+      } catch (error: unknown) {
         console.error(
           "design: this canvas\u2019s document could not be built",
           error,
         );
-        let errorMessage: Dynamic =
+        let errorMessage: string =
           error instanceof Error ? error.message : String(error);
         completeThumbnailAfterPromise();
         healthReporter.report("render", "failure", "internal");
         return {
+          // createDesignDocumentStore 由 createDocumentStore 构造，返回文档对象（platform/file-content）。
           doc: createDesignDocumentStore({
             ...logFilesBootstrapError({
               state: {},
@@ -168,72 +184,82 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
               CANVAS_LOAD_ERROR_TITLE,
               "Reload to try again.",
             ),
-          }),
+          // createDesignDocumentStore 由 createDocumentStore 构造，返回文档对象（platform/file-content）。
+          }) as ApplicationBootDocument,
           census: null,
         };
       }
-    let createReadOnlyBootState: Dynamic = (readOnlyReason?: Dynamic): Dynamic => (
+    let createReadOnlyBootState = (readOnlyReason?: string): ApplicationBootState => (
       setFileReferenceStore(undefined),
       initializeDatabaseThumbnail(),
       setCanvasLoadFailure(
         readOnlyReason ?? SIGN_IN_REQUIRED_REASON,
       ),
       {
+        // createDesignDocumentStore 由 createDocumentStore 构造，返回文档对象（platform/file-content）。
         doc: createDesignDocumentStore(
           createEmbeddedReadonlyState(EMPTY_BOOT_CONTENT, readOnlyReason),
-        ),
+          // createDesignDocumentStore 由 createDocumentStore 构造，返回文档对象（platform/file-content）。
+        ) as ApplicationBootDocument,
         census: null,
       }
     );
     try {
-      let [database, writeAccess]: Dynamic = await backendPromise;
+      // 走到这里说明 documentBuilderPromise 为 null（否则上面已返回），backendPromise 一定存在。
+      let [database, writeAccess] = await backendPromise!;
       if (database === null) return createReadOnlyBootState();
       if (hasInvalidEmbedContext())
         return createReadOnlyBootState(
           "This canvas was embedded without valid options; it cannot reach its store here.",
         );
-      let documentDatabase: Dynamic =
+      let documentDatabase: DesignBootDocumentDatabase =
         embedContext !== null
-          ? prefixDocumentStore(database, embedContext.storePrefix)
+          // 数据库适配器与记录端口方法一致，门面只转发订阅与写入。
+          ? prefixDocumentStore(database as DesignBootDocumentDatabase, embedContext.storePrefix)
           : database;
       setFileReferenceStore(
-        writeAccess.canWrite ? documentDatabase : undefined,
+        // 记录端口的 set 原样返回数据库适配器的 Promise；FileReferenceStore 只依赖这一点。
+        writeAccess.canWrite ? documentDatabase as Parameters<typeof setFileReferenceStore>[0] : undefined,
       );
-      let publishedFiles: Dynamic = await fileListing;
+      let publishedFiles: DesignBootListing | null | undefined = await fileListing;
       setPublishedFileReferences(publishedFiles ?? null);
       (publishedFiles === undefined || (isNarrowed && writeAccess.canWrite)) &&
         (clearPendingFileOverlay(), retryFileIndex(writeAccess.canWrite));
-      let openLiveDocument: Dynamic = (readOnlyReason?: Dynamic): Dynamic => {
-        let canWriteLive: Dynamic = writeAccess.canWrite && readOnlyReason === undefined;
+      let openLiveDocument = (readOnlyReason?: string): ApplicationBootState => {
+        let canWriteLive: boolean = writeAccess.canWrite && readOnlyReason === undefined;
         canWriteLive || setFileReferenceStore(undefined);
-        let liveDoc: Dynamic = createLiveDocument({
+        // 实时文档内容由 parseDesignContent 归一为 { files }，与启动文档端口一致。
+        let liveDoc: ApplicationBootDocument = createLiveDocument({
           codec: designDocumentStorageAdapter,
           parseContent: parseDesignContent,
           initialContent: EMPTY_BOOT_CONTENT,
-          defaultTitle: (document as Dynamic).title || "Design",
-          db: documentDatabase,
+          defaultTitle: document.title || "Design",
+          // 数据库适配器与实时文档端口方法一致，只是记录载荷的类型别名不同。
+          db: documentDatabase as LiveDocumentDatabase,
           canWrite: canWriteLive,
           readOnlyReason: readOnlyReason ?? writeAccess.reason,
-          holdRemote: (file: string): Dynamic =>
+          holdRemote: (file: string): boolean =>
             file === currentEditingArtboardPath(),
-          onStoreUnavailable: (reason?: Dynamic): Dynamic => {
+          onStoreUnavailable: (reason: string): void => {
             console.warn(
               "design: live sync unavailable in this view \u2014 " + reason,
             );
             replaceBootState
               ? replaceBootState(createReadOnlyBootState())
-              : (pendingBootState = (): Dynamic => createReadOnlyBootState());
+              : (pendingBootState = (): ApplicationBootState => createReadOnlyBootState());
           },
-          onNotice: (message?: Dynamic): Dynamic =>
+          onNotice: (message: string) =>
             showEditorToast(message),
-        });
+          // 实时文档内容由 parseDesignContent 归一为 { files }，与启动文档端口一致。
+        }) as ApplicationBootDocument;
         if (embedContext === null && !isFrameCaptureDocument()) {
-          liveDoc.subscribe((): Dynamic => {
+          liveDoc.subscribe((): void => {
             liveDoc.dirty() && PlatformMigrationStateNow();
           });
-          whenDocumentLive(liveDoc, (): Dynamic => {
+          // 实时文档内容由 parseDesignContent 归一为 { files }。
+          whenDocumentLive(liveDoc, (): void => {
             markMigrationLoaded();
-            let tombstoneAction: Dynamic = getTombstoneAction({
+            let tombstoneAction = getTombstoneAction({
               tombstone: isMovedToFiles(),
               deadStore: readOnlyReason !== undefined,
               canWrite: writeAccess.canWrite,
@@ -248,11 +274,11 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
                 null,
               );
             if (tombstoneAction === "reopen-read-only-and-tell") {
-              let reopenedState: Dynamic = openLiveDocument(
+              let reopenedState: ApplicationBootState = openLiveDocument(
                 CouldnTOpenTheCurrentVersionOfMessage,
               );
               liveDoc.dispose?.();
-              replaceBootState ? replaceBootState(reopenedState) : (pendingBootState = (): Dynamic => reopenedState);
+              replaceBootState ? replaceBootState(reopenedState) : (pendingBootState = (): ApplicationBootState => reopenedState);
             }
             isMovedToFiles() ||
               (canWriteLive &&
@@ -264,31 +290,31 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
                     narrowed: getIsNarrowed,
                     doc: liveDoc,
                   })
-                  .catch((): Dynamic => {}));
+                  .catch((): void => {}));
           });
-          let restartWhenIdle: Dynamic = (): Dynamic => {
+          let restartWhenIdle = (): void => {
             if (!writeAccess.canWrite || readOnlyReason !== undefined) return;
             if (liveDoc.dirty())
-              return void (window as Dynamic).setTimeout(restartWhenIdle, 500);
-            let restartedState: Dynamic = openLiveDocument(
+              return void window.setTimeout(restartWhenIdle, 500);
+            let restartedState: ApplicationBootState = openLiveDocument(
               ThisCanvasNowSavesInAMessage,
             );
             liveDoc.dispose?.();
-            replaceBootState ? replaceBootState(restartedState) : (pendingBootState = (): Dynamic => restartedState);
+            replaceBootState ? replaceBootState(restartedState) : (pendingBootState = (): ApplicationBootState => restartedState);
           };
           readOnlyReason === undefined &&
             subscribeMigrationRestart(restartWhenIdle);
-          subscribeMovedToFiles((): Dynamic => {
+          subscribeMovedToFiles((): void => {
             readOnlyReason === undefined &&
               (liveDoc.flushNow(),
               installMigrationRestartHandler({
                 toast: showEditorToast,
                 actionToast: showEditorActionToast,
-                say: (message?: Dynamic): Dynamic => announce(message),
-                isTyping: (): Dynamic =>
+                say: (message?: string): void => announce(message),
+                isTyping: (): boolean =>
                   wasMigrationEventRecent(),
-                flush: (): Dynamic => liveDoc.flushNow(),
-                drained: (): Dynamic => !liveDoc.dirty(),
+                flush: (): void => liveDoc.flushNow(),
+                drained: (): boolean => !liveDoc.dirty(),
                 ...(currentEditingArtboard() !== null
                   ? {
                       focus: currentEditingArtboard(),
@@ -297,20 +323,25 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
               }));
           });
         }
+        // 健康监控只读取保存状态与同步详情；实时文档的 saveState 多出 cached/dirty 两个显示状态。
         monitorDocumentLoadHealth(
-          liveDoc,
-          (reportArgs?: Dynamic): Dynamic =>
-            healthReporter.report(...reportArgs),
+          // 实时文档的保存状态多出 cached/dirty，健康监控只读 status 与同步详情。
+          liveDoc as HealthDocument,
+          (reportArgs: string[]): void =>
+            // 健康监控上报的指标固定是 [事件, 结果, 原因?]。
+            healthReporter.report(...(reportArgs as [string, string, string?])),
         );
         monitorDocumentSaveHealth(
-          liveDoc,
-          (reportArgs?: Dynamic): Dynamic =>
-            healthReporter.report(...reportArgs),
+          // 实时文档的保存状态多出 cached/dirty，健康监控只读 status 与同步详情。
+          liveDoc as HealthDocument,
+          (reportArgs: string[]): void =>
+            // 健康监控上报的指标固定是 [事件, 结果, 原因?]。
+            healthReporter.report(...(reportArgs as [string, string, string?])),
         );
         watchThumbnailDocumentReady(liveDoc, {
-          whenPainted: (): Dynamic =>
+          whenPainted: (): Promise<unknown> =>
             waitForDesignProjectFrames(liveDoc.content()).then(
-              (): Dynamic => waitForThumbnailPaint(),
+              (): Promise<void> => waitForThumbnailPaint(),
             ),
         });
         return {
@@ -323,7 +354,7 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
         };
       };
       return openLiveDocument();
-    } catch (error: Dynamic) {
+    } catch (error: unknown) {
       console.error("design: live store boot failed", error);
       healthReporter.report(
         ...renderFailureReport,
@@ -331,12 +362,13 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
       return createReadOnlyBootState("Live sync is unavailable here. Reload to retry.");
     }
   }
-  let replaceBootState: Dynamic, pendingBootState: Dynamic;
-  function installHtmlReferenceStore(doc?: Dynamic): Dynamic {
+  let replaceBootState: ((replacementState: ApplicationBootState) => void) | undefined,
+    pendingBootState: (() => ApplicationBootState) | undefined;
+  function installHtmlReferenceStore(doc: ApplicationBootDocument): void {
     setHtmlReferenceStore({
-      hydrate: (file?: Dynamic, html?: Dynamic): Dynamic =>
+      hydrate: (file: string, html: string): void =>
         doc.updateContent(
-          (content?: Dynamic): Dynamic =>
+          (content): { files: Record<string, string> } =>
             content.files[file] !== undefined &&
             isLoadingArtboardHtml(content.files[file])
               ? {
@@ -350,9 +382,9 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
             auto: true,
           },
         ),
-      resync: (): Dynamic =>
+      resync: (): void =>
         doc.updateContent(
-          (content?: Dynamic): Dynamic => ({
+          (content): { files: Record<string, string> } => ({
             files: {
               ...content.files,
             },
@@ -363,23 +395,23 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
         ),
     });
   }
-  function reportDesignOpenedOnce(bootState?: Dynamic): Dynamic {
+  function reportDesignOpenedOnce(bootState: ApplicationBootState): void {
     bootState.census !== null &&
       reportDesignOpened(
         bootState.doc,
         bootState.census,
-        (): Dynamic => ({
+        (): { published: string[]; designSystems: number } => ({
           published: getAllFileReferencePaths(),
           designSystems: getDesignSystems().length,
         }),
         frameAnalyticsReporter,
       );
   }
-  function renderApplication(initialBootState?: Dynamic): Dynamic {
-    let bootState: Dynamic = pendingBootState ? pendingBootState() : initialBootState;
+  function renderApplication(initialBootState: ApplicationBootState): void {
+    let bootState: ApplicationBootState = pendingBootState ? pendingBootState() : initialBootState;
     pendingBootState = undefined;
-    let doc: Dynamic = bootState.doc,
-      entryFile: Dynamic =
+    let doc: ApplicationBootDocument = bootState.doc,
+      entryFile: string | null =
         bootState.entryFile ?? primaryDesignFile(doc.content());
     entryFile === null && (entryFile = "Main.dc.html");
     setKvClient(
@@ -393,22 +425,23 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
     );
     installHtmlReferenceStore(doc);
     reportDesignOpenedOnce(bootState);
-    (document as Dynamic).querySelector(
+    document.querySelector(
       'meta[name="' + ["appifact", "emulator", "build"].join("-") + '"]',
-    ) !== null && ((window as Dynamic).__appifactDoc = doc);
-    let rootElement: Dynamic = (document as Dynamic).getElementById("root");
+      // 宿主页把作品文档挂到 window 上供调试与嵌入脚本读取。
+    ) !== null && ((window as Window & { __appifactDoc?: ApplicationBootDocument }).__appifactDoc = doc);
+    let rootElement: HTMLElement | null = document.getElementById("root");
     if (!rootElement) throw new Error("no #root");
-    let previewAssets: Dynamic = isFrameCaptureDocument()
+    let previewAssets: RuntimeAssets = isFrameCaptureDocument()
         ? runtimeEmbeddedReact
         : preparePreviewRuntime(runtimeEmbeddedReact),
-      hasRendered: Dynamic = false,
-      reactRoot: Dynamic = (0,
+      hasRendered: boolean = false,
+      reactRoot: ReturnType<typeof reactDomClientPlatformReactRuntime.createRoot> = (0,
       reactDomClientPlatformReactRuntime.createRoot)(rootElement),
-      createView: Dynamic = (
-        viewDoc?: Dynamic,
-        viewFilePath?: Dynamic,
-        viewKey?: Dynamic,
-      ): Dynamic =>
+      createView = (
+        viewDoc: ApplicationBootDocument,
+        viewFilePath: string,
+        viewKey?: string,
+      ): ReactNode =>
         isFrameCaptureDocument() ? (
           <DesignCover
             key={viewKey}
@@ -424,13 +457,13 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
             doc={viewDoc}
           />
         ),
-      renderOnce: Dynamic = (): Dynamic => {
+      renderOnce = (): void => {
         hasRendered ||
           ((hasRendered = true),
           reactRoot.render(createView(doc, entryFile)),
           embedContext !== null && dispatchDesignReady());
       };
-    replaceBootState = (replacementState?: Dynamic): Dynamic => {
+    replaceBootState = (replacementState: ApplicationBootState): void => {
       setKvClient(
         createDocumentKvAdapter(replacementState.doc),
       );
@@ -446,16 +479,16 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
       );
       embedContext !== null && dispatchDesignReady();
     };
-    let now: Dynamic = performance.now();
+    let now: number = performance.now();
     embedContext !== null &&
       (installEmbeddedLifecycle(doc), renderOnce());
-    onFramePoke = (): Dynamic => (window as Dynamic).setTimeout(renderOnce, 300);
+    onFramePoke = (): number => window.setTimeout(renderOnce, 300);
     framePokeAt !== undefined &&
-      (window as Dynamic).setTimeout(
+      window.setTimeout(
         renderOnce,
         Math.max(0, framePokeAt + 300 - now),
       );
-    (window as Dynamic).setTimeout(
+    window.setTimeout(
       renderOnce,
       Math.max(0, startedAt + 3e3 - now),
     );
@@ -464,9 +497,9 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
     initializeDatabaseRuntime(),
     probeBlobScriptSupport(),
   ])
-    .then((): Dynamic => buildBootState())
+    .then((): Promise<ApplicationBootState> => buildBootState())
     .then(renderApplication)
-    .catch((error?: Dynamic): Dynamic => {
+    .catch((error?: unknown): void => {
       console.error("design: boot failed", error);
     });
 }
@@ -485,7 +518,7 @@ export function installApplicationBootstrap(): () => void {
     EMPTY_BOOT_CONTENT = {
       files: {},
     };
-    fetchArtifactFile = (url: string): Dynamic =>
+    fetchArtifactFile = (url: string): Promise<Response> =>
       fetch(url, {
         credentials: "same-origin",
         signal: AbortSignal.timeout(
