@@ -1,17 +1,27 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { load_react } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
+/** 脚本里的一段字符串字面量。 */
+interface ScriptStringLiteral {
+  value: string;
+  start: number;
+  end: number;
+  quote: string;
+}
+/** 解出一个转义字符后的结果与下一个位置。 */
+interface ScriptEscapeDecoded {
+  ch: string;
+  next: number;
+}
+
 const CodeScriptLiteralsAFAFPattern = /[0-9a-fA-F]/;
-var reactCodeScriptLiterals: Dynamic;
+var reactCodeScriptLiterals: typeof import("react");
 function decodeScriptStringEscape(
-  source?: Dynamic,
-  escapeIndex?: Dynamic,
-): Dynamic {
-  let escapeChar: Dynamic = source[escapeIndex];
+  source: string,
+  escapeIndex: number,
+): ScriptEscapeDecoded {
+  let escapeChar = source[escapeIndex];
   switch (escapeChar) {
     case "n":
       return {
@@ -50,7 +60,7 @@ function decodeScriptStringEscape(
         next: escapeIndex + 1,
       };
     case "x": {
-      let hex: Dynamic = source.slice(escapeIndex + 1, escapeIndex + 3);
+      let hex = source.slice(escapeIndex + 1, escapeIndex + 3);
       return hex.length === 2 &&
         CodeScriptLiteralsAFAFPattern.test(hex[0]) &&
         CodeScriptLiteralsAFAFPattern.test(hex[1])
@@ -65,15 +75,15 @@ function decodeScriptStringEscape(
     }
     case "u": {
       if (source[escapeIndex + 1] === "{") {
-        let closeBraceIndex: Dynamic = source.indexOf("}", escapeIndex + 2);
+        let closeBraceIndex = source.indexOf("}", escapeIndex + 2);
         if (closeBraceIndex !== -1) {
-          let codePointHex: Dynamic = source.slice(escapeIndex + 2, closeBraceIndex);
+          let codePointHex = source.slice(escapeIndex + 2, closeBraceIndex);
           if (
             codePointHex.length > 0 &&
             codePointHex.length <= 6 &&
             /^[0-9a-fA-F]+$/.test(codePointHex)
           ) {
-            let codePoint: Dynamic = parseInt(codePointHex, 16);
+            let codePoint = parseInt(codePointHex, 16);
             if (codePoint <= 1114111)
               return {
                 ch: String.fromCodePoint(codePoint),
@@ -86,7 +96,7 @@ function decodeScriptStringEscape(
           next: escapeIndex + 1,
         };
       }
-      let hex: Dynamic = source.slice(escapeIndex + 1, escapeIndex + 5);
+      let hex = source.slice(escapeIndex + 1, escapeIndex + 5);
       return hex.length === 4 && /^[0-9a-fA-F]+$/.test(hex)
         ? {
             ch: String.fromCharCode(parseInt(hex, 16)),
@@ -120,16 +130,16 @@ function decodeScriptStringEscape(
       };
   }
 }
-function isScriptRegexPosition(source?: Dynamic, position?: Dynamic): Dynamic {
-  let cursor: Dynamic = position - 1;
+function isScriptRegexPosition(source: string, position: number): boolean {
+  let cursor = position - 1;
   for (; cursor >= 0 && (source[cursor] === " " || source[cursor] === "	"); )
     cursor--;
   if (cursor < 0) return true;
-  let previousChar: Dynamic = source[cursor];
+  let previousChar = source[cursor];
   if (/[\w$\])]/.test(previousChar)) {
-    let wordStart: Dynamic = cursor;
+    let wordStart = cursor;
     for (; wordStart >= 0 && /[\w$]/.test(source[wordStart]); ) wordStart--;
-    let word: Dynamic = source.slice(wordStart + 1, cursor + 1);
+    let word = source.slice(wordStart + 1, cursor + 1);
     return (
       word === "return" ||
       word === "typeof" ||
@@ -149,12 +159,12 @@ function isScriptRegexPosition(source?: Dynamic, position?: Dynamic): Dynamic {
   }
   return true;
 }
-function tokenizeScriptLiterals(source?: Dynamic): Dynamic {
-  let literals: Dynamic = [],
-    index: Dynamic = 0,
-    length: Dynamic = source.length;
+function tokenizeScriptLiterals(source: string): ScriptStringLiteral[] {
+  let literals: ScriptStringLiteral[] = [],
+    index = 0,
+    length = source.length;
   for (; index < length; ) {
-    let char: Dynamic = source[index];
+    let char = source[index];
     if (char === "/" && source[index + 1] === "/") {
       for (
         index += 2;
@@ -179,9 +189,9 @@ function tokenizeScriptLiterals(source?: Dynamic): Dynamic {
     }
     if (char === "/" && isScriptRegexPosition(source, index)) {
       index++;
-      let isInCharClass: Dynamic = false;
+      let isInCharClass = false;
       for (; index < length; ) {
-        let regexChar: Dynamic = source[index];
+        let regexChar = source[index];
         if (regexChar === "\\") {
           index += 2;
           continue;
@@ -203,16 +213,16 @@ function tokenizeScriptLiterals(source?: Dynamic): Dynamic {
       continue;
     }
     if (char === "'" || char === '"' || char === "`") {
-      let quote: Dynamic = char,
-        startIndex: Dynamic = index;
+      let quote = char,
+        startIndex = index;
       index++;
-      let text: Dynamic = "",
-        hasInterpolation: Dynamic = false,
-        isClosed: Dynamic = false;
+      let text = "",
+        hasInterpolation = false,
+        isClosed = false;
       for (; index < length; ) {
-        let currentChar: Dynamic = source[index];
+        let currentChar = source[index];
         if (currentChar === "\\") {
-          let { ch: decodedChar, next: nextIndex }: Dynamic =
+          let { ch: decodedChar, next: nextIndex } =
             decodeScriptStringEscape(source, index + 1);
           text += decodedChar;
           index = nextIndex;
@@ -226,7 +236,7 @@ function tokenizeScriptLiterals(source?: Dynamic): Dynamic {
         if (quote === "`" && currentChar === "$" && source[index + 1] === "{") {
           hasInterpolation = true;
           index += 2;
-          let count: Dynamic = 1;
+          let count = 1;
           for (; index < length && count > 0; ) {
             source[index] === "{" ? count++ : source[index] === "}" && count--;
             index++;
@@ -259,11 +269,11 @@ function tokenizeScriptLiterals(source?: Dynamic): Dynamic {
   }
   return literals;
 }
-function quoteScriptString(rawText?: Dynamic, preferredQuote?: Dynamic): Dynamic {
-  let quote: Dynamic =
+function quoteScriptString(rawText: string, preferredQuote?: string): string {
+  let quote =
       preferredQuote === "`" || preferredQuote === "'" || preferredQuote === '"' ? preferredQuote : "'",
-    text: Dynamic = "";
-  for (let char of rawText as Dynamic)
+    text = "";
+  for (let char of rawText)
     char === "\\"
       ? (text += "\\\\")
       : char === quote

@@ -1,7 +1,5 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { StyleDeclaration } from "../../contracts/editor-model";
 import { normalizeCssProperty, parseStyleDeclarations, serializeStyleDeclarations, splitCssTokens } from "./declarations";
 import { classifyStyleValue, parseCssNumber } from "./values";
 
@@ -31,28 +29,28 @@ const CssShorthandBorderBorderWidthBorderStyleSet = new Set([
   "border-color",
   "border-radius",
 ]);
-var CssShorthandTextDecorationLineTextDecorationStyleTextDecorationColorConfig: Dynamic;
-function expandCssSides(sides?: Dynamic): Dynamic {
+var CssShorthandTextDecorationLineTextDecorationStyleTextDecorationColorConfig: Record<string, string[]>;
+function expandCssSides(sides: string[]): string[] | null {
   if (sides.length === 0 || sides.length > 4) return null;
-  let [top, right = top, bottom = top, left = right]: Dynamic =
+  let [top, right = top, bottom = top, left = right]: string[] =
     sides;
   return [top, right, bottom, left];
 }
-function expandCssShorthand(declaration?: Dynamic): Dynamic {
-  let { prop: prop, value: cssValue }: Dynamic = declaration;
+function expandCssShorthand(declaration: StyleDeclaration): StyleDeclaration[] | null {
+  let { prop: prop, value: cssValue }: StyleDeclaration = declaration;
   if (classifyStyleValue(cssValue).kind !== "literal") return null;
-  let tokens: Dynamic = splitCssTokens(cssValue, " ")
-    .map((token?: Dynamic): Dynamic => token.trim())
+  let tokens: string[] = splitCssTokens(cssValue, " ")
+    .map((token: string): string => token.trim())
     .filter(Boolean);
   switch (prop) {
     case "margin":
     case "padding":
     case "inset": {
-      let sides: Dynamic = expandCssSides(tokens);
+      let sides: string[] | null = expandCssSides(tokens);
       if (!sides) return null;
-      let propPrefix: Dynamic = prop === "inset" ? "" : `${prop}-`;
+      let propPrefix = prop === "inset" ? "" : `${prop}-`;
       return CssShorthandTopRightBottomValues.map(
-        (side?: Dynamic, index?: Dynamic): Dynamic => ({
+        (side: string, index: number): StyleDeclaration => ({
           prop: prop === "inset" ? side : `${propPrefix}${side}`,
           value: sides[index],
         }),
@@ -60,10 +58,10 @@ function expandCssShorthand(declaration?: Dynamic): Dynamic {
     }
     case "border-width": {
       if (tokens.length < 2) return null;
-      let sides: Dynamic = expandCssSides(tokens);
+      let sides: string[] | null = expandCssSides(tokens);
       return sides
         ? CssShorthandTopRightBottomValues.map(
-            (side?: Dynamic, index?: Dynamic): Dynamic => ({
+            (side: string, index: number): StyleDeclaration => ({
               prop: `border-${side}-width`,
               value: sides[index],
             }),
@@ -72,10 +70,10 @@ function expandCssShorthand(declaration?: Dynamic): Dynamic {
     }
     case "border-radius": {
       if (cssValue.includes("/") || tokens.length < 2) return null;
-      let corners: Dynamic = expandCssSides(tokens);
+      let corners: string[] | null = expandCssSides(tokens);
       return corners
         ? CssShorthandTopLeftTopRightBottomRightValues.map(
-            (corner?: Dynamic, index?: Dynamic): Dynamic => ({
+            (corner: string, index: number): StyleDeclaration => ({
               prop: `border-${corner}-radius`,
               value: corners[index],
             }),
@@ -83,8 +81,8 @@ function expandCssShorthand(declaration?: Dynamic): Dynamic {
         : null;
     }
     case "border": {
-      let items: Dynamic = [];
-      for (let token of tokens as Dynamic)
+      let items: StyleDeclaration[] = [];
+      for (let token of tokens)
         CssShorthandNoneHiddenDottedSet.has(token.toLowerCase())
           ? items.push({
               prop: "border-style",
@@ -106,8 +104,8 @@ function expandCssShorthand(declaration?: Dynamic): Dynamic {
     case "border-right":
     case "border-bottom":
     case "border-left": {
-      let items: Dynamic = [];
-      for (let token of tokens as Dynamic)
+      let items: StyleDeclaration[] = [];
+      for (let token of tokens)
         CssShorthandNoneHiddenDottedSet.has(token.toLowerCase())
           ? items.push({
               prop: `${prop}-style`,
@@ -126,9 +124,9 @@ function expandCssShorthand(declaration?: Dynamic): Dynamic {
       return items.length ? items : null;
     }
     case "list-style": {
-      let items: Dynamic = [];
-      for (let token of tokens as Dynamic) {
-        let lowerToken: Dynamic = token.toLowerCase();
+      let items: StyleDeclaration[] = [];
+      for (let token of tokens) {
+        let lowerToken = token.toLowerCase();
         lowerToken === "inside" || lowerToken === "outside"
           ? items.push({
               prop: "list-style-position",
@@ -147,23 +145,23 @@ function expandCssShorthand(declaration?: Dynamic): Dynamic {
       return items.length ? items : null;
     }
     case "text-decoration": {
-      let lineKeywords: Dynamic = new Set([
+      let lineKeywords = new Set([
           "none",
           "underline",
           "overline",
           "line-through",
         ]),
-        styleKeywords: Dynamic = new Set([
+        styleKeywords = new Set([
           "solid",
           "double",
           "dotted",
           "dashed",
           "wavy",
         ]),
-        lineParts: Dynamic = [],
-        longhands: Dynamic = [];
-      for (let token of tokens as Dynamic) {
-        let lowerToken: Dynamic = token.toLowerCase();
+        lineParts: string[] = [],
+        longhands: StyleDeclaration[] = [];
+      for (let token of tokens) {
+        let lowerToken = token.toLowerCase();
         lineKeywords.has(lowerToken)
           ? lineParts.push(lowerToken)
           : styleKeywords.has(lowerToken)
@@ -195,42 +193,42 @@ function expandCssShorthand(declaration?: Dynamic): Dynamic {
   }
 }
 function expandShorthandForProperty(
-  styleText?: Dynamic,
-  property?: Dynamic,
-  includeBorderShorthands: Dynamic = false,
-): Dynamic {
+  styleText: string | null | undefined,
+  property: string,
+  includeBorderShorthands: boolean = false,
+): string {
   property = normalizeCssProperty(property);
-  let shorthands: Dynamic = (
+  let shorthands: string[] = (
     CssShorthandTextDecorationLineTextDecorationStyleTextDecorationColorConfig[
       property
     ] ?? []
   ).filter(
-    (name: string): Dynamic =>
+    (name: string): boolean =>
       includeBorderShorthands || !CssShorthandBorderBorderWidthBorderStyleSet.has(name),
   );
   if (shorthands.length === 0 || !styleText) return styleText ?? "";
-  let declarations: Dynamic = parseStyleDeclarations(styleText),
-    hasExpanded: Dynamic = false;
-  for (let shorthandName of shorthands as Dynamic)
-    declarations.some((declaration?: Dynamic): Dynamic => declaration.prop === shorthandName) &&
-      (declarations = declarations.flatMap((declaration?: Dynamic): Dynamic => {
+  let declarations: StyleDeclaration[] = parseStyleDeclarations(styleText),
+    hasExpanded = false;
+  for (let shorthandName of shorthands)
+    declarations.some((declaration: StyleDeclaration): boolean => declaration.prop === shorthandName) &&
+      (declarations = declarations.flatMap((declaration: StyleDeclaration): StyleDeclaration[] => {
         if (declaration.prop !== shorthandName) return [declaration];
-        let longhands: Dynamic = expandCssShorthand(declaration);
+        let longhands = expandCssShorthand(declaration);
         longhands && (hasExpanded = true);
         return longhands ?? [declaration];
       }));
   return hasExpanded &&
     includeBorderShorthands &&
-    !declarations.some((declaration?: Dynamic): Dynamic => declaration.prop === property)
+    !declarations.some((declaration: StyleDeclaration): boolean => declaration.prop === property)
     ? styleText
     : hasExpanded
       ? serializeStyleDeclarations(declarations)
       : styleText;
 }
-function expandCssDeclarations(declarations?: Dynamic): Dynamic {
-  let expanded: Dynamic = [];
-  for (let declaration of declarations as Dynamic) {
-    let longhands: Dynamic = expandCssShorthand(declaration);
+function expandCssDeclarations(declarations: StyleDeclaration[]): StyleDeclaration[] {
+  let expanded: StyleDeclaration[] = [];
+  for (let declaration of declarations) {
+    let longhands = expandCssShorthand(declaration);
     longhands ? expanded.push(...longhands) : expanded.push(declaration);
   }
   return expanded;
@@ -259,9 +257,9 @@ export function installEditorCssShorthand(): () => void {
         "border-color": ["border"],
         ...Object.fromEntries(
           ["top", "right", "bottom", "left"].flatMap(
-            (side?: Dynamic): Dynamic =>
+            (side: string): Array<[string, string[]]> =>
               ["width", "style", "color"].map(
-                (kind?: Dynamic): Dynamic => [
+                (kind: string): [string, string[]] => [
                   `border-${side}-${kind}`,
                   ["border", `border-${kind}`, `border-${side}`],
                 ],
@@ -270,7 +268,7 @@ export function installEditorCssShorthand(): () => void {
         ),
         ...Object.fromEntries(
           CssShorthandTopLeftTopRightBottomRightValues.map(
-            (corner?: Dynamic): Dynamic => [
+            (corner: string): [string, string[]] => [
               `border-${corner}-radius`,
               ["border-radius"],
             ],

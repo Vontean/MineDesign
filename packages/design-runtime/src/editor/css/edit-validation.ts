@@ -1,17 +1,18 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import { type Dynamic } from "../../runtime-types";
 import { UndoElementsTest } from "../undo/elements";
+
+/** 一条「属性 → 值」的样式编辑；null 表示清除。 */
+type StyleEdit = readonly [string, string | null];
 
 const CssEditValidationPattern = /^-?\d{1,4}(\.\d{1,6})?px$/;
 const nonNegativePxPattern = /^\d{1,4}(\.\d{1,6})?px$/;
-var CssEditValidationRegistry: Dynamic;
+var CssEditValidationRegistry: Record<string, RegExp | null>;
 const CssEditValidationCenterCoverPattern = /^url\("([^"\\\r\n]+)"\)( center \/ (cover|contain|auto|\d{1,4}(?:\.\d{1,3})?(?:px|%)(?: \d{1,4}(?:\.\d{1,3})?(?:px|%))?) no-repeat)?$/;
 const CssEditValidationHttpsPattern = /^https?:\/\/[^\s"'()\\<>;{}\x00-\x1f\x7f]{1,290}$/i;
 const CssEditValidationAZaZAZaZPattern = /^\.\/(?:[A-Za-z0-9_-][A-Za-z0-9_.%@+~-]{0,99}\/){0,8}[A-Za-z0-9_-][A-Za-z0-9_.%@+~-]{0,199}$/;
-var CssEditValidationColorBackgroundColorFillConfig: Dynamic;
-var CssEditValidationSubscribers: Dynamic;
+var CssEditValidationColorBackgroundColorFillConfig: Record<string, Set<string>>;
+var CssEditValidationSubscribers: Set<string>;
 const CssEditValidationBackgroundBackgroundColorSet = new Set([
   "background",
   "background-color",
@@ -32,9 +33,9 @@ const CssEditValidationFontSizeFontFamilyFontWeightValues = [
   "white-space",
   "list-style-type",
 ];
-function isSafeBackgroundImage(property?: Dynamic, value?: Dynamic): Dynamic {
+function isSafeBackgroundImage(property: string, value: string): boolean {
   if (property !== "background" && property !== "background-image") return false;
-  let urlMatch: Dynamic = CssEditValidationCenterCoverPattern.exec(value);
+  let urlMatch = CssEditValidationCenterCoverPattern.exec(value);
   return urlMatch === null ||
     (property === "background-image" && urlMatch[2] !== undefined)
     ? false
@@ -42,24 +43,24 @@ function isSafeBackgroundImage(property?: Dynamic, value?: Dynamic): Dynamic {
         CssEditValidationAZaZAZaZPattern.test(urlMatch[1]) ||
         CssEditValidationHttpsPattern.test(urlMatch[1]);
 }
-function hasBalancedStyleFunction(text: string): Dynamic {
-  let openIndex: Dynamic = text.indexOf("("),
-    depth: Dynamic = 0;
-  for (let position: Dynamic = openIndex; position < text.length; position++)
+function hasBalancedStyleFunction(text: string): boolean {
+  let openIndex = text.indexOf("("),
+    depth = 0;
+  for (let position = openIndex; position < text.length; position++)
     if (text[position] === "(") depth++;
     else if (text[position] === ")" && --depth === 0)
       return position === text.length - 1;
   return false;
 }
 function routeStyleEditsByElementKind(
-  edits?: Dynamic,
-  elements?: Element[],
-  matchKindStrictly?: Dynamic,
-): Dynamic {
-  let entries: Dynamic = new Map();
-  for (let { tid: tid, kind: kind } of elements as Dynamic) {
-    let allowedEdits: Dynamic = edits.filter(([prop]: Dynamic): Dynamic => {
-      let allowedKinds: Dynamic =
+  edits: ReadonlyArray<StyleEdit>,
+  elements: ReadonlyArray<{ kind: string; tid?: number }>,
+  matchKindStrictly: boolean,
+): Map<number, Array<StyleEdit>> {
+  let entries = new Map<number, Array<StyleEdit>>();
+  for (let { tid: tid, kind: kind } of elements) {
+    let allowedEdits = edits.filter(([prop]: StyleEdit): boolean => {
+      let allowedKinds =
         CssEditValidationColorBackgroundColorFillConfig[prop];
       return matchKindStrictly
         ? allowedKinds === undefined || allowedKinds.has(kind)
@@ -68,14 +69,15 @@ function routeStyleEditsByElementKind(
             (prop === "fill" || prop === "background-color")
           );
     });
-    allowedEdits.length > 0 && entries.set(tid, allowedEdits);
+    // describeTids 实现同时返回 tid；契约类型只声明了 tag 与 kind。
+    allowedEdits.length > 0 && entries.set(tid!, allowedEdits);
   }
   return entries;
 }
-function isBalancedBackgroundValue(value?: Dynamic): Dynamic {
-  let closers: Dynamic = [],
-    quoteChar: Dynamic = null;
-  for (let char of value as Dynamic)
+function isBalancedBackgroundValue(value: string): boolean {
+  let closers: string[] = [],
+    quoteChar: string | null = null;
+  for (let char of value)
     if (quoteChar) char === quoteChar && (quoteChar = null);
     else if (char === '"' || char === "'") quoteChar = char;
     else {
@@ -87,9 +89,9 @@ function isBalancedBackgroundValue(value?: Dynamic): Dynamic {
     }
   return closers.length === 0 && quoteChar === null;
 }
-function isSafeBackgroundStyle(property?: Dynamic, value?: Dynamic): Dynamic {
-  let trimmed: Dynamic = value.trim(),
-    maxLength: Dynamic = CssEditValidationDataImagePattern.test(trimmed)
+function isSafeBackgroundStyle(property: string, value: string): string | null {
+  let trimmed = value.trim(),
+    maxLength = CssEditValidationDataImagePattern.test(trimmed)
       ? 15e5
       : 2048;
   return !CssEditValidationBackgroundBackgroundColorSet.has(property) ||
@@ -103,16 +105,19 @@ function isSafeBackgroundStyle(property?: Dynamic, value?: Dynamic): Dynamic {
     ? null
     : trimmed;
 }
-function normalizeStyleEdits(edits?: Dynamic): Dynamic {
-  let normalized: Dynamic = [];
-  for (let [prop, rawValue] of edits as Dynamic) {
+// 返回类型留待 insert.tsx 接受可空值后改为 Array<[string, string | null]>。
+function normalizeStyleEdits(
+  edits: ReadonlyArray<readonly [string, string | null | undefined]>,
+): Dynamic {
+  let normalized: Array<[string, string | null]> = [];
+  for (let [prop, rawValue] of edits) {
     if (!CssEditValidationSubscribers.has(prop)) continue;
     if (rawValue === null) {
       normalized.push([prop, null]);
       continue;
     }
     if (typeof rawValue != "string") continue;
-    let trimmed: Dynamic = rawValue.trim();
+    let trimmed = rawValue.trim();
     if (isSafeBackgroundImage(prop, trimmed)) {
       normalized.push([prop, trimmed]);
       continue;
@@ -124,7 +129,7 @@ function normalizeStyleEdits(edits?: Dynamic): Dynamic {
       !isBalancedBackgroundValue(trimmed)
     )
       continue;
-    let validator: Dynamic = CssEditValidationRegistry[prop];
+    let validator = CssEditValidationRegistry[prop];
     (validator && !validator.test(trimmed)) ||
       ((prop === "background" || prop === "background-image") &&
         trimmed.toLowerCase() !== "none" &&
@@ -136,15 +141,16 @@ function normalizeStyleEdits(edits?: Dynamic): Dynamic {
   }
   return normalized;
 }
-function normalizeTextStyleSnapshot(snapshot?: Dynamic): Dynamic {
+function normalizeTextStyleSnapshot(snapshot?: unknown): Array<[string, string | null]> {
   if (snapshot === null || typeof snapshot != "object") return [];
-  let styles: Dynamic = snapshot,
-    edits: Dynamic = [];
-  for (let prop of CssEditValidationFontSizeFontFamilyFontWeightValues as Dynamic) {
-    let propValue: Dynamic = styles[prop];
+  // typeof 检查保证是对象；下面只读取字符串属性。
+  let styles = snapshot as Record<string, unknown>,
+    edits: Array<[string, string]> = [];
+  for (let prop of CssEditValidationFontSizeFontFamilyFontWeightValues) {
+    let propValue = styles[prop];
     if (typeof propValue == "string") {
       if (prop === "line-height" && propValue.trim() !== "normal") {
-        let lineHeightRatio: Dynamic =
+        let lineHeightRatio =
           parseFloat(propValue) / parseFloat(String(styles["font-size"]));
         /px$/.test(propValue.trim()) &&
           lineHeightRatio > 0 &&
@@ -158,17 +164,18 @@ function normalizeTextStyleSnapshot(snapshot?: Dynamic): Dynamic {
   return normalizeStyleEdits(edits);
 }
 function frozenInheritedStyleEdits(
-  edits?: Dynamic,
-  elementStyles?: Dynamic,
-  referenceStyles?: Dynamic,
-  readInheritedValue?: Dynamic,
-): Dynamic {
-  let safeReferenceStyles: Dynamic =
-      referenceStyles !== null && typeof referenceStyles == "object" ? referenceStyles : {},
-    items: Dynamic = [];
-  for (let [prop, editValue] of edits as Dynamic) {
-    let currentValue: Dynamic = elementStyles[prop],
-      referenceValue: Dynamic = safeReferenceStyles[prop];
+  edits: Iterable<readonly [string, string]>,
+  elementStyles: Record<string, unknown>,
+  referenceStyles: unknown,
+  readInheritedValue: (property: string) => string,
+): string[] {
+  let safeReferenceStyles: Record<string, unknown> =
+      // typeof 检查保证是对象；下面只读取字符串属性。
+      referenceStyles !== null && typeof referenceStyles == "object" ? referenceStyles as Record<string, unknown> : {},
+    items: string[] = [];
+  for (let [prop, editValue] of edits) {
+    let currentValue = elementStyles[prop],
+      referenceValue = safeReferenceStyles[prop];
     typeof currentValue != "string" ||
       typeof referenceValue != "string" ||
       (equivalentCssValues(currentValue, referenceValue) &&
@@ -177,8 +184,8 @@ function frozenInheritedStyleEdits(
   }
   return items;
 }
-function equivalentCssValues(first?: Dynamic, second?: Dynamic): Dynamic {
-  let normalize: Dynamic = (cssValue?: Dynamic): Dynamic =>
+function equivalentCssValues(first: string, second: string): boolean {
+  let normalize = (cssValue: string): string =>
     cssValue.toLowerCase().replace(/['"]/g, "").replace(/\s+/g, " ").trim();
   return normalize(first) === normalize(second);
 }

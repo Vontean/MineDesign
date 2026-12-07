@@ -107,7 +107,7 @@ interface AnnotationNoteRecord extends AnnotationRecordBase {
   w: number;
   text: string;
 }
-type AnnotationRecord =
+export type AnnotationRecord =
   | AnnotationShapeRecord
   | AnnotationLineRecord
   | AnnotationNoteRecord;
@@ -127,7 +127,7 @@ interface AnnotationLike {
   kind?: unknown;
 }
 /** 标注样式来源：解析后的标注或合成出来的样式状态。 */
-interface AnnotationTextStyleSource {
+export interface AnnotationTextStyleSource {
   kind?: string;
   size?: number;
   bold?: boolean;

@@ -1,21 +1,26 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { NoteInlineToken, NoteMarkdownParseOptions } from "../../contracts/notes";
 import { NotesBlocksHandler, escapedMarkerPattern, NotesBlocksReplace, parseNoteBlocks } from "./blocks";
 import { escapeMarkdownInline } from "./inline-markdown";
 
-const NotesDomRepeat: Dynamic = (codeText?: Dynamic) => {
+/** 序列化时的一段文本及其格式。 */
+type NoteDomSegment = {
+  k: string;
+  text: string;
+  href?: string;
+};
+
+const NotesDomRepeat = (codeText: string): string | null => {
   let fence = "`".repeat(
     (codeText.match(/\u0060+/g) ?? []).reduce(
-      (maxRun?: Dynamic, run?: Dynamic) =>
+      (maxRun: number, run: string): number =>
         Math.max(maxRun, run.length),
       0,
     ) + 1,
   );
   for (let padding of ["", " "]) {
     let candidate = fence + padding + codeText + padding + fence,
-      parsedTokens: Dynamic = NotesBlocksHandler(candidate);
+      parsedTokens = NotesBlocksHandler(candidate);
     if (
       parsedTokens.length === 1 &&
       parsedTokens[0]?.kind === "code" &&
@@ -25,9 +30,9 @@ const NotesDomRepeat: Dynamic = (codeText?: Dynamic) => {
   }
   return null;
 };
-const NotesDomHandler: Dynamic = (text: string): Dynamic =>
+const NotesDomHandler = (text: string): boolean =>
   NotesDomRepeat(text) !== null;
-const NotesDomBSTRONGIConfig: Dynamic = {
+const NotesDomBSTRONGIConfig: Record<string, string> = {
   B: "bold",
   STRONG: "bold",
   I: "italic",
@@ -35,28 +40,28 @@ const NotesDomBSTRONGIConfig: Dynamic = {
   CODE: "code",
 };
 const NotesDomBLOCKQUOTESECTIONPattern = /^(DIV|P|LI|UL|OL|H[1-6]|BLOCKQUOTE|PRE|SECTION|ARTICLE|TABLE|TR)$/;
-const NotesDomHttpsPattern: Dynamic = /^https?:\/\/[^)\s]*$/;
-const NotesDomJoin: Dynamic = (text: string) =>
+const NotesDomHttpsPattern = /^https?:\/\/[^)\s]*$/;
+const NotesDomJoin = (text: string): string =>
   text
     .split(
       `
 `,
     )
     .map(
-      (line?: Dynamic): Dynamic =>
+      (line: string): string =>
         NotesBlocksReplace(
           escapeMarkdownInline(line),
         ),
     ).join(`
 `);
-const NotesDomReplace: Dynamic = (text: string) =>
+const NotesDomReplace = (text: string): string =>
   text
     .split(
       `
 `,
     )
     .map(
-      (line?: Dynamic): Dynamic =>
+      (line: string): string =>
         line.replace(escapedMarkerPattern, "$1$2"),
     )
     .join(
@@ -64,63 +69,66 @@ const NotesDomReplace: Dynamic = (text: string) =>
 `,
     )
     .replace(/\\([*\u0060[\]\\])/g, "$1");
-const unescapeNoteText: Dynamic = (text: string): Dynamic => {
-  let unescapedText: Dynamic = NotesDomReplace(text);
+const unescapeNoteText = (text: string): string => {
+  let unescapedText = NotesDomReplace(text);
   return NotesDomJoin(unescapedText) === text ? unescapedText : text;
 };
 function createNoteInlineDom(
-  doc?: Dynamic,
-  markdown?: Dynamic,
-  parseOptions?: Dynamic,
-): Dynamic {
-  let tokens: Dynamic = NotesBlocksHandler(markdown, parseOptions);
-  return tokens.every((token?: Dynamic): Dynamic => token.text === "")
+  doc: Document,
+  markdown: string,
+  parseOptions?: ReadonlySet<string>,
+): Node[] {
+  let tokens = NotesBlocksHandler(markdown, parseOptions);
+  return tokens.every((token: NoteInlineToken): boolean => token.text === "")
     ? [doc.createElement("br")]
-    : tokens.map((source?: Dynamic): Dynamic => {
+    : tokens.map((source: NoteInlineToken): Node => {
         if (source.kind === "text") return doc.createTextNode(source.text);
-        let element: Dynamic = doc.createElement(
+        // 四种行内格式各对应一个 HTML 标签。
+        let element = doc.createElement(
           (
             {
               bold: "strong",
               italic: "em",
               code: "code",
               link: "a",
-            } as Dynamic
+              // 四种格式各对应一个标签名。
+            } as Record<string, string>
           )[source.kind],
         );
         element.textContent = source.text;
         (source.kind === "code" || source.kind === "link") &&
           (element.contentEditable = "false");
         source.kind === "link" &&
-          ((element.dataset.href = source.href), (element.title = source.href));
+          // 链接 token 由解析器保证带 href。
+          ((element.dataset.href = source.href!), (element.title = source.href!));
         return element;
       });
 }
 function applyNoteMarkdownDom(
-  element?: Dynamic,
-  markdown?: Dynamic,
-  parseOptions?: Dynamic,
+  element: Element,
+  markdown: string,
+  parseOptions?: NoteMarkdownParseOptions,
 ) {
-  let ownerDocument: Dynamic = element.ownerDocument;
+  let ownerDocument = element.ownerDocument;
   element.replaceChildren();
   for (let block of parseNoteBlocks(
     markdown,
     parseOptions,
-  ) as Dynamic) {
+  )) {
     if (block.kind === "p") {
-      let paragraph: Dynamic = ownerDocument.createElement("div");
+      let paragraph = ownerDocument.createElement("div");
       paragraph.append(
         ...createNoteInlineDom(ownerDocument, block.text, parseOptions?.linksTo),
       );
       element.append(paragraph);
       continue;
     }
-    let listElement: Dynamic = ownerDocument.createElement(block.kind);
+    let listElement = ownerDocument.createElement(block.kind);
     block.kind === "ol" &&
       block.start !== 1 &&
       listElement.setAttribute("start", String(block.start));
-    for (let itemText of block.items as Dynamic) {
-      let listItem: Dynamic = ownerDocument.createElement("li");
+    for (let itemText of block.items) {
+      let listItem = ownerDocument.createElement("li");
       listItem.append(
         ...createNoteInlineDom(ownerDocument, itemText, parseOptions?.linksTo),
       );
@@ -129,20 +137,20 @@ function applyNoteMarkdownDom(
     element.append(listElement);
   }
 }
-function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
+function serializeNoteDom(root: Element, serializeOptions?: { lists?: boolean }): string {
   let listsEnabled = serializeOptions?.lists !== false,
-    lines: Dynamic = [],
+    lines: string[] = [],
     linePrefix = "",
-    lineSegments: Dynamic = [],
-    pendingRun: Dynamic = null,
-    activeFormat: Dynamic = null,
+    lineSegments: NoteDomSegment[] = [],
+    pendingRun: NoteDomSegment | null = null,
+    activeFormat: { k: string } | null = null,
     hasLineContent = false,
-    formatMarkers: Dynamic = {
+    formatMarkers: Record<string, string> = {
       bold: "**",
       italic: "*",
       code: "`",
     },
-    flushPendingRun: Dynamic = () => {
+    flushPendingRun = (): void => {
       if (!pendingRun) return;
       let [, leadingSpace = "", innerText = "", trailingSpace = ""] =
         (pendingRun.k === "code" ? /^()(.*)()$/s : /^(\s*)(.*?)(\s*)$/s).exec(
@@ -169,10 +177,10 @@ function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
           );
       pendingRun = null;
     },
-    fingerprintSegments: Dynamic = (segments?: Dynamic): Dynamic => {
-      let mergedSegments = [];
-      for (let segment of segments as Dynamic) {
-        let lastSegment: Dynamic = mergedSegments[mergedSegments.length - 1];
+    fingerprintSegments = (segments: NoteDomSegment[]): string => {
+      let mergedSegments: NoteDomSegment[] = [];
+      for (let segment of segments) {
+        let lastSegment = mergedSegments[mergedSegments.length - 1];
         segment.k === "text" && lastSegment?.k === "text"
           ? (lastSegment.text += segment.text)
           : (segment.text !== "" || segment.k !== "text") &&
@@ -182,16 +190,16 @@ function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
       }
       return mergedSegments
         .map(
-          (mergedSegment?: Dynamic) =>
+          (mergedSegment: NoteDomSegment): string =>
             mergedSegment.k + "" + mergedSegment.text + "" + (mergedSegment.href ?? ""),
         )
         .join("");
     },
-    escapeLinkText: Dynamic = (text: string) =>
+    escapeLinkText = (text: string): string =>
       text.replace(/[\\[\]]/g, "\\$&"),
-    separateAdjacentCode: Dynamic = (segments?: Dynamic): Dynamic => {
-      let spacedSegments = [];
-      for (let segment of segments as Dynamic) {
+    separateAdjacentCode = (segments: NoteDomSegment[]): NoteDomSegment[] => {
+      let spacedSegments: NoteDomSegment[] = [];
+      for (let segment of segments) {
         segment.k === "code" &&
           spacedSegments[spacedSegments.length - 1]?.k === "code" &&
           spacedSegments.push({
@@ -202,10 +210,10 @@ function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
       }
       return spacedSegments;
     },
-    renderSegments: Dynamic = (segments?: Dynamic): Dynamic =>
+    renderSegments = (segments: NoteDomSegment[]): string =>
       segments
         .map(
-          (segment?: Dynamic): Dynamic =>
+          (segment: NoteDomSegment): string =>
             segment.k === "text"
               ? escapeMarkdownInline(segment.text)
               : segment.k === "link"
@@ -222,18 +230,18 @@ function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
                     formatMarkers[segment.k],
         )
         .join(""),
-    flushLine: Dynamic = () => {
+    flushLine = (): void => {
       flushPendingRun();
       if (hasLineContent) {
         lineSegments = separateAdjacentCode(lineSegments);
-        let lineText: Dynamic = renderSegments(lineSegments);
+        let lineText = renderSegments(lineSegments);
         linePrefix === "" &&
           listsEnabled &&
           (lineText = NotesBlocksReplace(lineText));
         fingerprintSegments(reparseSegments(lineText)) !== fingerprintSegments(lineSegments) &&
           (lineText = renderSegments(
             lineSegments.map(
-              (segment?: Dynamic): Dynamic =>
+              (segment: NoteDomSegment): NoteDomSegment =>
                 segment.k === "bold" || segment.k === "italic"
                   ? {
                       k: "text",
@@ -247,24 +255,24 @@ function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
       lineSegments = [];
       hasLineContent = false;
     },
-    reparseSegments: Dynamic = (markdownText?: Dynamic): Dynamic =>
+    reparseSegments = (markdownText: string): NoteDomSegment[] =>
       NotesBlocksHandler(
         listsEnabled ? markdownText.replace(escapedMarkerPattern, "$1$2") : markdownText,
       ).map(
-        (source?: Dynamic): Dynamic => ({
+        (source: NoteInlineToken): NoteDomSegment => ({
           k: source.kind,
           text: source.text,
           href: source.kind === "link" ? source.href : undefined,
         }),
       ),
-    appendText: Dynamic = (rawText?: Dynamic) => {
+    appendText = (rawText: string): void => {
       rawText
         .replace(/\u00a0/g, " ")
         .split(
           `
 `,
         )
-        .forEach((lineText?: Dynamic, lineIndex?: Dynamic) => {
+        .forEach((lineText: string, lineIndex: number) => {
           lineIndex > 0 && ((hasLineContent = true), flushLine());
           lineText !== "" &&
             (activeFormat
@@ -279,41 +287,43 @@ function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
             (hasLineContent = true));
         });
     },
-    listItemMarker: Dynamic = (listItem?: Dynamic) => {
-      let parentElement: Dynamic = listItem.parentElement;
+    listItemMarker = (listItem: Element): string => {
+      let parentElement = listItem.parentElement;
       if (!parentElement) return "";
       if (parentElement.tagName !== "OL") return "- ";
       let startAttribute = Number.parseInt(
           parentElement.getAttribute("start") ?? "1",
           10,
         ),
-        itemNumber: Dynamic = Number.isFinite(startAttribute) && startAttribute >= 0 ? startAttribute : 1;
+        itemNumber = Number.isFinite(startAttribute) && startAttribute >= 0 ? startAttribute : 1;
       for (
-        let previousElementSibling: Dynamic = listItem.previousElementSibling;
+        let previousElementSibling = listItem.previousElementSibling;
         previousElementSibling;
         previousElementSibling = previousElementSibling.previousElementSibling
       )
         previousElementSibling.tagName === "LI" && (itemNumber += 1);
       return String(Math.min(itemNumber, 999)) + ". ";
     },
-    walkNode: Dynamic = (node: Node) => {
+    walkNode = (node: Node): void => {
       if (node.nodeType === 3) {
         appendText(node.nodeValue ?? "");
         return;
       }
       if (node.nodeType !== 1) return;
-      let element: Dynamic = node,
-        tagName: Dynamic = element.tagName;
+      // nodeType 为 1 保证是元素节点，便签编辑器里是 HTML 元素。
+      let element: HTMLElement = node as HTMLElement,
+        tagName = element.tagName;
       if (tagName === "BR") {
-        let parentElement: Dynamic = element.parentElement,
-          isBlockBoundary: Dynamic =
+        let parentElement = element.parentElement,
+          isBlockBoundary =
             parentElement !== null &&
             (parentElement === root ||
               NotesDomBLOCKQUOTESECTIONPattern.test(parentElement.tagName));
         if (
           isBlockBoundary &&
           element.previousSibling === null &&
-          element.nextSibling?.contentEditable === "false"
+          // 便签 DOM 里相邻的可见节点都是 HTML 元素。
+          (element.nextSibling as HTMLElement | null)?.contentEditable === "false"
         )
           return;
         isBlockBoundary && element.nextSibling === null
@@ -323,20 +333,20 @@ function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
       }
       if (NotesDomBLOCKQUOTESECTIONPattern.test(tagName)) {
         flushLine();
-        let savedPrefix: Dynamic = linePrefix;
+        let savedPrefix = linePrefix;
         tagName === "LI" && listsEnabled && (linePrefix = listItemMarker(element));
-        let length: Dynamic = lines.length;
+        let length = lines.length;
         element.childNodes.forEach(walkNode);
         tagName === "LI" && lines.length === length && (hasLineContent = true);
         flushLine();
         linePrefix = savedPrefix;
         return;
       }
-      let elementText: Dynamic = (element.textContent ?? "").replace(
+      let elementText = (element.textContent ?? "").replace(
           /[\n\u00a0]/g,
           " ",
         ),
-        specialSegment: Dynamic =
+        specialSegment: NoteDomSegment | null =
           tagName === "A" &&
           NotesDomHttpsPattern.test(element.dataset.href ?? "") &&
           elementText !== ""
@@ -361,7 +371,7 @@ function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
         element.childNodes.forEach(walkNode);
         return;
       }
-      let formatKind: Dynamic = NotesDomBSTRONGIConfig[tagName];
+      let formatKind = NotesDomBSTRONGIConfig[tagName];
       if (formatKind !== undefined && activeFormat === null) {
         activeFormat = {
           k: formatKind,
@@ -378,9 +388,10 @@ function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
   return lines.join(`
 `);
 }
-function normalizeNoteLineBreaks(editor?: Dynamic) {
-  for (let lineBreak of [...editor.querySelectorAll("br")] as Dynamic) {
-    let nextIsUneditable = lineBreak.nextSibling?.contentEditable === "false";
+function normalizeNoteLineBreaks(editor: Element) {
+  for (let lineBreak of [...editor.querySelectorAll<HTMLElement>("br")]) {
+    // 便签 DOM 里相邻的可见节点都是 HTML 元素。
+    let nextIsUneditable = (lineBreak.nextSibling as HTMLElement | null)?.contentEditable === "false";
     nextIsUneditable && lineBreak.previousSibling === null && lineBreak.parentElement !== editor
       ? (lineBreak.dataset.notePh = "")
       : lineBreak.dataset.notePh !== undefined &&

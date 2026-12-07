@@ -140,7 +140,7 @@ function inspectorSheetTop(
 }
 function useInspectorSheetHeight(isSheetActive?: boolean): InspectorSheetState {
   let [heightPx, setHeightPx]: [number | undefined, (next: number | undefined | ((current: number | undefined) => number | undefined)) => void] = (0,
-    reactCodeInspectorCodePanel.useState)(undefined),
+    reactCodeInspectorCodePanel.useState)<number | undefined>(undefined),
     [isDragging, setIsDragging]: [boolean, (next: boolean) => void] = (0,
     reactCodeInspectorCodePanel.useState)(false),
     [keyboardInset, setKeyboardInset]: [number, (next: number) => void] = (0,

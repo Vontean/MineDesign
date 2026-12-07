@@ -159,7 +159,7 @@ function imageCropStyleEdits(
   naturalSize: Size,
   crop: AnnotationCrop,
   supportsViewBox: boolean = supportsObjectViewBox(),
-): (string | null)[][] {
+): Array<[string, string | null]> {
   let visibleRect = imageCropVisibleRect(
       frame,
       naturalSize,
@@ -186,7 +186,8 @@ function imageCropStyleEdits(
         " " +
         formatPercent(crop.y),
     ],
-    ...(supportsViewBox ? [["object-view-box", clipPath]] : []),
+    // 字面量是 [属性名, 值] 两元素条目，与上方条目同形
+    ...(supportsViewBox ? [["object-view-box", clipPath] as [string, string | null]] : []),
   ];
 }
 export {

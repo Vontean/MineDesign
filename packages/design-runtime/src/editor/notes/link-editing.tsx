@@ -1,27 +1,59 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { CSSProperties } from "react";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { ContenteditableFalseValue, NotesAutoformatCaretPositionFromPoint, NotesAutoformatParentNode } from "./autoformat";
 import { toModuleNamespace } from "../../module-helpers";
-import { annotationTextStyle, maxTextAnnotationWidth as noteMaxWidth, minTextAnnotationWidth as noteMinWidth, PlatformFileContentMatch, PlatformFileContentMaxW, PlatformFileContentMin } from "../../platform/file-content";
+import { annotationTextStyle, maxTextAnnotationWidth as noteMaxWidth, minTextAnnotationWidth as noteMinWidth, PlatformFileContentMatch, PlatformFileContentMaxW, PlatformFileContentMin, type AnnotationRecord } from "../../platform/file-content";
 import type { CanvasAnnotation } from "../../contracts/canvas";
 
-var jsxNotesLinkEditing: Dynamic;
+/** 便签尺寸计算读取的字段；各字段都可能缺省。 */
+type NoteSizeAnnotation = {
+  id?: string;
+  x?: number;
+  y?: number;
+  page?: string;
+  kind?: string;
+  w?: number;
+  h?: number;
+  maxW?: number;
+  maxH?: number;
+  text?: string;
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  color?: string;
+  fill?: string;
+  d?: string;
+  src?: string;
+};
+/** 拖选便签链接 chip 时的状态。 */
+interface NoteLinkDragState {
+  x: number;
+  y: number;
+  chip: Element | null;
+  anchor: [Node, number] | null;
+  raf: number;
+}
+/** 便签里的链接 chip 编辑器。 */
+interface NoteLinkEditor {
+  onMouseDown(event: MouseEvent): void;
+  stop(): void;
+}
+
+var jsxNotesLinkEditing: typeof import("react/jsx-runtime");
 const NotesLinkEditingLabel = "[data-note-typing-strip], [data-mc-popover]";
-const NotesLinkEditingClosest = (node: Node) =>
+const NotesLinkEditingClosest = (node?: Node | null): boolean =>
   node instanceof Element && node.closest(NotesLinkEditingLabel) !== null;
 var Fef3a2Value: string;
 const noteLinkHighlightColor = "#1e1e1e";
-var noteTextColors: Dynamic;
-var noteFillColors: Dynamic;
-var NotesLinkEditingHandler: Dynamic;
+var noteTextColors: Record<string, string>;
+var noteFillColors: Record<string, string>;
+var NotesLinkEditingHandler: (colorName: string) => string;
 const resolveAnnotationTextColor = (
-  kind?: string,
-  colorName?: Dynamic,
-): Dynamic => {
-  let textColor: Dynamic =
+  kind: string,
+  colorName: string,
+): string => {
+  let textColor: string | undefined =
     colorName === "default"
       ? undefined
       : noteTextColors[colorName];
@@ -33,9 +65,9 @@ const resolveAnnotationTextColor = (
         textColor +
         " var(--om-title-ink, 100%), var(--cds-text-primary))";
 };
-var NotesLinkEditingLh: Dynamic;
-var NotesLinkEditingKind: Dynamic;
-const NotesLinkEditingSize = (annotation: CanvasAnnotation): Dynamic => {
+var NotesLinkEditingLh: (annotation: NoteSizeAnnotation) => number;
+var NotesLinkEditingKind: (source: NoteSizeAnnotation) => number;
+const NotesLinkEditingSize = (annotation: CanvasAnnotation): CSSProperties => {
   let textStyle = annotationTextStyle(annotation),
     metrics = PlatformFileContentMin(textStyle.size);
   return {
@@ -49,15 +81,15 @@ const NotesLinkEditingSize = (annotation: CanvasAnnotation): Dynamic => {
     minHeight: NotesLinkEditingLh(annotation),
   };
 };
-const NotesLinkEditingMin = (width?: Dynamic) =>
+const NotesLinkEditingMin = (width: number): number =>
   Math.min(
     noteMaxWidth,
     Math.max(noteMinWidth, Math.round(width)),
   );
-function createNoteLinkEditor(editor?: Dynamic): Dynamic {
-  let dragState: Dynamic = null,
-    findChip: Dynamic = (node: Node): Dynamic => {
-      let chip: Dynamic = node
+function createNoteLinkEditor(editor: HTMLElement): NoteLinkEditor {
+  let dragState: NoteLinkDragState | null = null,
+    findChip = (node: Node | null): Element | null => {
+      let chip = node
         ? (node instanceof Element
             ? node
             : node.parentElement
@@ -65,28 +97,30 @@ function createNoteLinkEditor(editor?: Dynamic): Dynamic {
         : null;
       return chip && editor.contains(chip) ? chip : null;
     },
-    chipAtPoint: Dynamic = (
-      clientX?: Dynamic,
-      clientY?: Dynamic,
-      target?: Dynamic,
-    ): Dynamic => {
-      let caretPoint: Dynamic = NotesAutoformatCaretPositionFromPoint(clientX, clientY);
+    chipAtPoint = (
+      clientX: number,
+      clientY: number,
+      target?: EventTarget | null,
+    ): Element | null => {
+      let caretPoint = NotesAutoformatCaretPositionFromPoint(clientX, clientY);
       return (
         findChip(caretPoint ? caretPoint[0] : null) ??
         findChip(target instanceof Node ? target : null)
       );
     },
-    isSelectionInside: Dynamic = (chip?: Dynamic): Dynamic =>
-      !!(window as Dynamic).getSelection()?.anchorNode &&
-      chip.contains((window as Dynamic).getSelection().anchorNode),
-    extendSelectionAcrossChip: Dynamic = (
-      selection?: Dynamic,
-      anchorPoint?: Dynamic,
-      chip?: Dynamic,
-    ): Dynamic => {
-      let parentNode: Dynamic = chip.parentNode,
-        chipIndex: Dynamic = [...parentNode.childNodes].indexOf(chip),
-        anchorRange: Dynamic = (document as Dynamic).createRange();
+    isSelectionInside = (chip: Element): boolean =>
+      !!window.getSelection()?.anchorNode &&
+      // 上面的可选链检查保证有选区。
+      chip.contains(window.getSelection()!.anchorNode),
+    extendSelectionAcrossChip = (
+      selection: Selection,
+      anchorPoint: [Node, number],
+      chip: Element,
+    ): void => {
+      // DOM 里 ParentNode 的实现都是 Node；chip 在文档中必有父节点。
+      let parentNode = chip.parentNode as Node,
+        chipIndex = [...parentNode.childNodes].indexOf(chip),
+        anchorRange = (document).createRange();
       anchorRange.setStart(...anchorPoint);
       selection.setBaseAndExtent(
         ...anchorPoint,
@@ -94,61 +128,64 @@ function createNoteLinkEditor(editor?: Dynamic): Dynamic {
         anchorRange.comparePoint(parentNode, chipIndex) < 0 ? chipIndex : chipIndex + 1,
       );
     },
-    updateDragSelection: Dynamic = (
-      drag?: Dynamic,
-      pointerX?: Dynamic,
-      pointerY?: Dynamic,
-      hoveredChip?: Dynamic,
-    ): Dynamic => {
-      let selection: Dynamic = (window as Dynamic).getSelection();
+    updateDragSelection = (
+      drag: NoteLinkDragState,
+      pointerX: number,
+      pointerY: number,
+      hoveredChip: Element | null,
+    ): void => {
+      let selection = window.getSelection();
       if (dragState !== drag || !selection || selection.rangeCount === 0) return;
       if (!drag.chip && !drag.anchor) {
-        let focusChip: Dynamic = hoveredChip ?? findChip(selection.focusNode);
+        let focusChip = hoveredChip ?? findChip(selection.focusNode);
         focusChip &&
           editor.contains(selection.anchorNode) &&
           !findChip(selection.anchorNode) &&
           extendSelectionAcrossChip(
             selection,
-            [selection.anchorNode, selection.anchorOffset],
+            // 上面的 contains 检查为真说明锚点存在。
+            [selection.anchorNode!, selection.anchorOffset],
             focusChip,
           );
         return;
       }
-      let bounds: Dynamic = editor.getBoundingClientRect(),
-        clampedX: Dynamic = Math.min(
+      let bounds = editor.getBoundingClientRect(),
+        clampedX = Math.min(
           Math.max(pointerX, bounds.left + 1, 0),
           bounds.right - 1,
-          (window as Dynamic).innerWidth - 1,
+          window.innerWidth - 1,
         ),
-        clampedY: Dynamic = Math.min(
+        clampedY = Math.min(
           Math.max(pointerY, bounds.top + 1, 0),
           bounds.bottom - 1,
-          (window as Dynamic).innerHeight - 1,
+          window.innerHeight - 1,
         ),
-        caretPosition: Dynamic = NotesAutoformatCaretPositionFromPoint(
+        caretPosition = NotesAutoformatCaretPositionFromPoint(
           clampedX,
           clampedY,
         ),
-        caretElement: Dynamic =
+        caretElement =
           caretPosition &&
           (caretPosition[0] instanceof Element
             ? caretPosition[0]
             : caretPosition[0].parentElement),
-        isInEditableText: Dynamic =
+        isInEditableText =
           !!caretPosition &&
           !!caretElement &&
           editor.contains(caretElement) &&
           !caretElement.closest(ContenteditableFalseValue),
-        targetChip: Dynamic = hoveredChip ?? (caretPosition ? findChip(caretPosition[0]) : null),
-        chipParent: Dynamic = drag.chip?.parentNode;
+        targetChip = hoveredChip ?? (caretPosition ? findChip(caretPosition[0]) : null),
+        // DOM 里 ParentNode 的实现都是 Node。
+        chipParent = drag.chip?.parentNode as Node | null | undefined;
       if (drag.chip && chipParent) {
-        let chipIndex: Dynamic = [...chipParent.childNodes].indexOf(drag.chip),
-          chipRange: Dynamic = (document as Dynamic).createRange();
+        let chipIndex = [...chipParent.childNodes].indexOf(drag.chip),
+          chipRange = (document).createRange();
         chipRange.setStart(chipParent, chipIndex + 1);
         if (isInEditableText)
           drag.anchor = [
+            // isInEditableText 为真时命中位置存在。
             chipParent,
-            chipRange.comparePoint(caretPosition[0], caretPosition[1]) < 0
+            chipRange.comparePoint(caretPosition![0], caretPosition![1]) < 0
               ? chipIndex + 1
               : chipIndex,
           ];
@@ -161,7 +198,7 @@ function createNoteLinkEditor(editor?: Dynamic): Dynamic {
               : chipIndex,
           ];
         else if (!drag.anchor) {
-          let chipRect: Dynamic = drag.chip.getClientRects()[0];
+          let chipRect = drag.chip.getClientRects()[0];
           drag.anchor = [
             chipParent,
             chipRect &&
@@ -174,12 +211,14 @@ function createNoteLinkEditor(editor?: Dynamic): Dynamic {
       }
       drag.anchor &&
         (isInEditableText
-          ? selection.setBaseAndExtent(...drag.anchor, caretPosition[0], caretPosition[1])
+          // isInEditableText 为真时命中位置存在。
+          ? selection.setBaseAndExtent(...drag.anchor, caretPosition![0], caretPosition![1])
           : (targetChip ?? drag.chip) &&
-            extendSelectionAcrossChip(selection, drag.anchor, targetChip ?? drag.chip));
+            // 上面的守卫保证至少有一枚 chip。
+            extendSelectionAcrossChip(selection, drag.anchor, targetChip ?? drag.chip!));
     },
-    handleMouseMove: Dynamic = (event?: Dynamic): Dynamic => {
-      let drag: Dynamic = dragState;
+    handleMouseMove = (event: MouseEvent): void => {
+      let drag = dragState;
       if (
         !drag ||
         event.buttons !== 1 ||
@@ -187,7 +226,7 @@ function createNoteLinkEditor(editor?: Dynamic): Dynamic {
         Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5)
       )
         return;
-      let hoveredChip: Dynamic = chipAtPoint(
+      let hoveredChip = chipAtPoint(
         event.clientX,
         event.clientY,
         event.target,
@@ -199,17 +238,17 @@ function createNoteLinkEditor(editor?: Dynamic): Dynamic {
         isSelectionInside(drag.chip)
       )
         return;
-      let { clientX: pointerX, clientY: pointerY }: Dynamic = event;
+      let { clientX: pointerX, clientY: pointerY }: MouseEvent = event;
       drag.raf = requestAnimationFrame(
-        (): Dynamic => updateDragSelection(drag, pointerX, pointerY, hoveredChip),
+        (): void => updateDragSelection(drag, pointerX, pointerY, hoveredChip),
       );
     },
-    endDrag: Dynamic = (event?: Dynamic): Dynamic => {
-      let drag: Dynamic = dragState;
+    endDrag = (event?: MouseEvent): void => {
+      let drag = dragState;
       drag && cancelAnimationFrame(drag.raf);
       if (drag && event instanceof MouseEvent && event.type === "mouseup") {
-        let selection: Dynamic = (window as Dynamic).getSelection(),
-          hoveredChip: Dynamic = chipAtPoint(
+        let selection = window.getSelection(),
+          hoveredChip = chipAtPoint(
             event.clientX,
             event.clientY,
             event.target,
@@ -229,17 +268,18 @@ function createNoteLinkEditor(editor?: Dynamic): Dynamic {
       }
       dragState = null;
       event?.type === "mouseup" &&
-        requestAnimationFrame((): Dynamic => {
-          let selection: Dynamic = (window as Dynamic).getSelection();
+        requestAnimationFrame((): void => {
+          let selection = window.getSelection();
           if (!selection || selection.rangeCount === 0) return;
-          let anchorChip: Dynamic = findChip(selection.anchorNode),
-            focusChip: Dynamic = findChip(selection.focusNode);
+          let anchorChip = findChip(selection.anchorNode),
+            focusChip = findChip(selection.focusNode);
           selection.isCollapsed
             ? focusChip && NotesAutoformatParentNode(selection, focusChip)
             : focusChip && !anchorChip && editor.contains(selection.anchorNode)
               ? extendSelectionAcrossChip(
                   selection,
-                  [selection.anchorNode, selection.anchorOffset],
+                  // 上面的 contains 检查为真说明锚点存在。
+                  [selection.anchorNode!, selection.anchorOffset],
                   focusChip,
                 )
               : anchorChip &&
@@ -247,31 +287,33 @@ function createNoteLinkEditor(editor?: Dynamic): Dynamic {
                 editor.contains(selection.focusNode) &&
                 extendSelectionAcrossChip(
                   selection,
-                  [selection.focusNode, selection.focusOffset],
+                  // 上面的 contains 检查为真说明焦点存在。
+                  [selection.focusNode!, selection.focusOffset],
                   anchorChip,
                 );
         });
     };
-  (window as Dynamic).addEventListener("mousemove", handleMouseMove, true);
-  (window as Dynamic).addEventListener("pointerdown", endDrag, true);
-  (window as Dynamic).addEventListener("mouseup", endDrag, true);
-  (window as Dynamic).addEventListener("pointercancel", endDrag, true);
+  (window).addEventListener("mousemove", handleMouseMove, true);
+  (window).addEventListener("pointerdown", endDrag, true);
+  (window).addEventListener("mouseup", endDrag, true);
+  (window).addEventListener("pointercancel", endDrag, true);
   return {
-    onMouseDown(event: Dynamic): Dynamic {
+    onMouseDown(event: MouseEvent): void {
       if (event.button !== 0) return;
-      let isPlainClick: Dynamic =
+      let isPlainClick =
           !event.shiftKey &&
           !event.metaKey &&
           !event.ctrlKey &&
           !event.altKey,
-        selection: Dynamic = (window as Dynamic).getSelection(),
-        caretPoint: Dynamic = NotesAutoformatCaretPositionFromPoint(
+        selection = window.getSelection(),
+        caretPoint = NotesAutoformatCaretPositionFromPoint(
           event.clientX,
           event.clientY,
         ),
-        chip: Dynamic =
-          findChip(caretPoint ? caretPoint[0] : null) ?? findChip(event.target),
-        isDraggingSelection: Dynamic =
+        chip =
+          // 保持原实现：事件目标是文档内节点。
+          findChip(caretPoint ? caretPoint[0] : null) ?? findChip(event.target as Node | null),
+        isDraggingSelection =
           isPlainClick &&
           event.detail < 2 &&
           !!selection &&
@@ -289,24 +331,26 @@ function createNoteLinkEditor(editor?: Dynamic): Dynamic {
       if (isDraggingSelection) {
         event.preventDefault();
         chip
-          ? NotesAutoformatParentNode(selection, chip)
-          : selection.collapse(...caretPoint);
+          // isDraggingSelection 为真时选区与命中位置存在。
+          ? NotesAutoformatParentNode(selection!, chip)
+          : selection!.collapse(...caretPoint!);
         editor.focus();
         return;
       }
       if (!chip || !isPlainClick || !selection || event.detail < 2) return;
       event.preventDefault();
       dragState = null;
-      let parentNode: Dynamic = chip.parentNode,
-        chipIndex: Dynamic = [...parentNode.childNodes].indexOf(chip);
+      // DOM 里 ParentNode 的实现都是 Node；chip 在文档中必有父节点。
+      let parentNode = chip.parentNode as Node,
+        chipIndex = [...parentNode.childNodes].indexOf(chip);
       selection.setBaseAndExtent(parentNode, chipIndex, parentNode, chipIndex + 1);
       editor.focus();
     },
-    stop(): Dynamic {
-      (window as Dynamic).removeEventListener("mousemove", handleMouseMove, true);
-      (window as Dynamic).removeEventListener("pointerdown", endDrag, true);
-      (window as Dynamic).removeEventListener("mouseup", endDrag, true);
-      (window as Dynamic).removeEventListener(
+    stop(): void {
+      (window).removeEventListener("mousemove", handleMouseMove, true);
+      (window).removeEventListener("pointerdown", endDrag, true);
+      (window).removeEventListener("mouseup", endDrag, true);
+      (window).removeEventListener(
         "pointercancel",
         endDrag,
         true,
@@ -359,25 +403,27 @@ export function installEditorNotesLinkEditing(): () => void {
       purple: "#d0bfff",
       pink: "#fcc2d7",
     };
-    NotesLinkEditingHandler = (colorName?: Dynamic): Dynamic =>
+    NotesLinkEditingHandler = (colorName: string): string =>
       colorName === "default"
         ? Fef3a2Value
         : noteFillColors[colorName];
-    NotesLinkEditingLh = (annotation: CanvasAnnotation) => {
+    NotesLinkEditingLh = (annotation: NoteSizeAnnotation): number => {
       let { size: fontSize } = annotationTextStyle(annotation),
         metrics = PlatformFileContentMin(fontSize);
       return Math.round(fontSize * metrics.lh) + 2 * metrics.py;
     };
-    NotesLinkEditingKind = (source?: Dynamic): Dynamic => {
-      if (source.kind !== "title1") return source.w;
+    NotesLinkEditingKind = (source: NoteSizeAnnotation): number => {
+      if (source.kind !== "title1")
+        // 便签标注都带宽度（NoteAnnotation.w 必填）。
+        return source.w!;
       let { size: fontSize } = annotationTextStyle(source),
-        widestLine: Dynamic = source.text
+        widestLine = source.text!
           .split(
             `
 `,
           )
           .reduce(
-            (widest?: Dynamic, line?: Dynamic) =>
+            (widest: number, line: string): number =>
               Math.max(
                 widest,
                 PlatformFileContentMatch(line, fontSize),
@@ -385,7 +431,8 @@ export function installEditorNotesLinkEditing(): () => void {
             0,
           );
       return Math.min(
-        PlatformFileContentMaxW(source),
+        // 调用方传的是标注记录；PlatformFileContentMaxW 只读 maxW。
+        PlatformFileContentMaxW(source as AnnotationRecord),
         widestLine + 2 * PlatformFileContentMin(fontSize).px,
       );
     };

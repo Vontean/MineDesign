@@ -273,7 +273,7 @@ function renderLinesWithBreaks(lines: string[]) {
 }
 
 export function DesignNoteMarkdown({ text, className }: { text: string; className?: string }): ReactElement {
-  // React 经 theme 以 Dynamic 暴露，useMemo 的返回值在这里显式声明为解析结果类型。
+  // React 经 theme 以宽类型暴露，useMemo 的返回值在这里显式声明为解析结果类型。
   const blocks: MarkdownBlock[] = React.useMemo(() => parseDesignNoteMarkdown(text), [text]);
   return (
     <div className={className ? `mdn-md ${className}` : "mdn-md"}>

@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { useDesignSystems } from "../../design-system/store";
@@ -10,15 +7,29 @@ import { reactCodeScriptLiterals } from "./script-literals";
 import { toModuleNamespace } from "../../module-helpers";
 import { initializePlatformCdsIsland } from "../../platform/cds-island";
 
-var reactCodeDesignColorTokens: Dynamic;
-var jsxCodeDesignColorTokens: Dynamic;
-function useDesignColorTokens(unusedOptions?: Dynamic): Dynamic {
-  let designSystems: Dynamic = useDesignSystems();
-  return (0, reactCodeScriptLiterals.useMemo)((): Dynamic => {
-    let seenNames: Dynamic = new Set(),
-      items: Dynamic = [];
-    for (let designSystem of designSystems as Dynamic)
-      for (let color of designSystem.colors as Dynamic)
+/** 代码面板用的一条颜色 token。 */
+interface CodeColorToken {
+  name: string;
+  value: string;
+  group?: string;
+  subgroup?: string;
+  scope?: string;
+}
+/** 代码面板的颜色 token 集合。 */
+interface CodeColorTokenSet {
+  tokens: CodeColorToken[];
+  themes: unknown[];
+}
+
+var reactCodeDesignColorTokens: typeof import("react");
+var jsxCodeDesignColorTokens: typeof import("react/jsx-runtime");
+function useDesignColorTokens(unusedOptions?: string): CodeColorTokenSet {
+  let designSystems = useDesignSystems();
+  return (0, reactCodeScriptLiterals.useMemo)((): CodeColorTokenSet => {
+    let seenNames = new Set<string>(),
+      items: CodeColorToken[] = [];
+    for (let designSystem of designSystems)
+      for (let color of designSystem.colors)
         seenNames.has(color.name) ||
           (seenNames.add(color.name),
           items.push({

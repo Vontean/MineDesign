@@ -1,8 +1,30 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import { type Dynamic } from "../../runtime-types";
+import type { StyleDeclaration } from "../../contracts/editor-model";
 import { isUnsafeCssProperty, normalizeCssProperty, parseStyleDeclarations, serializeStyleDeclarations } from "./declarations";
+
+/** 样式值的分类结果。 */
+interface ClassifiedStyleValue {
+  kind: "template" | "var" | "literal" | "unset";
+  raw: string;
+}
+/** 数值步进的选项。 */
+interface CssStepOptions {
+  step?: number;
+  unit?: string;
+  min?: number;
+  max?: number;
+}
+/** 步进时读取的键盘修饰键。 */
+interface CssStepKeyEvent {
+  altKey: boolean;
+  shiftKey: boolean;
+}
+/** 颜色主值与可选的透明度百分比。 */
+interface CssColorParts {
+  main: string;
+  alphaPct?: string;
+}
 
 const CssValuesSubscribers = new Set([
   "px",
@@ -59,22 +81,22 @@ const CssValuesSubscribers = new Set([
   "ms",
   "fr",
 ]);
-var CssValuesWhiteBlackRedConfig: Dynamic;
+var CssValuesWhiteBlackRedConfig: Record<string, string>;
 function setStyleProperty(
-  styleText?: Dynamic,
-  propertyName?: Dynamic,
-  newValue?: Dynamic,
-): Dynamic {
+  styleText: string | null | undefined,
+  propertyName: string,
+  newValue?: string | null,
+): string {
   if (isUnsafeCssProperty(propertyName)) return styleText ?? "";
-  let declarations: Dynamic = parseStyleDeclarations(styleText),
-    normalizedProperty: Dynamic = normalizeCssProperty(propertyName);
+  let declarations: StyleDeclaration[] = parseStyleDeclarations(styleText),
+    normalizedProperty = normalizeCssProperty(propertyName);
   if (newValue == null || newValue === "")
     return serializeStyleDeclarations(
-      declarations.filter((declaration?: Dynamic): Dynamic => declaration.prop !== normalizedProperty),
+      declarations.filter((declaration: StyleDeclaration): boolean => declaration.prop !== normalizedProperty),
     );
-  let flag: Dynamic = false,
-    updatedDeclarations: Dynamic = [];
-  for (let declaration of declarations as Dynamic)
+  let flag = false,
+    updatedDeclarations: StyleDeclaration[] = [];
+  for (let declaration of declarations)
     declaration.prop !== normalizedProperty
       ? updatedDeclarations.push(declaration)
       : flag ||
@@ -90,8 +112,9 @@ function setStyleProperty(
     });
   return serializeStyleDeclarations(updatedDeclarations);
 }
-function classifyStyleValue(styleValue?: Dynamic): Dynamic {
-  let trimmedValue: Dynamic = (styleValue ?? "").trim();
+function classifyStyleValue(styleValue?: unknown): ClassifiedStyleValue {
+  // 调用方传的是样式字符串或空值；缺失时与原来一样按空值处理。
+  let trimmedValue = (styleValue as string ?? "").trim();
   return trimmedValue
     ? trimmedValue.includes("{{")
       ? {
@@ -112,29 +135,30 @@ function classifyStyleValue(styleValue?: Dynamic): Dynamic {
         raw: "",
       };
 }
-function getCssVariableNames(cssText?: Dynamic): Dynamic {
-  let variableNames: Dynamic = [],
-    variablePattern: Dynamic = /var\(\s*(--[\w-]+)/g,
-    match: Dynamic;
+function getCssVariableNames(cssText?: string): string[] {
+  let variableNames: string[] = [],
+    variablePattern = /var\(\s*(--[\w-]+)/g,
+    match: RegExpExecArray | null;
   for (; (match = variablePattern.exec(cssText ?? "")); )
     variableNames.includes(match[1]) || variableNames.push(match[1]);
   return variableNames;
 }
-function replaceCssVariables(source?: Dynamic, variableValues?: Dynamic): Dynamic {
-  let text: Dynamic = "",
-    index: Dynamic = 0;
+// 返回类型留待调用方 element.ts 收窄后改为 string | null：它把结果直接赋给 string。
+function replaceCssVariables(source: string, variableValues: Record<string, string>): Dynamic {
+  let text = "",
+    index = 0;
   for (; index < source.length; ) {
-    let varStart: Dynamic = source.indexOf("var(", index);
+    let varStart = source.indexOf("var(", index);
     if (varStart === -1) {
       text += source.slice(index);
       break;
     }
     text += source.slice(index, varStart);
-    let depth: Dynamic = 0,
-      closeIndex: Dynamic = -1,
-      commaIndex: Dynamic = -1;
-    for (let position: Dynamic = varStart + 3; position < source.length; position++) {
-      let character: Dynamic = source[position];
+    let depth = 0,
+      closeIndex = -1,
+      commaIndex = -1;
+    for (let position = varStart + 3; position < source.length; position++) {
+      let character = source[position];
       if (character === "(") depth++;
       else if (character === ")") {
         depth--;
@@ -146,15 +170,15 @@ function replaceCssVariables(source?: Dynamic, variableValues?: Dynamic): Dynami
         character === "," && depth === 1 && commaIndex === -1 && (commaIndex = position);
     }
     if (closeIndex === -1) return null;
-    let variableName: Dynamic = source
+    let variableName = source
         .slice(varStart + 4, commaIndex === -1 ? closeIndex : commaIndex)
         .trim(),
-      fallback: Dynamic =
+      fallback =
         commaIndex === -1 ? "" : source.slice(commaIndex + 1, closeIndex).trim(),
-      resolvedValue: Dynamic = (variableValues[variableName] ?? "").trim();
+      resolvedValue = (variableValues[variableName] ?? "").trim();
     if (resolvedValue) text += resolvedValue;
     else if (fallback) {
-      let resolvedFallback: Dynamic = fallback.includes("var(")
+      let resolvedFallback: string | null = fallback.includes("var(")
         ? replaceCssVariables(fallback, variableValues)
         : fallback;
       if (resolvedFallback == null) return null;
@@ -164,11 +188,13 @@ function replaceCssVariables(source?: Dynamic, variableValues?: Dynamic): Dynami
   }
   return text;
 }
-function parseCssNumber(cssText?: Dynamic): Dynamic {
-  let trimmedText: Dynamic = (cssText ?? "").trim(),
-    match: Dynamic = /^(-?\d*\.?\d+)([a-z%]*)$/i.exec(trimmedText);
+// 返回类型留待调用方 css-number-row 收窄空值后改为 ParsedCssNumber | null。
+function parseCssNumber(cssText?: unknown): Dynamic {
+  // 调用方传的是待解析的 CSS 文本或空值；非字符串时与原来一样抛错。
+  let trimmedText = (cssText as string ?? "").trim(),
+    match = /^(-?\d*\.?\d+)([a-z%]*)$/i.exec(trimmedText);
   if (!match) return null;
-  let number: Dynamic = parseFloat(match[1]);
+  let number = parseFloat(match[1]);
   return Number.isNaN(number)
     ? null
     : {
@@ -176,73 +202,77 @@ function parseCssNumber(cssText?: Dynamic): Dynamic {
         unit: match[2] ?? "",
       };
 }
-function getFineUnitStep(unit?: Dynamic, defaultStep?: Dynamic): Dynamic {
+function getFineUnitStep(unit: string, defaultStep?: number): number | undefined {
   return /^(em|rem|ch|ex|lh|cap|ic|s|turn)$/i.test(unit) ? 0.01 : defaultStep;
 }
 function stepCssNumber(
-  current?: Dynamic,
-  direction?: Dynamic,
-  keyEvent?: Dynamic,
-  stepOptions: Dynamic = {},
-): Dynamic {
-  let baseStep: Dynamic = stepOptions.step ?? 1,
-    fineStep: Dynamic = Math.min(
+  current: number,
+  direction: number,
+  keyEvent: CssStepKeyEvent,
+  stepOptions: CssStepOptions = {},
+): number {
+  let baseStep = stepOptions.step ?? 1,
+    fineStep = Math.min(
       getFineUnitStep(stepOptions.unit ?? "", undefined) ?? 0.1,
       baseStep,
     ),
-    stepSize: Dynamic = keyEvent.altKey
+    stepSize = keyEvent.altKey
       ? fineStep
       : baseStep * (keyEvent.shiftKey ? 10 : 1),
-    nextValue: Dynamic = Math.round((current + direction * stepSize) * 100) / 100;
+    nextValue = Math.round((current + direction * stepSize) * 100) / 100;
   stepOptions.min != null && (nextValue = Math.max(stepOptions.min, nextValue));
   stepOptions.max != null && (nextValue = Math.min(stepOptions.max, nextValue));
   return nextValue;
 }
-function formatCssNumber(amount?: Dynamic, unit?: Dynamic): Dynamic {
-  return `${Math.round(amount * 100) / 100}${unit}`;
+function formatCssNumber(amount?: number, unit?: string): string {
+  // 保持原实现：缺失时按 NaN 处理，与原来一样。
+  return `${Math.round(amount! * 100) / 100}${unit}`;
 }
-function normalizeCssUnit(unit?: Dynamic): Dynamic {
+function normalizeCssUnit(unit?: string): string {
   return unit && CssValuesSubscribers.has(unit.toLowerCase())
     ? unit.toLowerCase()
     : "";
 }
-function roundCssNumber(amount?: Dynamic, unit?: Dynamic): Dynamic {
-  return (unit === "px" || unit === "") && Math.abs(amount) > 20
-    ? Math.round(amount)
-    : Math.round(amount * 100) / 100;
+function roundCssNumber(amount?: number, unit?: string): number {
+  // 保持原实现：缺失时按 NaN 处理，与原来一样。
+  return (unit === "px" || unit === "") && Math.abs(amount!) > 20
+    ? Math.round(amount!)
+    : Math.round(amount! * 100) / 100;
 }
-function describeColorValue(colorValue?: Dynamic): Dynamic {
-  let trimmedColor: Dynamic = colorValue.trim(),
-    namedColor: Dynamic = CssValuesWhiteBlackRedConfig[trimmedColor.toLowerCase()];
+// 返回类型留待调用方 background-editor 收窄 solidCss 后改为 string。
+function describeColorValue(colorValue?: string): Dynamic {
+  // 保持原实现：调用方已确认有颜色值，缺失时与原来一样抛错。
+  let trimmedColor = colorValue!.trim(),
+    namedColor = CssValuesWhiteBlackRedConfig[trimmedColor.toLowerCase()];
   if (namedColor) return namedColor;
-  let variableMatch: Dynamic = /^var\(\s*--([\w-]+)\s*\)$/i.exec(trimmedColor);
+  let variableMatch = /^var\(\s*--([\w-]+)\s*\)$/i.exec(trimmedColor);
   if (variableMatch) return variableMatch[1];
-  let hexMatch: Dynamic = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(
+  let hexMatch = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(
     trimmedColor,
   );
   if (hexMatch) {
-    let hexDigits: Dynamic = hexMatch[1];
+    let hexDigits = hexMatch[1];
     return (
       "#" +
       (hexDigits.length <= 4
         ? [...hexDigits]
-            .map((digit?: Dynamic): Dynamic => digit + digit)
+            .map((digit: string): string => digit + digit)
             .join("")
         : hexDigits)
     ).toUpperCase();
   }
-  let rgbMatch: Dynamic =
+  let rgbMatch =
     /^rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*(?:[,/]\s*([\d.]+%?)\s*)?\)$/i.exec(
       trimmedColor,
     );
   if (!rgbMatch) return colorValue;
-  let channels: Dynamic = [rgbMatch[1], rgbMatch[2], rgbMatch[3]].map(
-    (channelText?: Dynamic): Dynamic => parseInt(channelText, 10),
+  let channels = [rgbMatch[1], rgbMatch[2], rgbMatch[3]].map(
+    (channelText: string): number => parseInt(channelText, 10),
   );
-  if (channels.some((channel?: Dynamic): Dynamic => channel > 255)) return colorValue;
-  let hexColor: Dynamic = `#${channels.map((channel?: Dynamic): Dynamic => channel.toString(16).padStart(2, "0")).join("")}`;
+  if (channels.some((channel: number): boolean => channel > 255)) return colorValue;
+  let hexColor = `#${channels.map((channel: number): string => channel.toString(16).padStart(2, "0")).join("")}`;
   if (rgbMatch[4] != null) {
-    let alpha: Dynamic = rgbMatch[4].endsWith("%")
+    let alpha = rgbMatch[4].endsWith("%")
       ? parseFloat(rgbMatch[4]) / 100
       : parseFloat(rgbMatch[4]);
     if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1) return colorValue;
@@ -253,14 +283,14 @@ function describeColorValue(colorValue?: Dynamic): Dynamic {
   }
   return hexColor.toUpperCase();
 }
-function splitColorAlpha(colorValue?: Dynamic): Dynamic {
-  let hexAlphaMatch: Dynamic = /^#([0-9a-f]{6})([0-9a-f]{2})$/i.exec(colorValue.trim());
+function splitColorAlpha(colorValue: string): CssColorParts {
+  let hexAlphaMatch = /^#([0-9a-f]{6})([0-9a-f]{2})$/i.exec(colorValue.trim());
   if (!hexAlphaMatch)
     return {
       main: colorValue,
     };
-  let alpha: Dynamic = parseInt(hexAlphaMatch[2], 16) / 255,
-    mainColor: Dynamic = ("#" + hexAlphaMatch[1]).toUpperCase();
+  let alpha = parseInt(hexAlphaMatch[2], 16) / 255,
+    mainColor = ("#" + hexAlphaMatch[1]).toUpperCase();
   return alpha >= 1
     ? {
         main: mainColor,
@@ -270,11 +300,11 @@ function splitColorAlpha(colorValue?: Dynamic): Dynamic {
         alphaPct: Math.round(alpha * 100) + "%",
       };
 }
-function normalizeFontFamilyList(fontFamilies?: Dynamic): Dynamic {
+function normalizeFontFamilyList(fontFamilies: string): string {
   return fontFamilies
     .split(",")
     .map(
-      (fontFamily?: Dynamic): Dynamic =>
+      (fontFamily: string): string =>
         fontFamily.trim().replace(/^['"]|['"]$/g, ""),
     )
     .filter(Boolean)

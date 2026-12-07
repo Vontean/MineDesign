@@ -1,8 +1,17 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { NoteFormattingKnownState } from "./formatting";
 import { NotesFormattingHandler, toggleNoteFormatting } from "./formatting";
+
+/** 自动格式化的撤销/重做缓存条目。 */
+interface NoteAutoformatCacheEntry {
+  intermediate: string;
+  undoArmed: boolean;
+  redoArmed: boolean;
+}
+/** 安装输入规则时可选的开关。 */
+interface NoteInputRuleOptions {
+  lists?: boolean;
+}
 
 const NotesAutoformatItems = [
   ["# ", "h1"],
@@ -13,23 +22,25 @@ const NotesAutoformatItems = [
   ["1. ", "ol"],
   ["> ", "quote"],
 ];
-var NotesAutoformatElementCache: Dynamic;
+var NotesAutoformatElementCache: WeakMap<Element, NoteAutoformatCacheEntry>;
 let noteAutoformatExecuting = false;
 const ContenteditableFalseValue = '[contenteditable="false"]';
 const NotesAutoformatParentNode = (
-  range?: Dynamic,
-  node?: Dynamic,
-): Dynamic => {
-  let parentNode: Dynamic = node.parentNode;
+  range: Selection,
+  node: Node,
+): void => {
+  // DOM 里 ParentNode 的实现都是 Node；调用方只传文档内节点。
+  let parentNode = node.parentNode as Node;
   range.collapse(
     parentNode,
-    [...parentNode.childNodes].indexOf(node) + 1,
+    // 调用方传的是元素，元素实现 ChildNode。
+    [...parentNode.childNodes].indexOf(node as ChildNode) + 1,
   );
 };
 const NotesAutoformatCaretPositionFromPoint = (
-  x?: Dynamic,
-  y?: Dynamic,
-): Dynamic => {
+  x: number,
+  y: number,
+): [Node, number] | null => {
   let caretPosition = (document).caretPositionFromPoint?.(
     x,
     y,
@@ -45,26 +56,26 @@ const NotesAutoformatExecCommand = (text: string) => {
   text && (document).execCommand("insertText", false, text);
 };
 const NotesAutoformatOnPasteOnDropOnDragStartConfig = {
-  onPaste: (event?: Dynamic) => {
+  onPaste: (event: { preventDefault(): void; clipboardData: { getData(format: string): string } }): void => {
     event.preventDefault();
     NotesAutoformatExecCommand(event.clipboardData.getData("text/plain"));
   },
-  onDrop: (event?: Dynamic) => {
+  onDrop: (event: { preventDefault(): void; stopPropagation(): void; dataTransfer: { getData(format: string): string } }): void => {
     event.preventDefault();
     event.stopPropagation();
     NotesAutoformatExecCommand(event.dataTransfer.getData("text/plain"));
   },
-  onDragStart: (event?: Dynamic): Dynamic => event.preventDefault(),
-  onDragOver: (event?: Dynamic) => {
+  onDragStart: (event: { preventDefault(): void }): void => event.preventDefault(),
+  onDragOver: (event: { preventDefault(): void; stopPropagation(): void }): void => {
     event.preventDefault();
     event.stopPropagation();
   },
 };
 function noteAutoformatShortcut(
-  typedText?: Dynamic,
+  typedText: string,
   allowListMarkers = false,
-) {
-  let normalizedText: Dynamic = typedText.replace(/\u00a0/g, " ");
+): string | null {
+  let normalizedText = typedText.replace(/\u00a0/g, " ");
   if (allowListMarkers) {
     normalizedText = normalizedText.replace(/^ +/, "");
     if (normalizedText === "\u2022 ") return "ul";
@@ -74,7 +85,7 @@ function noteAutoformatShortcut(
     if (normalizedText === marker) return blockType;
   return null;
 }
-function applyNoteAutoformat(ownerDocument?: Dynamic, blockType?: Dynamic) {
+function applyNoteAutoformat(ownerDocument: Document, blockType: string): void {
   ownerDocument.execCommand("styleWithCSS", false, "false");
   blockType === "ul"
     ? ownerDocument.execCommand("insertUnorderedList")
@@ -85,15 +96,15 @@ function applyNoteAutoformat(ownerDocument?: Dynamic, blockType?: Dynamic) {
         : ownerDocument.execCommand("formatBlock", false, blockType.toUpperCase());
 }
 function handleNoteAutoformat(
-  element?: Dynamic,
-  inputEvent?: Dynamic,
-  readEditorText?: Dynamic,
+  element: Element,
+  inputEvent: InputEvent,
+  readEditorText: (element: Element) => string,
   allowedBlockTypes?: string[],
   allowListMarkers = false,
-) {
+): boolean {
   if (noteAutoformatExecuting) return false;
-  let ownerDocument: Dynamic = element.ownerDocument,
-    entry: Dynamic = NotesAutoformatElementCache.get(element);
+  let ownerDocument = element.ownerDocument,
+    entry = NotesAutoformatElementCache.get(element);
   NotesAutoformatElementCache.delete(element);
   if (
     inputEvent.inputType === "historyUndo" ||
@@ -124,16 +135,18 @@ function handleNoteAutoformat(
     (inputEvent.data !== " " && inputEvent.data !== "\xA0")
   )
     return false;
-  let selection: Dynamic = ownerDocument.getSelection();
+  let selection = ownerDocument.getSelection();
   if (selection === null || selection.rangeCount === 0 || !selection.isCollapsed)
     return false;
-  let caretRange: Dynamic = selection.getRangeAt(0);
+  let caretRange = selection.getRangeAt(0);
   if (!element.contains(caretRange.startContainer)) return false;
-  let blockRoot: Dynamic = element,
-    currentNode: Dynamic =
+  let blockRoot: Element = element,
+    // startContainer 在便签编辑器里是元素或文本节点的父元素。
+    currentNode: Element | null =
       caretRange.startContainer.nodeType === 3
         ? caretRange.startContainer.parentElement
-        : caretRange.startContainer;
+        // 文本节点取父元素，其余情况按元素处理。
+        : caretRange.startContainer as Element;
   for (
     ;
     currentNode !== null && currentNode !== element;
@@ -147,7 +160,7 @@ function handleNoteAutoformat(
       (currentNode.tagName === "DIV" || currentNode.tagName === "P") &&
       (blockRoot = currentNode);
   }
-  let markerRange: Dynamic = ownerDocument.createRange();
+  let markerRange = ownerDocument.createRange();
   markerRange.selectNodeContents(blockRoot);
   markerRange.setEnd(caretRange.startContainer, caretRange.startOffset);
   if (markerRange.cloneContents().querySelector('[contenteditable="false"]'))
@@ -162,12 +175,13 @@ function handleNoteAutoformat(
   selection.removeAllRanges();
   selection.addRange(markerRange);
   ownerDocument.execCommand("delete");
-  let textBeforeFormat: Dynamic = readEditorText(element);
+  let textBeforeFormat = readEditorText(element);
   applyNoteAutoformat(ownerDocument, blockType);
   if (listStart > 1) {
-    let anchorNode: Dynamic = ownerDocument.getSelection()?.anchorNode ?? null,
-      orderedList: Dynamic = (
-        anchorNode?.nodeType === 1 ? anchorNode : anchorNode?.parentElement
+    let anchorNode: Node | null = ownerDocument.getSelection()?.anchorNode ?? null,
+      orderedList = (
+        // nodeType 为 1 保证是元素节点。
+        anchorNode?.nodeType === 1 ? anchorNode as Element : anchorNode?.parentElement
       )?.closest("li")?.parentElement;
     orderedList?.tagName === "OL" &&
       orderedList.childElementCount === 1 &&
@@ -181,11 +195,11 @@ function handleNoteAutoformat(
   return true;
 }
 function installNoteInputRules(
-  editor?: Dynamic,
-  getFormatState?: Dynamic,
-  inputOptions?: Dynamic,
-): Dynamic {
-  let handleBeforeInput: Dynamic = (event?: Dynamic): Dynamic => {
+  editor: HTMLElement,
+  getFormatState: () => NoteFormattingKnownState | null,
+  inputOptions?: NoteInputRuleOptions,
+): () => void {
+  let handleBeforeInput = (event: InputEvent): void => {
     if (
       NotesFormattingHandler() ||
       typeof event.inputType != "string"
@@ -198,7 +212,7 @@ function installNoteInputRules(
       return event.preventDefault();
     if (!event.inputType.startsWith("format")) return;
     event.preventDefault();
-    let formatState: Dynamic = getFormatState();
+    let formatState = getFormatState();
     formatState &&
       (event.inputType === "formatBold" ||
         event.inputType === "formatItalic") &&
@@ -208,12 +222,12 @@ function installNoteInputRules(
       );
   };
   editor.addEventListener("beforeinput", handleBeforeInput);
-  return (): Dynamic => editor.removeEventListener("beforeinput", handleBeforeInput);
+  return (): void => editor.removeEventListener("beforeinput", handleBeforeInput);
 }
 function handleNoteFormattingShortcut(
-  event?: Dynamic,
-  formatState?: Dynamic,
-) {
+  event: KeyboardEvent,
+  formatState?: NoteFormattingKnownState | null,
+): boolean {
   if (
     !(event.metaKey || event.ctrlKey) ||
     event.altKey ||
@@ -222,7 +236,7 @@ function handleNoteFormattingShortcut(
   )
     return false;
   event.preventDefault();
-  let formatKey: Dynamic = event.key.toLowerCase();
+  let formatKey = event.key.toLowerCase();
   formatState &&
     formatKey !== "u" &&
     toggleNoteFormatting(
@@ -231,16 +245,17 @@ function handleNoteFormattingShortcut(
     );
   return true;
 }
-function moveNoteCaretToEnd(editor?: Dynamic) {
+function moveNoteCaretToEnd(editor: Element): boolean {
   let selection = (window).getSelection();
   if (!selection || !editor.lastChild) return false;
-  let deepestNode: Dynamic = editor;
+  let deepestNode: Element = editor;
   for (
     ;
     deepestNode.lastChild && /^(DIV|UL|OL|LI)$/.test(deepestNode.lastChild.nodeName);
 
   )
-    deepestNode = deepestNode.lastChild;
+    // 上面的 nodeName 检查保证是元素节点。
+    deepestNode = deepestNode.lastChild as Element;
   let caretRange = (document).createRange();
   caretRange.selectNodeContents(deepestNode);
   caretRange.collapse(false);

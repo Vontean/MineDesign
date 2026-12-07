@@ -1,10 +1,13 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import { type Dynamic } from "../../runtime-types";
+import type {
+  CssTransformInput,
+  CssTransformState,
+  ParsedCssNumberValue,
+} from "../../contracts/css-editor";
 import { classifyStyleValue, formatCssNumber, parseCssNumber } from "./values";
 
-const CssTransformsTranslateTranslatexTranslateyConfig: Dynamic = {
+const CssTransformsTranslateTranslatexTranslateyConfig: Record<string, string[]> = {
   translate: ["x", "y"],
   translatex: ["x"],
   translatey: ["y"],
@@ -13,9 +16,10 @@ const CssTransformsTranslateTranslatexTranslateyConfig: Dynamic = {
   scalex: ["sx"],
   scaley: ["sy"],
 };
-function parseCssTransform(transform?: Dynamic): Dynamic {
-  let trimmed: Dynamic = (transform ?? "").trim(),
-    state: Dynamic = {
+// 返回类型留待 layout-section 按字符串轴取值后改为 CssTransformState | null。
+function parseCssTransform(transform?: string): Dynamic {
+  let trimmed = (transform ?? "").trim(),
+    state: CssTransformState = {
       x: {
         value: 0,
         unit: "px",
@@ -33,17 +37,17 @@ function parseCssTransform(transform?: Dynamic): Dynamic {
     };
   if (!trimmed || trimmed === "none") return state;
   if (classifyStyleValue(trimmed).kind !== "literal") return null;
-  let functionPattern: Dynamic = /([a-zA-Z]+)\(([^)]*)\)/g;
+  let functionPattern = /([a-zA-Z]+)\(([^)]*)\)/g;
   if (trimmed.replace(functionPattern, "").trim() !== "") return null;
-  let usedAxes: Dynamic = new Set(),
-    match: Dynamic;
+  let usedAxes = new Set<string>(),
+    match: RegExpExecArray | null;
   for (; (match = functionPattern.exec(trimmed)); ) {
-    let functionName: Dynamic = match[1].toLowerCase(),
-      args: Dynamic = match[2]
+    let functionName = match[1].toLowerCase(),
+      args = match[2]
         .split(",")
-        .map((arg?: Dynamic): Dynamic => arg.trim()),
-      firstArg: Dynamic = parseCssNumber(args[0] ?? ""),
-      secondArg: Dynamic = parseCssNumber(args[1] ?? "");
+        .map((arg: string): string => arg.trim()),
+      firstArg: ParsedCssNumberValue | null = parseCssNumber(args[0] ?? ""),
+      secondArg: ParsedCssNumberValue | null = parseCssNumber(args[1] ?? "");
     if (
       !firstArg ||
       !Object.hasOwn(CssTransformsTranslateTranslatexTranslateyConfig, functionName)
@@ -51,7 +55,7 @@ function parseCssTransform(transform?: Dynamic): Dynamic {
       return null;
     for (let axis of CssTransformsTranslateTranslatexTranslateyConfig[
       functionName
-    ] as Dynamic) {
+    ]) {
       if (usedAxes.has(axis)) return null;
       usedAxes.add(axis);
     }
@@ -60,7 +64,7 @@ function parseCssTransform(transform?: Dynamic): Dynamic {
       CssTransformsTranslateTranslatexTranslateyConfig[functionName].length
     )
       return null;
-    let hasBareNonZero: Dynamic = (parsedNumber?: Dynamic): Dynamic =>
+    let hasBareNonZero = (parsedNumber?: ParsedCssNumberValue | null): boolean =>
       !!parsedNumber && !parsedNumber.unit && parsedNumber.value !== 0;
     if (!functionName.startsWith("scale") && (hasBareNonZero(firstArg) || hasBareNonZero(secondArg)))
       return null;
@@ -92,8 +96,8 @@ function parseCssTransform(transform?: Dynamic): Dynamic {
   }
   return state;
 }
-function serializeCssTransform(transform?: Dynamic): Dynamic {
-  let parts: Dynamic = [];
+function serializeCssTransform(transform: CssTransformInput): string {
+  let parts: string[] = [];
   (transform.x.value !== 0 || transform.y.value !== 0) &&
     parts.push(
       `translate(${formatCssNumber(transform.x.value, transform.x.unit || "px")}, ${formatCssNumber(transform.y.value, transform.y.unit || "px")})`,
