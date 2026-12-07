@@ -69,7 +69,7 @@ const PropertiesSelectMin = (
 
 interface PropertyPickerRowProps {
   disabledReason?: string;
-  className?: string | ((state: unknown) => string);
+  className?: string;
   rowSize?: "md" | "lg";
   hint?: string;
   children?: React.ReactNode;
@@ -101,11 +101,7 @@ function PropertyPickerRow({
       ) : (
         children
       ),
-    itemClassName =
-      typeof className == "function"
-        ? (state: unknown): string =>
-            joinClassNames(sizeClassName, className(state))
-        : joinClassNames(sizeClassName, className),
+    itemClassName = joinClassNames(sizeClassName, className),
     hasDisabledReason = disabledReason !== undefined && disabledReason !== "";
   return (
     <MenuMenuAssignValue.Item
