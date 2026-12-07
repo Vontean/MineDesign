@@ -115,3 +115,18 @@ A 先做（量小，B 补 cds 类型时就不必绕开这些缺陷）。B 的批
 | T4 | 2 跨模块读取 | `installDesignSystemPublishedFiles`、`installExportHtmlProducer`、`installExportStaticArtboard`、`installPropertiesQuickPanels` |
 | T4 | 3 跨模块调用或副作用 | `installApplicationMain`、`installExportArtboardMenu`、`installExportDeliveryUi`、`installExportPdfTextEncoding`、`installExportPicker`、`installPropertiesAnnotationQuickActions` |
 | T4 | 4 宿主 API | `installDesignSystemTypeDeclarations` |
+| T5 fast-edit | 整体锁定（用户确认） | `installFastEditArtboardOperations`、`installFastEditComposer`、`installFastEditController`、`installFastEditDebugPanel`、`installFastEditDebugStore`、`installFastEditDraftPreviews`、`installFastEditElementTargets`、`installFastEditOutcomeMetrics`、`installFastEditPageStyle`、`installFastEditPromptContext`、`installFastEditRequest`、`installFastEditSandboxAdapter`、`installFastEditSandbox`、`installFastEditSession`、`installFastEditStatementParser`、`installFastEditStaticPreview`、`installFastEditSystemPrompts`、`installFastEditTemplateValidation` |
+
+### 保留的 `Dynamic`
+
+用户确认（T3 收尾时）：
+
+- **fast-edit 整体锁定**：`fast-edit/` 功能开关关闭，补类型成本高于收益，整个目录保留 `Dynamic` 与 install，不做 T5。每个含 `Dynamic` 的文件开头、每个 install 上方都有一行注释说明。`scripts/` 中的 fast-edit 探针脚本属于 T6，照常补类型。
+- **缺陷导致的位置**：调用方传入的值与真实类型冲突，不改代码就写不出类型。保留 `Dynamic`，在代码旁注明，缺陷修复后再补类型。
+
+| 位置 | 原因（缺陷见 #95） |
+| --- | --- |
+| `editor/keyboard/edit-actions.tsx` 的 `label` | `context-menus.ts` 用 `label + objectCount > 1` 把标签与数字拼接后比较 |
+| `editor/picker/bridge.ts` 的 `moveId`（2 处） | `artboard-picker-move.ts` 传入 `SessionSelection` 对象 |
+| `editor/notes/formatting.ts` 的 `messages` | 调用方传入字符串，默认值是提示对象 |
+| `editor/session-strip/popups.tsx` 的 `SessionActionsPopover` | `face` 收到 React 元素，却被当作 `CustomIconData` 交给 CDS `Icon` |

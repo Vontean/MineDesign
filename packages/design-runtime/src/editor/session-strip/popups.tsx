@@ -575,8 +575,8 @@ function CustomTypographyEditor({ c: c }: { c: CustomTypographyView }) {
     </div>
   );
 }
-// face 在调用方是 React 元素（背景编辑器的自定义图标），而 SessionPopup 把非字符串值当 CustomIconData
-// 传给 CDS Icon，两者无法同时成立（既有缺陷，本批不修）；保持动态边界并记录原因。
+// 保留动态类型（spec 例外，缺陷 #95）：face 在调用方是 React 元素，SessionPopup 却把非字符串值当 CustomIconData
+// 交给 CDS Icon，两者无法同时成立。
 function SessionActionsPopover(source?: Dynamic) {
   useUiLocale();
   let [isOpen, setIsOpen] = (0,

@@ -149,7 +149,7 @@ function noteFormattingRefusal(
   format: string,
   knownState?: NoteFormattingKnownState,
   ownerDocument = document,
-  // 调用方传入 words（string | undefined），未传时取这里的默认提示对象。
+  // 保留动态类型（spec 例外，缺陷 #95）：调用方传入字符串，未传时取这里的默认提示对象，两者无法同时成立。
   messages: Dynamic = NotesFormattingStyledNestsConfig,
 ): string {
   // 调用方只以 "bold" 或 "italic" 调用；保持原实现，knownState 缺失时与原来一样抛错。

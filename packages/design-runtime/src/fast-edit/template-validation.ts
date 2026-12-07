@@ -1,3 +1,4 @@
+// 保留动态类型（spec 例外 T5：fast-edit 整体锁定，功能开关关闭，经用户确认）
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import {
@@ -347,6 +348,7 @@ export {
   validateTemplateElementId,
   VOID_TEMPLATE_ELEMENTS,
 };
+// 保留 install（spec 例外 T5：fast-edit 整体锁定，经用户确认）
 export function installFastEditTemplateValidation(): () => void {
   return () => {
     MAX_FAST_EDIT_TEMPLATE_CHARS = 2e5;

@@ -333,7 +333,7 @@ function cancelPickerMove(webContents: PreviewHandle, moveId: string): void {
 }
 function pickerMoveHold(
   webContents: PreviewHandle,
-  // 调用方 artboard-picker-move.ts 把 SessionSelection 对象当作 moveId 传入（见汇报）；无法与 string 同时成立，此参数暂不标注具体类型。
+  // 保留动态类型（spec 例外，缺陷 #95）：artboard-picker-move.ts 把 SessionSelection 对象当作 moveId 传入，与 string 无法同时成立。
   moveId: Dynamic,
   action?: string,
 ): Promise<boolean> {
@@ -380,7 +380,7 @@ function touchPickerMove(webContents: PreviewHandle, moveId: string): void {
 }
 async function planPickerDrop(
   webContents: PreviewHandle,
-  // 调用方 artboard-picker-move.ts 把 SessionSelection 对象当作 moveId 传入（见汇报）；无法与 string 同时成立，此参数暂不标注具体类型。
+  // 保留动态类型（spec 例外，缺陷 #95）：artboard-picker-move.ts 把 SessionSelection 对象当作 moveId 传入，与 string 无法同时成立。
   moveId: Dynamic,
   clientX: number,
   clientY: number,

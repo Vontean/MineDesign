@@ -10,8 +10,8 @@ import { initializePlatformCdsIsland } from "../../platform/cds-island";
 
 var reactKeyboardEditActions: typeof import("react") & { default: typeof import("react") };
 var jsxKeyboardEditActions: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
-// 标签在画布上下文菜单里与数字拼接比较（context-menus.ts:288 为真实缺陷，本批不修）；收紧为 string 后
-// 那句 `label + objectCount > 1` 会产生 TS2365，故此处保留动态边界（已记入汇报）。
+// 保留动态类型（spec 例外，缺陷 #95）：context-menus.ts 用 `label + objectCount > 1` 把标签与数字拼接后比较，
+// 收紧为 string 会产生 TS2365。
 const KeyboardEditActionsCutCopyPasteConfig: Record<string, { label: Dynamic; shortcut: string }> = {
   cut: {
     get label() { return uiMessage("inspector.editActions.cut"); },
