@@ -1,8 +1,5 @@
 /** Restored application module; prepare first, initialize in original order. */
 import { normalizeDesignNoteSpec } from "../../platform/design-notes";
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { ClipboardArtboardsBlobBlobPattern, ClipboardArtboardsDataImagePattern, ClipboardArtboardsLimit, ClipboardArtboardsResolvedValue, maxAssetBytes } from "./artboards";
 import { sanitizePastedHtml } from "./html-sanitization";
 import { ClipboardPastePlanningKind } from "./paste-planning";
@@ -10,12 +7,46 @@ import { parseDcHtmlDocument } from "../html/dc-document";
 import { escapeHtml } from "../html/escaping";
 import { annotationVisibleBounds, blankDcDocument, PlatformFileContentBackgroundBackgroundColorOpacityValues, parseAnnotationImageUrl as normalizePictureSource } from "../../platform/file-content";
 import type { CanvasAnnotation } from "../../contracts/canvas";
+import type { Rectangle } from "../../contracts/geometry";
+import type { ClipboardNotePlacement } from "../../contracts/clipboard";
+
+interface ClipboardArtboardPayload {
+  artboards: { src: string }[];
+  files: Record<string, string>;
+  assets: Record<string, string>;
+}
+interface ClipboardAssetSource {
+  read(src: string): string | undefined;
+  assets: Record<string, string>;
+}
+interface ClipboardAnnotationField {
+  spec: CanvasAnnotation;
+  dx: number;
+  dy: number;
+}
+interface ClipboardAnnotationSkipCounts {
+  notRead: number;
+  cannot: number;
+  noRoom: number;
+  overCap: number;
+}
+interface ClipboardAnnotationEntriesResult {
+  fields: {
+    annotations?: ClipboardAnnotationField[];
+    leftOut?: number;
+    videos?: number;
+    stayed?: number;
+  };
+  tooLarge: false | "budget" | "bounds";
+  assets: Record<string, string>;
+  left: ClipboardAnnotationSkipCounts;
+}
 
 const ClipboardAnnotationsWebpAvifPattern = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
 const ClipboardAnnotationsDataImagePattern = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);/i;
 const ClipboardAnnotationsHelmetScHelmetPattern = /<\/?(?:helmet|sc-helmet|x-import|dc-import|script)\b/i;
-const ClipboardAnnotationsTest = (html: string): Dynamic => {
-  let sanitizedHtml: Dynamic = sanitizePastedHtml(html);
+const ClipboardAnnotationsTest = (html: string): string => {
+  let sanitizedHtml: string = sanitizePastedHtml(html);
   return ClipboardAnnotationsHelmetScHelmetPattern.test(sanitizedHtml)
     ? escapeHtml(html)
     : sanitizedHtml;
@@ -31,28 +62,30 @@ const ClipboardAnnotationsRectOvalLineValues = [
   "arrow",
   "pen",
 ];
-const ClipboardAnnotationsIncludes = (kind?: Dynamic): Dynamic =>
+const ClipboardAnnotationsIncludes = (kind: unknown): string | null =>
   kind === undefined || kind === "note"
     ? "note"
     : kind === "title1" ||
         kind === "image" ||
-        ClipboardAnnotationsRectOvalLineValues.includes(kind)
-      ? kind
+        // 运行时保证：includes 对非字符串返回 false，命中的 kind 一定是标注种类字符串。
+        ClipboardAnnotationsRectOvalLineValues.includes(kind as string)
+      ? (kind as string)
       : null;
-const ClipboardAnnotationsGetLength = (entry?: Dynamic): Dynamic =>
-  JSON.stringify(entry).length;
-const isNoteOrTitleAnnotation = (source?: Dynamic): Dynamic =>
+const ClipboardAnnotationsGetLength = (entry: unknown): number =>
+  // 运行时保证：调用方传入标注或状态对象，JSON.stringify 总能得到字符串。
+  JSON.stringify(entry)!.length;
+const isNoteOrTitleAnnotation = (source: CanvasAnnotation): boolean =>
   ["note", "title1"].includes(
     ClipboardAnnotationsIncludes(source.kind) ?? "",
   );
-const normalizeBlobReference = (src?: Dynamic): Dynamic =>
+const normalizeBlobReference = (src: string): string | null =>
   /^\/?_blob\/[0-9a-f]{32}$/.test(src)
     ? src.replace(/^\//, "")
     : ClipboardArtboardsBlobBlobPattern.test(src)
       ? src
       : null;
 const strictDataImagePattern = /^data:image\/(?:png|jpeg|gif|webp|avif|bmp);/;
-const isSupportedDataImage = (src?: Dynamic): Dynamic =>
+const isSupportedDataImage = (src: string): boolean =>
   ClipboardArtboardsDataImagePattern.test(src) &&
   strictDataImagePattern.test(src);
 const ClipboardAnnotationsIdKindXValues = [
@@ -81,10 +114,10 @@ const ClipboardAnnotationsIdKindXValues = [
 ];
 const ClipboardAnnotationsSrcAltValues = ["src", "alt"];
 const maxCssValueLength = 1200;
-const ClipboardAnnotationsCharCodeAt = (text: string): Dynamic => {
-  let letterRun: Dynamic = 0;
-  for (let position: Dynamic = 0; position < text.length; position++) {
-    let charCode: Dynamic = text.charCodeAt(position);
+const ClipboardAnnotationsCharCodeAt = (text: string): boolean => {
+  let letterRun = 0;
+  for (let position = 0; position < text.length; position++) {
+    let charCode = text.charCodeAt(position);
     letterRun =
       (charCode >= 97 && charCode <= 122) ||
       (charCode >= 65 && charCode <= 90) ||
@@ -95,16 +128,18 @@ const ClipboardAnnotationsCharCodeAt = (text: string): Dynamic => {
   }
   return false;
 };
-function blankArtboardBody(clipboardPayload?: Dynamic): Dynamic {
-  let blankDocument: Dynamic = blankDcDocument(),
-    stageStart: Dynamic = blankDocument.indexOf('<section class="stage"'),
-    stageEnd: Dynamic = blankDocument.indexOf("</section>", stageStart) + 10;
+function blankArtboardBody<T extends { src: string }>(
+  clipboardPayload: { artboards: T[]; files: Record<string, string>; assets: Record<string, string> },
+): { v: number; artboards: T[]; files: Record<string, string>; assets: Record<string, string> } {
+  let blankDocument: string = blankDcDocument(),
+    stageStart: number = blankDocument.indexOf('<section class="stage"'),
+    stageEnd: number = blankDocument.indexOf("</section>", stageStart) + 10;
   if (stageStart < 0 || stageEnd < stageStart)
     throw new Error("blank artboard source has no empty stage");
-  let insertStageContent: Dynamic = (stageHtml?: Dynamic): Dynamic =>
+  let insertStageContent = (stageHtml: string): string =>
       blankDocument.slice(0, stageStart) + stageHtml + blankDocument.slice(stageEnd),
-    artboards: Dynamic = clipboardPayload.artboards.map(
-      (artboard?: Dynamic): Dynamic => ({
+    artboards: T[] = clipboardPayload.artboards.map(
+      (artboard: T): T => ({
         ...artboard,
         src: insertStageContent(
           ClipboardAnnotationsTest(
@@ -114,15 +149,15 @@ function blankArtboardBody(clipboardPayload?: Dynamic): Dynamic {
         ),
       }),
     ),
-    imageFiles: Dynamic = Object.fromEntries(
+    imageFiles: Record<string, string> = Object.fromEntries(
       Object.entries(clipboardPayload.files).filter(
-        ([filePath]: Dynamic): Dynamic =>
+        ([filePath]): boolean =>
           ClipboardAnnotationsWebpAvifPattern.test(filePath),
       ),
     ),
-    imageAssets: Dynamic = Object.fromEntries(
+    imageAssets: Record<string, string> = Object.fromEntries(
       Object.entries(clipboardPayload.assets).filter(
-        ([, assetData]: Dynamic): Dynamic =>
+        ([, assetData]): boolean =>
           ClipboardAnnotationsDataImagePattern.test(assetData),
       ),
     );
@@ -133,10 +168,10 @@ function blankArtboardBody(clipboardPayload?: Dynamic): Dynamic {
     assets: imageAssets,
   };
 }
-function annotationImageReferences(annotations: CanvasAnnotation[]): Dynamic {
+function annotationImageReferences(annotations: CanvasAnnotation[]): string[] {
   return annotations
     .flatMap(
-      (source?: Dynamic): Dynamic =>
+      (source): string[] =>
         source.kind === "image" &&
         source.video === undefined &&
         normalizeBlobReference(source.src) !== null
@@ -146,33 +181,33 @@ function annotationImageReferences(annotations: CanvasAnnotation[]): Dynamic {
     .slice(0, ClipboardAnnotationsLimit);
 }
 function annotationClipboardEntries(
-  items?: Dynamic,
-  pasteOrigin?: Dynamic,
-  maxBytes: Dynamic = ClipboardArtboardsResolvedValue,
-  enforceLimits: Dynamic = false,
-  assetSource?: Dynamic,
-): Dynamic {
-  let skipCounts: Dynamic = {
+  items: CanvasAnnotation[],
+  pasteOrigin: { x: number; y: number } | null,
+  maxBytes: number = ClipboardArtboardsResolvedValue,
+  enforceLimits: boolean = false,
+  assetSource?: ClipboardAssetSource,
+): ClipboardAnnotationEntriesResult {
+  let skipCounts: ClipboardAnnotationSkipCounts = {
       notRead: 0,
       cannot: 0,
       noRoom: 0,
       overCap: 0,
     },
-    isVideoImage: Dynamic = (source?: Dynamic): Dynamic =>
+    isVideoImage = (source: CanvasAnnotation): boolean =>
       source.kind === "image" && source.video !== undefined,
-    copyableAnnotations: Dynamic = items
+    copyableAnnotations = items
       .filter(
-        (source?: Dynamic): Dynamic =>
+        (source): boolean =>
           ClipboardAnnotationsIncludes(source.kind) !== null &&
           !isVideoImage(source),
       )
-      .map(({ page: page, ...props }: Dynamic): Dynamic => props),
-    totalBytes: Dynamic = copyableAnnotations.reduce(
-      (runningTotal?: Dynamic, annotation?: Dynamic): Dynamic =>
+      .map(({ page: page, ...props }) => props),
+    totalBytes: number = copyableAnnotations.reduce(
+      (runningTotal: number, annotation): number =>
         runningTotal + ClipboardAnnotationsGetLength(annotation),
       0,
     ),
-    tooLargeReason: Dynamic =
+    tooLargeReason: false | "budget" | "bounds" =
       totalBytes > maxAnnotationJsonBytes || totalBytes > maxBytes
         ? "budget"
         : enforceLimits &&
@@ -190,20 +225,20 @@ function annotationClipboardEntries(
       assets: {},
       left: skipCounts,
     };
-  let collectedAssets: Dynamic = {},
-    remainingBytes: Dynamic = maxBytes - totalBytes,
-    assetCount: Dynamic = Object.keys(assetSource?.assets ?? {}).length,
-    imageCount: Dynamic = 0,
-    readAttempts: Dynamic = 0,
-    isOutOfRoom: Dynamic = false,
-    keptAnnotations: Dynamic = copyableAnnotations.flatMap((source?: Dynamic): Dynamic => {
+  let collectedAssets: Record<string, string> = {},
+    remainingBytes: number = maxBytes - totalBytes,
+    assetCount: number = Object.keys(assetSource?.assets ?? {}).length,
+    imageCount = 0,
+    readAttempts = 0,
+    isOutOfRoom = false,
+    keptAnnotations: CanvasAnnotation[] = copyableAnnotations.flatMap((source): CanvasAnnotation[] => {
       if (source.kind !== "image") return [source];
-      let blobRef: Dynamic = normalizeBlobReference(source.src);
+      let blobRef = normalizeBlobReference(source.src);
       if (blobRef === null) skipCounts.cannot++;
       else if (enforceLimits && ++imageCount > ClipboardAnnotationsLimit) skipCounts.overCap++;
       else {
-        let existingAsset: Dynamic = assetSource?.assets[blobRef] ?? collectedAssets[blobRef],
-          assetContent: Dynamic =
+        let existingAsset: string | undefined = assetSource?.assets[blobRef] ?? collectedAssets[blobRef],
+          assetContent: string | undefined =
             existingAsset ??
             (!isOutOfRoom &&
             readAttempts < ClipboardAnnotationsLimit &&
@@ -237,15 +272,15 @@ function annotationClipboardEntries(
       }
       return [];
     }),
-    leftOutCount: Dynamic = items.length - keptAnnotations.length,
-    videoCount: Dynamic = items.filter(isVideoImage).length,
-    visibleBounds: Dynamic = keptAnnotations.map(annotationVisibleBounds),
-    origin: Dynamic = pasteOrigin ?? {
-      x: Math.min(...visibleBounds.map((bounds?: Dynamic): Dynamic => bounds.x)),
-      y: Math.min(...visibleBounds.map((bounds?: Dynamic): Dynamic => bounds.y)),
+    leftOutCount: number = items.length - keptAnnotations.length,
+    videoCount: number = items.filter(isVideoImage).length,
+    visibleBounds: Rectangle[] = keptAnnotations.map(annotationVisibleBounds),
+    origin = pasteOrigin ?? {
+      x: Math.min(...visibleBounds.map((bounds): number => bounds.x)),
+      y: Math.min(...visibleBounds.map((bounds): number => bounds.y)),
     },
-    placements: Dynamic = keptAnnotations.map(
-      (spec?: Dynamic, index?: Dynamic): Dynamic => ({
+    placements: ClipboardAnnotationField[] = keptAnnotations.map(
+      (spec, index): ClipboardAnnotationField => ({
         spec: spec,
         dx: visibleBounds[index].x - origin.x,
         dy: visibleBounds[index].y - origin.y,
@@ -275,45 +310,48 @@ function annotationClipboardEntries(
   };
 }
 function normalizeClipboardAnnotation(
-  annotation?: Dynamic,
-  includeImageFields: Dynamic = false,
-): Dynamic {
-  let isAllowedScalar: Dynamic = (fieldValue?: Dynamic): Dynamic =>
+  annotation: Record<string, unknown>,
+  includeImageFields: boolean = false,
+): Record<string, unknown> | null {
+  let isAllowedScalar = (fieldValue: unknown): boolean =>
       typeof fieldValue == "boolean" ||
       (typeof fieldValue == "number" && Number.isFinite(fieldValue)) ||
       (typeof fieldValue == "string" &&
         fieldValue.length <= ClipboardAnnotationsResolvedValue),
-    normalized: Dynamic = {},
-    totalStringLength: Dynamic = 0;
+    normalized: Record<string, unknown> = {},
+    totalStringLength = 0;
   for (let field of (includeImageFields
     ? [
         ...ClipboardAnnotationsIdKindXValues,
         ...ClipboardAnnotationsSrcAltValues,
       ]
-    : ClipboardAnnotationsIdKindXValues) as Dynamic)
+    : ClipboardAnnotationsIdKindXValues))
     if (Object.hasOwn(annotation, field)) {
       if (!isAllowedScalar(annotation[field])) return null;
       normalized[field] = annotation[field];
-      typeof annotation[field] == "string" && (totalStringLength += annotation[field].length);
+      typeof annotation[field] == "string" &&
+        // 上一行的 typeof 判断已保证这里取到的是字符串。
+        (totalStringLength += (annotation[field] as string).length);
     }
   if (totalStringLength > ClipboardAnnotationsResolvedValue) return null;
   // 设计说明随便签一起复制；关联画板在粘贴到别的作品时，写出前会去掉不存在的画板
   if (Object.hasOwn(annotation, "spec") && annotation.kind === undefined) {
-    let spec: Dynamic = normalizeDesignNoteSpec(annotation.spec);
+    let spec = normalizeDesignNoteSpec(annotation.spec);
     if (spec === undefined) return null;
     normalized.spec = spec;
   }
   if (includeImageFields && Object.hasOwn(annotation, "crop")) {
-    let crop: Dynamic = annotation.crop;
+    // 上一行的 typeof 与非 null、非数组判断已保证这里是可按字符串取值的对象。
+    let crop: Record<string, unknown> = annotation.crop as Record<string, unknown>;
     if (typeof crop != "object" || crop === null || Array.isArray(crop))
       return null;
-    let [zoom, x, y]: Dynamic = ["zoom", "x", "y"].map(
-      (property?: Dynamic): Dynamic =>
+    let [zoom, x, y] = ["zoom", "x", "y"].map(
+      (property): unknown =>
         Object.hasOwn(crop, property) ? crop[property] : undefined,
     );
     if (
       ![zoom, x, y].every(
-        (coordinate?: Dynamic): Dynamic =>
+        (coordinate): boolean =>
           typeof coordinate == "number" && Number.isFinite(coordinate),
       )
     )
@@ -325,13 +363,14 @@ function normalizeClipboardAnnotation(
     };
   }
   if (!Object.hasOwn(annotation, "css")) return normalized;
-  let css: Dynamic = annotation.css;
+  // 上面的 typeof 与非 null、非数组判断已保证这里是可按字符串取值的对象。
+  let css: Record<string, unknown> = annotation.css as Record<string, unknown>;
   if (typeof css != "object" || css === null || Array.isArray(css))
     return null;
-  let normalizedCss: Dynamic = {};
-  for (let cssProperty of PlatformFileContentBackgroundBackgroundColorOpacityValues as Dynamic) {
+  let normalizedCss: Record<string, string> = {};
+  for (let cssProperty of PlatformFileContentBackgroundBackgroundColorOpacityValues) {
     if (!Object.hasOwn(css, cssProperty)) continue;
-    let cssValue: Dynamic = css[cssProperty];
+    let cssValue = css[cssProperty];
     if (
       typeof cssValue != "string" ||
       cssValue.length > maxCssValueLength ||
@@ -346,17 +385,18 @@ function normalizeClipboardAnnotation(
   };
 }
 function replaceClipboardPictureSource(
-  placement?: Dynamic,
-  source?: Dynamic,
-): Dynamic {
-  let blobRef: Dynamic = normalizePictureSource(source);
+  placement: ClipboardNotePlacement,
+  source: string,
+): ClipboardNotePlacement | null {
+  let blobRef = normalizePictureSource(source);
   return blobRef === null
     ? null
     : {
         spec: {
           ...placement.spec,
           src: blobRef,
-        },
+          // 运行时保证：placement.spec 来自解析后的标注，这里只补回图片地址。
+        } as CanvasAnnotation,
         dx: placement.dx,
         dy: placement.dy,
         w: placement.w,

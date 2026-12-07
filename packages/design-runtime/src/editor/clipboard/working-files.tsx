@@ -1,8 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { internalKeyPrefix } from "../../canvas/working-state";
 import { load_react } from "../../dependencies";
 import { AccessibilityAnnouncementsHandler } from "../accessibility/announcements";
@@ -11,42 +8,42 @@ import { awaitFeatureFlag } from "../../platform/feature-flags";
 import { canvasMetadataFile, parseCanvasMetadata } from "../../platform/file-content";
 import type { Artboard } from "../../contracts/canvas";
 
-const ClipboardWorkingFilesHandler = (announcementDetail?: Dynamic): Dynamic =>
+const ClipboardWorkingFilesHandler = (announcementDetail: number): string =>
   // MineDesign: user-facing copy calls the agent "the agent", not Claude.
   uiMessage("inspector.workingFiles.theAgentIsAddingItems", {
     artboards: AccessibilityAnnouncementsHandler(announcementDetail),
   });
-var reactClipboardWorkingFiles: Dynamic;
+var reactClipboardWorkingFiles: typeof import("react");
 const AppifactExtraExportFormatsValue = "appifact_extra_export_formats";
 let ClipboardWorkingFilesConstant = 0;
-function createWorkingFileMap(files?: Dynamic): Dynamic {
-  let artboardFiles: Dynamic = new Set(
+function createWorkingFileMap(files: Record<string, string>): Map<string, string> {
+  let artboardFiles = new Set(
       parseCanvasMetadata(files[canvasMetadataFile], {
         ...files,
-      }).artboards.map((artboard: Artboard): Dynamic => artboard.file),
+      }).artboards.map((artboard: Artboard): string => artboard.file),
     ),
-    entries: Dynamic = new Map();
-  for (let [fileName, fileContent] of Object.entries(files) as Dynamic)
+    entries: Map<string, string> = new Map();
+  for (let [fileName, fileContent] of Object.entries(files))
     entries.set(artboardFiles.has(fileName) ? fileName : internalKeyPrefix + fileName, fileContent);
   return entries;
 }
-function createCurrentWorkingGeneration(): Dynamic {
-  let generation: Dynamic = ++ClipboardWorkingFilesConstant;
-  return (): Dynamic => generation === ClipboardWorkingFilesConstant;
+function createCurrentWorkingGeneration(): () => boolean {
+  let generation = ++ClipboardWorkingFilesConstant;
+  return (): boolean => generation === ClipboardWorkingFilesConstant;
 }
-function useClipboardFeatureFlag(): Dynamic {
-  let [isEnabled, setIsEnabled]: Dynamic = (0, reactClipboardWorkingFiles.useState)(
+function useClipboardFeatureFlag(): boolean {
+  let [isEnabled, setIsEnabled] = (0, reactClipboardWorkingFiles.useState)(
     false,
   );
-  (0, reactClipboardWorkingFiles.useEffect)((): Dynamic => {
-    let isMounted: Dynamic = true;
+  (0, reactClipboardWorkingFiles.useEffect)((): (() => void) | void => {
+    let isMounted = true;
     awaitFeatureFlag(
       AppifactExtraExportFormatsValue,
       false,
-    ).then((enabled?: Dynamic): Dynamic => {
+    ).then((enabled: boolean): void => {
       isMounted && setIsEnabled(enabled);
     });
-    return (): Dynamic => {
+    return (): void => {
       isMounted = false;
     };
   }, []);

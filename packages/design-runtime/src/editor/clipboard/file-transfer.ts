@@ -1,57 +1,78 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { ClipboardAnnotationsLimit } from "./annotations";
 import { artboardBaseName, ClipboardArtboardsResolvedValue, ClipboardArtboardsTextEncoder, fileBaseName, getBlobAssetReferences } from "./artboards";
 import { canvasMetadataFile, encodeStorePathSegment, isArtboardFile, isSafeProjectPath, isShapeAnnotation, isSupportedProjectAsset, maxAnnotations as canvasLimit, maxProjectPathChars as maxProjectPathLength, defaultDocumentFileBytes as maxFileContentBytes, maxSyncedFileBytes as maxInlineFileContentBytes, PlatformFileContentWebpAvifPattern, uniqueArtboardFile } from "../../platform/file-content";
 import { isProjectSourcePath, renameComponentImports, rewriteProjectReferences } from "../../preview/component-imports";
 import type { CanvasAnnotation } from "../../contracts/canvas";
+import type { ClipboardArtboardClip } from "../../contracts/clipboard";
 
-const ClipboardFileTransferKind = (annotations: CanvasAnnotation[]): Dynamic => {
-  let kindOf: Dynamic = (source?: Dynamic): Dynamic =>
+interface ClipboardPasteSummary {
+  plain?: number;
+  failed?: number;
+  overCap?: number;
+  videos?: number;
+}
+interface ClipboardPreparedBoard {
+  path: string;
+  entry: ClipboardArtboardClip;
+}
+interface ClipboardDroppedFile {
+  path: string;
+  why: string;
+}
+export interface ClipboardPreparedFiles {
+  boards: ClipboardPreparedBoard[];
+  files: Record<string, string>;
+  reused: string[];
+  dropped: ClipboardDroppedFile[];
+  images: Record<string, string>;
+  ambiguous: Set<string>;
+}
+
+const ClipboardFileTransferKind = (annotations: CanvasAnnotation[]): string => {
+  let kindOf = (source: CanvasAnnotation): string =>
       source.kind === "image"
         ? "picture"
         : isShapeAnnotation(source)
           ? "shape"
           : "note",
-    kinds: Dynamic = ["note", "shape", "picture"].filter(
-      (kind?: Dynamic): Dynamic =>
+    kinds: string[] = ["note", "shape", "picture"].filter(
+      (kind): boolean =>
         annotations.some(
-          (annotation: CanvasAnnotation): Dynamic => kindOf(annotation) === kind,
+          (annotation: CanvasAnnotation): boolean => kindOf(annotation) === kind,
         ),
     ),
-    countText: Dynamic = String(annotations.length);
+    countText = String(annotations.length);
   return kinds.length === 1
     ? countText + " " + kinds[0] + (annotations.length === 1 ? "" : "s")
     : countText +
         " " +
         kinds
           .slice(0, -1)
-          .map((kind?: Dynamic): Dynamic => kind + "s")
+          .map((kind): string => kind + "s")
           .join(", ") +
         " and " +
         kinds.at(-1) +
         "s";
 };
 const ClipboardFileTransferHandler = (
-  count?: number,
-  noun?: Dynamic,
-): Dynamic =>
+  count: number | undefined,
+  noun: string,
+): string =>
   count === 1 ? "1 " + noun : String(count) + " " + noun + "s";
-const unreadableNotesAndShapesMessage = (count: number): Dynamic =>
+const unreadableNotesAndShapesMessage = (count: number): string =>
   `; ${count === 1 ? "1 note or shape" : String(count) + " notes and shapes"} could not be read`;
-const leftOutShapesMessage = (count: number): Dynamic =>
+const leftOutShapesMessage = (count: number): string =>
   `; ${count === 1 ? "1 shape" : String(count) + " shapes"} left out (copy ${count === 1 ? "it" : "them"} with an artboard to bring ${count === 1 ? "it" : "them"})`;
 const VideosCanTBePastedFromAnotherMessage = (): string => uiMessage("inspector.fileTransfer.videosCanTBePasted");
-const ClipboardFileTransferToUpperCase = (text: string): Dynamic =>
+const ClipboardFileTransferToUpperCase = (text: string): string =>
   text.charAt(0).toUpperCase() + text.slice(1);
 const leftOutPicturesAndVideosMessage = (
-  total?: Dynamic,
-  videoCount: Dynamic = 0,
-): Dynamic => {
-  let pictureCount: Dynamic = total - videoCount;
+  total: number,
+  videoCount: number = 0,
+): string => {
+  let pictureCount = total - videoCount;
   return (
     (videoCount > 0
       ? `; ${ClipboardFileTransferHandler(videoCount, "video")} left out (${VideosCanTBePastedFromAnotherMessage()})`
@@ -61,18 +82,18 @@ const leftOutPicturesAndVideosMessage = (
       : "")
   );
 };
-const copyAgainMessage = (count: number): Dynamic =>
+const copyAgainMessage = (count: number): string =>
   `copy ${count === 1 ? "it" : "them"} again, or add ${count === 1 ? "it" : "them"} to this canvas instead`;
-const includedPictureMessage = (count: number): Dynamic =>
+const includedPictureMessage = (count: number): string =>
   `the copied ${count === 1 ? uiMessage("inspector.fileTransfer.pictureWasnT") : uiMessage("inspector.fileTransfer.picturesWerenT")} included`;
 const ClipboardFileTransferRegistry = {
   pasted: (
-    annotations?: Dynamic,
-    pictureTotal?: Dynamic,
-    unreadCount: Dynamic = 0,
-    leftOutShapeCount: Dynamic = 0,
-    summary: Dynamic = {},
-  ): Dynamic =>
+    annotations: CanvasAnnotation[],
+    pictureTotal: number,
+    unreadCount: number = 0,
+    leftOutShapeCount: number = 0,
+    summary: ClipboardPasteSummary = {},
+  ): string =>
     (annotations.length > 0
       ? uiMessage("inspector.fileTransfer.pasted") +
         ClipboardFileTransferKind(annotations) +
@@ -90,9 +111,9 @@ const ClipboardFileTransferRegistry = {
       ? `; ${ClipboardFileTransferHandler(summary.overCap ?? 0, uiMessage("inspector.fileTransfer.morePicture"))} left out (a paste brings up to ${String(ClipboardAnnotationsLimit)}: copy the rest separately)`
       : "") +
     leftOutPicturesAndVideosMessage(pictureTotal, summary.videos),
-  withObjects: (annotations: CanvasAnnotation[]): Dynamic =>
+  withObjects: (annotations: CanvasAnnotation[]): string =>
     " with " + ClipboardFileTransferKind(annotations),
-  onlyLeftOut: (pictureTotal?: Dynamic, videoCount: Dynamic = 0): Dynamic =>
+  onlyLeftOut: (pictureTotal: number, videoCount: number = 0): string =>
     pictureTotal - videoCount <= 0
       ? uiMessage("inspector.fileTransfer.nothingToPasteAddHere", { reason: String(VideosCanTBePastedFromAnotherMessage()), items: String(videoCount === 1 ? "the video" : "them") })
       : uiMessage("inspector.fileTransfer.nothingToPasteReasons", { firstReason: String(includedPictureMessage(pictureTotal - videoCount)), secondReason: String(ClipboardFileTransferToUpperCase(copyAgainMessage(pictureTotal - videoCount))) }) +
@@ -101,25 +122,25 @@ const ClipboardFileTransferRegistry = {
           : ""),
   onlyShapes:
     "Nothing to paste: shapes paste into another canvas only together with an artboard. Copy them with one to bring them.",
-  alsoLeftOut: (pictureTotal?: Dynamic, videoCount: Dynamic = 0): Dynamic =>
+  alsoLeftOut: (pictureTotal: number, videoCount: number = 0): string =>
     (videoCount > 0
       ? ` ${ClipboardFileTransferToUpperCase(VideosCanTBePastedFromAnotherMessage())}.`
       : "") +
     (pictureTotal - videoCount > 0
       ? ` ${ClipboardFileTransferToUpperCase(includedPictureMessage(pictureTotal - videoCount))}: ${copyAgainMessage(pictureTotal - videoCount)}.`
       : ""),
-  notBrought: (count: number): Dynamic =>
+  notBrought: (count: number): string =>
     `; ${ClipboardFileTransferHandler(count, "picture")} could not be brought over (try again, or add ${count === 1 ? "it" : "them"} to this canvas instead)`,
-  bringing: (count: number): Dynamic =>
+  bringing: (count: number): string =>
     uiMessage("inspector.fileTransfer.pastingPicturesFromAnotherCanvas", { pictures: String(count === 1 ? "a picture" : String(count) + " pictures") }),
   stillPasting: "Still working on the previous paste\u2026",
-  picturesNotReady: (count: number): Dynamic =>
+  picturesNotReady: (count: number): string =>
     uiMessage("inspector.fileTransfer.copiedPicturesNotReady", { notReady: String(count === 1 ? uiMessage("inspector.fileTransfer.onePictureWasnT") : String(count) + " pictures weren't"), pronoun: String(count === 1 ? "it" : "them") }),
-  picturesCantGo: (count: number): Dynamic =>
+  picturesCantGo: (count: number): string =>
     uiMessage("inspector.fileTransfer.copiedPicturesCannotTransfer", { pictures: String(count === 1 ? uiMessage("inspector.fileTransfer.onePicture") : String(count) + " pictures"), pronoun: String(count === 1 ? "it" : "them") }),
-  picturesWontFit: (count: number): Dynamic =>
+  picturesWontFit: (count: number): string =>
     uiMessage("inspector.fileTransfer.copiedPicturesDidNotFit", { pictures: String(count === 1 ? uiMessage("inspector.fileTransfer.onePicture") : String(count) + " pictures") }),
-  picturesOverCap: (count: number): Dynamic =>
+  picturesOverCap: (count: number): string =>
     uiMessage("inspector.fileTransfer.copiedPicturesOverLimit", { limit: String(String(ClipboardAnnotationsLimit)), remaining: String(count === 1 ? "one" : String(count)) }),
   wontFitPictures:
     "Couldn't paste: this would make the canvas too large to save. Delete something here first.",
@@ -144,36 +165,36 @@ const ClipboardFileTransferRegistry = {
   notLanded:
     "; nothing else you copied was pasted (it would take this canvas past its limit: copy less at a time, or delete something here first)",
   notRead: "; the notes and shapes could not be read",
-  plainShapes: (count: number): Dynamic =>
+  plainShapes: (count: number): string =>
     `; ${count === 1 ? "1 shape lost its styling" : String(count) + " shapes lost their styling"} (Paste with code keeps it)`,
-  plainPictures: (count?: number, canPasteWithCode?: Dynamic): Dynamic =>
+  plainPictures: (count: number | undefined, canPasteWithCode?: boolean): string =>
     `; ${ClipboardFileTransferHandler(count, "picture")} lost some effects (${canPasteWithCode ? uiMessage("inspector.fileTransfer.pasteWithCodeKeepsThem") : `to keep them, copy ${count === 1 ? "it" : "them"} with an artboard and choose Paste with code`})`,
   notesTooMuch:
     "; the notes were left out: copy fewer at a time (this is more than can be pasted from another canvas at once)",
   someUnread: unreadableNotesAndShapesMessage,
-  alsoUnread: (count: number): Dynamic =>
+  alsoUnread: (count: number): string =>
     ` ${count === 1 ? "1 note or shape" : String(count) + " notes and shapes"} could not be read.`,
   notesStayedToo:
     " The notes and shapes are too large to go with the artboards: copy fewer of them with the artboards.",
   notEither: " The notes and shapes were not pasted either.",
-  pressAgain: (key?: Dynamic): Dynamic =>
+  pressAgain: (key?: string): string =>
     uiMessage("inspector.fileTransfer.pressAgainToPaste", { shortcut: String(key) }),
 };
-const ClipboardFileTransferPasted = (message?: Dynamic, annotations?: Dynamic): Dynamic =>
+const ClipboardFileTransferPasted = (message: string, annotations: CanvasAnnotation[]): boolean =>
   annotations.length > 0 &&
   message === ClipboardFileTransferRegistry.pasted(annotations, 0);
-const ClipboardFileTransferSubscribers = new Set([
+const ClipboardFileTransferSubscribers: Set<string> = new Set([
   "support.js",
   "react.js",
   "react-dom.js",
 ]);
-const ClipboardFileTransferTest = (path: string): Dynamic =>
+const ClipboardFileTransferTest = (path: string): boolean =>
   /^(?:artifact-type|project)\//i.test(path);
-const isPastableProjectPath = (path: string): Dynamic =>
+const isPastableProjectPath = (path: string): boolean =>
   isSafeProjectPath(path) &&
   path.length <= maxProjectPathLength - 16;
-function isCarryableProjectFile(filePath: string): Dynamic {
-  let lowerPath: Dynamic = filePath.toLowerCase();
+function isCarryableProjectFile(filePath: string): boolean {
+  let lowerPath = filePath.toLowerCase();
   return (
     isPastableProjectPath(filePath) &&
     isSupportedProjectAsset(filePath) &&
@@ -183,21 +204,21 @@ function isCarryableProjectFile(filePath: string): Dynamic {
     !ClipboardFileTransferTest(lowerPath)
   );
 }
-function dataUrlToBlob(dataUrl?: Dynamic, baseName?: Dynamic): Dynamic {
-  let match: Dynamic =
+function dataUrlToBlob(dataUrl: string, baseName: string): File | null {
+  let match =
     /^data:([^;,]+)(?:;\s*charset="?[\w-]+"?)?(;base64)?,/i.exec(dataUrl);
   if (!match) return null;
   try {
-    let payload: Dynamic = dataUrl.slice(match[0].length),
-      bytes: Dynamic = match[2]
+    let payload = dataUrl.slice(match[0].length),
+      bytes = match[2]
         ? Uint8Array.from(
             atob(payload),
-            (char?: Dynamic): Dynamic => char.charCodeAt(0),
+            (char: string): number => char.charCodeAt(0),
           )
         : ClipboardArtboardsTextEncoder.encode(
             decodeURIComponent(payload),
           ),
-      extension: Dynamic = (match[1].split("/")[1] ?? "png")
+      extension = (match[1].split("/")[1] ?? "png")
         .replace("jpeg", "jpg")
         .replace("svg+xml", "svg");
     return new File([bytes], baseName + "." + extension, {
@@ -207,8 +228,8 @@ function dataUrlToBlob(dataUrl?: Dynamic, baseName?: Dynamic): Dynamic {
     return null;
   }
 }
-function detectFontMimeType(bytes?: Dynamic): Dynamic {
-  let signature: Dynamic = String.fromCharCode(...bytes.subarray(0, 4));
+function detectFontMimeType(bytes: Uint8Array): string | null {
+  let signature = String.fromCharCode(...bytes.subarray(0, 4));
   return signature === "wOF2"
     ? "font/woff2"
     : signature === "wOFF"
@@ -222,11 +243,11 @@ function detectFontMimeType(bytes?: Dynamic): Dynamic {
             : null;
 }
 async function dataUrlToFontFile(
-  dataUrl?: Dynamic,
-  baseName?: Dynamic,
-): Promise<Dynamic> {
-  let blob: Dynamic = dataUrlToBlob(dataUrl, baseName),
-    mimeType: Dynamic = blob
+  dataUrl: string,
+  baseName: string,
+): Promise<File | null> {
+  let blob = dataUrlToBlob(dataUrl, baseName),
+    mimeType = blob
       ? detectFontMimeType(
           new Uint8Array(await blob.slice(0, 5).arrayBuffer()),
         )
@@ -237,8 +258,8 @@ async function dataUrlToFontFile(
       })
     : null;
 }
-function fileDataUrl(fileName?: Dynamic, base64?: Dynamic): Dynamic {
-  let extension: Dynamic = (
+function fileDataUrl(fileName: string, base64: string): string {
+  let extension = (
     /\.([a-z0-9]+)$/i.exec(fileName)?.[1] ?? "png"
   ).toLowerCase();
   return (
@@ -253,89 +274,92 @@ function fileDataUrl(fileName?: Dynamic, base64?: Dynamic): Dynamic {
   );
 }
 function replaceClipboardReferences(
-  source?: Dynamic,
-  replacements?: Dynamic,
-  budget?: Dynamic,
-): Dynamic {
+  source: string,
+  replacements: Map<string, string>,
+  budget?: { left: number },
+): string {
   if (replacements.size === 0) return source;
-  let escapeRegExp: Dynamic = (text: string): Dynamic =>
+  let escapeRegExp = (text: string): string =>
       text.replace(
         /[.*+?^${}()|[\]\\/]/g,
-        (char?: Dynamic): Dynamic => "\\" + char,
+        (char: string): string => "\\" + char,
       ),
-    pattern: Dynamic = [...replacements.keys()]
+    pattern = [...replacements.keys()]
       .sort(
-        (first?: Dynamic, second?: Dynamic): Dynamic =>
+        (first, second): number =>
           second.length - first.length,
       )
       .map(escapeRegExp)
       .join("|");
   return source.replace(
     new RegExp("(?:\\.?/)?(" + pattern + ")", "g"),
-    (match?: Dynamic, reference?: Dynamic): Dynamic => {
-      let replacement: Dynamic =
+    (match: string, reference: string): string => {
+      // 运行时保证：reference 来自 replacements 的键。
+      let replacement =
         reference.startsWith("_blob/") || match === reference
           ? replacements.get(reference)
           : match.slice(0, match.length - reference.length) +
             replacements.get(reference);
       if (budget !== undefined) {
-        let growth: Dynamic = replacement.length - match.length;
+        // 运行时保证：reference 来自 replacements 的键。
+        let growth = replacement!.length - match.length;
         if (growth > budget.left) return match;
         growth > 0 && (budget.left -= growth);
       }
-      return replacement;
+      // 运行时保证：reference 来自 replacements 的键。
+      return replacement!;
     },
   );
 }
 function preparePastedArtboardFiles(
-  clipboard?: Dynamic,
-  existingFiles?: Dynamic,
-  useInlineLimit?: Dynamic,
-  reservedNames: Dynamic = new Set(),
-  maxFileBytes: Dynamic = useInlineLimit
+  clipboard: { artboards: ClipboardArtboardClip[]; files: Record<string, string> },
+  existingFiles: Record<string, string>,
+  useInlineLimit: boolean,
+  reservedNames: Set<string> | "unknown" = new Set(),
+  maxFileBytes: number = useInlineLimit
     ? maxInlineFileContentBytes
     : maxFileContentBytes,
-): Dynamic {
-  let toLowerCase: Dynamic = (text: string): Dynamic => text.toLowerCase(),
-    mergedFiles: Dynamic = {
+): ClipboardPreparedFiles {
+  let toLowerCase = (text: string): string => text.toLowerCase(),
+    mergedFiles: Record<string, string> = {
       ...existingFiles,
     },
-    usedNames: Dynamic = new Set(
+    usedNames: Set<string> = new Set(
       [...Object.keys(existingFiles), ...Object.keys(clipboard.files)].map(toLowerCase),
     ),
-    reservedLower: Dynamic = new Set(
+    reservedLower: Set<string> = new Set(
       reservedNames === "unknown" ? [] : [...reservedNames].map(toLowerCase),
     ),
-    isReserved: Dynamic = (path: string): Dynamic =>
+    isReserved = (path: string): boolean =>
       reservedLower.has(toLowerCase(path)) ||
       reservedLower.has(toLowerCase(fileBaseName(path))),
-    isNameFree: Dynamic = (path: string): Dynamic =>
+    isNameFree = (path: string): boolean =>
       !usedNames.has(toLowerCase(path)) && !isReserved(path),
-    pathByLowerName: Dynamic = new Map(
+    pathByLowerName: Map<string, string> = new Map(
       Object.keys(existingFiles).map(
-        (path: string): Dynamic => [toLowerCase(path), path],
+        (path: string): [string, string] => [toLowerCase(path), path],
       ),
     ),
-    pathByEncodedName: Dynamic = new Map(
+    pathByEncodedName: Map<string, string> = new Map(
       Object.keys(existingFiles).map(
-        (path: string): Dynamic => [
+        (path: string): [string, string] => [
           encodeStorePathSegment(path),
           path,
         ],
       ),
     ),
-    renamedArtboards: Dynamic = new Map(),
-    artboardNames: Dynamic = new Set(
+    renamedArtboards: Map<string, string> = new Map(),
+    artboardNames: Set<string> = new Set(
       Object.keys(existingFiles)
         .filter(isArtboardFile)
         .map(
-          (path: string): Dynamic =>
+          (path: string): string =>
             toLowerCase(artboardBaseName(path)),
         ),
     ),
-    seenStems: Dynamic = new Set(),
-    boards: Dynamic = clipboard.artboards.map((artboard?: Dynamic): Dynamic => {
-      let entry: Dynamic =
+    seenStems: Set<string> = new Set(),
+    boards: ClipboardPreparedBoard[] = clipboard.artboards.map((artboard): ClipboardPreparedBoard => {
+      let entry: ClipboardArtboardClip =
           isPastableProjectPath(artboard.stem + ".dc.html") &&
           !ClipboardFileTransferTest(artboard.stem)
             ? artboard
@@ -343,13 +367,13 @@ function preparePastedArtboardFiles(
                 ...artboard,
                 stem: "Artboard",
               },
-        path: Dynamic = uniqueArtboardFile(
+        path: string = uniqueArtboardFile(
           mergedFiles,
           entry.stem,
           useInlineLimit,
         );
       for (
-        let count: Dynamic = 2;
+        let count = 2;
         artboardNames.has(toLowerCase(artboardBaseName(path))) ||
         (pathByLowerName.has(toLowerCase(path)) && existingFiles[path] === undefined);
         count += 1
@@ -362,7 +386,7 @@ function preparePastedArtboardFiles(
       artboardNames.add(toLowerCase(artboardBaseName(path)));
       usedNames.add(toLowerCase(path));
       mergedFiles[path] = entry.src;
-      let stemName: Dynamic = artboardBaseName(entry.stem);
+      let stemName = artboardBaseName(entry.stem);
       !seenStems.has(stemName) &&
         artboardBaseName(path) !== stemName &&
         renamedArtboards.set(stemName, artboardBaseName(path));
@@ -372,13 +396,13 @@ function preparePastedArtboardFiles(
         entry: entry,
       };
     }),
-    renamedFiles: Dynamic = new Map(),
-    pathByBaseName: Dynamic = new Map(),
-    ambiguousBaseNames: Dynamic = new Set(),
-    clipboardFilePaths: Dynamic = Object.keys(clipboard.files);
-  for (let filePath of [...clipboardFilePaths, ...Object.keys(existingFiles)] as Dynamic) {
-    let lowerBaseName: Dynamic = toLowerCase(fileBaseName(filePath)),
-      entry: Dynamic = pathByBaseName.get(lowerBaseName);
+    renamedFiles: Map<string, string> = new Map(),
+    pathByBaseName: Map<string, string> = new Map(),
+    ambiguousBaseNames: Set<string> = new Set(),
+    clipboardFilePaths: string[] = Object.keys(clipboard.files);
+  for (let filePath of [...clipboardFilePaths, ...Object.keys(existingFiles)]) {
+    let lowerBaseName = toLowerCase(fileBaseName(filePath)),
+      entry = pathByBaseName.get(lowerBaseName);
     entry !== undefined &&
       entry !== filePath &&
       (toLowerCase(entry) !== toLowerCase(filePath) ||
@@ -389,44 +413,44 @@ function preparePastedArtboardFiles(
         .add(lowerBaseName);
     pathByBaseName.set(lowerBaseName, filePath);
   }
-  for (let filePath of Object.keys(clipboard.files) as Dynamic)
+  for (let filePath of Object.keys(clipboard.files))
     /\s/.test(filePath) && ambiguousBaseNames.add(fileBaseName(filePath));
-  let referenceKey: Dynamic = (filePath: string): Dynamic =>
+  let referenceKey = (filePath: string): string =>
       ambiguousBaseNames.has(fileBaseName(filePath))
         ? filePath
         : fileBaseName(filePath),
-    makeUniqueFilePath: Dynamic = (filePath: string): Dynamic => {
-      let extensionIndex: Dynamic = fileBaseName(filePath).search(
+    makeUniqueFilePath = (filePath: string): string => {
+      let extensionIndex = fileBaseName(filePath).search(
           /(\.[^./]+)+$/,
         ),
-        directory: Dynamic = filePath.slice(
+        directory = filePath.slice(
           0,
           filePath.length - fileBaseName(filePath).length,
         ),
-        [stem, extension]: Dynamic =
+        [stem, extension]: [string, string] =
           extensionIndex < 0
             ? [fileBaseName(filePath), ""]
             : [
                 fileBaseName(filePath).slice(0, extensionIndex),
                 fileBaseName(filePath).slice(extensionIndex),
               ],
-        suffixFor: Dynamic = (count: number): Dynamic =>
+        suffixFor = (count: number): string =>
           reservedNames === "unknown"
             ? Math.random().toString(36).slice(2, 6).padEnd(4, "0")
             : String(count),
-        candidate: Dynamic = directory + stem + "-" + suffixFor(2) + extension;
-      for (let count: Dynamic = 3; !isNameFree(candidate); count += 1)
+        candidate = directory + stem + "-" + suffixFor(2) + extension;
+      for (let count = 3; !isNameFree(candidate); count += 1)
         candidate = directory + stem + "-" + suffixFor(count) + extension;
       return candidate;
     },
-    files: Dynamic = {},
-    addedNames: Dynamic = new Set(),
-    reused: Dynamic = [],
-    dropped: Dynamic = [],
-    images: Dynamic = {};
-  for (let [filePath, fileContent] of Object.entries(clipboard.files) as Dynamic) {
+    files: Record<string, string> = {},
+    addedNames: Set<string> = new Set(),
+    reused: string[] = [],
+    dropped: ClipboardDroppedFile[] = [],
+    images: Record<string, string> = {};
+  for (let [filePath, fileContent] of Object.entries(clipboard.files)) {
     if (!isCarryableProjectFile(filePath)) continue;
-    let existingPath: Dynamic =
+    let existingPath: string | undefined =
       pathByLowerName.get(toLowerCase(filePath)) ??
       (pathByEncodedName.get(encodeStorePathSegment(filePath)) !== filePath
         ? pathByEncodedName.get(encodeStorePathSegment(filePath))
@@ -434,7 +458,7 @@ function preparePastedArtboardFiles(
     if (existingPath !== undefined && existingFiles[existingPath] === fileContent) {
       reused.push(existingPath);
       if (existingPath !== filePath) {
-        let keepFullPath: Dynamic =
+        let keepFullPath: boolean =
           referenceKey(filePath) === filePath ||
           filePath.slice(
             0,
@@ -464,7 +488,7 @@ function preparePastedArtboardFiles(
         get why() { return ((uiMessage("inspector.fileTransfer.overThisCanvasS")) + (String(Math.floor(maxFileBytes / 1024)))) + (" KB file limit"); },
       });
       if (existingPath !== undefined || isReserved(filePath) || reservedNames === "unknown") {
-        let uniquePath: Dynamic = makeUniqueFilePath(filePath);
+        let uniquePath = makeUniqueFilePath(filePath);
         usedNames.add(toLowerCase(uniquePath));
         renamedFiles.set(
           referenceKey(filePath),
@@ -478,7 +502,7 @@ function preparePastedArtboardFiles(
       existingPath === undefined &&
       !addedNames.has(toLowerCase(filePath)) &&
       !boards.some(
-        (board?: Dynamic): Dynamic =>
+        (board): boolean =>
           toLowerCase(board.path) === toLowerCase(filePath),
       ) &&
       !isReserved(filePath)
@@ -486,7 +510,7 @@ function preparePastedArtboardFiles(
       files[filePath] = fileContent;
       addedNames.add(toLowerCase(filePath));
     } else {
-      let uniquePath: Dynamic = makeUniqueFilePath(filePath);
+      let uniquePath = makeUniqueFilePath(filePath);
       renamedFiles.set(
         referenceKey(filePath),
         referenceKey(filePath) === filePath
@@ -499,24 +523,24 @@ function preparePastedArtboardFiles(
     }
     mergedFiles[filePath] = fileContent;
   }
-  let renamedAmbiguous: Dynamic = new Set(
+  let renamedAmbiguous: Set<string> = new Set(
       [...renamedFiles.keys()].filter(
-        (path: string): Dynamic =>
+        (path: string): boolean =>
           ambiguousBaseNames.has(fileBaseName(path)),
       ),
     ),
-    rewriteSource: Dynamic = (source?: Dynamic): Dynamic =>
+    rewriteSource = (source: string): string =>
       rewriteProjectReferences(
         renameComponentImports(source, renamedArtboards),
         renamedFiles,
         renamedAmbiguous,
       );
-  for (let board of boards as Dynamic)
+  for (let board of boards)
     board.entry = {
       ...board.entry,
       src: rewriteSource(board.entry.src),
     };
-  for (let filePath of Object.keys(files) as Dynamic)
+  for (let filePath of Object.keys(files))
     isProjectSourcePath(filePath) &&
       (files[filePath] = rewriteSource(files[filePath]));
   return {
@@ -529,14 +553,14 @@ function preparePastedArtboardFiles(
   };
 }
 function remapPastedAssetFiles(
-  prepared?: Dynamic,
-  blobMap?: Dynamic,
-  assetMap?: Dynamic,
-  maxBytes: Dynamic = maxFileContentBytes,
-): Dynamic {
-  let assetByKey: Dynamic = new Map(
+  prepared: ClipboardPreparedFiles,
+  blobMap: Map<string, string>,
+  assetMap: Map<string, string>,
+  maxBytes: number = maxFileContentBytes,
+): void {
+  let assetByKey: Map<string, string> = new Map(
       [...assetMap].map(
-        ([path, reference]: Dynamic): Dynamic => [
+        ([path, reference]): [string, string] => [
           prepared.ambiguous.has(fileBaseName(path))
             ? path
             : fileBaseName(path),
@@ -544,19 +568,19 @@ function remapPastedAssetFiles(
         ],
       ),
     ),
-    ambiguousKeys: Dynamic = new Set(
+    ambiguousKeys: Set<string> = new Set(
       [...assetByKey.keys()].filter(
-        (key?: Dynamic): Dynamic =>
+        (key): boolean =>
           prepared.ambiguous.has(fileBaseName(key)),
       ),
     ),
-    remainingBudget: Dynamic = ClipboardArtboardsResolvedValue,
-    withRelativePrefix: Dynamic = (map?: Dynamic, depth?: Dynamic): Dynamic =>
+    remainingBudget = ClipboardArtboardsResolvedValue,
+    withRelativePrefix = (map: Map<string, string>, depth: number): Map<string, string> =>
       depth === 0
         ? map
         : new Map(
             [...map].map(
-              ([key, assetPath]: Dynamic): Dynamic => [
+              ([key, assetPath]): [string, string] => [
                 key,
                 assetPath.startsWith("./")
                   ? "../".repeat(depth) + assetPath.slice(2)
@@ -564,14 +588,14 @@ function remapPastedAssetFiles(
               ],
             ),
           ),
-    rewriteSource: Dynamic = (
-      source?: Dynamic,
-      sourceBudget?: Dynamic,
-      boardPath?: Dynamic,
-    ): Dynamic => {
-      let depth: Dynamic = boardPath.split("/").length - 1,
-        relativeBlobMap: Dynamic = withRelativePrefix(blobMap, depth),
-        budget: Dynamic = {
+    rewriteSource = (
+      source: string,
+      sourceBudget: number,
+      boardPath: string,
+    ): string => {
+      let depth = boardPath.split("/").length - 1,
+        relativeBlobMap = withRelativePrefix(blobMap, depth),
+        budget = {
           left: Math.max(
             0,
             Math.min(
@@ -581,26 +605,26 @@ function remapPastedAssetFiles(
             ),
           ),
         },
-        left: Dynamic = budget.left,
-        rewritten: Dynamic = rewriteProjectReferences(
+        left = budget.left,
+        rewritten = rewriteProjectReferences(
           source,
           withRelativePrefix(assetByKey, depth),
           ambiguousKeys,
           budget,
         ),
-        blobReplacements: Dynamic = new Map(
+        blobReplacements: Map<string, string> = new Map(
           getBlobAssetReferences(rewritten)
             .filter(
-              (reference?: Dynamic): Dynamic =>
+              (reference): boolean =>
                 relativeBlobMap.has(reference) && relativeBlobMap.get(reference) !== reference,
             )
-            .map((reference?: Dynamic): Dynamic => [reference, relativeBlobMap.get(reference)]),
+            .map((reference): [string, string] => [reference, relativeBlobMap.get(reference)!]),
         );
       rewritten = replaceClipboardReferences(rewritten, blobReplacements, budget);
       remainingBudget -= left - budget.left;
       return rewritten;
     };
-  for (let board of prepared.boards as Dynamic)
+  for (let board of prepared.boards)
     board.entry = {
       ...board.entry,
       src: rewriteSource(
@@ -609,7 +633,7 @@ function remapPastedAssetFiles(
         board.path,
       ),
     };
-  for (let filePath of Object.keys(prepared.files) as Dynamic)
+  for (let filePath of Object.keys(prepared.files))
     isProjectSourcePath(filePath) &&
       (prepared.files[filePath] = rewriteSource(prepared.files[filePath], maxBytes, filePath));
 }

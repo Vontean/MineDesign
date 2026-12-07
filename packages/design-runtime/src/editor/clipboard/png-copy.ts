@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { dataUrlToBytes } from "../capture/capture-warnings";
 import { downloadsCapabilityDeclared } from "../../platform/host-downloads";
 import { capabilityTimeoutMs, hasCapabilityLoader, requestHostCapability } from "../../platform/host-capabilities";
@@ -92,27 +89,27 @@ const ClipboardPngCopyUrlAttributeSet = new Set([
   "http-equiv",
   "content",
 ]);
-function supportsClipboardImages(hostWindow: Dynamic = window): Dynamic {
+function supportsClipboardImages(hostWindow: typeof window = window): boolean {
   return (
     typeof hostWindow.ClipboardItem == "function" &&
     typeof hostWindow.navigator.clipboard?.write == "function"
   );
 }
 async function allowsClipboardImages(
-  timeoutMs: Dynamic = capabilityTimeoutMs,
-): Promise<Dynamic> {
+  timeoutMs: number = capabilityTimeoutMs,
+): Promise<boolean> {
   if (
     !hasCapabilityLoader() ||
     !downloadsCapabilityDeclared()
   )
     return true;
-  let timeoutHandle: Dynamic;
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
   try {
-    let promise: Dynamic = new Promise(
-        (resolve?: Dynamic): Dynamic =>
+    let promise = new Promise<string>(
+        (resolve): ReturnType<typeof setTimeout> =>
           (timeoutHandle = setTimeout(resolve, timeoutMs, "late")),
       ),
-      outcome: Dynamic = await Promise.race([
+      outcome = await Promise.race([
         requestHostCapability("downloads"),
         promise,
       ]);
@@ -123,28 +120,28 @@ async function allowsClipboardImages(
     clearTimeout(timeoutHandle);
   }
 }
-function pngDataUrlToBlob(dataUrl?: Dynamic): Dynamic {
+function pngDataUrlToBlob(dataUrl: string): Blob {
   return new Blob([dataUrlToBytes(dataUrl)], {
     type: "image/png",
   });
 }
 async function writeClipboardPng(
-  pngPromise?: Dynamic,
-  hostWindow: Dynamic = window,
-): Promise<Dynamic> {
-  let ClipboardItem: Dynamic = hostWindow.ClipboardItem,
-    clipboard: Dynamic = hostWindow.navigator.clipboard;
+  pngPromise: Promise<Blob | null>,
+  hostWindow: typeof window = window,
+): Promise<"refused" | "copied" | "no-picture"> {
+  let ClipboardItem = hostWindow.ClipboardItem,
+    clipboard = hostWindow.navigator.clipboard;
   if (
     typeof ClipboardItem != "function" ||
     typeof clipboard?.write != "function"
   )
     return "refused";
-  let pngOrNull: Dynamic = pngPromise.catch((): Dynamic => null),
-    rejectingPromise: Dynamic = pngOrNull.then(
-      (blob?: Dynamic): Dynamic =>
+  let pngOrNull = pngPromise.catch((): null => null),
+    rejectingPromise = pngOrNull.then(
+      (blob): Blob | PromiseLike<Blob> =>
         blob ?? Promise.reject(new Error("no picture")),
     );
-  rejectingPromise.catch((): Dynamic => {});
+  rejectingPromise.catch((): void => {});
   try {
     await clipboard.write([
       new ClipboardItem({
@@ -153,7 +150,7 @@ async function writeClipboardPng(
     ]);
     return (await pngOrNull) !== null ? "copied" : "no-picture";
   } catch {
-    let blob: Dynamic = await pngOrNull;
+    let blob = await pngOrNull;
     if (!blob) return "no-picture";
     try {
       await clipboard.write([

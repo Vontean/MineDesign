@@ -1,65 +1,80 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { load_react } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactClipboardNative: Dynamic;
-var ClipboardNativeAlias: Dynamic;
-const ClipboardNativeObservedElements = new WeakSet();
+interface ClipboardMirror {
+  kind: string;
+  data: Record<string, unknown>;
+}
+interface ClipboardObjectPayload {
+  data: Record<string, unknown>;
+  text: string;
+}
+interface ClipboardWrittenObject {
+  kind: string;
+  data: Record<string, unknown>;
+  text: string;
+}
+interface ClipboardReadObject {
+  kind: string;
+  data: Record<string, unknown>;
+}
+
+var reactClipboardNative: typeof import("react");
+var ClipboardNativeAlias: ClipboardMirror | undefined;
+const ClipboardNativeObservedElements: WeakSet<object> = new WeakSet();
 const AppifactObjectAttribute = "data-appifact-object";
-var clipboardObjectAttributePattern: Dynamic;
-var ClipboardNativeResolvedValue: Dynamic;
-function setClipboardMirror(mirror?: Dynamic): Dynamic {
+var clipboardObjectAttributePattern: RegExp;
+var ClipboardNativeResolvedValue: ClipboardWrittenObject | undefined;
+function setClipboardMirror(mirror?: ClipboardMirror): void {
   ClipboardNativeAlias = mirror;
   if (mirror === undefined || ClipboardNativeObservedElements.has(document))
     return;
   ClipboardNativeObservedElements.add(document);
-  let clearMirror: Dynamic = (): Dynamic => setClipboardMirror(undefined);
-  (document as Dynamic).addEventListener("copy", clearMirror, true);
-  (document as Dynamic).addEventListener("cut", clearMirror, true);
-  (window as Dynamic).addEventListener("blur", clearMirror);
+  let clearMirror = (): void => setClipboardMirror(undefined);
+  document.addEventListener("copy", clearMirror, true);
+  document.addEventListener("cut", clearMirror, true);
+  window.addEventListener("blur", clearMirror);
 }
-async function writeClipboardText(text: string): Promise<Dynamic> {
+async function writeClipboardText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     setClipboardMirror(undefined);
     return true;
   } catch {}
   try {
-    let textarea: Dynamic = (document as Dynamic).createElement("textarea");
+    let textarea: HTMLTextAreaElement = document.createElement("textarea");
     textarea.value = text;
     textarea.style.position = "fixed";
     textarea.style.opacity = "0";
-    (document as Dynamic).body.appendChild(textarea);
+    document.body.appendChild(textarea);
     textarea.select();
-    let didCopy: Dynamic = (document as Dynamic).execCommand("copy");
+    let didCopy: boolean = document.execCommand("copy");
     textarea.remove();
     return didCopy;
   } catch {
     return false;
   }
 }
-function encodeClipboardUtf8(plainText?: Dynamic): Dynamic {
-  let bytes: Dynamic = new TextEncoder().encode(plainText),
-    text: Dynamic = "";
-  for (let index: Dynamic = 0; index < bytes.length; index += 32768)
+function encodeClipboardUtf8(plainText: string): string {
+  let bytes = new TextEncoder().encode(plainText),
+    text = "";
+  for (let index = 0; index < bytes.length; index += 32768)
     text += String.fromCharCode(...bytes.subarray(index, index + 32768));
   return btoa(text);
 }
-function decodeClipboardUtf8(encoded?: Dynamic): Dynamic {
+function decodeClipboardUtf8(encoded: string): string | undefined {
   try {
-    let binary: Dynamic = atob(encoded),
-      bytes: Dynamic = new Uint8Array(binary.length);
-    for (let index: Dynamic = 0; index < binary.length; index++)
+    let binary = atob(encoded),
+      bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++)
       bytes[index] = binary.charCodeAt(index);
     return new TextDecoder().decode(bytes);
   } catch {
     return;
   }
 }
-function escapeClipboardHtml(html: string): Dynamic {
+function escapeClipboardHtml(html: string): string {
   return html
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -67,13 +82,14 @@ function escapeClipboardHtml(html: string): Dynamic {
     .replace(/"/g, "&quot;");
 }
 function writeClipboardObject(
-  event?: Dynamic,
-  kind?: Dynamic,
-  payload?: Dynamic,
-): Dynamic {
-  let clipboardData: Dynamic = event.clipboardData;
+  event: ClipboardEvent | undefined,
+  kind: string,
+  payload: ClipboardObjectPayload,
+): boolean {
+  // 运行时保证：调用方在 copy 事件处理器里传入事件对象。
+  let clipboardData = event!.clipboardData;
   if (!clipboardData) return false;
-  let state: Dynamic = {
+  let state = {
     appifact: 1,
     kind: kind,
     data: payload.data,
@@ -107,27 +123,31 @@ function writeClipboardObject(
   });
   return true;
 }
-function readClipboardObject(event?: Dynamic): Dynamic {
-  let clipboardData: Dynamic = event.clipboardData;
+function readClipboardObject(event: ClipboardEvent | undefined): ClipboardReadObject | undefined {
+  // 运行时保证：调用方在 paste 事件处理器里传入事件对象。
+  let clipboardData = event!.clipboardData;
   if (!clipboardData) return;
-  let html: Dynamic = clipboardData.getData("text/html"),
-    match: Dynamic =
+  let html = clipboardData.getData("text/html"),
+    match =
       html === "" ? null : clipboardObjectAttributePattern.exec(html);
   if (match?.[1] !== undefined) {
-    let decodedJson: Dynamic = decodeClipboardUtf8(match[1]);
+    let decodedJson = decodeClipboardUtf8(match[1]);
     if (decodedJson !== undefined)
       try {
-        let parsed: Dynamic = JSON.parse(decodedJson);
+        let parsed: unknown = JSON.parse(decodedJson);
         if (
           typeof parsed == "object" &&
           parsed !== null &&
-          parsed.appifact === 1 &&
-          typeof parsed.kind == "string" &&
+          // 上面的 typeof 与非 null 判断已保证可按字段读取。
+          (parsed as { appifact?: unknown }).appifact === 1 &&
+          typeof (parsed as { kind?: unknown }).kind == "string" &&
           Object.hasOwn(parsed, "data")
         )
           return {
-            kind: parsed.kind,
-            data: parsed.data,
+            // 上面的字段判断已保证 kind 是字符串。
+            kind: (parsed as { kind: string }).kind,
+            // Object.hasOwn 已保证 data 存在。
+            data: (parsed as { data: Record<string, unknown> }).data,
           };
       } catch {}
   }
@@ -142,23 +162,23 @@ function readClipboardObject(event?: Dynamic): Dynamic {
     };
 }
 function clipboardContainsFileNames(
-  files?: Dynamic,
-  text?: Dynamic,
-): Dynamic {
-  let trimmedText: Dynamic = text.trim();
+  files: File[],
+  text: string,
+): boolean {
+  let trimmedText = text.trim();
   if (trimmedText === "" || /^https?:\/\/\S+$/.test(trimmedText)) return true;
-  let fileNames: Dynamic = new Set(
-    files.map((file?: Dynamic): Dynamic => file.name),
+  let fileNames: Set<string> = new Set(
+    files.map((file): string => file.name),
   );
   return trimmedText
     .split(/\r\n|\r|\n/)
     .every(
-      (line?: Dynamic): Dynamic =>
+      (line): boolean =>
         fileNames.has(normalizeClipboardFileName(line)),
     );
 }
-function normalizeClipboardFileName(fileName?: Dynamic): Dynamic {
-  let name: Dynamic = fileName.trim().replace(/^"(.*)"$/, "$1");
+function normalizeClipboardFileName(fileName: string): string {
+  let name = fileName.trim().replace(/^"(.*)"$/, "$1");
   if (!/^(file:\/\/|\/|\\\\|[A-Za-z]:[\\/])/i.test(name)) return name;
   if (/^file:/i.test(name))
     try {
@@ -168,27 +188,27 @@ function normalizeClipboardFileName(fileName?: Dynamic): Dynamic {
     Math.max(name.lastIndexOf("/"), name.lastIndexOf("\\")) + 1,
   );
 }
-function copyClipboardObject(kind?: Dynamic, payload?: Dynamic): Dynamic {
-  let didWrite: Dynamic = false,
-    handleCopy: Dynamic = (event?: Dynamic): Dynamic => {
+function copyClipboardObject(kind: string, payload: ClipboardObjectPayload): boolean {
+  let didWrite = false,
+    handleCopy = (event: ClipboardEvent): void => {
       event.preventDefault();
       didWrite = writeClipboardObject(event, kind, payload);
     },
-    activeElement: Dynamic = (document as Dynamic).activeElement,
-    textarea: Dynamic = (document as Dynamic).createElement("textarea");
+    activeElement = document.activeElement,
+    textarea: HTMLTextAreaElement = document.createElement("textarea");
   textarea.value = payload.text === "" ? " " : payload.text;
   textarea.style.position = "fixed";
   textarea.style.opacity = "0";
-  (document as Dynamic).body.appendChild(textarea);
+  document.body.appendChild(textarea);
   textarea.select();
-  (document as Dynamic).addEventListener("copy", handleCopy, {
+  document.addEventListener("copy", handleCopy, {
     capture: true,
     once: true,
   });
   try {
-    (document as Dynamic).execCommand("copy");
+    document.execCommand("copy");
   } catch {}
-  (document as Dynamic).removeEventListener("copy", handleCopy, {
+  document.removeEventListener("copy", handleCopy, {
     capture: true,
   });
   textarea.remove();

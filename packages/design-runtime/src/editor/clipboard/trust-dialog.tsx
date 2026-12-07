@@ -1,44 +1,51 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { Button } from "@minedesign/cds/button/button";
 import { alertDialogParts as Dialog } from "@minedesign/cds/dialog/dialog";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactClipboardTrustDialog: Dynamic;
-var jsxClipboardTrustDialog: Dynamic;
+type ClipboardTrustDecision = "cancel" | "with-code" | "without-code";
+interface ClipboardTrustRequest {
+  id: number;
+  n: number;
+  settle(decision: ClipboardTrustDecision): void;
+}
+interface ClipboardTrustPasteRequest {
+  p: ClipboardTrustRequest;
+  open: boolean;
+}
+var reactClipboardTrustDialog: typeof import("react");
+var jsxClipboardTrustDialog: typeof import("react/jsx-runtime");
 const ClipboardTrustDialogTitleMessageKeepCodeConfig = {
   get title() { return uiMessage("inspector.trustDialog.pasteWithCode"); },
-  message: (count: number): Dynamic =>
+  message: (count: number): string =>
     count === 1
       ? uiMessage("inspector.trustDialog.onlyIfYouCopiedThis")
       : uiMessage("inspector.trustDialog.onlyIfYouCopiedThese"),
   keepCode: "Paste with code",
   dropCode: "Paste without code",
-  dropped: (count: number): Dynamic =>
+  dropped: (count: number): string =>
     count === 1 ? ", without its code" : ", without their code",
 };
-var ClipboardTrustDialogAlias: Dynamic;
+var ClipboardTrustDialogAlias: ClipboardTrustRequest | null;
 let ClipboardTrustDialogConstant = 1;
-const ClipboardTrustDialogSubscribers = new Set();
-const ClipboardTrustDialogHandler = (): Dynamic => {
-  for (let subscriber of ClipboardTrustDialogSubscribers as Dynamic)
+const ClipboardTrustDialogSubscribers = new Set<(request: ClipboardTrustRequest | null) => void>();
+const ClipboardTrustDialogHandler = (): void => {
+  for (let subscriber of ClipboardTrustDialogSubscribers)
     subscriber(ClipboardTrustDialogAlias);
 };
-function askTrustForCodePaste(pasteCount?: Dynamic, signal?: Dynamic): Dynamic {
-  return new Promise((resolve?: Dynamic): Dynamic => {
+function askTrustForCodePaste(pasteCount: number, signal: AbortSignal): Promise<ClipboardTrustDecision> {
+  return new Promise((resolve): void => {
     if (signal.aborted || ClipboardTrustDialogSubscribers.size === 0)
       return resolve("cancel");
-    let cancelOnAbort: Dynamic = (): Dynamic => state.settle("cancel"),
-      state: Dynamic = {
+    let cancelOnAbort = (): void => state.settle("cancel"),
+      state: ClipboardTrustRequest = {
         id: ClipboardTrustDialogConstant++,
         n: pasteCount,
-        settle: (decision?: Dynamic): Dynamic => {
+        settle: (decision: ClipboardTrustDecision): void => {
           signal.removeEventListener("abort", cancelOnAbort);
           ClipboardTrustDialogAlias === state &&
             ((ClipboardTrustDialogAlias = null),
@@ -49,16 +56,16 @@ function askTrustForCodePaste(pasteCount?: Dynamic, signal?: Dynamic): Dynamic {
     signal.addEventListener("abort", cancelOnAbort, {
       once: true,
     });
-    let previousRequest: Dynamic = ClipboardTrustDialogAlias;
+    let previousRequest = ClipboardTrustDialogAlias;
     ClipboardTrustDialogAlias = state;
     previousRequest?.settle("cancel");
     ClipboardTrustDialogHandler();
   });
 }
-function CodePasteTrustDialog(): Dynamic {
+function CodePasteTrustDialog(): import("react").ReactElement | null {
   useUiLocale();
-  let [pasteRequest, setPasteRequest]: Dynamic = (0, reactClipboardTrustDialog.useState)(
-    (): Dynamic =>
+  let [pasteRequest, setPasteRequest] = (0, reactClipboardTrustDialog.useState)(
+    (): ClipboardTrustPasteRequest | null =>
       ClipboardTrustDialogAlias
         ? {
             p: ClipboardTrustDialogAlias,
@@ -66,10 +73,10 @@ function CodePasteTrustDialog(): Dynamic {
           }
         : null,
   );
-  (0, reactClipboardTrustDialog.useEffect)((): Dynamic => {
-    let handleRequest: Dynamic = (incomingRequest?: Dynamic): Dynamic =>
+  (0, reactClipboardTrustDialog.useEffect)((): (() => void) | void => {
+    let handleRequest = (incomingRequest: ClipboardTrustRequest | null): void =>
       setPasteRequest(
-        (currentRequest?: Dynamic): Dynamic =>
+        (currentRequest): ClipboardTrustPasteRequest | null =>
           incomingRequest
             ? {
                 p: incomingRequest,
@@ -81,26 +88,26 @@ function CodePasteTrustDialog(): Dynamic {
               },
       );
     ClipboardTrustDialogSubscribers.add(handleRequest);
-    return (): Dynamic => {
+    return (): void => {
       ClipboardTrustDialogSubscribers.delete(handleRequest);
       ClipboardTrustDialogSubscribers.size === 0 &&
         ClipboardTrustDialogAlias?.settle("cancel");
     };
   }, []);
-  let initialFocusRef: Dynamic = (0, reactClipboardTrustDialog.useRef)(null);
+  let initialFocusRef = (0, reactClipboardTrustDialog.useRef)<HTMLButtonElement>(null);
   if (!pasteRequest) return null;
-  let { p: activeRequest, open: isDialogOpen }: Dynamic = pasteRequest;
+  let { p: activeRequest, open: isDialogOpen } = pasteRequest;
   return (() => {
     const _Component = Dialog.Root;
     const _props = {
       open: isDialogOpen,
-      onOpenChange: (isOpen?: Dynamic): Dynamic => {
+      onOpenChange: (isOpen: boolean): void => {
         isOpen || activeRequest.settle("cancel");
       },
-      onOpenChangeComplete: (isOpen?: Dynamic): Dynamic => {
+      onOpenChangeComplete: (isOpen: boolean): void => {
         isOpen ||
           setPasteRequest(
-            (currentRequest?: Dynamic): Dynamic =>
+            (currentRequest): ClipboardTrustPasteRequest | null =>
               currentRequest?.p === activeRequest ? null : currentRequest,
           );
       },
@@ -121,13 +128,13 @@ function CodePasteTrustDialog(): Dynamic {
             <Button
               ref={initialFocusRef}
               data-initial-focus={""}
-              onClick={(): Dynamic => activeRequest.settle("without-code")}
+              onClick={(): void => activeRequest.settle("without-code")}
             >
               {ClipboardTrustDialogTitleMessageKeepCodeConfig.dropCode}
             </Button>
             <Button
               variant={"primary"}
-              onClick={(): Dynamic => activeRequest.settle("with-code")}
+              onClick={(): void => activeRequest.settle("with-code")}
             >
               {ClipboardTrustDialogTitleMessageKeepCodeConfig.keepCode}
             </Button>
