@@ -257,6 +257,7 @@ export {
   ArtboardFrame,
   ArtboardSelectionChrome,
 };
+// 保留 install（spec 例外 ④ 宿主 API：访问宿主 API document、window、performance 等；并调用 useToast、useArtboardPreviewLifecycle 等、读取 reactCanvasShape、emptyArtboardErrors 等）
 export function installCanvasArtboardFrame(): () => void {
   return () => {
     ArtboardFrame = (0, reactCanvasShape.memo)(function (

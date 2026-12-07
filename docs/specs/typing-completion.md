@@ -36,6 +36,10 @@ A 先做（量小，B 补 cds 类型时就不必绕开这些缺陷）。B 的批
 | T2 editor | `editor/` | 量最大，按子目录再拆多个 PR 内批次（如 model / undo / session / components 等） |
 | T3 canvas | `canvas/` | 三个入口与各领域子模块 |
 | T4 其余领域 | worker、find、design-system、application、collaboration、根目录，以及 export / properties 的 install | |
+| T3 canvas | 1 懒加载 | `installAssetsImagePlacement`、`installCanvasAnnotationShapeStyle`、`installCanvasClaudeHandoff`、`installCanvasCreationProgress`、`installCanvasCreationPrompt`、`installCanvasDialogs`、`installCanvasEmptyNotice`、`installCanvasErrorNotices`、`installCanvasErrorReporting`、`installCanvasInteractionGeometry`、`installCanvasKeyRouting`、`installCanvasKeyboardFocus`、`installCanvasKeyboardNavigation`、`installCanvasLayoutGuides`、`installCanvasMeasurements`、`installCanvasNote`、`installCanvasPanZoom`、`installCanvasPendingArtboards`、`installCanvasPhoneVisibility`、`installCanvasSelectionChrome`、`installCanvasShape`、`installCanvasSpacePan`、`installCanvasWorkingLabelAnimation`、`installCanvasWorkingState`、`installCanvasZoom` |
+| T3 canvas | 2 跨模块读取 | `installCanvasShared` |
+| T3 canvas | 3 跨模块调用或副作用 | `installCanvasDesignCanvas`、`installCanvasInteractionLayer`、`installCanvasViewportStore` |
+| T3 canvas | 4 宿主 API | `installCanvasArtboardFrame`、`installCanvasChrome` |
 | T5 fast-edit | `fast-edit/` | 功能开关关闭但仍可达 |
 | T6 scripts | `scripts/`（画板页面内的选择脚本） | 运行在画板 iframe，与编辑器进程分离 |
 

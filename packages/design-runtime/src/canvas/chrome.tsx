@@ -497,6 +497,7 @@ export {
   RunWhenSeen,
   shouldShowArtboardFaceOverlay,
 };
+// 保留 install（spec 例外 ④ 宿主 API：访问宿主 API document；并调用 uiMessage、joinClassNames 等、读取 React、SelectionQuickActions 等）
 export function installCanvasChrome(): () => void {
   return () => {
     PositionedSelectionQuickActions = (0, React.memo)(

@@ -18,6 +18,7 @@ export let parallelCanvasCaptureSemaphore: InstanceType<typeof TokenBucket>;
 export const hasActiveUserGesture: () => boolean = (): boolean =>
   navigator.userActivation?.isActive === true;
 
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 pickerInspectTimeoutMs、TokenBucket）
 export function installCanvasShared(): void {
   artboardRevealSettleTimeoutMs = 2 * pickerInspectTimeoutMs + 2e3;
   singleCanvasCaptureSemaphore = new TokenBucket(1, 1);
