@@ -50,6 +50,7 @@ interface NormalizedFileEntry {
 type FileEntryMap = Readonly<Record<string, unknown>>;
 /** 标注文本的默认样式表项。 */
 interface AnnotationTextDefaults {
+  [key: string]: unknown;
   size: number;
   kind: "note" | "title1";
   bold: boolean;

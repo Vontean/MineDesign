@@ -406,7 +406,7 @@ interface InsertImageFilesIntoArtboardDependencies {
   incrementSessionEpoch(): void;
   markModelDirty(templateName: string): void;
   readonly modelRef: Ref<{ state(templateName: string): unknown }>;
-  readonly pendingStampEditsRef: Ref<Record<string, unknown>>;
+  readonly pendingStampEditsRef: Ref<Record<string, unknown>[]>;
   readonly projectPath: string;
   pushLiveModel(templateName: string, state: unknown): void;
   readonly rootName: string;
@@ -1026,7 +1026,7 @@ interface UploadReplacementImageDependencies {
   markModelDirty(templateName: string): void;
   readonly modelRef: Ref<{ state(templateName: string): unknown }>;
   onHistoryDrop?(direction: "undo" | "redo"): void;
-  readonly pendingStampEditsRef: Ref<Record<string, unknown>>;
+  readonly pendingStampEditsRef: Ref<Record<string, unknown>[]>;
   readonly projectPath: string;
   pushLiveModel(templateName: string, state: unknown): void;
   readonly readOnlyRef: Ref<boolean>;
@@ -1034,7 +1034,7 @@ interface UploadReplacementImageDependencies {
   showToast(message: string, variant?: "info" | "error"): void;
   pushUndoEdit(templateName: string, key: string, state: unknown): unknown;
   editSelectionProperty(property: string, value: unknown): unknown;
-  readonly replacementImageUploadsRef: Ref<Map<Element, number>>;
+  readonly replacementImageUploadsRef: Ref<WeakMap<Element, number>>;
   readonly selectionRef: Ref<SessionSelection | null>;
   readonly undoEditGroupRef: Ref<{ name?: string; key?: string } | null>;
   readonly lastEditedTemplateRef: Ref<string | null>;

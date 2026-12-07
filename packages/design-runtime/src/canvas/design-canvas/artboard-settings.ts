@@ -39,7 +39,7 @@ function useArtboardFill(file: string | null, options: ArtboardFillOptions) {
     timer: ReturnType<typeof setTimeout> | null;
     edit: { file: string; changes: BackgroundEdit[] } | null;
   }> = useRef({ timer: null, edit: null });
-  const [fill, setFill]: [InspectedFill, (next: FillUpdate) => void] = useState(null);
+  const [fill, setFill]: [InspectedFill, (next: FillUpdate) => void] = useState<InspectedFill>(null);
   const generation: Ref<number> = useRef(0);
   const activeWrites: Ref<number> = useRef(0);
   const { frames, activeEditorFile, selectionRevision, modelRevision, historyRevision } = options;
@@ -113,7 +113,7 @@ function useArtboardFill(file: string | null, options: ArtboardFillOptions) {
 }
 
 interface ArtboardSettingsOptions extends ArtboardFillOptions {
-  selection: { artboards: Set<string>; annotations: Set<string> };
+  selection: { artboards: ReadonlySet<string>; annotations: ReadonlySet<string> };
   manifest: ArtboardManifest;
   currentManifest: Ref<ArtboardManifest>;
   exportRules: FlowExportOptions;

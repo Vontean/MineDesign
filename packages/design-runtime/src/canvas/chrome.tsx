@@ -221,7 +221,7 @@ function CanvasAnchoredPopover({
     [measuredSize, setMeasuredSize]: [
       PopoverMeasurement | null,
       (update: PopoverMeasurement | null | ((previous: PopoverMeasurement | null) => PopoverMeasurement | null)) => void,
-    ] = (0, React.useState)(
+    ] = (0, React.useState)<PopoverMeasurement | null>(
       null,
     );
   (0, React.useLayoutEffect)((): (() => void) | undefined => {

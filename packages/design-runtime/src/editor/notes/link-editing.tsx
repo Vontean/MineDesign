@@ -17,7 +17,7 @@ type NoteSizeAnnotation = {
   h?: number;
   maxW?: number;
   maxH?: number;
-  text?: string;
+  text?: string | null;
   size?: number;
   bold?: boolean;
   italic?: boolean;

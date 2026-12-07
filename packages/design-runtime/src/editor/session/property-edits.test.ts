@@ -104,7 +104,8 @@ function makeDeps(selection: { name: string; tids: number[] } | null = { name: "
       computedSelectionStyle: {},
     },
     model: {
-      modelRef: { current: { state: (name: string) => (name === "root" ? docState : undefined) } },
+      // 类型收窄依据：测试夹具只构造编辑路径会读取的字段，其余字段由真实模型提供。
+      modelRef: { current: { state: (name: string) => (name === "root" ? docState as import("../../contracts/editor-model").EditorModelEntry : undefined) } },
       readOnlyRef: { current: false },
       rootName: "root",
       applyModelStyleChanges: (_selection, _docState, patch) => {

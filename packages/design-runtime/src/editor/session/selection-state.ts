@@ -127,7 +127,7 @@ function useSessionSelection(selection: SessionSelection | null): SessionSelecti
       [],
     ),
     isCurrentSelection = (0, React.useCallback)(
-      (templateName?: string, selectedTids?: number[]): boolean => {
+      (templateName: string, selectedTids?: number[]): boolean => {
         let latestSelection = getLatestSelection();
         return (
           latestSelection?.name === templateName &&

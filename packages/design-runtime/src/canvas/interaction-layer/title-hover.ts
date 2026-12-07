@@ -21,7 +21,7 @@ interface TitleHoverState {
 /** 跨标题和 iframe 跟踪指针悬停，并在卸载时释放监听。 */
 export function useArtboardTitleHover() {
   let [hoveredFile, setHoveredFile]: [string | null, Dispatch<SetStateAction<string | null>>] = (0,
-    React.useState)(null),
+    React.useState)<string | null>(null),
     titleHoverRef: { current: TitleHoverState | null } = (0, React.useRef)(null);
   (0, React.useEffect)(
     (): (() => void) => (): void => titleHoverRef.current?.release(),

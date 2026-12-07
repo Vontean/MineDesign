@@ -53,7 +53,6 @@ import { nextArtboardPlacementPoint } from "../paste-placement";
 import type { Artboard } from "../../contracts/canvas";
 import type { AnnotationRecord } from "../../platform/file-content";
 import type { CanvasAnnotation, NoteAnnotation } from "../../contracts/canvas";
-import type { SessionSelection } from "../../contracts/canvas";
 import type { CanvasArtboard, CanvasHistoryStep, CanvasLaunch, CanvasManifest, DesignPage } from "../manifest-history";
 import type { DeviceChromeSettings } from "@minedesign/contracts/device-chrome";
 import type { BoardSelection, CanvasSelection } from "../../editor/selection/canvas-selection";
@@ -177,11 +176,11 @@ interface NudgeHistoryRecorder {
     sealed?: boolean;
     at: number;
     depths: Array<[string, number | undefined]>;
-  } | null;
+  } | null | undefined;
   localDepth(file: string): number;
   reachable(direction: "undo"): unknown;
   invalidateRedo(): void;
-  record(step: unknown, excluded: Set<string>): void;
+  record(step: import("../manifest-history").CanvasHistoryOp, excluded: Set<string>): void;
 }
 
 interface NudgeBoardsDeps {
@@ -775,7 +774,7 @@ export function resizeArtboardFromInput(deps: ResizeArtboardDeps, file: string, 
       }
 
 /** 方向键微移选中的画板或画布说明时运行：更新位置，并把连续微移合并为同一条移动历史。 */
-export function nudgeBoardsWithHistory(deps: NudgeBoardsDeps, selection: SessionSelection,
+export function nudgeBoardsWithHistory(deps: NudgeBoardsDeps, selection: BoardSelection,
         nudgeDelta: number,
         nudgeContext: number,
         depthOverrides: ReadonlyMap<string, number>): boolean {

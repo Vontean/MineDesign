@@ -214,7 +214,7 @@ export interface DcModelRuntime {
   sessionHeld: boolean;
   nonDcFile: boolean;
   ensureModel(name?: string): Promise<EditorModelEntry | null>;
-  state(name: string): EditorModelEntry | null;
+  state(name?: string): EditorModelEntry | null;
   each(visit: (name: string, entry: EditorModelEntry) => void): void;
   dropModel(name: string): void;
   pushLive(name: string): void;

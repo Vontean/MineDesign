@@ -222,10 +222,10 @@ interface FindSelectionGesture {
 }
 
 /** 画板帧生命周期事件，交给查找路由记录。 */
-interface FindLifecycle {
-  booted: unknown;
-  seen: unknown;
-  gone: unknown;
+export interface FindLifecycle {
+  booted(file: string): void;
+  seen(file: string): void;
+  gone(file: string): void;
 }
 
 interface CanvasFindOptions {
@@ -258,7 +258,7 @@ interface CanvasFindOptions {
   activeDrag: Ref<unknown>;
   selectionGesture: Ref<FindSelectionGesture | null>;
   stopOf: (stop: string) => HTMLElement | null;
-  lifecycle: Ref<FindLifecycle>;
+  lifecycle: Ref<FindLifecycle | null>;
   mountedExportFiles: Set<string>;
   canvasRevision: number;
   selectionRevision: number;
@@ -275,7 +275,7 @@ export function useCanvasFind(options: CanvasFindOptions) {
     lifecycle, mountedExportFiles, canvasRevision, selectionRevision, modelRevision, handleFramePick,
   } = options;
 
-  const [pinnedFile, keepRunning] = React.useState(null);
+  const [pinnedFile, keepRunning] = React.useState<string | null>(null);
   const livePins = React.useMemo(() =>
     pinnedFile === null || mountedExportFiles.has(pinnedFile)
       ? mountedExportFiles

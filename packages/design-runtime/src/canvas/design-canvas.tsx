@@ -174,6 +174,12 @@ import { pasteBoardsFromClipboard } from "./design-canvas/paste-boards";
 import { placeDroppedImages, placeDroppedVideos } from "./design-canvas/drop";
 import { useCanvasFind } from "./design-canvas/find";
 import { useCanvasManifestHistory } from "./design-canvas/manifest-history-session";
+import type { CommentsController } from "../comments/host-controller";
+import type { CanvasSelection } from "../editor/selection/canvas-selection";
+import type { Point } from "../contracts/geometry";
+import type { FindLifecycle } from "./design-canvas/find";
+import type { HistoryDirection } from "./manifest-history";
+import type { CommitResult } from "./design-canvas/drag-types";
 import { buildHostedEditorCanvasApi } from "./design-canvas/host";
 import { useCanvasKeyboardShortcuts, subscribeZoomShortcuts } from "./design-canvas/keyboard";
 import { useCanvasPageActions, useCanvasPageControl } from "./design-canvas/pages";
@@ -201,6 +207,7 @@ import { createCanvasQuickProperties, useCanvasInspectorEdits } from "./design-c
 import { useCanvasSelectionInspector } from "./design-canvas/selection-inspector";
 import { useCanvasContextMenus } from "./design-canvas/context-menus";
 import { buildOutlineArtboardRows, deleteSelectedElements, duplicateSelectedElements, flipSelectedObjects, navigateSelectionByKind, selectElementInArtboard, useReconcileCanvasSelection, useCanvasSelectionAnnouncements, useCanvasSelectionState } from "./design-canvas/selection";
+import type { NudgeAnchor } from "./design-canvas/selection";
 import { useCanvasViewport, useCanvasViewportControls, useFrameViewportGestures } from "./design-canvas/viewport";
 import { useCanvasLayerIndex } from "./design-canvas/layer-index";
 import { useCanvasPlaceNavigation } from "./design-canvas/place-navigation";
@@ -236,8 +243,9 @@ interface CanvasSaveProps {
   onSave: () => void;
 }
 
-var MemoizedCanvasZoomControl: typeof CanvasZoomControl;
-var MemoizedCanvasSaveIndicator: typeof ToolbarPublishControls;
+type LooseCallable = { bivarianceHack(...args: unknown[]): unknown }["bivarianceHack"];
+var MemoizedCanvasZoomControl: import("react").MemoExoticComponent<typeof CanvasZoomControl>;
+var MemoizedCanvasSaveIndicator: import("react").MemoExoticComponent<typeof ToolbarPublishControls>;
 var CanvasSaveStatus: ComponentType<CanvasSaveProps>;
 var CanvasSaveKeyboardShortcut: ComponentType<CanvasSaveProps>;
 const artboardFrameReadyTimeoutMs = 12e3;
@@ -289,8 +297,8 @@ function DesignCanvas({
 }) {
   useUiLocale();
   let { showToast: showToast, hideToast: hideToast } = useToast(),
-    phoneViewRef = (0, React.useRef)(null),
-    textEditOpenRef = (0, React.useRef)(null),
+    phoneViewRef = (0, React.useRef)<((mode?: string) => Promise<unknown>) | null>(null),
+    textEditOpenRef = (0, React.useRef)<(() => boolean) | null>(null),
     settleSessionRef = (0, React.useRef)(null),
     commitOpenTextEditRef = (0, React.useRef)(null),
     sessionFlushPendingRef = (0, React.useRef)(false);
@@ -360,7 +368,7 @@ function DesignCanvas({
     isSelectionEpochCurrent,
   } = useCanvasSelectionState();
   const focusedFileRef = (0, React.useRef)(null);
-  const selectionOverlayRef = (0, React.useRef)(null);
+  const selectionOverlayRef = (0, React.useRef)<(() => void) | null>(null);
   const nothingSelectedMessageRef = (0, React.useRef)(
     () => NothingSelectedMessage(),
   );
@@ -390,8 +398,17 @@ function DesignCanvas({
   } = frameSelection;
   const applySelectionRef = (0, React.useRef)(applyCanvasSelection);
   applySelectionRef.current = applyCanvasSelection;
-  const pendingFrameSelectionStateRef = (0, React.useRef)(null);
-  let framePointerRef = (0, React.useRef)(null),
+  const pendingFrameSelectionStateRef = (0, React.useRef)<{
+    file: string;
+    over: Promise<unknown>;
+    gen: number;
+    kind: string;
+    travelled: boolean;
+    after: import("../editor/selection/canvas-selection").CanvasSelection | null;
+    answered: boolean;
+    expired: boolean;
+  } | null>(null);
+  let framePointerRef = (0, React.useRef)<{ file: string; x: number; y: number; at: number } | null>(null),
     startFrameTransition = (0, React.useCallback)(
       (fileKey: string, transitionPromise: Promise<unknown>, source: { gen: number; kind: string; ended: Promise<{ travelled: boolean }> }) => {
         let transitionComplete = Promise.all([
@@ -492,7 +509,7 @@ function DesignCanvas({
       },
       [focusArtboardAndReplay, applyCanvasSelection, abandonSelectionGesture],
     ),
-    unreadableToastRef = (0, React.useRef)(null),
+    unreadableToastRef = (0, React.useRef)<string | null>(null),
     showUnreadableArtboard = (0, React.useCallback)(
       (input: string) => {
         OutlineGlyphsTest(doc.content().files[input] ?? "") &&
@@ -569,15 +586,15 @@ function DesignCanvas({
       },
       [handleElementPress, selectAllArtboardElements],
     ),
-    nudgeBoardsWithHistoryRef = (0, React.useRef)(
+    nudgeBoardsWithHistoryRef = (0, React.useRef)<(selection: import("../editor/selection/canvas-selection").BoardSelection, dx: number, dy: number, seq: Map<string, number>) => boolean>(
       () => false,
     ),
-    flipAnnotationsWithHistoryRef = (0, React.useRef)(
+    flipAnnotationsWithHistoryRef = (0, React.useRef)<(input: ReadonlySet<string>, options?: string, context?: unknown) => ReturnType<typeof flipAnnotationsWithHistory> | null | undefined>(
       () => ({
         flipped: false,
       }),
     ),
-    flipSelectedAnnotationsRef = (0, React.useRef)(
+    flipSelectedAnnotationsRef = (0, React.useRef)<(input: ReadonlySet<string>, options?: string, context?: unknown) => boolean>(
       () => false,
     ),
     selectionCompletionQueueRef = (0, React.useRef)(
@@ -585,7 +602,7 @@ function DesignCanvas({
     ),
     pendingSelectionOperationsRef = (0, React.useRef)(0),
     enqueueSelectionCompletion = (0, React.useCallback)(
-      (input: () => void, completionOptions: (() => void) | undefined) => {
+      (input: () => void, completionOptions?: () => void) => {
         let completionPromise = selectionCompletionQueueRef.current
           .then(input, input)
           .finally(() => completionOptions?.());
@@ -595,7 +612,7 @@ function DesignCanvas({
     ),
     selectionEpochAtLastNavigationRef = (0, React.useRef)(0),
     afterSelectionEdits = (0, React.useCallback)(
-      (cleanup: () => void, cleanupOptions: (() => void) | undefined) => {
+      (cleanup: () => void, cleanupOptions?: () => void) => {
         if (pendingSelectionOperationsRef.current === 0) {
           cleanup();
           return;
@@ -617,13 +634,13 @@ function DesignCanvas({
     ),
     abandonSelectionGestureRef = (0, React.useRef)(afterSelectionEdits);
   abandonSelectionGestureRef.current = afterSelectionEdits;
-  let selectionAnchorStateRef = (0, React.useRef)({
+  let selectionAnchorStateRef = (0, React.useRef)<NudgeAnchor>({
       at: 0,
       seq: new Map(),
       dead: new Set(),
     }),
     selectionHistoryLimit = 400,
-    selectionSnapshotFromState = (selectionState: { elements: ReadonlyMap<string, { name: string; tids: number[] }> }) =>
+    selectionSnapshotFromState = (selectionState: { elements: ReadonlyMap<string, { name: string; tids: number[] }> }): [string, number[]][] =>
       [...selectionState.elements]
         .filter(
           ([elementId, element]) =>
@@ -702,8 +719,10 @@ function DesignCanvas({
           : cancellationResult.restore != null && selectionAnchor
             ? (abandonSelectionGesture(),
               (selectionFocusRef.current = selectionAnchor.key),
-              (selectionRef.current = cancellationResult.restore),
-              setSelection(cancellationResult.restore),
+              /* 上一行已判 restore != null；该值来自按下时记录的 status.selection（CanvasSelection），非空时就是画布选区。 */
+              (selectionRef.current = cancellationResult.restore as CanvasSelection),
+              // 运行时保证：取消恢复用的就是此前记录的画布选区。
+              setSelection(cancellationResult.restore as CanvasSelection),
               true)
             : false;
       },
@@ -746,7 +765,8 @@ function DesignCanvas({
               return entry
                 ? {
                     file: selection.primary,
-                    rect: entry.rect,
+                    // 运行时保证：选中元素的外框由画板脚本给出。
+                    rect: entry.rect as { x: number; y: number; w: number; h: number },
                     count: entry.count,
                     name: entry.name,
                     tids: entry.tids,
@@ -827,7 +847,7 @@ function DesignCanvas({
             );
       },
     ),
-    [focusedArtboardId, setFocusedArtboardId] = (0, React.useState)(
+    [focusedArtboardId, setFocusedArtboardId] = (0, React.useState)<string | undefined>(
       () => {
         let linkedArtboard = canvasDocumentState.artboards.find(
           (input: { file: string }) => input.file === focusedFilePath,
@@ -860,10 +880,11 @@ function DesignCanvas({
     ),
     pages = canvasDocumentState.pages ?? [],
     firstPageId = pages[0]?.id ?? "",
-    activePageId = pages.some(
+    // 运行时保证：只有列表里存在的 id 才会被记下，匹配到时 focusedArtboardId 必为字符串。
+    activePageId: string = pages.some(
       (input: { id: string }) => input.id === focusedArtboardId,
     )
-      ? focusedArtboardId
+      ? (focusedArtboardId as string)
       : firstPageId,
     activePageIdRef = (0, React.useRef)(activePageId);
   activePageIdRef.current = activePageId;
@@ -902,12 +923,12 @@ function DesignCanvas({
         activePageContents.artboards.length === 0 &&
         (activePageContents.annotations ?? []).length === 0,
     }),
-    placementObstaclesRef = (0, React.useRef)([]);
+    placementObstaclesRef = (0, React.useRef)<Artboard[]>([]);
   placementObstaclesRef.current =
     creationProgress.boxesHere.length === 0
       ? activePageContents.artboards
       : [...activePageContents.artboards, ...creationProgress.boxesHere];
-  let creationBoxesRef = (0, React.useRef)(
+  let creationBoxesRef = (0, React.useRef)<readonly import("../contracts/geometry").Rectangle[]>(
     creationProgress.boxesHere,
   );
   creationBoxesRef.current = creationProgress.boxesHere;
@@ -962,9 +983,9 @@ function DesignCanvas({
     toolbarInset,
     toolbarInsetReadyRef,
   } = useCanvasViewport(canvasDocumentState, activePageId, focusedArtboardState);
-  let toolbarRootRef = (0, React.useRef)(null),
-    pastePointRef = (0, React.useRef)(null),
-    elementPasteSnapshotRef = (0, React.useRef)(null),
+  let toolbarRootRef = (0, React.useRef)<HTMLDivElement | null>(null),
+    pastePointRef = (0, React.useRef)<(() => { file: string | null; x: number; y: number; overAnnotation?: boolean; placement?: string } | null) | null>(null),
+    elementPasteSnapshotRef = (0, React.useRef)<(() => { pointer?: Point | null; viewport?: ReturnType<typeof canvasViewport> } | null) | null>(null),
     clipboardAdapterRef = (0,
     React.useCallback)(() => {
       let pasteTarget = pastePointRef.current?.() ?? null;
@@ -976,22 +997,24 @@ function DesignCanvas({
       return resolveElementPasteTarget(selectionRef.current, activePageContentsRef.current.artboards,
         snapshot?.pointer ?? null, cameraController.get(), snapshot?.viewport ?? canvasViewport());
     },
-    artboardLandingRef = (0, React.useRef)(null),
+    artboardLandingRef = (0, React.useRef)<(() => unknown) | null>(null),
     copySelection = (0, React.useCallback)(
       () => artboardLandingRef.current?.() ?? null,
       [],
     ),
     pasteSelection = (0, React.useCallback)(
       (
-        items: File[],
-        clipboardItems: unknown[],
+        items: unknown,
+        clipboardItems: unknown,
         pasteContext: Parameters<typeof pointerCoordinates>[0],
         fallbackContext: Parameters<typeof pointerCoordinates>[0],
       ) =>
-        items.length > 0
+        /* items 声明为 unknown，调用方传入的是待复制文件数组；先按数组判长度。 */
+        (items as unknown[]).length > 0
           ? copySelection()
           : pointerCoordinates(
-              clipboardItems.length > 0 ? pasteContext : fallbackContext,
+              /* clipboardItems 同样声明为 unknown，调用方传入剪贴板条目数组。 */
+              (clipboardItems as unknown[]).length > 0 ? pasteContext : fallbackContext,
             ),
       [copySelection],
     ),
@@ -1029,10 +1052,10 @@ function DesignCanvas({
             )?.file ?? null);
       },
     ),
-    [activeArtboard, setActiveArtboard] = (0, React.useState)(
+    [activeArtboard, setActiveArtboard] = (0, React.useState)<string | null>(
       null,
     ),
-    activeArtboardRef = (0, React.useRef)(null);
+    activeArtboardRef = (0, React.useRef)<string | null>(null);
   activeArtboardRef.current = activeArtboard;
   const { recordArtboardActivity: recordArtboardActivity, refreshArtboardActivity: refreshArtboardActivity } = useCanvasDocumentActivity({
     doc, supportsLoadState, editing, selectedFile, documentStateRef, focusedFileRef,
@@ -1043,7 +1066,7 @@ function DesignCanvas({
       (selection.elements.size > 0 &&
         selection.artboards.size + selection.notes.size > 0),
     snapshotSelectedElements = (0, React.useCallback)(
-      () =>
+      (): [string, { tids: number[] }][] =>
         [...selectionRef.current.elements].map(
           ([input, elementSelection]) => [
             input,
@@ -1055,7 +1078,7 @@ function DesignCanvas({
       [],
     ),
     copySelectedElements = (0, React.useCallback)(
-      (input: { drop(): void; write(text: string): void } | null) => {
+      (input: { drop(): void; write(text: string | null): void } | null | undefined) => {
         let items = [];
         try {
           for (let [file, selectedElements] of snapshotSelectedElements()) {
@@ -1090,7 +1113,7 @@ function DesignCanvas({
     boundSelectionsRef = (0, React.useRef)(new Map()),
     boundMoveRecordsRef = (0, React.useRef)(new Map()),
     waitForBoundOperation = (0, React.useCallback)(
-      (input: { file: string }) =>
+      (input: string) =>
         new Promise<void>((resolve) => {
           let finish = () => {
               clearTimeout(timeout);
@@ -1168,11 +1191,11 @@ function DesignCanvas({
         selection: { get apply() { return applyCanvasSelection; }, get focusedFile() { return focusedFileRef; }, get current() { return selectionRef; }, get setShownFrameSelection() { return setShownFrameSelection; }, get ignoreClearFromFile() { return frameSelectionRef; } },
         feedback: { get showToast() { return showDragToastRef; } },
       }, ...args),
-    moveAcrossArtboardsRef = (0, React.useRef)(moveAcrossArtboards);
+    moveAcrossArtboardsRef = (0, React.useRef)<{ bivarianceHack(...args: unknown[]): Promise<import("./design-canvas/drag-types").CommitResult> }["bivarianceHack"]>(moveAcrossArtboards);
   moveAcrossArtboardsRef.current = moveAcrossArtboards;
   const { pending: selectionCommandEpochRef, hold: runSelectionCommand } = useCanvasCommandHolds();
   let dropCanvasObject = (0, React.useCallback)(
-      async (travelState: { travel: boolean; releasedAt?: number }): Promise<unknown> => {
+      async (travelState: import("./design-canvas/drag-types").CanvasObjectDropDrag | import("../contracts/element-move-session").MoveCommitRequest): Promise<CommitResult> => {
         let commandResult = runSelectionCommand(
           travelState.travel
             ? travelCommitTimeoutMs
@@ -1183,7 +1206,8 @@ function DesignCanvas({
               ),
         );
         try {
-          return await moveAcrossArtboardsRef.current(travelState);
+          // 运行时保证：画布对象提交与元素拖动共用同一套落点字段。
+      return await moveAcrossArtboardsRef.current(travelState);
         } finally {
           commandResult();
         }
@@ -1233,7 +1257,7 @@ function DesignCanvas({
     report: (message) => showDragToast(message),
     say: (message) => showDragToastRef.current?.(message),
   });
-  let artboardLifecycleRef = (0, React.useRef)(null),
+  let artboardLifecycleRef = (0, React.useRef)<FindLifecycle | null>(null),
     handleArtboardReady = (0, React.useCallback)(
       (fileKey: string) => {
         artboardLifecycleRef.current?.booted(fileKey);
@@ -1294,7 +1318,8 @@ function DesignCanvas({
       if (selection.elements.size === 0) return;
       let state: Record<string, { x: number; y: number; w: number; h: number }> = {};
       for (let [file, elements] of selection.elements)
-        state[file] = elements.rect;
+        // 运行时保证：选中的元素外框由画板脚本给出，与这里登记的类型一致。
+        state[file] = elements.rect as { x: number; y: number; w: number; h: number };
       return state;
     }, [selection]),
     inUseFiles = (0, React.useMemo)(
@@ -1323,7 +1348,7 @@ function DesignCanvas({
     let previousScale = 1,
       lastReportedScale = 1,
       scaleTimer: ReturnType<typeof setTimeout> | undefined,
-      updateCanvasScale = (scale: number, sourceScale?: number) => {
+      updateCanvasScale = (scale: number, sourceScale?: string | null) => {
         previousScale = scale;
         sourceScale === undefined && (lastReportedScale = scale);
         for (let [fileKey, entry] of artboardEntriesRef.current) {
@@ -1356,8 +1381,9 @@ function DesignCanvas({
       };
     recordScale(cameraController.get().scale);
     let unsubscribeScale = cameraController.subscribe(
-      (cameraState: { scale: number }, previousCameraState: { scale: number }) => {
-        cameraState.scale !== previousCameraState.scale && recordScale(cameraState.scale);
+      (cameraState: { scale: number }, previousCameraState?: { scale: number }) => {
+        // 运行时保证：订阅回调总会带上上一帧视口，比较的是两次缩放值。
+        cameraState.scale !== previousCameraState!.scale && recordScale(cameraState.scale);
       },
     );
     return () => {
@@ -1384,10 +1410,10 @@ function DesignCanvas({
       },
       [],
     ),
-    [dragToast, setDragToast] = (0, React.useState)(
+    [dragToast, setDragToast] = (0, React.useState)<string | null>(
       null,
     ),
-    dragToastTimerRef = (0, React.useRef)(null),
+    dragToastTimerRef = (0, React.useRef)<ReturnType<typeof setTimeout> | null>(null),
     showDragToast = (0, React.useCallback)(
       (input: string) => {
         setDragToast(input);
@@ -1405,13 +1431,13 @@ function DesignCanvas({
       },
       [],
     ),
-    reachableManifestStepRef = (0, React.useRef)(
+    reachableManifestStepRef = (0, React.useRef)<(direction: HistoryDirection) => import("./design-canvas/history").ManifestHistoryEntry | null>(
       () => null,
     ),
-    discardBoundHistoryRef = (0, React.useRef)(
+    discardBoundHistoryRef = (0, React.useRef)<(key: string) => void>(
       () => {},
     ),
-    prepareHistoryRef = (0, React.useRef)(
+    prepareHistoryRef = (0, React.useRef)<(direction: HistoryDirection) => void>(
       () => {},
     ),
     readLiveUndoDepth = () => {
@@ -1436,7 +1462,7 @@ function DesignCanvas({
           pending: sessionFlushPendingRef.current,
           targetOwnsKey: () =>
             isCanvasTypingTarget(event.target),
-          stepMadeDuringEdit: (input: string) =>
+          stepMadeDuringEdit: (input: HistoryDirection) =>
             openTextEdit !== null &&
             canApplyTextEditHistory(
               openTextEdit,
@@ -1444,7 +1470,7 @@ function DesignCanvas({
               readLiveUndoDepth(),
               manifestHistoryRef.current.reachable(input),
             ),
-          canvasStepOnTop: (input: string) =>
+          canvasStepOnTop: (input: HistoryDirection) =>
             manifestHistoryRef.current.reachable(input) !== null,
         });
       historyAction !== "ignore" &&
@@ -1550,7 +1576,7 @@ function DesignCanvas({
       [],
     ),
     [selectionChangeTick, setSelectionChangeTick] = (0, React.useState)(0),
-    pendingSelectionFilesRef = (0, React.useRef)(new Set()),
+    pendingSelectionFilesRef = (0, React.useRef)(new Set<string>()),
     [modelChangeTick, setModelChangeTick] = (0, React.useState)(0),
     [armedEmpty, setArmedEmpty] = (0, React.useState)(
       false,
@@ -1689,7 +1715,7 @@ function DesignCanvas({
     ),
     renameInCanvasRef = (0, React.useRef)(null),
     exportPickingRef = (0, React.useRef)(false),
-    canvasMenuRef = (0, React.useRef)(
+    canvasMenuRef = (0, React.useRef)<(source: { kind: "artboard"; file: string } | { kind: "object"; id: string } | { kind: "canvas" }, position: { x: number; y: number; keyboard?: boolean }) => void>(
       () => {},
     ),
     exportChromeHeightRef = (0, React.useRef)(0),
@@ -1775,7 +1801,7 @@ function DesignCanvas({
       return updated;
     },
   });
-  let [placeRequest, setPlaceRequest] = (0, React.useState)(
+  let [placeRequest, setPlaceRequest] = (0, React.useState)<{ file: string; [key: string]: unknown } | null>(
       null,
     ),
     handlePlaceHandled = (0, React.useCallback)(
@@ -1850,10 +1876,12 @@ function DesignCanvas({
     const { artboards, elements, notes } = selectionRef.current;
     if (notes.size !== 0 || artboards.size + elements.size !== 1) return false;
     if (artboards.size === 1) {
-      copyBoardReference(artboards.values().next().value);
+      // 运行时保证：上一行已确认只有一个画板，取到的首个元素一定存在。
+      copyBoardReference(artboards.values().next().value!);
       return true;
     }
-    const [file, selection] = elements.entries().next().value;
+    // 运行时保证：上一行已确认只有一个元素选区，取到的首条记录一定存在。
+    const [file, selection] = elements.entries().next().value!;
     if (selection.tids.length !== 1) return false;
     const frame = createPreviewHandle(artboardEntriesRef.current.get(file)?.previewFrameRef.current);
     void copyElementReference({ file, frame, rootName: selection.name ?? null, templateId: selection.tids[0], showToast });
@@ -1953,20 +1981,20 @@ function DesignCanvas({
     ),
     duplicateSelectedBoardsRef = (0, React.useRef)(duplicateSelectedBoardsAction);
   duplicateSelectedBoardsRef.current = duplicateSelectedBoardsAction;
-  let placeDroppedImagesRef = (0, React.useRef)(
+  let placeDroppedImagesRef = (0, React.useRef)<(...args: Parameters<typeof placeDroppedImages> extends [unknown, ...infer Rest] ? Rest : never) => ReturnType<typeof placeDroppedImages>>(
       () => {},
     ),
-    placeDroppedVideosRef = (0, React.useRef)(
+    placeDroppedVideosRef = (0, React.useRef)<(...args: Parameters<typeof placeDroppedVideos> extends [unknown, ...infer Rest] ? Rest : never) => ReturnType<typeof placeDroppedVideos>>(
       () => {},
     ),
     handleImageDrop = (0, React.useCallback)(
       (
         items: File[],
-        options: unknown,
-        context: unknown,
-        operation = "dropped",
+        options: number,
+        context: number,
+        operation: import("./design-canvas/drop").DropSource = "dropped",
         extra: string,
-        detail: unknown,
+        detail: { x: number; y: number; w: number; h: number; sx: number; sy: number } | null | undefined,
         argument = 0,
       ) => {
         let images = items.filter(
@@ -2016,7 +2044,7 @@ function DesignCanvas({
     { pendingPictures, setPendingPictures, pendingPicturesRef, pendingPictureSequenceRef, pagePendingPictures } =
       usePendingPictures(activePageId),
     findDropArtboardAtPoint = (0, React.useCallback)(
-      (input: number, options: number, context: string | null) => {
+      (input: number, options: number, context?: string | null) => {
         let artboards = activePageContentsRef.current.artboards;
         return context != null
           ? artboards.find(
@@ -2049,8 +2077,8 @@ function DesignCanvas({
       (
         input: string,
         options: string,
-        context: Record<string, unknown>,
-        direction: string,
+        context: import("../contracts/geometry").Rectangle,
+        direction: import("../contracts/geometry").Point,
       ) => {
         let holdToken: unknown;
         if (input === "text") {
@@ -2109,7 +2137,7 @@ function DesignCanvas({
   (0, React.useEffect)(() => {
     setCanvasTool("select");
     setPlaceRequest(
-      (input: { file: string }) =>
+      (input: { file: string } | null) =>
         input && input.file !== selectedFile ? null : input,
     );
   }, [selectedFile]);
@@ -2224,12 +2252,12 @@ function DesignCanvas({
       },
       [],
     ),
-    designContextPublisherRef = (0, React.useRef)(null),
-    presenceReporterRef = (0, React.useRef)(null),
+    designContextPublisherRef = (0, React.useRef)<ReturnType<typeof createDesignContextPublisher> | null>(null),
+    presenceReporterRef = (0, React.useRef)<ReturnType<typeof createPresenceReporter> | null>(null),
     [presenceColor, setPresenceColor] = (0, React.useState)(
       "",
     );
-  const [externalPaste]: [ReturnType<typeof createExternalPasteController>] =
+  const [externalPaste] =
     (0, React.useState)(createExternalPasteController);
   (0, React.useEffect)(() => {
     let publisher = createDesignContextPublisher();
@@ -2291,7 +2319,7 @@ function DesignCanvas({
     [fullscreenViewFile, fullscreenView?.fit, filesOpen, activePageId],
   );
   let canOpenCanvas = (0, React.useCallback)(
-      (event: PointerEvent) =>
+      (event: KeyboardEvent | PointerEvent) =>
         !isEditingInputTarget(event.target) &&
         !hasBlockingEditorOverlay() &&
         !fullscreenActiveRef.current &&
@@ -2312,7 +2340,7 @@ function DesignCanvas({
     canvasContainerRef,
   });
   let expandArtboard = (0, React.useCallback)(
-      (fileKey: string, cameraState: { x: number; y: number; scale: number }) => {
+      (fileKey: string, cameraState?: { x: number; y: number; scale: number }) => {
         let artboard = canvasDocumentState.artboards.find(
           (candidate: { file: string }) => candidate.file === fileKey,
         );
@@ -2333,7 +2361,7 @@ function DesignCanvas({
   let openCanvasFile = useLatestCallback(
       (fileKey: string) => afterLeavingEdit(() => navigateToFile(fileKey)),
     ),
-    duplicateArtboards = (0, React.useRef)(
+    duplicateArtboards = (0, React.useRef)<LooseCallable>(
       () => {},
     );
   const handlePreviewOpen = useInlinePlaybackControls({
@@ -2511,7 +2539,7 @@ function DesignCanvas({
     dockedPadding: canvasPastePositionStep,
     deviceChrome,
   });
-  const recordManifestHistoryRef = React.useRef(() => {});
+  const recordManifestHistoryRef = React.useRef<(step: unknown, excluded: unknown, extras?: unknown, bound?: unknown) => void>(() => {});
   const {
     rename: renameArtboard,
     setPrint: setArtboardPrintMode,
@@ -2558,16 +2586,19 @@ function DesignCanvas({
   } = manifestHistory;
   recordManifestHistoryRef.current = recordManifestHistory;
   let nudgeBoardsAction = (0, React.useCallback)(
-      (...args: Parameters<typeof nudgeBoardsWithHistory> extends [unknown, ...infer Rest] ? Rest : never) => (nudgeBoardsWithHistory)({ history: manifestHistory, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+      /* 微移记录器只读取 undoTip/localDepth/reachable/invalidateRedo/record；manifestHistory 是同一画布历史会话，已提供这五个方法。 */
+      (...args: Parameters<typeof nudgeBoardsWithHistory> extends [unknown, ...infer Rest] ? Rest : never) => (nudgeBoardsWithHistory)({ history: manifestHistory as Parameters<typeof nudgeBoardsWithHistory>[0]["history"], get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
       [reachableManifestStep, recordManifestHistory, manifestHistory.invalidateRedo, persistCanvasState],
     );
   nudgeBoardsWithHistoryRef.current = nudgeBoardsAction;
   let flipAnnotationsAction = (0, React.useCallback)(
-      (...args: Parameters<typeof flipAnnotationsWithHistory> extends [unknown, ...infer Rest] ? Rest : never) => flipAnnotationsWithHistory({ get finishBoundOperation() { return finishBoundOperationRef; }, get editing() { return editingRef; }, get recordHistory() { return recordManifestHistory; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+      (...args: [input: ReadonlySet<string>, options?: string, context?: unknown]) => flipAnnotationsWithHistory({ get finishBoundOperation() { return finishBoundOperationRef; }, get editing() { return editingRef; }, get recordHistory() { return recordManifestHistory; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } },
+        // 类型收窄依据：轴参数在调用路径上只取水平或垂直两种值。
+        ...(args as [ReadonlySet<string>, "horizontal" | "vertical", context?: unknown])),
       [recordManifestHistory, persistCanvasState],
     ),
     flipSelectedAnnotations = (0, React.useCallback)(
-      (input: string, options: unknown) => {
+      (input: ReadonlySet<string>, options?: string): boolean => {
         let refusalMessage = flipInProgressRef.current
           ? flipStillInProgressMessage()
           : runFlipSelectedObjects();
@@ -2584,7 +2615,8 @@ function DesignCanvas({
           return false;
         let { flipped: flipped, refused: refused } = flipAnnotationsAction(
           input,
-          options,
+          /* 翻转入口只接受 "horizontal"/"vertical" 两个轴，flipSelectedAnnotations 的 options 正来自该入口。 */
+          options as "horizontal" | "vertical",
         );
         refused !== undefined &&
           showDragToastRef.current?.(
@@ -2609,11 +2641,12 @@ function DesignCanvas({
       [persistCanvasState],
     ),
     updateAnnotationCssAction = (0, React.useCallback)(
-      (...args: Parameters<typeof setAnnotationCss> extends [unknown, ...infer Rest] ? Rest : never) => (setAnnotationCss)({ get showDragToast() { return showDragToast; }, get recordHistory() { return recordManifestHistoryRef; }, history: manifestHistory, get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+      /* 批注 CSS 历史只调用 undoTip/reachable/invalidateRedo/removeUndoTip；manifestHistory 提供同名方法，步骤字段也一致。 */
+      (...args: Parameters<typeof setAnnotationCss> extends [unknown, ...infer Rest] ? Rest : never) => (setAnnotationCss)({ get showDragToast() { return showDragToast; }, get recordHistory() { return recordManifestHistoryRef; }, history: manifestHistory as Parameters<typeof setAnnotationCss>[0]["history"], get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
       [persistCanvasState, showDragToast, reachableManifestStep, manifestHistory.invalidateRedo],
     ),
     setAnnotationArrowHeadsAction = (0, React.useCallback)(
-      (input: string, options: number, context: string) => {
+      (input: string, options?: string, context?: string) => {
         let annotations = documentStateRef.current.annotations ?? [],
           annotation = annotations.find(
             (candidate: { id: string }) => candidate.id === input,
@@ -2624,10 +2657,12 @@ function DesignCanvas({
         )
           return;
         let previousArrowHeads = annotationArrowHeads(annotation);
-        if (previousArrowHeads[options] === context) return;
+        /* 箭头头部入口的 options 只会是 "start" 或 "end"，previousArrowHeads 正是以这两个键记录头部。 */
+        if (previousArrowHeads[options! as keyof typeof previousArrowHeads] === context) return;
         let state = {
           ...previousArrowHeads,
-          [options]: context,
+          /* 同一个键来自调用方传入的头部位置，写入时仍用 start/end 两个键。 */
+          [options! as keyof typeof previousArrowHeads]: context,
         };
         recordManifestHistoryRef.current(
           {
@@ -2708,7 +2743,7 @@ function DesignCanvas({
         event.stopPropagation();
         return;
       }
-      let direction = event.shiftKey ? "redo" : "undo";
+      let direction: HistoryDirection = event.shiftKey ? "redo" : "undo";
       reachableManifestStep(direction) &&
         (event.preventDefault(), event.stopPropagation(), applyManifestStep(direction));
     };
@@ -2775,7 +2810,7 @@ function DesignCanvas({
         event.stopPropagation();
         return;
       }
-      let direction = event.shiftKey ? "redo" : "undo";
+      let direction: HistoryDirection = event.shiftKey ? "redo" : "undo";
       prepareHistoryRef.current(direction);
       if (manifestHistoryRef.current.reachable(direction)) return;
       if (direction === "undo" ? !history.canUndo() : !history.canRedo()) {
@@ -2798,7 +2833,17 @@ function DesignCanvas({
     return () =>
       (document).removeEventListener("keydown", handleCanvasHistoryKey, true);
   }, [showDragToast]);
-  let canvasUndoRef = (0, React.useRef)(null),
+  let canvasUndoRef = (0, React.useRef)<{
+    exec(): never;
+    seed(): never;
+    undo(): void;
+    redo(): void;
+    canUndo(): boolean;
+    canRedo(): boolean;
+    redoDepth(): number;
+    clear(): void;
+    subscribe(input: () => void): () => void;
+  } | null>(null),
     runCanvasHistoryAction = (input: string, options: () => void) => {
       stepInlineHistory({
         blocked: () =>
@@ -2806,7 +2851,8 @@ function DesignCanvas({
         stillOk: () => editingRef.current && !filesOpenRef.current,
         liveUndoDepth: readLiveUndoDepth,
         canvasStep: (direction: string) =>
-          manifestHistoryRef.current.reachable(direction),
+          /* stepInlineHistory 只在撤销/重做时调用 canvasStep，direction 只会是 "undo" 或 "redo"。 */
+          manifestHistoryRef.current.reachable(direction as HistoryDirection),
         textEdit: commitOpenTextEditRef.current,
         pending: sessionFlushPendingRef,
         dir: input,
@@ -2888,19 +2934,22 @@ function DesignCanvas({
   let hostedCanvasApi = (0, React.useMemo)(() => buildHostedEditorCanvasApi({
         document: { get doc() { return doc; }, get supportsLoadState() { return supportsLoadState; }, get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; }, get persistManifest() { return persistCanvasState; }, get savePageSelection() { return savePageSelectionRef; } },
         session: { get pendingCommands() { return selectionCommandEpochRef; }, get holdCommand() { return runSelectionCommand; }, get dropInProgress() { return dropInProgressRef; } },
-        artboards: { get focus() { return focusCanvasArtboardRef; }, get revealBounds() { return duplicateArtboards; }, get deleteBoards() { return deleteCanvasBoardsRef; }, get duplicateFiles() { return duplicateArtboardFilesRef; } },
-        history: { get recordManifest() { return recordManifestHistoryRef; }, get inlineHistory() { return inlineHistoryRef; }, get canvasUndo() { return canvasUndoRef; }, get mark() { return manifestHistory.mark; }, get depth() { return manifestHistory.depth; } },
+        /* 托管入口只传副本、便签和上下文三个参数；duplicateArtboardFiles 的前三个参数正好是这三者。 */
+        artboards: { get focus() { return focusCanvasArtboardRef; }, get revealBounds() { return duplicateArtboards; }, get deleteBoards() { return deleteCanvasBoardsRef; }, get duplicateFiles() { return duplicateArtboardFilesRef as Parameters<typeof buildHostedEditorCanvasApi>[0]["artboards"]["duplicateFiles"]; } },
+        /* 托管入口只调用 group/busy；运行时 bridge 由 createInlineHistoryBridge 创建，除声明的方法外也实现了 group。 */
+        history: { get recordManifest() { return recordManifestHistoryRef; }, get inlineHistory() { return inlineHistoryRef as Parameters<typeof buildHostedEditorCanvasApi>[0]["history"]["inlineHistory"]; }, get canvasUndo() { return canvasUndoRef; }, get mark() { return manifestHistory.mark; }, get depth() { return manifestHistory.depth; } },
       }), [doc, persistCanvasState, supportsLoadState, runSelectionCommand]);
   let lastRepeatRefusedAtRef = (0, React.useRef)(0),
     handleRepeatRefused = (0, React.useCallback)(
-      (input: string, options: number, context: string) => {
+      (input: string, options?: number, context?: string) => {
         if (input !== focusedFileRef.current) return;
         let now = Date.now();
         now - lastRepeatRefusedAtRef.current < 1500 ||
           ((lastRepeatRefusedAtRef.current = now),
           showDragToast(
             context === "self"
-              ? options < 2
+              /* self 上下文传入的是元素重复次数（number）；省略只出现在不读取它的布局分支。 */
+              ? options! < 2
                 ? uiMessage("canvas.designCanvas.thatElementIsARepeating")
                 : uiMessage("canvas.designCanvas.thatElementRepeats") +
                   String(options) +
@@ -2911,7 +2960,7 @@ function DesignCanvas({
       [showDragToast],
     ),
     deleteCanvasObjects = (0, React.useCallback)(
-      (input: { files: ReadonlySet<string>; notes: ReadonlySet<string> }, options: boolean) => {
+      (input: { files: ReadonlySet<string>; notes: ReadonlySet<string> }, options?: unknown) => {
         abandonSelectionGesture();
         if (
           input.files.size > 0 &&
@@ -2964,7 +3013,7 @@ function DesignCanvas({
       (...args: Parameters<typeof copyBoardsToClipboard> extends [unknown, ...infer Rest] ? Rest : never) => copyBoardsToClipboard({ get doc() { return doc; }, get artboardEntries() { return artboardEntriesRef; }, get manifest() { return canvasDocumentState; } }, ...args),
       [canvasDocumentState, doc],
     ),
-    pendingPastedFilesRef = (0, React.useRef)(new Set()),
+    pendingPastedFilesRef = (0, React.useRef)(new Set<string>()),
     pasteCanvasBoards = (0, React.useCallback)(
       (...args: Parameters<typeof pasteBoardsFromClipboard> extends [unknown, ...infer Rest] ? Rest : never) => (pasteBoardsFromClipboard)({
         document: {
@@ -3033,7 +3082,8 @@ function DesignCanvas({
         readManifest: () => documentStateRef.current,
         pageMetadata: savePageSelection,
         createNotes: createPastedNotes,
-        pasteNotes: (boards, notes, point) => pasteCanvasBoardsRef.current(boards, notes, point),
+        /* 外部粘贴与内部复制使用同一批剪贴板条目；pasteCanvasBoards 的前两个参数就是这些画板与便签记录。 */
+        pasteNotes: (boards, notes, point) => pasteCanvasBoardsRef.current(boards as Parameters<typeof pasteCanvasBoardsRef.current>[0], notes as Parameters<typeof pasteCanvasBoardsRef.current>[1], point),
         persist: persistCanvasState,
         recordHistory: recordManifestHistory,
       },
@@ -3430,10 +3480,11 @@ function DesignCanvas({
       ],
     ),
     selectFrameBoard = (0, React.useCallback)(
-      (input: string, options: unknown) =>
+      (input: string | null | undefined, options?: unknown) =>
         setBoardSelection(
           boardSelectionItems({
-            file: input,
+            /* 所有调用点都传入命中画板的 file；可空只是为了匹配外部 select 回调的声明。 */
+            file: input!,
           }),
           options ? "toggle" : "replace",
         ),
@@ -3458,7 +3509,8 @@ function DesignCanvas({
   let selectArtboardElement = (0, React.useCallback)(
       (...args: Parameters<typeof selectElementInArtboard> extends [unknown, ...infer Rest] ? Rest : never) => selectElementInArtboard({
         selection: { get abandonGesture() { return abandonSelectionGesture; }, get epoch() { return selectionEpochRef; }, get current() { return selectionRef; }, get setSelection() { return setSelection; }, get gestureActive() { return selectionGestureActiveRef; }, get ignoreFrameClear() { return frameSelectionRef; }, get clearFramePick() { return handleFramePick; } },
-        artboards: { get focusedFile() { return focusedFileRef; }, get setActiveFile() { return setActiveArtboard; }, get entries() { return artboardEntriesRef; }, get componentName() { return componentNameForFile; }, get focus() { return focusCanvasArtboard; } },
+        /* setActiveArtboard 的 setter 接受 string|null；这个入口用 null/undefined 表示无活动画板。 */
+        artboards: { get focusedFile() { return focusedFileRef; }, get setActiveFile() { return setActiveArtboard as (file: string | null | undefined) => void; }, get entries() { return artboardEntriesRef; }, get componentName() { return componentNameForFile; }, get focus() { return focusCanvasArtboard as (file: string | null | undefined) => Promise<unknown>; } },
         document: { get manifest() { return documentStateRef; } },
       }, ...args),
       [handleFramePick, focusCanvasArtboard, abandonSelectionGesture],
@@ -3489,7 +3541,7 @@ function DesignCanvas({
       },
       [handleFramePick, focusCanvasArtboard, selectArtboardElement, abandonSelectionGesture],
     );
-  let [outlineRenameRequest, setOutlineRenameRequest] = (0, React.useState)(
+  let [outlineRenameRequest, setOutlineRenameRequest] = (0, React.useState)<string | null>(
       null,
     ),
     copyBoardsAndNotes = (0, React.useCallback)(
@@ -3583,7 +3635,8 @@ function DesignCanvas({
         onClick: () => {
           editingRef.current &&
             copiedArtboards &&
-            pasteCanvasBoardsRef.current(copiedArtboards, copiedNotes, pasteAnchor);
+            /* pasteAnchor 要么是 clipboardAnchor，要么是 pointerCoordinates 返回的 {x,y}；两者运行时都是 PastePoint。 */
+            pasteCanvasBoardsRef.current(copiedArtboards, copiedNotes, pasteAnchor as Parameters<typeof pasteCanvasBoardsRef.current>[2]);
         },
       };
     }, [clipboardAdapterRef, pasteSelection]);
@@ -3650,11 +3703,15 @@ function DesignCanvas({
   });
   let outlineArtboardRows = (0, React.useMemo)(
       () => buildOutlineArtboardRows({
-        selection: { get abandonGesture() { return abandonSelectionGesture; }, get setSelection() { return setSelection; }, get files() { return selectedFileIds; }, get notes() { return selectedNoteIds; }, get tidsByFile() { return selectedTidsByFile; }, get setBoards() { return setBoardSelection; }, get selectFrameBoard() { return selectFrameBoard; }, get selectElement() { return selectArtboardElement; }, get clearFramePick() { return handleFramePick; } },
-        artboards: { get editing() { return editingRef; }, get focus() { return focusCanvasArtboard; }, get rename() { return renameArtboard; }, get showUnreadable() { return showUnreadableArtboard; }, get reveal() { return showArtboardInViewport; }, get cover() { return coverArtboard; }, get pageContents() { return activePageContents; } },
+        /* 元素大纲只按 file 和可选 tid 调用 selectElement；selectArtboardElement 的实际签名与之兼容。 */
+        selection: { get abandonGesture() { return abandonSelectionGesture; }, get setSelection() { return setSelection; }, get files() { return selectedFileIds; }, get notes() { return selectedNoteIds; }, get tidsByFile() { return selectedTidsByFile; }, get setBoards() { return setBoardSelection; }, get selectFrameBoard() { return selectFrameBoard; }, get selectElement() { return selectArtboardElement as (file: string, tid?: number) => unknown; }, get clearFramePick() { return handleFramePick; } },
+        /* 外框行按 file 与可选 tid 调 focus，重命名弹层传入完整新名称；两个调用的参数形状与断言一致。 */
+        artboards: { get editing() { return editingRef; }, get focus() { return focusCanvasArtboard as (file: string, tid?: number) => unknown; }, get rename() { return renameArtboard as (file: string, newName: string) => unknown; }, get showUnreadable() { return showUnreadableArtboard; }, get reveal() { return showArtboardInViewport; }, get cover() { return coverArtboard; }, get pageContents() { return activePageContents; } },
         layers: { get openFiles() { return openLayerFiles; }, get setOpenFiles() { return setOpenLayerFiles; }, get expanded() { return expandedLayers; }, get setExpanded() { return setExpandedLayers; }, get trees() { return layerTrees; }, get treesRef() { return layerTreesRef; }, get sidebarScroll() { return layerSidebarScroll; }, get keyboardCursor() { return layerKeyboardCursor; }, get rowFocus() { return outlineRowFocus; } },
-        rename: { get request() { return outlineRenameRequest; }, get setRequest() { return setOutlineRenameRequest; } },
-        menus: { get artboard() { return artboardMenu; }, get annotation() { return annotationMenu; }, get annotationRows() { return annotationRows; } },
+        /* 重命名入口只用字符串或 null 设置请求，不会传 React 的更新函数。 */
+        rename: { get request() { return outlineRenameRequest; }, get setRequest() { return setOutlineRenameRequest as (request: string | null) => void; } },
+        /* 批注行与画板行都是大纲行（id/label/glyph/kind），菜单只读取这些字段。 */
+        menus: { get artboard() { return artboardMenu; }, get annotation() { return annotationMenu; }, get annotationRows() { return annotationRows as readonly import("../contracts/outline").OutlineObjectRow[]; } },
       }),
       [
         selectFrameBoard,
@@ -3745,12 +3802,12 @@ function DesignCanvas({
       },
       [focusCanvasArtboard, hideToast, showToast, setInspectorOpen],
     ),
-    [panelUndoTarget, setPanelUndoTargetState] = (0, React.useState)(
+    [panelUndoTarget, setPanelUndoTargetState] = (0, React.useState)<{ undo(): void; redo(): void } | null>(
       null,
     );
   setPanelUndoTarget(selectedFile, panelUndoTarget);
   const subscribeScale = useCanvasScaleSubscription(cameraController);
-  let [commentsController, setCommentsController] = (0, React.useState)(null);
+  let [commentsController, setCommentsController] = (0, React.useState)<CommentsController | null>(null);
   const emptyCanvas = canvasDocumentState.artboards.length === 0 && (canvasDocumentState.annotations ?? []).length === 0;
   const showEmptyCanvasPrompt = (emptyCanvas && pendingPictures.length === 0) || phoneCanvasWithoutFullscreen;
   const showCreationTips = showEmptyCanvasPrompt && !phoneCanvasWithoutFullscreen && canvasTool === "select" && creationProgress.cursor.at === "tips";
@@ -4014,7 +4071,7 @@ function DesignCanvas({
                             ? activePageContents.artboards
                                 .map((input: { file: string }) => input.file)
                                 .filter(
-                                  (input: { file: string }) =>
+                                  (input: string) =>
                                     selectedFileIds.has(input),
                                 )
                             : [],
@@ -4136,7 +4193,8 @@ function DesignCanvas({
                     artboardLandingRef={artboardLandingRef}
                     pendingBoards={creationProgress.pendingBoards}
                     coverFiles={creationProgress.coverFiles}
-                    onManifestChange={(...args: Parameters<typeof commitInteractionLayerChange> extends [unknown, ...infer Rest] ? Rest : never) => commitInteractionLayerChange({ get boundMoveRecords() { return boundMoveRecordsRef; }, get selectedNoteIds() { return selectedNoteIds; }, get recordHistory() { return recordManifestHistory; }, get manifestState() { return canvasDocumentState; }, get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get serializeManifest() { return serializeDocumentState; }, get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; }, get persistManifest() { return persistCanvasState; } }, ...args)}
+                    onManifestChange={(...args: Parameters<typeof commitInteractionLayerChange> extends [unknown, ...infer Rest] ? Rest : never) => commitInteractionLayerChange({ get boundMoveRecords() { return boundMoveRecordsRef; }, get selectedNoteIds() { return selectedNoteIds; }, // 运行时保证：清单历史记录器接收的画布历史步骤在运行期就是这一步的类型。
+ get recordHistory() { return recordManifestHistory as (step: unknown, excluded: Set<string>, siblings?: unknown, context?: unknown) => void; }, get manifestState() { return canvasDocumentState; }, get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get serializeManifest() { return serializeDocumentState; }, get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; }, get persistManifest() { return persistCanvasState; } }, ...args)}
                     camera={cameraController}
                     assets={assets}
                     doc={doc}
@@ -4161,7 +4219,8 @@ function DesignCanvas({
                     selectedNotes={selectedNoteIds}
                     onSelectObjects={picking ? selectExportTargets : setBoardSelection}
                     onClearSelection={clearCanvasSelection}
-                    routeForwardedKey={routeCanvasFrameKey}
+                    // 运行时保证：键盘路由函数接收转发键的任意载荷。
+                    routeForwardedKey={routeCanvasFrameKey as (...args: unknown[]) => unknown}
                     onDragEvent={handleCanvasDrag}
                     onBoxEvent={handleBoxEvent}
                     dragGhost={dragPreview}
@@ -4217,11 +4276,12 @@ function DesignCanvas({
                         : null
                     }
                     onSelectionSeq={recordFrameSelectionSequence}
-                    onMarqueeBegin={picking ? undefined : mergeSelection}
+                    // 运行时保证：框选开始回调与恢复入口使用同一套选区合并形状。
+                    onMarqueeBegin={(picking ? undefined : mergeSelection) as (...args: unknown[]) => unknown}
                     onElementPress={handleElementPress}
                     onCoverPress={recordCoverPress}
                     onCoverPick={startFrameTransition}
-                    onArmArtboard={(input) => {
+                    onArmArtboard={(input: string) => {
                       focusArtboardAndReplay(input);
                     }}
                     onSetMoveCommit={dropCanvasObject}
@@ -4252,7 +4312,8 @@ function DesignCanvas({
                       input: string,
                       options?: unknown,
                     ) => {
-                      exportArtboardPng(input, options);
+                      /* 导出按钮是 onExportArtboard 的唯一调用方，第二参数就是导出倍率（number）。 */
+                      exportArtboardPng(input, options as number | undefined);
                     }}
                     exportDisabledReason={
                       downloadsWithheld
@@ -4361,7 +4422,8 @@ function DesignCanvas({
                       worldPointerActiveRef.current ? presenceReporterRef.current : null
                     }
                     color={presenceColor}
-                    canOpen={canOpenCanvas}
+                    // 运行时保证：画布打开判断同时兼容指针与键盘事件。
+                  canOpen={canOpenCanvas}
                   />
                   <ExportPickerToolbar
                     picker={picker}

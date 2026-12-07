@@ -118,6 +118,7 @@ export type CanvasAnnotation =
 export interface SessionSelection {
   readonly name: string;
   readonly tids: number[];
+  readonly instances?: number;
 }
 /** Validated editor model: annotations are an ordered list; artboards contain file names. */
 export interface CanvasDocument {

@@ -83,9 +83,9 @@ export interface SelectionQuickActionSeed {
   colors?: string[];
   artboardColors?: string[];
   definedVars?: Set<string>;
-  fontSize?: string;
-  fontSizes?: string[];
-  fontFamily?: string;
+  fontSize?: string | null;
+  fontSizes?: (string | null)[];
+  fontFamily?: string | null;
   sizes?: string[];
   sizeRoles?: unknown;
   sizeFamilies?: unknown;
@@ -93,8 +93,8 @@ export interface SelectionQuickActionSeed {
   webfonts?: string[];
   faces?: unknown[];
   list?: string;
-  href?: string;
-  imageSrc?: string;
+  href?: string | null;
+  imageSrc?: string | null;
   onFacesOpen?(): void;
   rendered?: {
     background?: string | null;
@@ -124,7 +124,7 @@ export interface SelectionQuickActionsProps {
   line: number;
   primaryTag?: string;
   part?: string;
-  seed?: SelectionQuickActionSeed;
+  seed?: SelectionQuickActionSeed | null;
   crossFile?: CrossFileSelection | null;
   sidebarVisible: boolean;
   onOpenProps(): void;
@@ -683,7 +683,7 @@ function SelectionQuickActions({
   }
   if (textFormats || text > 0) {
     let isRichTextEditing = textFormats !== null,
-      parsePixels = (cssValue?: string): number | undefined => {
+      parsePixels = (cssValue?: string | null): number | undefined => {
         let pixelMatch =
           cssValue == null ? null : /^\s*(-?\d+(?:\.\d+)?)px\s*$/.exec(cssValue);
         return pixelMatch ? parseFloat(pixelMatch[1]) : undefined;
@@ -1276,7 +1276,7 @@ export interface SelectionQuickActionsSource {
   anchorPosition?: unknown;
   quickProps?: QuickActionSelectionProps | null;
   part?: string;
-  seed?: SelectionQuickActionSeed;
+  seed?: SelectionQuickActionSeed | null;
   editQuickText(): void;
   crossFile?: CrossFileSelection | null;
   openPropsPanel(): void;

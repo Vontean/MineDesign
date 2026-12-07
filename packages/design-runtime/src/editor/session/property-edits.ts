@@ -63,17 +63,17 @@ export interface PropertyEditsDependencies {
     readonly contrastGroundRef: Ref<unknown>;
   };
   readonly model: {
-    readonly modelRef: Ref<{ state(name: string): PropertyEditDocState | undefined }>;
+    readonly modelRef: Ref<{ state(name: string): import("../../contracts/editor-model").EditorModelEntry | null | undefined }>;
     readonly readOnlyRef: Ref<boolean>;
     readonly rootName: string;
-    readonly applyModelStyleChanges: (selection: SessionSelection, docState: PropertyEditDocState, stylePatch?: StylePatch) => void;
+    readonly applyModelStyleChanges: (selection: SessionSelection, docState: import("../../contracts/editor-model").EditorModelEntry, stylePatch?: StylePatch) => void;
   };
   readonly feedback: {
     readonly showToast: (message: string) => void;
     readonly cacheFeedbackLabel: (label: string, key?: string) => void;
   };
   readonly history: {
-    readonly pushUndoEdit: (name: string, editKey: string, docState: PropertyEditDocState) => boolean;
+    readonly pushUndoEdit: (name: string, editKey: string, docState: import("../../contracts/editor-model").EditorModelEntry) => boolean;
   };
   readonly selection: {
     readonly selectionRef: Ref<SessionSelection | null>;
@@ -86,15 +86,15 @@ export type PropertyEditDependencies = PropertyEditsDependencies & {
   readonly feedback: { readonly incrementSessionEpoch: () => void };
   readonly model: {
     readonly markModelDirty: (name: string) => void;
-    readonly pushLiveModel: (name: string, docState: PropertyEditDocState) => void;
+    readonly pushLiveModel: (name: string, docState: import("../../contracts/editor-model").EditorModelEntry) => void;
     readonly lastEditedTemplateRef: Ref<string | null>;
   };
   readonly history: {
-    readonly revokeUndoEdit: (docState: PropertyEditDocState, didPush: boolean, previousRedo: unknown[]) => void;
+    readonly revokeUndoEdit: (docState: import("../../contracts/editor-model").EditorModelEntry, didPush: boolean, previousRedo: unknown[]) => void;
   };
   readonly selection: {
     readonly selectElements: (name: string, tids: number[]) => void;
-    readonly retargetSelection: (docState: PropertyEditDocState, tids: number[]) => void;
+    readonly retargetSelection: (docState: import("../../contracts/editor-model").EditorModelEntry, tids: number[]) => void;
     readonly setSelection: (selection: SessionSelection | null) => void;
     readonly advanceSelectionSequence: () => void;
   };
@@ -104,7 +104,7 @@ export type PropertyEditDependencies = PropertyEditsDependencies & {
 /** 当前选区与它在模型里仍存在的元素。 */
 interface EditTarget {
   current: SessionSelection;
-  docState: PropertyEditDocState;
+  docState: import("../../contracts/editor-model").EditorModelEntry;
   selectedTids: number[];
 }
 

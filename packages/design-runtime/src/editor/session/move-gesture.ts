@@ -24,8 +24,16 @@ interface MoveGestureFlow {
   readonly position: string;
 }
 
+/** 拖动过程中保存的预览：手势键、代次与映射。 */
+export interface MoveGesturePreview {
+  gestureKey?: string;
+  epoch: number;
+  maps: Array<number[] | null | undefined>;
+  positioned?: Set<number>;
+}
+
 /** 拖动过程中保存的手势基线。 */
-interface MoveGestureBaseline {
+export interface MoveGestureBaseline {
   gestureKey?: string;
   baseline: string;
   movingTid: number;
@@ -101,7 +109,7 @@ interface PreviewElementMoveGestureDependencies {
   pushLiveModel(templateName: string, state: unknown): void;
   readonly rootName: string;
   readonly gestureBaselineRef: Ref<MoveGestureBaseline | null>;
-  readonly pendingMovePreviewRef: Ref<MoveGestureBaseline | null>;
+  readonly pendingMovePreviewRef: Ref<MoveGesturePreview | null>;
 }
 
 /** 画板内拖动元素过程中（收到 movePreview 消息）运行：以手势开始时的模型为基线，在模型里预演重排、跟随元素或绝对定位后的位置并推送实时预览，被拒绝的目标会标记出来。 */
@@ -467,7 +475,7 @@ interface CommitElementMoveGestureDependencies {
   settleMoveAndRecoverTemplate(): void;
   readonly gestureBaselineRef: Ref<MoveGestureBaseline | null>;
   readonly frozenStyleCache: { forget(key: string): unknown };
-  readonly pendingMovePreviewRef: Ref<MoveGestureBaseline | null>;
+  readonly pendingMovePreviewRef: Ref<MoveGesturePreview | null>;
   readonly lastEditedTemplateRef: Ref<string | null>;
   getPreviewFrame(): PreviewTarget | null | undefined;
 }

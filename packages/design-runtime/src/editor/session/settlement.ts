@@ -22,19 +22,9 @@ interface SessionSettlementOptions {
   readonly pendingTextStateRef: Ref<TextEditState | null>;
   /** begin 登记一次待决的文字请求，返回的函数结束该登记。 */
   readonly pendingTextRequestCounter: { begin(hasPendingText: boolean): () => void };
-  readonly modelRef: Ref<{
-    state(templateName: string):
-      | {
-          readonly undo: readonly unknown[];
-          readonly pendingScript: unknown;
-          readonly pendingProps: unknown;
-          readonly model: { serialize(): string };
-        }
-      | null
-      | undefined;
-  }>;
+  readonly modelRef: Ref<{ state(templateName: string): import("../../contracts/editor-model").EditorModelEntry | null | undefined }>;
   readonly rootName: string;
-  readonly finishTextEdit: (edit: { type: "textEdit" } & Record<string, unknown>) => unknown;
+  readonly finishTextEdit: (edit: import("./text-edit").FinishedTextEdit) => unknown;
   readonly typingQuietScheduler: TypingQuietScheduler;
   readonly isReloadSuppressedRef: Ref<boolean>;
   readonly resolveReloadDecisionRef: Ref<unknown>;
@@ -97,18 +87,22 @@ export function useSessionSettlement({
                   : null;
               },
               editStateBeforeCommit = captureEditState();
+            // 运行时保证：预览帧的文本编辑结果带完整编辑字段。
             finishTextEdit({
               type: "textEdit",
               ...pickerEdit,
-            });
+            /* 预览帧回传的文本编辑结果带完整编辑字段，展开后就是 FinishedTextEdit。 */
+            } as import("./text-edit").FinishedTextEdit);
             return classifyTextListEdit(editStateBeforeCommit, captureEditState());
           }
           pickerEdit &&
             !("foreign" in pickerEdit) &&
+            // 运行时保证：预览帧的文本编辑结果带完整编辑字段。
             finishTextEdit({
               type: "textEdit",
               ...pickerEdit,
-            });
+            /* 预览帧回传的文本编辑结果带完整编辑字段，展开后就是 FinishedTextEdit。 */
+            } as import("./text-edit").FinishedTextEdit);
           return;
         } finally {
           endPendingTextRequest();

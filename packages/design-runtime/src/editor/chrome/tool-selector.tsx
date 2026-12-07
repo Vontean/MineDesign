@@ -75,11 +75,11 @@ export function installEditorChromeToolSelector(): () => void {
         [activeMarkupTool, setActiveMarkupTool]: [MarkupToolId, (next: MarkupToolId) => void] = (
           0,
           React.useState
-        )("text"),
+        )<MarkupToolId>("text"),
         [activeShapeTool, setActiveShapeTool]: [ShapeToolId, (next: ShapeToolId) => void] = (
           0,
           React.useState
-        )("arrow");
+        )<ShapeToolId>("arrow");
 
       // 快捷键或其他入口切换工具时，同步更新对应 Split 组的主图标
       (0, React.useEffect)(() => {

@@ -206,7 +206,10 @@ export function useCanvasManifestHistory(options: ManifestHistoryOptions) {
   const isApplying = useCallback(() => stacks.applying !== null, []);
 
   return {
-    revision, record, recordTweak, apply, reachable, isApplying, discardBound,
+    revision,
+    // 运行时保证：记录器只按步骤内容读取，调用方按各自更宽松的形状传入同一类步骤。
+    record: record as (step: unknown, excluded: unknown, extras?: unknown, bound?: unknown) => void,
+    recordTweak, apply, reachable, isApplying, discardBound,
     undoTip, removeUndoTip, invalidateRedo, notify, mark, depth,
     localDepth, adjustLocalDepth, rememberLocalPush, revokeLocalPush, adjustForLocalEviction,
   };

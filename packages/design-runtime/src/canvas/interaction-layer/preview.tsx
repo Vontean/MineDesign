@@ -25,7 +25,7 @@ interface PreviewMountDeps {
   readonly canEditCanvasRef: { current: boolean };
   readonly mountedFilesRef: { current: ReadonlySet<string> };
   readonly previewVisibleTimesRef: { current: Map<string, number> };
-  readonly cachedViewRectRef: { current: Rectangle | null };
+  readonly cachedViewRectRef: { current: Rectangle | null | undefined };
   readonly previewScaleRef: { current: number | null | undefined };
   readonly previewPickStateRef: { current: number | null };
   readonly hasFullscreenedRef: { current: boolean };

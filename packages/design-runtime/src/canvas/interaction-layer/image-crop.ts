@@ -63,7 +63,7 @@ interface CropManifest {
 
 /** 在原有 hook 顺序中创建裁剪状态，后续生命周期使用同一个 ref。 */
 export function useImageCropState() {
-  const [cropSession, setCropSession]: [CropSession | null, Dispatch<SetStateAction<CropSession | null>>] = (0, React.useState)(null);
+  const [cropSession, setCropSession]: [CropSession | null, Dispatch<SetStateAction<CropSession | null>>] = (0, React.useState)<CropSession | null>(null);
   const cropSessionRef: { current: CropSession | null } = (0, React.useRef)(cropSession);
   cropSessionRef.current = cropSession;
   return { cropSession, setCropSession, cropSessionRef };

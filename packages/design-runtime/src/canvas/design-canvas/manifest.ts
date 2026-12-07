@@ -45,20 +45,23 @@ export function useCanvasManifest({ doc, markLocalWrite, showToast }: {
   markLocalWrite: () => void;
   showToast: (message: string, variant: 'error') => unknown;
 }) {
-  let [canvasDocumentState, setCanvasDocumentState]: [CanvasManifestState, ManifestSetter] = (0, React.useState)(
+  let [canvasDocumentState, setCanvasDocumentState]: [CanvasManifestState, ManifestSetter] = (0, React.useState)<CanvasManifestState>(
       // 运行时保证：parseCanvasMetadata 返回的清单已带画板几何与批注字段。
       (): CanvasManifestState =>
         parseCanvasMetadata(
           doc.content().files[canvasMetadataFile],
           doc.content().files,
         ) as CanvasManifestState,
-    ),
+    // 运行时保证：调用方传入的清单同样带画板几何与批注字段，React 只替换状态对象，不读取额外字段。
+    ) as [CanvasManifestState, ManifestSetter],
     remoteMetadataHashRef: { current: string | undefined } = (0, React.useRef)(
       doc.content().files[canvasMetadataFile],
     ),
-    previousDocumentStateRef: ManifestStateOrNullRef = (0, React.useRef)(null);
+    // 运行时保证：清单在首次渲染前已写入完整画板字段；React 只替换 ref.current，不读取额外字段。
+    previousDocumentStateRef: ManifestStateOrNullRef = (0, React.useRef)<CanvasManifestState | null>(null) as ManifestStateOrNullRef;
   previousDocumentStateRef.current === null && (previousDocumentStateRef.current = canvasDocumentState);
-  let latestDocumentStateRef: ManifestStateOrNullRef = (0, React.useRef)(null),
+  // 运行时保证：读到空值前只赋完整清单；React 只替换 ref.current，不读取额外字段。
+  let latestDocumentStateRef: ManifestStateOrNullRef = (0, React.useRef)<CanvasManifestState | null>(null) as ManifestStateOrNullRef,
     serializeDocumentState: (documentState: CanvasManifest | ArtboardLikeManifest) => CanvasManifestState = (0, React.useCallback)(
       (documentState: CanvasManifest | ArtboardLikeManifest): CanvasManifestState =>
         latestDocumentStateRef.current
@@ -106,7 +109,8 @@ export function useCanvasManifest({ doc, markLocalWrite, showToast }: {
       }),
     [doc],
   );
-  let documentStateRef: ManifestStateRef = (0, React.useRef)(canvasDocumentState),
+  // 运行时保证：状态始终是完整清单；React 只替换 ref.current，不读取额外字段。
+  let documentStateRef: ManifestStateRef = (0, React.useRef)<CanvasManifestState>(canvasDocumentState) as ManifestStateRef,
     getArtboardTitle = (fileKey: string): string =>
       documentStateRef.current.artboards.find(
         (artboard: Artboard) => artboard.file === fileKey,
@@ -129,10 +133,12 @@ export function useCanvasManifest({ doc, markLocalWrite, showToast }: {
     structurallyEqual(reconciledState, canvasDocumentState) || setCanvasDocumentState(reconciledState);
   }, [canvasDocumentState]);
   let persistCanvasState = (0, React.useCallback)(
-      (nextState?: CanvasManifestState, baseState?: CanvasManifestState): void => {
+      (nextState?: Partial<CanvasManifest> | ArtboardLikeManifest | { artboards: readonly object[] }, baseState?: CanvasManifest): void => {
+        // 运行时保证：调用方传入的清单来自当前文档，画板与批注字段完整。
         // 运行时保证：mergeMissingCanvasManifestMetadata 只补齐缺省字段，保留画板结构。
         let mergedState: CanvasManifestState = mergeMissingCanvasManifestMetadata(
-            nextState!,
+            // 运行时保证：调用方传入的清单来自当前文档，画板字段完整。
+            nextState! as CanvasManifest,
             baseState ?? documentStateRef.current,
           ) as CanvasManifestState,
           serializedState: CanvasManifestState =

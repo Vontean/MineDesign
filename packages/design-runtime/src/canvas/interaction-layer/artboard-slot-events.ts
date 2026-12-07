@@ -200,7 +200,7 @@ export function beginArtboardResize(resizeHandle: ResizeHandle, pointerEvent: Re
     },
   ) => void;
   /** 吸附线由 editor/geometry/snapping 生成，这里只负责显示与清除。 */
-  setSnapGuides: (guides: unknown[] | null) => void;
+  setSnapGuides: (guides: SnapGuide[] | null) => void;
 }): void {
   let state: Rectangle = {
       x: spec.x,
@@ -369,8 +369,8 @@ export function pressOffloadedPreview(event: Pick<FacePressEvent, "button" | "sh
   spec, armedToolRef, supportsClickPlacement, activateArtboardPreview,
 }: {
   spec: SlotSpec;
-  armedToolRef: Ref<string | null>;
-  supportsClickPlacement: (tool: string | null) => boolean;
+  armedToolRef: Ref<string | null | undefined>;
+  supportsClickPlacement: (tool: string | null | undefined) => boolean;
   activateArtboardPreview: (file: string, additive: boolean) => unknown;
 }): void {
   if (

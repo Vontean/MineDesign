@@ -118,7 +118,7 @@ export function useCanvasPlaceNavigation(options: CanvasPlaceOptions) {
   const latest = React.useRef(options);
   latest.current = options;
   const pending: Ref<AbortController | null> = React.useRef(null);
-  const reporter = React.useRef(null);
+  const reporter = React.useRef<ReturnType<typeof createPlaceLinkReporter> | null>(null);
 
   React.useEffect(() => {
     if (embedMemoryPrefix() !== "") return;

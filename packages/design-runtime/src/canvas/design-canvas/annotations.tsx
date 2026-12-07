@@ -224,7 +224,7 @@ export function annotationToElementHtml(deps: Record<string, never>, source: Ann
 export function flipAnnotationsWithHistory(deps: {
   readonly finishBoundOperation: { readonly current: { get(key: unknown): (() => void) | undefined } };
   readonly editing: { readonly current: boolean };
-  readonly recordHistory: (history: unknown, boards: ReadonlySet<string>, options?: unknown, historyContext?: unknown) => void;
+  readonly recordHistory: (history: import("../manifest-history").CanvasHistoryOp, boards: ReadonlySet<string>, options?: unknown, historyContext?: unknown) => void;
   readonly manifest: { readonly current: CanvasManifestState };
   readonly persistManifest: (manifest: CanvasManifestState) => void;
 }, annotationIds: ReadonlySet<string>, flipAxis: FlipAxis, historyContext?: unknown): { flipped: boolean; refused?: string } {
@@ -584,7 +584,7 @@ interface AnnotationCssHistoryStep {
 
 export function setAnnotationCss(deps: {
   history: {
-    undoTip(): AnnotationCssHistoryStep | null;
+    undoTip(): AnnotationCssHistoryStep | null | undefined;
     reachable(direction: "undo"): AnnotationCssHistoryStep | null | undefined;
     invalidateRedo(): void;
     removeUndoTip(): void;
@@ -1243,11 +1243,11 @@ function designNoteBoardChoices(manifest: { artboards: Artboard[]; pages?: reado
 export function deriveAnnotationSettings(deps: {
   readonly selectedFiles: ReadonlySet<string>;
   readonly selectedNotes: ReadonlySet<string>;
-  readonly setBox: (annotationId: string, changes: unknown, shouldRecordHistory?: boolean, keepAspectRatio?: boolean) => unknown;
-  readonly setCss: (annotationId: string, changes: unknown, skipHistory?: boolean) => unknown;
-  readonly setArrowHeads: (annotationId: string, startHead?: string, endHead?: string) => unknown;
-  readonly setTextStyle: (annotationId: string, changes: unknown, skipHistory?: boolean) => unknown;
-  readonly replacePicture: (annotationId: string, picture?: File | string) => unknown;
+  setBox(annotationId: string, changes: unknown, shouldRecordHistory?: boolean, keepAspectRatio?: boolean): unknown;
+  setCss(annotationId: string, changes: unknown, skipHistory?: boolean): unknown;
+  setArrowHeads(annotationId: string, startHead?: string, endHead?: string): unknown;
+  setTextStyle(annotationId: string, changes: unknown, skipHistory?: boolean): unknown;
+  replacePicture(annotationId: string, picture?: File | string): unknown;
   readonly setSpec: (annotationId: string, spec: DesignNoteSpec) => void;
   readonly manifestState: CanvasManifestState;
 }) {

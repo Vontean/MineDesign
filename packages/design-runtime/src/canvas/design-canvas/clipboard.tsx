@@ -480,33 +480,36 @@ export function pasteHtmlIntoArtboard(deps: {
 
 /** 注册 keydown、copy、paste 监听：决定复制或粘贴走画板、画布说明还是元素剪贴板，并处理粘贴文件与图片拒绝。 */
 /** 剪贴板事件只读取这些文档、选区、落点与写入回调。 */
+type ClipboardRef = { current: { bivarianceHack(...args: unknown[]): unknown }["bivarianceHack"] };
+type ClipboardRecordRef = { current: { bivarianceHack(...args: unknown[]): Record<string, unknown> }["bivarianceHack"] };
+
 interface ClipboardEventDeps {
   readonly doc: ClipboardDocument;
   readonly focusedFile: { current: string | null };
   readonly selection: { current: CanvasSelection };
   readonly camera: { get(): { x: number; y: number; scale: number } };
-  readonly clipboardAdapter: () => ClipboardPasteTarget | null;
-  readonly elementPasteTarget: () => ElementPasteTarget | undefined;
-  readonly copySelection: () => unknown;
-  readonly pasteSelection: (artboardClip: unknown, noteClip: unknown, pasteTarget: ClipboardPasteTarget | null | undefined, canvasPasteTarget: ClipboardPasteTarget | null | undefined) => unknown;
-  readonly clipboardSubscription: () => Artboard | null;
-  readonly measureViewport: () => { w: number; h: number; top: number };
-  readonly copySelectionRef: { current: (() => unknown) | null | undefined };
-  readonly pasteSelectionRef: { current: (mark?: unknown) => unknown };
+  clipboardAdapter(): ClipboardPasteTarget | null;
+  elementPasteTarget(): ElementPasteTarget | undefined;
+  copySelection(): unknown;
+  pasteSelection(artboardClip: unknown, noteClip: unknown, pasteTarget: unknown, canvasPasteTarget: unknown): unknown;
+  clipboardSubscription(): Artboard | null;
+  measureViewport(): { w: number; h: number; top: number };
+  readonly copySelectionRef: { current: boolean | null | undefined };
+  readonly pasteSelectionRef: ClipboardRef;
   readonly editing: { current: boolean };
   readonly showDragToast: { current: (message: string) => unknown };
-  readonly copyBoards: { current: (files: ReadonlySet<string>, notes: ReadonlySet<string>, marker: () => ClipboardMarker | undefined) => unknown };
-  readonly pasteBoards: { current: (artboardClip: unknown, noteClip: unknown, anchor: unknown) => unknown };
-  readonly buildClipboardPayload: { current: (files: ReadonlySet<string>, notes: ReadonlySet<string>) => Record<string, unknown> };
-  readonly pasteExternal: { current: (foreignArtboards: Record<string, unknown> | undefined, copySelection: unknown) => unknown };
-  readonly pasteHtml: { current: (target: ClipboardPasteTarget | null | undefined, text: string) => unknown };
-  readonly handleImageDrop: { current: (files: File[], x: number, y: number, source: "pasted", file?: string) => unknown };
+  readonly copyBoards: ClipboardRef;
+  readonly pasteBoards: ClipboardRef;
+  readonly buildClipboardPayload: ClipboardRecordRef;
+  readonly pasteExternal: ClipboardRef;
+  readonly pasteHtml: ClipboardRef;
+  readonly handleImageDrop: ClipboardRef;
   readonly pendingCopy: { current: PendingClipboardCopy | null };
   readonly buildClipboardText: (files: ReadonlySet<string>, notes: ReadonlySet<string>) => { stamp: string; rendition: string };
   readonly pasteTimer: { current: ReturnType<typeof setTimeout> | undefined };
   readonly lastPasteKeyTime: { current: number };
   readonly pendingSelectionOperations: { current: number };
-  readonly abandonSelectionGesture: { current: (run: () => void, drop?: unknown) => void };
+  readonly abandonSelectionGesture: { current: (run: () => void, drop?: () => void) => void };
 }
 
 export function subscribeClipboardEvents(deps: ClipboardEventDeps): () => void {

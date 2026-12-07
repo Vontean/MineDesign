@@ -35,14 +35,23 @@ interface SelectionManifest {
 }
 
 /** 选区里的便签条目。 */
+/** 便签条目里的批注：交互层用同一套宽松字段描述恢复产物。 */
+type NoteEntrySpec = Omit<CanvasAnnotation, "kind"> & {
+  kind?: string;
+  w?: number;
+  h?: number;
+  css?: Record<string, unknown>;
+  video?: unknown;
+};
+
 interface NoteEntry {
-  spec: ManifestAnnotation;
+  spec: ManifestAnnotation | NoteEntrySpec;
   box: Rectangle;
   bounds: Rectangle;
 }
 
 /** 变换后的选区框与成员位置。 */
-interface GroupTransformSnapshot {
+export interface GroupTransformSnapshot {
   box: Rectangle;
   deg: number;
   members: SelectionTransformMember[];
@@ -164,7 +173,7 @@ export function trackHandleDragGesture(deps: { readonly trackPointerGesture: (ki
     }
 
 /** 选中多个画板或便签并整体缩放或旋转时运行：记录变换前的快照，手势中把计算出的新几何写入画布清单并显示变换框，结束时提交或还原。 */
-export function runSelectionTransformGesture(deps: { readonly trackHandleDragGestureBound: (event: HandlePointerEvent, kind: string, callbacks: HandleGestureCallbacks) => void; readonly onManifestChange: (manifest: SelectionManifest, shouldCommit: boolean, extra?: { transformed: { label: string; keys: ReadonlySet<string>; boards: ReadonlyMap<string, Artboard>; notes: ReadonlyMap<string, ManifestAnnotation> } }) => void; readonly manifestRef: { readonly current: SelectionManifest }; readonly selectedArtboardSpecs: readonly Artboard[]; readonly selectedNoteEntries: readonly NoteEntry[]; readonly setGroupTransformPreview: (preview: { box: Rectangle; deg: number; turning: boolean } | null) => void; readonly setGroupSnapTransforms: (updater: (previous: GroupTransformSnapshot[]) => GroupTransformSnapshot[]) => void; readonly selectionBox: Rectangle; readonly selectionRotation: number; readonly setSnapGuides: (guides: SnapGuide[] | null) => void }, pointerEvent: HandlePointerEvent,
+export function runSelectionTransformGesture(deps: { readonly trackHandleDragGestureBound: (event: HandlePointerEvent, kind: string, callbacks: HandleGestureCallbacks) => void; readonly onManifestChange: (manifest: SelectionManifest, shouldCommit: boolean, extra?: { transformed: { label: string; keys: ReadonlySet<string>; boards: ReadonlyMap<string, Artboard>; notes: ReadonlyMap<string, ManifestAnnotation> } }) => void; readonly manifestRef: { readonly current: SelectionManifest }; readonly selectedArtboardSpecs: readonly Artboard[]; readonly selectedNoteEntries: readonly NoteEntry[]; readonly setGroupTransformPreview: (preview: { box: Rectangle; deg: number; turning: boolean } | null) => void; readonly setGroupSnapTransforms: (updater: (previous: GroupTransformSnapshot[]) => GroupTransformSnapshot[]) => void; readonly selectionBox: Rectangle | null; readonly selectionRotation: number; readonly setSnapGuides: (guides: SnapGuide[] | null) => void }, pointerEvent: HandlePointerEvent,
       gestureLabel: string,
       touchedKeys: ReadonlySet<string>,
       computeTransform: (moveEvent: PointerEvent) => SelectionTransform | null,
@@ -183,7 +192,8 @@ export function runSelectionTransformGesture(deps: { readonly trackHandleDragGes
               ([key]: [string, number]): boolean => touchedKeys.has(key),
             ),
           ),
-        startBox: Rectangle = deps.selectionBox,
+        // 运行时保证：调用方只在存在选区框时才启动变换手势。
+        startBox: Rectangle = deps.selectionBox!,
         applyTransform: (
           transform: SelectionTransform | null,
           shouldCommit: boolean,

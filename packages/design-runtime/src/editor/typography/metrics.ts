@@ -247,7 +247,7 @@ function authoredTypographyMetrics(
 }
 function resolvedTypographyMetrics(
   declarations: { get(property: string): string | undefined },
-  fallbackMetrics?: TypographyFallbackMetrics,
+  fallbackMetrics?: TypographyFallbackMetrics | null,
 ): TypographyMetricsSnapshot {
   return readTypographyMetrics(
     (property: string): string | undefined =>

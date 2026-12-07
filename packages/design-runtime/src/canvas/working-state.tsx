@@ -1122,8 +1122,8 @@ interface CancelEvent {
 }
 interface CancelStatus {
   busy: boolean;
-  focusedFile?: string;
-  selection?: unknown;
+  focusedFile?: string | null;
+  selection?: CanvasSelection | null;
   now: number;
   frameFocused?: boolean;
 }
@@ -1230,7 +1230,7 @@ interface ActiveHistoryGroup {
   holder?: string;
 }
 interface HistoryGroupOptions {
-  waiting?: string[];
+  waiting?: readonly string[];
   bound?: string;
   atomic?: boolean;
   holder?: string;
@@ -2523,7 +2523,7 @@ function canApplyTextEditHistory(
   counts: TextEditHistoryCounts,
   direction: string,
   liveDepth: number | null,
-  canvasStep: CanvasTextEditStep | null = null,
+  canvasStep: { duringTextEdit?: unknown } | null = null,
 ): boolean {
   return canvasStep !== null
     ? counts.counts && canvasStep.duringTextEdit === counts
@@ -2540,7 +2540,7 @@ interface InlineHistoryStepOptions {
   blocked(): boolean;
   stillOk(): boolean;
   liveUndoDepth(): number | null;
-  canvasStep?(direction: string): CanvasTextEditStep | null;
+  canvasStep?(direction: string): { duringTextEdit?: unknown } | null;
   textEdit: OpenTextEdit | null;
   pending: { current: boolean };
   dir: string;

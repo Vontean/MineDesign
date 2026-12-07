@@ -25,9 +25,13 @@ import { isPreviewMessage } from "../../platform/file-content";
 import { isImageFile } from "../../platform/image-processing";
 import type { PreviewFrame, PreviewTarget, Ref } from "./selection-state";
 import type { SessionSelection } from "../../contracts/canvas";
-import type { PickerPayload, TemplateState } from "../../contracts/session-editor";
+import type { PickerPayload } from "../../contracts/session-editor";
+import type { StyleGestureEvent, RotationGestureEvent } from "../session";
+import type { FinishedTextEdit } from "./text-edit";
 import type { ComponentDocumentView } from "../components/inferred-metadata";
 import type { ClipboardPastedVectorInput } from "../clipboard/layout-snapshots";
+import type { EditorModelEntry } from "../../contracts/editor-model";
+type TemplateState = EditorModelEntry;
 
 /** 文字编辑的列表状态（normalizeTextEditListState 的结果）；tid 为 null 表示没有定位到元素。 */
 export interface TextEditState {
@@ -76,7 +80,7 @@ interface PickerMessageDependencies {
     readonly isPickerBoxSelectingRef: Ref<boolean>;
     readonly toolRef: Ref<string>;
     readonly chooseEditorTool: (tool: string, shouldToggleTool?: boolean) => void;
-    readonly setDirectivesByElement: (directives: unknown) => void;
+    readonly setDirectivesByElement: (directives: Record<number, import("../../contracts/outline").OutlineDirectiveEntry>) => void;
   };
   readonly textEditing: {
     readonly typingQuietScheduler: TypingQuietScheduler;
@@ -84,13 +88,13 @@ interface PickerMessageDependencies {
     readonly pendingTextCommitRef: Ref<TextEditCommit | null>;
     readonly pendingTextTargetTidRef: Ref<number | null>;
     readonly commitOpenTextEditRef: Ref<unknown> | undefined;
-    readonly finishOpenTextEditRef: Ref<(shouldClassifyEdit?: boolean) => Promise<string | undefined>>;
+    readonly finishOpenTextEditRef: Ref<(shouldClassifyEdit?: boolean, onResolveEditedTid?: (tid: number | null | undefined) => void) => Promise<string | boolean | undefined>>;
     readonly finishOpenTextEdit: () => Promise<unknown>;
-    readonly finishTextEdit: (edit: PickerPayload) => unknown;
+    readonly finishTextEdit: (edit: FinishedTextEdit) => void;
     readonly setPendingTextState: (update: (previous?: TextEditState | null) => TextEditState | null | undefined) => void;
     readonly textEditOpenStateRef: Ref<boolean>;
     readonly onTextEditEndedRef: Ref<(() => void) | undefined>;
-    readonly setLinkEditor: (editor: Record<string, unknown> | null) => void;
+    readonly setLinkEditor: (editor: { href: string; collapsed: boolean; x: number; y: number; anchorTop: number; canvasTop: number; isElementLink?: boolean; hostTid?: number; hostName?: string } | null) => void;
     readonly setTextEditTargetTid: (tid: number | null) => void;
     readonly showInstanceTextHint: (instanceTid: number, componentName: string) => void;
   };
@@ -102,8 +106,8 @@ interface PickerMessageDependencies {
     readonly streamingTemplateNames: ReadonlySet<string>;
     readonly recoverMissingTemplate: () => unknown;
     readonly pushUndoEdit: (templateName: string, key: string, state: TemplateState) => unknown;
-    readonly revokeUndoEdit: (state: TemplateState, didPushUndo: unknown, previousRedoEntries: unknown) => unknown;
-    readonly commitStructuralEdit: (state: TemplateState, wrappedTextRuns: unknown) => unknown;
+    readonly revokeUndoEdit: (state: TemplateState, didPushUndo: boolean, previousRedoEntries: import("../undo/history").UndoEntry[]) => unknown;
+    readonly commitStructuralEdit: (state: TemplateState, wrappedTextRuns: Element[], feedbackLabel?: string) => unknown;
   };
   readonly selection: {
     readonly selectionRef: Ref<SessionSelection | null>;
@@ -120,17 +124,17 @@ interface PickerMessageDependencies {
   };
   readonly gestures: {
     readonly previewLiveStyle: (preview: PickerPayload) => unknown;
-    readonly cancelStylePreview: (preview: PickerPayload) => unknown;
+    readonly cancelStylePreview: (preview: StyleGestureEvent) => unknown;
     readonly previewMoveGesture: (gesture: PickerPayload) => unknown;
     readonly cancelMovePreview: (gesture: PickerPayload) => unknown;
     readonly commitMoveGesture: (gesture: PickerPayload) => unknown;
     readonly commitResizeGesture: (gesture: PickerPayload) => unknown;
-    readonly commitElementRotation: (gesture: PickerPayload) => unknown;
+    readonly commitElementRotation: (gesture: RotationGestureEvent) => unknown;
     readonly commitGroupTransform: (kind: "rotate" | "resize", gestureKey: string | undefined, name: string, members: unknown) => unknown;
     readonly moveStrokeEndpoint: (gesture: PickerPayload) => unknown;
   };
   readonly insertion: {
-    readonly setInsertionMenuPosition: (position: Record<string, unknown>) => void;
+    readonly setInsertionMenuPosition: (position: { at?: Point; x: number; y: number }) => void;
     readonly lastContextMenuShortcutTimeRef: Ref<number>;
     readonly isClipboardFeatureEnabled: boolean;
     readonly placeToolElementRef: Ref<(payload: unknown) => unknown>;
@@ -247,7 +251,8 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
     return;
   }
   if (pickerEvent.type === "styleRevert") {
-    cancelStylePreview(pickerEvent);
+    // 运行时保证：样式手势消息在该回调里就是手势事件。
+    cancelStylePreview(pickerEvent as StyleGestureEvent);
     return;
   }
   if (pickerEvent.type === "foreignTextEdit") {
@@ -264,7 +269,8 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
     )
       return;
     setLinkEditor(null);
-    finishTextEdit(pickerEvent);
+    // 运行时保证：文字编辑消息在完成回调里就是完整编辑对象。
+    finishTextEdit(pickerEvent as FinishedTextEdit);
     return;
   }
   if (pickerEvent.type === "textEditEnd") {
@@ -296,9 +302,11 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
   }
   if (pickerEvent.type === "directiveState") {
     if (pickerEvent.name !== rootName) return;
-    let directiveMap: unknown = parseDirectiveMap(
+    // 运行时保证：指令表解析结果就是按元素索引的普通对象。
+    let directiveMap = parseDirectiveMap(
       pickerEvent.states,
-    );
+    /* parseDirectiveMap 解析出的指令表以元素 tid 为键，值就是 OutlineDirectiveEntry；返回声明更宽。 */
+    ) as Record<number, import("../../contracts/outline").OutlineDirectiveEntry> | null;
     directiveMap && setDirectivesByElement(directiveMap);
     return;
   }
@@ -354,7 +362,8 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
   }
   if (pickerEvent.type === "rotate") {
     let rotationEvent: PickerPayload | null = validateRotateMessage(pickerEvent);
-    rotationEvent && commitElementRotation(rotationEvent);
+    // 运行时保证：旋转消息在提交回调里就是该旋转事件。
+    rotationEvent && commitElementRotation(rotationEvent as RotationGestureEvent);
     return;
   }
   if (pickerEvent.type === "groupTransform") {
@@ -415,7 +424,8 @@ function routeTextEditState(deps: PickerMessageDependencies, pickerEvent: Picker
   ) {
     let commitPendingText = async (): Promise<boolean> =>
       isSuccessfulTextListEdit(
-        (await finishOpenTextEditRef.current(true)) ?? "none",
+        // 运行时保证：完成文字编辑的返回值在这里按字符串状态使用，布尔结果表示未分类。
+        ((await finishOpenTextEditRef.current(true)) ?? "none") as string | undefined,
         pendingTextStateRef.current !== null,
       );
     pendingTextCommitRef.current = {
@@ -500,8 +510,10 @@ function openLinkEditor(deps: PickerMessageDependencies, pickerEvent: PickerPayl
       linkPopoverSize.h,
     ),
     canvasTop: canvasBounds.top,
-    hostTid: pickerEvent.hostTid,
-    hostName: pickerEvent.hostName,
+    /* 宿主脚本打开链接编辑时写入 hostTid；普通链接没有宿主元素，类型声明为 unknown。 */
+    hostTid: pickerEvent.hostTid as number | undefined,
+    /* hostName 与 hostTid 成对写入，只有宿主元素才有；其余情况为 undefined。 */
+    hostName: pickerEvent.hostName as string | undefined,
     isElementLink: !!pickerEvent.isElementLink,
   });
   return;
@@ -650,7 +662,8 @@ function explainTextEditDenied(deps: PickerMessageDependencies, pickerEvent: Pic
       !pickerEvent.items,
     );
   if (wrappedTextRuns.length === 0) {
-    revokeUndoEdit(rootTemplateState, didPushUndo, previousRedoEntries);
+    // 运行时保证：撤销是否已压栈在该路径里是布尔标记。
+    revokeUndoEdit(rootTemplateState, didPushUndo as boolean, previousRedoEntries);
     showToast(
       uiMessage("inspector.session.thisElementMixesTextWith"),
     );

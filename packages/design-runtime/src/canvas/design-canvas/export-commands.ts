@@ -20,6 +20,7 @@ import { copyArtboardAsPng, copyArtboardAsSvg } from "./clipboard";
 import { captureArtboardPngsForExport, exportArtboardAsPng, exportArtboardSourceZip, producePdfExport, producePngExport, runWithPlayPreviewClosed } from "./export";
 import type { ExportPicker } from "../../export/picker";
 import type { ExportResultEvent } from "../../export/host-registry";
+import type { WithPlayPreviewClosed } from "./export";
 import type { FullscreenView } from "./playback";
 import type {
   CanvasExportOptions,
@@ -203,14 +204,15 @@ export function useCanvasExportCommands({
     () => exportingRef.current || isPickerOpen(),
     [isPickerOpen],
   );
-  const withPlayPreviewClosed = React.useCallback(
+  const withPlayPreviewClosed: WithPlayPreviewClosed = React.useCallback(
     (...args: Parameters<typeof runWithPlayPreviewClosed> extends [unknown, ...infer Rest] ? Rest : never) => runWithPlayPreviewClosed({
       view: { container: canvasContainerRef, setPlayingFile: setPlayingFile, playingFile: playingFileRef, navigateAfterEdits: navigateAfterEdits, restoreCamera: restoreCameraRef, fullscreenFile: fullscreenFileRef, setFullscreenView: setFullscreenView, fullscreenView: fullscreenViewRef, landingFile: landingFileRef },
       artboards: { entries: artboardEntriesRef, pageContents: activePageContentsRef },
       picker: { isOpen: isPickerOpen, fullExportEnabled: fullExportEnabled },
     }, ...args),
     [navigateAfterEdits, fullExportEnabled, isPickerOpen],
-  );
+  // 运行时保证：runWithPlayPreviewClosed 原样返回 closeOptions 的结果，与 WithPlayPreviewClosed 的泛型签名一致。
+  ) as WithPlayPreviewClosed;
   const selectExportTargets: (input: { files: Iterable<string> }, options?: string) => void = React.useCallback(
     (input: { files: Iterable<string> }, options?: string): void =>
       pickArtboards(input.files, options === "toggle"),

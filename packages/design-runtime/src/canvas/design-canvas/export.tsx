@@ -90,7 +90,7 @@ interface ExportDeliveryValue {
 }
 type DescribeScope = (count: number, scope: "whole" | "one") => { partial?: boolean; singleOfMany?: boolean; otherPages?: boolean };
 type RenderFitAction = (items: string[], options: boolean, context: () => void, keepToastUntilFit: boolean) => import("react").ReactNode;
-type WithPlayPreviewClosed = <Result>(artboards: Artboard[], task: () => Result | Promise<Result>) => Promise<Result>;
+export type WithPlayPreviewClosed = <Result>(artboards: { file: string }[], task: () => Result | Promise<Result>) => Promise<Result>;
 /** 可打印画板校验结果：失败带原因，成功带画板清单。 */
 type PrintableValidation =
   | { ok: false; reason: string; stopped: boolean }
@@ -122,7 +122,7 @@ interface ClosedPreviewExportContext {
   };
 }
 
-export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, exportArtboards: Artboard[], closeOptions: () => unknown): Promise<unknown> {
+export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, exportArtboards: { file: string }[], closeOptions: () => unknown): Promise<unknown> {
         let focusedElement: Element | null = null,
           hasUserInteracted = false,
           markUserInteracted = () => {
@@ -151,7 +151,7 @@ export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, expor
             deps.view.playingFile.current === null &&
             !deps.picker.isOpen() &&
             deps.artboards.pageContents.current.artboards.some(
-              (artboard: Artboard) => artboard.file === previewState.file,
+              (artboard: { file: string }) => artboard.file === previewState.file,
             ),
           restoreFocus = (attemptsLeft: number): void => {
             if (
@@ -182,7 +182,7 @@ export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, expor
               return !deps.picker.fullExportEnabled || currentPreview === null
                 ? null
                 : exportArtboards.some(
-                      (artboard: Artboard) =>
+                      (artboard: { file: string }) =>
                         artboard.file !== currentPreview.file,
                     )
                   ? {
@@ -215,7 +215,7 @@ export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, expor
                   }, 0),
               );
               await Promise.all(
-                exportArtboards.map((artboard: Artboard) => {
+                exportArtboards.map((artboard: { file: string }) => {
                   let webview = deps.artboards.entries.current.get(artboard.file)
                     ?.previewFrameRef.current;
                   return webview
@@ -712,7 +712,7 @@ interface PdfExportContext {
   };
 }
 
-export async function producePdfExport(deps: PdfExportContext, request: ExportProduceRequest): Promise<ExportFile | void> {
+export async function producePdfExport(deps: PdfExportContext, request: ExportProduceRequest): Promise<ExportFile> {
         deps.delivery.state.current = {
           notes: [],
           refused: false,
@@ -866,7 +866,7 @@ interface PngBatchCaptureContext {
 
 export async function captureArtboardPngsForExport(deps: PngBatchCaptureContext, artboards: PrintableArtboard[],
         request: ExportPickChoice,
-        startedAt: number): Promise<ExportFile | void> {
+        startedAt: number): Promise<ExportFile> {
         let scopeInfo = deps.capture.describeScope(artboards.length, "whole"),
           refuseExport = (
             message: string,
@@ -1075,7 +1075,7 @@ interface PngExportContext {
     readonly waitForFrame: (file: string) => Promise<HTMLIFrameElement | null>;
     readonly describeScope: DescribeScope;
     readonly canFitArtboard: (file: string) => boolean;
-    readonly capturePngs: (artboards: PrintableArtboard[], request: ExportPickChoice, startedAt: number) => Promise<ExportFile | void>;
+    readonly capturePngs: (artboards: PrintableArtboard[], request: ExportPickChoice, startedAt: number) => Promise<ExportFile>;
     readonly rules: FlowExportOptions & { settle?: boolean };
   };
   readonly delivery: {
@@ -1087,7 +1087,7 @@ interface PngExportContext {
   };
 }
 
-export async function producePngExport(deps: PngExportContext, request: ExportProduceRequest & { scale?: number }): Promise<ExportFile | void> {
+export async function producePngExport(deps: PngExportContext, request: ExportProduceRequest & { scale?: number }): Promise<ExportFile> {
         let startedAt = Date.now();
         deps.delivery.state.current = {
           notes: [],

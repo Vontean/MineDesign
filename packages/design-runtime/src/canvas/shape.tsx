@@ -2,7 +2,6 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactElement, RefObject } from "react";
-import type { Dynamic } from "../runtime-types";
 import { annotationColor, annotationCssStyle, annotationEffectsCss, annotationFillDefaults, annotationFillSignature, annotationPathViewBox, AnnotationShapeBody, annotationStrokeWidth, CanvasAnnotationShapeStyleConstant, defaultArrowStrokeWidth as lineDefaultStrokeWidth, svgOverflowPadding as lineSvgPadding, CanvasAnnotationShapeStyleMatches, jsxCanvasAnnotationShapeStyle } from "./annotation-shape-style";
 import { beginArtboardResize } from "./artboard-resize";
 import { scheduleImageDecode, watchPointerRelease } from "./image-decode-scheduler";
@@ -55,7 +54,7 @@ interface CanvasShapeProps {
   onChange(patch: Record<string, unknown> | VectorPathBounds, isFinal: boolean): void;
   onGesture(kind: string, isActive: boolean): void;
   armWindowGestureEnd(kind: string): void;
-  resolveImageSrc?(src: string): string | undefined;
+  resolveImageSrc?(src: string): string | null | undefined;
   snapLines?(): SnapLinesConfig | null;
   onSnapGuides?(guides: SnapGuide[] | null): void;
   cropping?: boolean;
@@ -76,9 +75,7 @@ interface SelectionResizePoint {
 var CanvasShapeX: (rect: Rectangle) => Rectangle;
 var reactCanvasShape: ModuleNamespace<typeof import("react")>;
 var reactDomCanvasShape: ModuleNamespace<typeof import("react-dom")>;
-// 保持原实现：编辑会话经该别名延迟取得 React；本批实测收紧后 session.tsx 报出 291 处、
-// 相关会话辅助模块 8 处既有类型问题（跨 SessionModelRuntime 等方法声明，范围外），故保留动态边界（已记入汇报）。
-var React: Dynamic;
+var React: ModuleNamespace<typeof import("react")>;
 var reactDomForAnchoredDesignProperties: ModuleNamespace<typeof import("react-dom")>;
 function CanvasShape({
   spec: spec,

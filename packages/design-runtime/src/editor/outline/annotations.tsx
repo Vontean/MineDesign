@@ -22,6 +22,7 @@ interface AnnotationOutlineSource {
 /** 大纲里的标注行；行本身不带 kind，label 与 glyph 由标注类型决定。 */
 interface AnnotationOutlineRow {
   id: string;
+  kind?: string;
   label: string;
   glyph: string;
   detail?: string;

@@ -77,7 +77,7 @@ interface MarqueeDeps {
   readonly manifestRef: { readonly current: MarqueeManifest };
   readonly canEditCanvasRef: { readonly current: boolean };
   readonly artboardHandlesRef: { readonly current: ReadonlyMap<string, MarqueeArtboardHandle> };
-  readonly annotationBoxRef: { readonly current: (annotation: MarqueeAnnotation) => Rectangle };
+  readonly annotationBoxRef: { readonly current: (annotation: CanvasAnnotation) => Rectangle };
   readonly cameraRef: { readonly current: { get(): Viewport } };
   readonly selectionRef: { readonly current: BoardSelection };
   readonly onSelectObjectsRef: { readonly current: (selection: BoardSelection, mode: "replace") => void };

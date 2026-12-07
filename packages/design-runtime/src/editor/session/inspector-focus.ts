@@ -20,7 +20,7 @@ export function useInspectorFocus(
   layoutPosture: InspectorPosture,
   inspectorHost: HTMLElement | null | undefined,
   isInspectorOpen: boolean,
-  outlineArtboards: Record<string, unknown> | undefined,
+  outlineArtboards: import("../../contracts/outline").OutlineArtboards | undefined,
   selection: SessionSelection | null,
 ) {
   let [inspectorSheetTab, setInspectorSheetTab]: [string, (value: string) => void] = (0,
@@ -56,7 +56,7 @@ export function useInspectorFocus(
     posture: layoutPosture,
     panelAside: inspectorHost,
   };
-  let lastInspectorSelectionKeyRef = (0, React.useRef)(null);
+  let lastInspectorSelectionKeyRef = (0, React.useRef)<string | null>(null);
   (0, React.useEffect)((): void => {
     let nextSelectionKey: string | null =
         selection == null

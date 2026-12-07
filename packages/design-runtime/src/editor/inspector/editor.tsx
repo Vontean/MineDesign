@@ -19,7 +19,7 @@ import { HostValue } from "../selection/canvas-selection";
 import { toModuleNamespace } from "../../module-helpers";
 
 /** 文字对比度基准的展示数据。 */
-interface InspectorTextContrastGround {
+export interface InspectorTextContrastGround {
   against: {
     css: string;
     label: string;

@@ -3,20 +3,7 @@ import { pickerHover } from "../picker/bridge";
 import type { PreviewTarget, Ref } from "./selection-state";
 
 /** 大纲操作用到的模板状态：撤销栈条目与编辑模型的子集。 */
-interface OutlineTemplateState {
-  readonly redo: unknown;
-  readonly model: {
-    element(tid: number | null): Element | null | undefined;
-    isUneditable(tid: number): boolean;
-    inlineStyleValue(tid: number, property: string): string;
-    inferDisplayValue(tid: number): string | null;
-    setStyleProperty(tid: number, property: string, value: string | null): void;
-    setAttribute(tid: number, name: string, value: string | null): void;
-    targetParentLocked(tid: number | null, dropPosition: string): boolean;
-    moveRelative(movedTid: number, targetTid: number | null, dropPosition: string): boolean;
-    restamp(): void;
-  };
-}
+type OutlineTemplateState = import("../../contracts/editor-model").EditorModelEntry;
 
 /** 大纲树操作（悬停、隐藏、重命名、移动）共用的会话依赖，均在调用时才读取。 */
 export interface OutlineActionDependencies {
@@ -33,7 +20,7 @@ export interface OutlineActionDependencies {
   readonly lastInspectorSelectionKeyRef: Ref<string | null>;
   readonly selectElements: (templateName: string, tids: number[]) => unknown;
   /** 隐藏前的 display 值，取消隐藏时还原；随会话保存。 */
-  readonly displayBeforeHideRef: Ref<Map<Element, string>>;
+  readonly displayBeforeHideRef: Ref<WeakMap<Element, string>>;
 }
 
 /** 鼠标悬停大纲行时，在预览帧里高亮对应元素。 */
@@ -80,7 +67,8 @@ export function renameOutlineElement(deps: OutlineActionDependencies, targetTid:
   if (deps.consumePickerSelectionSync()) return;
   let templateState = modelRef.current.state(rootName);
   !templateState ||
-    !templateState.model.element(targetTid) ||
+    // 运行时保证：目标序号来自树节点，元素存在性检查允许空值走同一分支。
+    !templateState.model.element(targetTid!) ||
     (deps.pushUndoEdit(rootName, `outline-rename-${targetTid}`, templateState),
     templateState.model.setAttribute(
       targetTid,
@@ -101,7 +89,8 @@ export function moveOutlineElement(deps: OutlineActionDependencies, movedTid: nu
   if (
     !templateState ||
     !templateState.model.element(movedTid) ||
-    !templateState.model.element(targetTid) ||
+    // 运行时保证：目标序号来自树节点，元素存在性检查允许空值走同一分支。
+    !templateState.model.element(targetTid!) ||
     templateState.model.isUneditable(movedTid) ||
     templateState.model.targetParentLocked(targetTid, dropPosition)
   )

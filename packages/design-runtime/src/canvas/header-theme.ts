@@ -40,7 +40,7 @@ function parseHeaderCssColor(color: string): string | undefined {
   return probeColor === probeParse("#030201") ? probeColor : undefined;
 }
 /** 画板 header 主题：底色与浅色/深色墨色的对比结果。 */
-interface ArtboardHeaderTheme {
+export interface ArtboardHeaderTheme {
   bg: string;
   lightInk: boolean;
 }

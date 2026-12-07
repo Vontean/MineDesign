@@ -45,7 +45,7 @@ export interface AnnotationInspectorSettings {
   kind: string;
   x: number;
   y: number;
-  w: number;
+  w?: number;
   h?: number;
   css?: Record<string, string | undefined>;
   paint?: string;
@@ -157,7 +157,8 @@ function AnnotationInspector({
           "top: " + String(Math.round(settings.y)) + "px",
           ...(isLineLike || settings.kind === "title1"
             ? []
-            : ["width: " + String(Math.round(settings.w)) + "px"]),
+            /* 此分支已排除线条与标题类批注，其余批注的宽度由几何写入，w 一定存在。 */
+            : ["width: " + String(Math.round(settings.w!)) + "px"]),
           ...(settings.h !== undefined && !isLineLike
             ? ["height: " + String(Math.round(settings.h)) + "px"]
             : []),

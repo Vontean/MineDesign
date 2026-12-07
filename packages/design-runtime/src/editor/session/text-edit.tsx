@@ -77,15 +77,10 @@ export interface TextEditModel {
 }
 
 /** 模板的编辑状态：模型加待写回的脚本与组件属性。 */
-export interface TemplateState {
-  model: TextEditModel;
-  readonly src: string;
-  readonly path: string;
-  pendingScript?: string;
-  pendingScriptBase?: string;
-  pendingProps?: Record<string, string>;
-  pendingPropsBase?: string;
-}
+import type { EditorModelEntry } from "../../contracts/editor-model";
+import type { PropUndoEntry, ScriptUndoEntry, UndoEntry } from "../undo/history";
+/** 模板的编辑状态：直接使用契约里的模型条目。 */
+export type TemplateState = EditorModelEntry;
 
 /** 组件实例属性面板的当前数据。 */
 export interface ComponentPropsState {
@@ -96,7 +91,7 @@ export interface ComponentPropsState {
 
 /** 首次编辑某个属性前的快照，用于撤销时恢复面板原值。 */
 type PendingPropSnapshot =
-  | { readonly had: true; readonly value: unknown }
+  | { readonly had: true; readonly value: string }
   | { readonly had: false };
 
 /** 打字静默调度器在文字编辑里用到的部分。 */
@@ -111,9 +106,9 @@ export interface TextEditDependencies {
     readonly dcPropsRef: Ref<ComponentPropsState>;
     readonly markModelDirty: (templateName: string, options?: { readonly now?: boolean }) => void;
     readonly modelRef: Ref<{
-      state(templateName: string): TemplateState | null | undefined;
+      state(templateName: string): import("../../contracts/editor-model").EditorModelEntry | null | undefined;
     }>;
-    readonly pushLiveModel: (templateName: string, state: TemplateState) => void;
+    readonly pushLiveModel: (templateName: string, state: import("../../contracts/editor-model").EditorModelEntry) => void;
     readonly readOnlyRef: Ref<boolean>;
     readonly rootName: string;
     readonly lastEditedTemplateRef: Ref<string | null>;
@@ -132,12 +127,12 @@ export interface TextEditDependencies {
   };
   readonly history: {
     readonly pendingPropSnapshotsRef: Ref<Record<string, PendingPropSnapshot>>;
-    readonly pushUndoEdit: (templateName: string, key: string, state: TemplateState) => unknown;
+    readonly pushUndoEdit: (templateName: string, key: string, state: import("../../contracts/editor-model").EditorModelEntry, detail?: unknown) => unknown;
     readonly combineUndoEdit: (
       templateName: string,
       key: string,
-      state: TemplateState,
-      detail: unknown,
+      state: import("../../contracts/editor-model").EditorModelEntry,
+      detail: PropUndoEntry | ScriptUndoEntry,
     ) => unknown;
   };
   readonly selection: {
@@ -160,7 +155,7 @@ export interface TextEditDependencies {
 /** 三个写回函数共享的已定位编辑现场。 */
 export interface TextEditWritebackContext {
   readonly deps: TextEditDependencies;
-  readonly docState: TemplateState;
+  readonly docState: EditorModelEntry;
   /** 编辑开始时定位到的模型；写回前可能被 adoptModel 重建并换成 docState.model。 */
   readonly model: TextEditModel;
   readonly edit: FinishedTextEdit;
@@ -182,7 +177,7 @@ function documentScript(source: string): string {
 }
 
 /** 编辑前的脚本内容：有未写回的脚本时用它，否则取作品源码里的脚本。 */
-function currentScript(docState: TemplateState): string {
+function currentScript(docState: EditorModelEntry): string {
   return docState.pendingScript ?? documentScript(docState.src);
 }
 
@@ -353,7 +348,8 @@ export function writeComponentProp(context: TextEditWritebackContext): void {
     )
       ? {
           had: true,
-          value: current.values[propName],
+          // 运行时保证：组件属性的值都是字符串。
+          value: current.values[propName] as string,
         }
       : {
           had: false,

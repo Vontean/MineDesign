@@ -22,7 +22,7 @@ interface LayerIndexOptions {
   pendingSelectionFiles: { current: FileSet };
   sessionHistory: { current: { keeper: { prune(): void } } | null };
   setEmptyPieces: SetFileState;
-  historyDirty: boolean;
+  historyDirty: number;
   modelRevision: number;
 }
 
@@ -130,7 +130,7 @@ export function useCanvasLayerIndex({
     window.addEventListener(remoteFilesEventName, refreshExternalFiles);
     return () => window.removeEventListener(remoteFilesEventName, refreshExternalFiles);
   }, [scheduler]);
-  const previousSelection = React.useRef(undefined);
+  const previousSelection = React.useRef<string | null | undefined>(undefined);
   React.useEffect(() => {
     const previous = previousSelection.current;
     previousSelection.current = selectedFile;

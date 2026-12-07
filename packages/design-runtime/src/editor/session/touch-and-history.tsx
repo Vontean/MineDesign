@@ -7,11 +7,7 @@ import { initializeInspectorContext } from "../inspector/context";
 import { toModuleNamespace } from "../../module-helpers";
 
 /** 长按手势只读取触点列表、变更触点并阻止默认行为。 */
-interface TouchLikeEvent {
-  readonly touches: TouchList;
-  readonly changedTouches: TouchList;
-  preventDefault(): void;
-}
+type TouchLikeEvent = import("react").TouchEvent<HTMLButtonElement>;
 
 /** 快照历史桥：面板读取的撤销/重做入口，实际回放交给会话历史。 */
 interface SnapshotHistoryStore {

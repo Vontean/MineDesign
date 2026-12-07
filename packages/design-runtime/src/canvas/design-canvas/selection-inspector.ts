@@ -1,6 +1,7 @@
 import { useDesignSystems } from "../../design-system/store";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { InspectorComputedDataItems, normalizeInspectorComputedData } from "../../editor/inspector/computed-data";
+import type { InspectorComputedData } from "../../editor/inspector/computed-data";
 import { InspectorPropertySchemaItems } from "../../editor/inspector/property-schema";
 import { inspectPickerSelection } from "../../editor/picker/bridge";
 import { getPickerFontFaces } from "../../editor/picker/inspection";
@@ -49,6 +50,9 @@ export interface SelectionInspectorProbe {
   probeEl: { file: string; tid: number; kind: string } | null;
   seed: SelectionInspectorSeed;
 }
+
+/** 归一化的计算样式加上被检查元素键，供面板判断数据是否属于当前探针。 */
+type ComputedStyleView = InspectorComputedData & { key: string };
 
 /** 已加载的字体集合；签名用于判断是否需要刷新面板。 */
 interface FontFaceView {
@@ -390,8 +394,8 @@ export function useCanvasSelectionInspector({
   }, [selectionProbe]);
 
   const contrastRef = useRef(undefined);
-  const [computedStyle, setComputedStyle] = useState(null);
-  const lastInspectedKey = useRef(null);
+  const [computedStyle, setComputedStyle] = useState<ComputedStyleView | null>(null);
+  const lastInspectedKey = useRef<string | null>(null);
   const probeElement = selectionProbe?.probeEl;
   const probeFile = probeElement?.file ?? null;
   const selectedTid = selectionProbe &&
@@ -406,7 +410,7 @@ export function useCanvasSelectionInspector({
     }
   }, [probeFile, selectedTid]);
 
-  const [fontFaces, setFontFaces] = useState(null);
+  const [fontFaces, setFontFaces] = useState<FontFaceView | null>(null);
   const [fontFaceRequest, refreshFontFaces] = useState(0);
   useEffect(() => {
     if (!probeElement) return;
@@ -462,7 +466,7 @@ export function useCanvasSelectionInspector({
     ))],
     [designSystems],
   );
-  const [variablesByFile, setVariablesByFile] = useState(() => new Map());
+  const [variablesByFile, setVariablesByFile] = useState<Map<string, Set<string>>>(() => new Map());
   const updateDefinedVariables = useCallback((file: string, variables: Set<string> | undefined) => {
     setVariablesByFile((previous: Map<string, Set<string>>) => {
       if (previous.get(file) === variables) return previous;

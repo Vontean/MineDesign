@@ -83,7 +83,7 @@ interface RenderCanvasObjectsDeps {
   readonly isCanvasInert: boolean;
   readonly trackGesture: (kind: string, isActive: boolean) => void;
   readonly canEditCanvas: boolean;
-  readonly resolvePreviewUrl: (source: unknown) => string | undefined;
+  readonly resolvePreviewUrl: (source: unknown) => string | null | undefined;
   readonly isMultiSelection: boolean;
   readonly usesCameraPortal: boolean;
   readonly chromePortalHost: HTMLElement | null;
@@ -323,7 +323,7 @@ interface RenderImageCropEditorDeps {
   readonly finishImageCrop: (shouldCommit?: boolean) => void;
   readonly cropAnnotation: CropAnnotation;
   readonly trackGesture: (kind: string, isActive: boolean) => void;
-  readonly resolvePreviewUrl: (source: unknown) => string | undefined;
+  readonly resolvePreviewUrl: (source: unknown) => string | null | undefined;
 }
 
 /** 图片形状进入裁剪时运行：在图片上方渲染裁剪编辑器，换算画框位置与旋转并支持吸附，完成或实时变化时更新形状的裁剪数据。 */
@@ -439,10 +439,10 @@ interface RenderAnnotationQuickActionsDeps {
   readonly updateAnnotation: (id: string, updater: (annotation: LayerAnnotation) => LayerAnnotation, updateMeta: boolean) => void;
   readonly getAnnotationBox: (annotation: LayerAnnotation) => Rectangle;
   readonly manifest: { annotations?: LayerAnnotation[] };
-  readonly onAnnotationCss: ((id: string, css: unknown, options: unknown) => void) | null;
+  readonly onAnnotationCss: ((id: string, css: ReadonlyArray<{ prop: string; value: string | null }>, isLive?: boolean) => void) | null;
   readonly onDeleteAnnotation: ((id: string) => void) | undefined;
   readonly onOpenPropsPanel: (() => void) | undefined;
-  readonly onReplaceAnnotationMedia: ((id: string, media: unknown) => void) | null;
+  readonly onReplaceAnnotationMedia: ((id: string, media: File) => void) | null;
   readonly quickActionsState: string | null;
   readonly cropSession: CropSession | null;
   readonly finishImageCrop: (shouldCommit?: boolean) => void;
@@ -450,7 +450,7 @@ interface RenderAnnotationQuickActionsDeps {
   readonly openPropsPanel: () => void;
   readonly isInspectorSheet: boolean;
   readonly canEditCanvas: boolean;
-  readonly resolvePreviewUrl: (source: unknown) => string | undefined;
+  readonly resolvePreviewUrl: (source: unknown) => string | null | undefined;
   readonly isPhoneCanvas: boolean;
   readonly singleSelectedNoteId: string | null;
   readonly composeNoteComment: ((id: string, payload: HTMLElement) => void) | null;
@@ -548,15 +548,15 @@ export function renderAnnotationQuickActions(deps: RenderAnnotationQuickActionsD
                                     src: deps.resolvePreviewUrl(annotation.src) ?? undefined,
                                     // 上面的条件已保证两个回调都存在。
                                     onCss: (
-                                      cssPatch?: unknown,
-                                      cssOptions?: unknown,
+                                      cssPatch: ReadonlyArray<{ prop: string; value: string | null }>,
+                                      cssOptions?: boolean,
                                     ): void =>
                                       deps.onAnnotationCss!(
                                         annotation.id,
                                         cssPatch,
                                         cssOptions,
                                       ),
-                                    onReplace: (replacementMedia: unknown): void =>
+                                    onReplace: (replacementMedia: File): void =>
                                       deps.onReplaceAnnotationMedia!(
                                         annotation.id,
                                         replacementMedia,
@@ -644,7 +644,7 @@ interface SelectionQuickActionsRenderDeps {
   elementSelection: QuickActionElementSelection;
   manifest: { readonly artboards: Artboard[] };
   quickProps?: QuickActionSelectionProps | null;
-  seed?: SelectionQuickActionSeed;
+  seed?: SelectionQuickActionSeed | null;
   textEditState?: SelectionTextEdit | null;
   inspectorPosture: string;
   hasTouchToolbar?: boolean;

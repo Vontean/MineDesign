@@ -60,22 +60,22 @@ export interface ElementInspectorInput {
   tag: string;
   authoredStyle?: string;
   computed: Record<string, string | undefined>;
-  varValues?: Record<string, string>;
+  varValues?: Record<string, string | undefined>;
   attrs: Record<string, string | undefined>;
   disabled?: boolean;
   text?: string | null;
   canvasEditable?: boolean;
   textual?: boolean;
   parentDisplay?: string;
-  hiddenSizingAxis?: string;
+  hiddenSizingAxis?: string | null;
   textLeaf?: boolean;
   rendered?: boolean;
   classSources?: Record<string, string>;
-  fontFaces?: unknown[];
+  fontFaces?: unknown[] | null;
   heads?: {
     start?: string;
     end?: string;
-    width?: number;
+    width?: number | null;
   } | null;
 }
 /** getElementInspector 的可选项。 */
@@ -108,7 +108,8 @@ function getElementInspector(
         };
       let resolvedValue: string | null = replaceCssVariables(
         rawValue,
-        element.varValues ?? {},
+        // 运行时保证：变量表里的值都是已解析的字符串。
+        (element.varValues ?? {}) as Record<string, string>,
       );
       return resolvedValue != null && resolvedValue !== rawValue
         ? {

@@ -52,7 +52,7 @@ interface InlineHistory {
   group(files: Iterable<string>, options?: { bound?: string }): InlineHistoryGroup | null;
 }
 /** 微移锚点：记录上次微移的时间、各画板深度与已失效画板。 */
-interface NudgeAnchor {
+export interface NudgeAnchor {
   at: number;
   seq: Map<string, number>;
   dead: Set<string>;
@@ -529,7 +529,7 @@ interface DeleteSelectionOptions {
   readonly elementsOnly?: boolean;
 }
 
-export function deleteSelectedElements(deps: DeleteSelectionContext, successMessage: string, deleteOptions: DeleteSelectionOptions = {}): boolean {
+export function deleteSelectedElements(deps: DeleteSelectionContext, successMessage?: string, deleteOptions: DeleteSelectionOptions = {}): boolean {
         if (
           !sessionAllowsMutation({
             gesturing: deps.session.hostGesturing.current,
@@ -1157,8 +1157,8 @@ export function buildOutlineArtboardRows(deps: OutlineRowsContext) {
  * selectionRef 在布局阶段同步，供事件回调读取最新选区。
  */
 export function useCanvasSelectionState() {
-  const [selection, setSelection]: [SelectionView, SelectionSetter] = React.useState(emptyCanvasSelection);
-  const selectionRef: SelectionStateRef = React.useRef(emptyCanvasSelection);
+  const [selection, setSelection] = React.useState<CanvasSelection>(emptyCanvasSelection);
+  const selectionRef = React.useRef<CanvasSelection>(emptyCanvasSelection);
   const selectionCountsRef: Ref<Map<string, number>> = React.useRef(new Map());
   const selectionGestureActiveRef: Ref<boolean> = React.useRef(false);
   const selectionGestureRef: Ref<SelectionGesture | null> = React.useRef(null);

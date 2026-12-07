@@ -36,7 +36,7 @@ export function usePreviewMountLifecycle({ view, selection, files, interaction, 
     },
     mountedFilesRef: Ref<Set<string>> = (0, React.useRef)(new Set()),
     previewVisibleTimesRef: Ref<Map<string, number>> = (0, React.useRef)(new Map()),
-    cachedViewRectRef: Ref<Rectangle | null> = (0, React.useRef)(undefined),
+    cachedViewRectRef: Ref<Rectangle | null | undefined> = (0, React.useRef)(undefined),
     previewScaleRef: Ref<number | null | undefined> = (0, React.useRef)(undefined),
     expiryTimerRef: Ref<ReturnType<typeof setTimeout> | null> = (0, React.useRef)(null),
     getViewRect: () => Rectangle = (): Rectangle => {

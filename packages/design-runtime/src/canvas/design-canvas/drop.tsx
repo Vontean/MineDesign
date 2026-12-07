@@ -95,7 +95,7 @@ interface DropCommonDeps {
   readonly playingFile: Ref<string | null>;
   readonly addAnnotation: Ref<(spec: PlacedCanvasNote, options: { quiet: true }) => string | null>;
   readonly pendingPictures: Ref<PendingPicture[]>;
-  readonly findDropArtboard: (x: number, y: number, hint?: string | null) => Artboard | null;
+  readonly findDropArtboard: (x: number, y: number, hint?: string | null) => Artboard | null | undefined;
   readonly canvasTool: Ref<string>;
   readonly clearFramePick: () => void;
   readonly manifest: Ref<CanvasManifest>;
@@ -142,7 +142,7 @@ function resolveDropTarget(
   targetHint: string | null | undefined,
   missingMessage: string,
 ): DropTargetResolution {
-  const artboard: Artboard | null = deps.findDropArtboard(dropX, dropY, targetHint);
+  const artboard: Artboard | null | undefined = deps.findDropArtboard(dropX, dropY, targetHint);
   if (artboard != null && artboard.file === deps.playingFile.current) {
     deps.showDragToast(
       uiMessage("canvas.designCanvas.nothingAddedThatArtboardIs"),
@@ -153,7 +153,8 @@ function resolveDropTarget(
     deps.showDragToast(missingMessage);
     return { kind: "stop" };
   }
-  return { kind: "ready", artboard };
+  // 运行时保证：落点解析结果允许缺省画板，调用方按可空处理。
+  return { kind: "ready", artboard: artboard as Artboard | null };
 }
 
 /** 占位幽灵的登记表：一次只结算一次，取消时结算所有未落下的占位。 */

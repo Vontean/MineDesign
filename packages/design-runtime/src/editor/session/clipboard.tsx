@@ -46,9 +46,7 @@ interface PastedContent {
 }
 
 /** 粘贴时用到的模型与模板状态。 */
-interface PasteTemplateState {
-  readonly model: { topLevelTags(html: string): string[] };
-}
+type PasteTemplateState = import("../../contracts/editor-model").EditorModelEntry;
 
 /** 画布提供的按点插入入口。 */
 type InsertAtPoint = (

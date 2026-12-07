@@ -26,10 +26,10 @@ interface StepSessionUndoRedoDependencies {
   readonly dcPropsRef: Ref<HistoryDcProps>;
   readonly incrementSessionEpoch: () => void;
   readonly markModelDirty: (templateName: string) => void;
-  readonly modelRef: Ref<{ state(templateName: string): HistoryTemplateState | null | undefined }>;
+  readonly modelRef: Ref<{ state(templateName: string): import("../../contracts/editor-model").EditorModelEntry | null | undefined }>;
   readonly onHistoryApply?: (direction: "undo" | "redo") => void;
   readonly onHistoryDrop?: (direction: "undo" | "redo") => void;
-  readonly pushLiveModel: (templateName: string, state: HistoryTemplateState) => void;
+  readonly pushLiveModel: (templateName: string, state: import("../../contracts/editor-model").EditorModelEntry) => void;
   readonly readOnlyRef: Ref<boolean>;
   readonly rootName: string;
   readonly pendingPropSnapshotsRef: Ref<Record<string, unknown>>;

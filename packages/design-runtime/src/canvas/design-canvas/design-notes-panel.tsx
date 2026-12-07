@@ -33,7 +33,7 @@ const saveDelayMs = 500;
 /** 面板里展示的说明；text 由说明数据提供。 */
 interface DesignNoteView {
   id: string;
-  text?: unknown;
+  text?: string;
 }
 
 export function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: {
@@ -45,7 +45,8 @@ export function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: {
   // 运行时保证：设计说明的 text 字段始终是字符串。
   const [draft, setDraft] = React.useState(note.text as string);
   const [editing, setEditing] = React.useState(false);
-  const [theirs, setTheirs] = React.useState(null as string | null);
+  /* 对方正在编辑的文本来自协作文档，可能尚未加载（undefined）或没有内容（null）。 */
+  const [theirs, setTheirs] = React.useState(null as string | null | undefined);
   const areaRef = React.useRef(null as HTMLTextAreaElement | null);
   const sentRef = React.useRef(note.text as string);
   const timerRef = React.useRef(null as ReturnType<typeof setTimeout> | null);

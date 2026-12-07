@@ -18,7 +18,7 @@ interface ContrastPreviewRef {
 }
 
 export function useCanvasInspectorEdits(
-  readSelection: () => [string, ElementSelectionEntry][],
+  readSelection: () => [string, { tids: number[] }][],
   artboardEntriesRef: { current: Map<string, CanvasArtboardEntry> },
   contrastRef: ContrastPreviewRef,
 ) {
@@ -58,7 +58,7 @@ export function useCanvasInspectorEdits(
     [readSelection],
   );
 
-  const gestureFiles = useRef(null);
+  const gestureFiles = useRef<string[] | null>(null);
   const handleStyleGesture = useCallback((phase: string) => {
     if (phase === "start") {
       const files = readSelection().map(([file]) => file);

@@ -6,15 +6,15 @@ import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
 import type { BoxAnnotation, LineAnnotation } from "../contracts/canvas";
 import { minEmbeddedArtboardDimension as minArtboardEdge, minShapeDimension as minPenPathExtent, maxCanvasItemDimension as maxArtboardEdge, maxPenPathChars as maxPenPathCoordinates, sanitizePenPath } from "../platform/file-content";
 
-interface FreehandAnnotationDraft {
+export interface FreehandAnnotationDraft {
   x: number;
   y: number;
   w: number;
   h: number;
   d: string;
 }
-interface PlacementDraft {
-  tool: string;
+export interface PlacementDraft {
+  tool: string | null | undefined;
   x: number;
   y: number;
   w: number;

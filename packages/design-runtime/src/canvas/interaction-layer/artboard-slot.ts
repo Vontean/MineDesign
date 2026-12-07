@@ -59,7 +59,7 @@ interface ArtboardSlotInput {
   armedEmpty: unknown;
   hasSetMoveCommit: boolean;
   hasMultiGroupSelection: boolean;
-  heldCover: string | null;
+  heldCover: string | null | undefined;
   isCanvasInteractive: boolean;
   shouldDelayArtboardMount: (spec: Artboard) => boolean;
   manifestArtboardCount: number;
@@ -74,7 +74,7 @@ interface ArtboardSlotInput {
   maxInteractivePreviewCount: number;
   mountedFiles: ReadonlySet<string>;
   overBudgetPreviewFile: string | null;
-  artboardHeaderThemes: ReadonlyMap<string, HeaderTheme>;
+  artboardHeaderThemes: ReadonlyMap<string, HeaderTheme | null>;
   coverFiles: unknown;
   blockedFiles: ReadonlySet<string>;
   artboardNotice: ((file: string) => ReactNode) | null | undefined;

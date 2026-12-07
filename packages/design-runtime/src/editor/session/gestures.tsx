@@ -374,7 +374,7 @@ export function moveStrokeEndpointInModel(deps: MoveStrokeEndpointInModelDepende
       }
 
 interface ApplyLiveStylePreviewDependencies {
-  readonly delegatedFileRef: Ref<string | null>;
+  readonly delegatedFileRef: Ref<boolean>;
   readonly modelRef: Ref<{ state(templateName: string): unknown }>;
   pushLiveModel(templateName: string, state: unknown): void;
   readonly rootName: string;

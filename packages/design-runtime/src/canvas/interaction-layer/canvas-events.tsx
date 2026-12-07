@@ -4,6 +4,7 @@ import { canvasContextMenuTargetFromElement } from "../hit-testing";
 import { constrainLineAngle } from "../../editor/svg/drawing";
 import { focusCanvasDocument } from "../focus";
 import { freehandDrawingAnnotation } from "../interaction-geometry";
+import type { FreehandAnnotationDraft } from "../interaction-geometry";
 import { freehandSimplifyTolerance } from "../interaction-geometry";
 import { isPrimaryModifierEvent } from "../interaction-geometry";
 import { maximumArtboardSize } from "../interaction-geometry";
@@ -116,12 +117,12 @@ type CanvasBackgroundPressDependencies = {
   readonly camera: { get(): Viewport };
   readonly manifest: { artboards: readonly Artboard[] };
   readonly onAddAnnotation: ((x: number, y: number) => void) | undefined;
-  readonly onAddPen: ((annotation: unknown) => void) | undefined;
+  readonly onAddPen: ((annotation: Rectangle) => void) | undefined;
   readonly onAddShape: ((tool: string | null | undefined, rect: Rectangle, direction: Point) => void) | undefined;
   readonly onClearSelection: () => void;
   readonly onDrawArtboard: ((rect: Rectangle) => void) | undefined;
   readonly onPlaceBlocked: ((tool: string | null | undefined, reason: string) => void) | undefined;
-  readonly onPlaceTool: ((tool: string | null | undefined, file: string, rect: Rectangle, direction: Point) => void) | undefined;
+  readonly onPlaceTool: ((tool: string, file: string, rect: Rectangle, direction: Point) => void) | undefined;
   readonly deferredContextClick: { clear(): void; down(event: ReactPointerEvent<HTMLElement>, target: CanvasMenuTarget): void };
   readonly isCanvasInertRef: { readonly current: boolean };
   readonly activeGesturesRef: { readonly current: ReadonlySet<string> };
@@ -132,8 +133,8 @@ type CanvasBackgroundPressDependencies = {
   readonly fullscreenFileRef: { readonly current: string | null };
   readonly setPointerGhost: (rect: Rectangle | null) => void;
   readonly backgroundPressRef: { current: boolean };
-  readonly setShapeDraft: (draft: ({ tool: string | null | undefined; onCanvas: boolean } & Rectangle) | null) => void;
-  readonly setFrameDraft: (draft: unknown) => void;
+  readonly setShapeDraft: (draft: ({ tool: string | null | undefined; onCanvas: boolean; dirX: number; dirY: number } & Rectangle) | null) => void;
+  readonly setFrameDraft: (draft: FreehandAnnotationDraft | null) => void;
   readonly armedToolRef: { readonly current: string | null | undefined };
   readonly spaceHeldRef: { readonly current: boolean };
 };
@@ -512,7 +513,8 @@ let snapTinyToPoint: (rect: PlacementRect) => PlacementRect = (rect: PlacementRe
         h: Math.round(placedRect.h),
       };
     targetBoard
-      ? deps.onPlaceTool?.(activeTool, targetBoard.file, relativeRect, direction)
+      // 运行时保证：放置形状时已经有选中的工具。
+      ? deps.onPlaceTool?.(activeTool!, targetBoard.file, relativeRect, direction)
       : deps.onAddShape?.(activeTool, relativeRect, direction);
   },
   handlePointerCancel: (cancelEvent: PointerEvent) => void = (cancelEvent: PointerEvent): void => {

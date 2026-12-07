@@ -6,7 +6,7 @@ import type { Point } from "../../contracts/geometry";
 import type { BoardSelection } from "../../editor/selection/canvas-selection";
 
 /** 画布上的指针位置；进入画板帧时带 frameFile。 */
-interface PointerPosition {
+export interface PointerPosition {
   x: number;
   y: number;
   inFrame?: boolean;
@@ -16,7 +16,7 @@ interface PointerPosition {
 }
 
 /** 画板帧内上报的插入点。 */
-interface PendingInsert {
+export interface PendingInsert {
   file: string;
   x: number;
   y: number;

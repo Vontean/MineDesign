@@ -9,6 +9,8 @@ import { createDeferredPointerClick } from "./deferred-click";
 import { focusCanvasDocument } from "./focus";
 import { selectionChromeCoordinateOverscan } from "./frame-payloads";
 import { artboardHeaderTheme, quickActionImagePreviewMaxBytes } from "./header-theme";
+import type { ArtboardHeaderTheme } from "./header-theme";
+import type { HistoryDirection } from "../canvas/manifest-history";
 import { applyElementRectStyle, canvasContextMenuTargetFromElement, inclusiveRectIntersects, isCanvasContextMenuPointer, objectsWithinCanvasMarquee, shouldBeginCanvasMarquee } from "./hit-testing";
 import { isTouchSelectionStart, prefersDragGesture, preventTouchScroll } from "./image-decode-scheduler";
 import { bothTransformAxes, canvasDragThresholdPixels, freehandDrawingAnnotation, freehandSimplifyTolerance, jsx_Nn, placementGhostAnnotation } from "./interaction-geometry";
@@ -39,6 +41,8 @@ import { joinClassNames } from "../editor/chrome/overlay-state";
 import { unionRects } from "../editor/geometry/resize";
 import { angleBetweenPoints, resizeRotatedRect, snapRotation } from "../editor/geometry/rotation";
 import { rectangleSnapGuides } from "../editor/geometry/snapping";
+import type { SnapGuide } from "../editor/geometry/snapping";
+import type { GapGuide } from "../editor/geometry/canvas-snapping";
 import { useLatestCallback } from "../editor/hooks/latest-callback";
 import { isDesktopMac } from "../editor/inspector/color-pick";
 import { Fef3a2Value, NotesLinkEditingKind, NotesLinkEditingLh } from "../editor/notes/link-editing";
@@ -60,6 +64,7 @@ import { annotationTransformSnapshot, artboardTransformSnapshot, rotateAnnotatio
 import { annotationBounds, annotationRotation, annotationVisibleBounds, artboardStackOrder, isShapeAnnotation, moveAnnotation, minImageDimension as unusedNoteConstant, defaultTextAnnotationWidth as defaultNoteWidth, replaceDesignArtboards, rotatedAnnotationBounds, updateAnnotationTextStyle, updateShapeColor } from "../platform/file-content";
 import { CanvasObjectQuickActions, EditingNoteQuickActions, NoteQuickActions } from "../properties/annotation-quick-actions";
 import { hasSelectionQuickActions } from "../properties/selection-quick-actions";
+import type { SelectionQuickActionSeed } from "../properties/selection-quick-actions";
 import { openCanvasContextMenu, pressCanvasBackground } from "./interaction-layer/canvas-events";
 import type { FramePanZoom } from "./frame-gesture-events";
 import type { AnnotationInspectorSettings } from "../editor/inspector/annotation";
@@ -68,10 +73,12 @@ import { deriveArtboardSlot } from "./interaction-layer/artboard-slot";
 import { ArtboardSlotView, type ArtboardSlotViewProps } from "./interaction-layer/artboard-slot-view";
 import { composeSelectedElementComment } from "./interaction-layer/comments";
 import { beginBoardDrag, beginHandedOffBoardDrag, canvasDragSequence, resetCanvasDragSequence, subscribeHostDragPointer, updateBoardDrag } from "./interaction-layer/drag";
+import type { DragSession } from "./interaction-layer/drag";
 import { useImageCropLifecycle, useImageCropState } from "./interaction-layer/image-crop";
 import { useCanvasGestures } from "./interaction-layer/gestures";
 import { beginCanvasMarquee } from "./interaction-layer/marquee";
 import { placePastedImagesOnCanvas, resolvePointerInsertionPoint } from "./interaction-layer/paste";
+import type { PendingInsert, PointerPosition } from "./interaction-layer/paste";
 import { buildObjectPressHandlers, pressArtboardCover, waitPointerReleaseTravel } from "./interaction-layer/press";
 import { toggleArtboardDragCurtain, useArtboardHoverCurtain } from "./interaction-layer/hover-curtain";
 import { useArtboardTitleHover } from "./interaction-layer/title-hover";
@@ -79,7 +86,14 @@ import { useLinkedArtboards } from "./interaction-layer/linked-artboards";
 import { usePreviewMountLifecycle } from "./interaction-layer/preview-lifecycle";
 import { renderAnnotationQuickActions, renderCanvasObjects, renderImageCropEditor, renderSelectionQuickActions } from "./interaction-layer/render";
 import { beginSelectionGroupResize, runSelectionTransformGesture, trackHandleDragGesture } from "./interaction-layer/resize";
+import type { GroupTransformSnapshot } from "./interaction-layer/resize";
 import type { CanvasAnnotation } from "../contracts/canvas";
+import type { Point, Rectangle } from "../contracts/geometry";
+import type { TextFormatState } from "./frame-messages";
+import type { FreehandAnnotationDraft, PlacementDraft as CanvasPlacementDraft } from "./interaction-geometry";
+import type { ElementMoveGesture, ElementMoveSessions, MoveCommitRequest } from "../contracts/element-move-session";
+import type { CanvasObjectDropDrag } from "./design-canvas/drag-types";
+import type { CommitResult } from "./design-canvas/drag-types";
 
 /** 画面里实际出现的批注：恢复产物可能带有契约之外的字段（如旧版 title1）。 */
 type CanvasLayerAnnotation = Omit<CanvasAnnotation, "kind"> & {
@@ -146,7 +160,7 @@ interface CanvasDragGhost {
 
 /** 元素快捷属性面板的回调集合。 */
 interface CanvasQuickProps {
-  seed?: unknown;
+  seed?: SelectionQuickActionSeed | null;
   text?: number;
   shape?: number;
   box?: number;
@@ -165,7 +179,7 @@ interface CanvasQuickProps {
 
 interface CanvasInteractionLayerProps {
   manifest: CanvasLayerManifest;
-  onManifestChange: (manifest: CanvasLayerManifest, pushHistory: boolean) => void;
+  onManifestChange(manifest: CanvasLayerManifest, pushHistory: boolean): void;
   camera: ViewportStore;
   canvasScaleRef: { current: number };
   assets: RuntimeAssets;
@@ -174,52 +188,52 @@ interface CanvasInteractionLayerProps {
   editable: boolean;
   frameArmed: boolean;
   focusedFile: string | null;
-  onFocus: (file: string) => void;
+  onFocus(file: string): void;
   onEnterPiece: SlotSelection["onEnterPiece"];
   onFaceDoubleClick: SlotGestures["onFaceDoubleClick"];
   emptyPieces: unknown;
-  onContentHull: (...args: unknown[]) => unknown;
+  onContentHull(...args: unknown[]): unknown;
   selectedArtboards: ReadonlySet<string>;
   selectedNotes: ReadonlySet<string>;
-  onSelectObjects: (selection: BoardSelection, mode: "replace" | "toggle") => void;
-  onClearSelection: () => void;
-  onAddAnnotation: (...args: unknown[]) => unknown;
-  onDeleteAnnotation: (...args: unknown[]) => unknown;
-  onAnnotationCss: (...args: unknown[]) => unknown;
-  onReplaceAnnotationMedia: (...args: unknown[]) => unknown;
-  onOpenPropsPanel: (...args: unknown[]) => unknown;
-  onMarqueeBegin: (...args: unknown[]) => unknown;
-  onElementPress: (...args: unknown[]) => unknown;
-  onCoverPress: (...args: unknown[]) => unknown;
-  onCoverPick: (...args: unknown[]) => unknown;
-  onArmArtboard: (...args: unknown[]) => unknown;
-  onSetMoveCommit: SlotSelection["onSetMoveCommit"];
+  onSelectObjects(selection: BoardSelection, mode: "replace" | "toggle"): void;
+  onClearSelection(): void;
+  onAddAnnotation(...args: unknown[]): unknown;
+  onDeleteAnnotation(...args: unknown[]): unknown;
+  onAnnotationCss(...args: unknown[]): unknown;
+  onReplaceAnnotationMedia(...args: unknown[]): unknown;
+  onOpenPropsPanel(...args: unknown[]): unknown;
+  onMarqueeBegin(...args: unknown[]): unknown;
+  onElementPress(...args: unknown[]): unknown;
+  onCoverPress(...args: unknown[]): unknown;
+  onCoverPick(...args: unknown[]): unknown;
+  onArmArtboard(...args: unknown[]): unknown;
+  onSetMoveCommit: ((request: MoveCommitRequest | CanvasObjectDropDrag) => Promise<CommitResult | null | undefined>) | undefined;
   armedEmpty: unknown;
-  onSetMoveSay: (message: string) => void;
-  onPressIntent: (...args: unknown[]) => unknown;
+  onSetMoveSay(message: string): void;
+  onPressIntent(...args: unknown[]): unknown;
   pressIntentIs: unknown;
   routeForwardedKey: ((...args: unknown[]) => unknown) | undefined;
-  onDragEvent: (file: string, dragEvent: Parameters<typeof handleFrameElementDragEvent>[2]) => void;
-  onBoxEvent: (...args: unknown[]) => unknown;
+  onDragEvent(file: string, dragEvent: Parameters<typeof handleFrameElementDragEvent>[2]): void;
+  onBoxEvent(...args: unknown[]): unknown;
   dragGhost: CanvasDragGhost | null;
-  onHostDrag: (eventType: "stale" | "move" | "exit" | "cancel" | "finish", x: number, y: number, isAlt?: boolean, isCtrl?: boolean) => void;
-  onHostGesturing: (...args: unknown[]) => unknown;
+  onHostDrag(eventType: string, x: number, y: number, isAlt?: boolean, isCtrl?: boolean): void;
+  onHostGesturing(...args: unknown[]): unknown;
   dragToast: string | null;
   quickProps: CanvasQuickProps | null;
-  onTextFormat: (...args: unknown[]) => unknown;
+  onTextFormat(...args: unknown[]): unknown;
   crossFile: import("../properties/selection-quick-actions").CrossFileSelection | null | undefined;
-  onArtboardReady: (...args: unknown[]) => unknown;
+  onArtboardReady(...args: unknown[]): unknown;
   dsVarNames: string[] | undefined;
-  onDefinedVars: (...args: unknown[]) => unknown;
-  onArtboardProblems: (file: string, messages: string[]) => unknown;
+  onDefinedVars(...args: unknown[]): unknown;
+  onArtboardProblems(file: string, messages: string[]): unknown;
   artboardProblems: SlotHeader["artboardProblems"];
-  onShowProblems: (file: string) => unknown;
+  onShowProblems(file: string): unknown;
   artboardNotice: ((file: string) => ReactNode) | null;
-  onHandle: (...args: unknown[]) => unknown;
-  onPreviewDropNotice: (file: string, video: boolean) => void;
+  onHandle(...args: unknown[]): unknown;
+  onPreviewDropNotice(file: string, video: boolean): void;
   onDuplicateObjects: SlotGestures["onDuplicateObjects"];
-  onDropObjectInto: (objectDrop: Parameters<typeof dropCanvasObjectIntoArtboard>[1]) => boolean;
-  onObjectHover: (event: { key: string; target: string | null; at: { x: number; y: number; w: number; h: number }; point: { x: number; y: number }; object: { file?: string; note?: string }; ctrl: boolean }) => void;
+  onDropObjectInto(objectDrop: Parameters<typeof dropCanvasObjectIntoArtboard>[1]): boolean;
+  onObjectHover(event: { key: string; target: string | null; at: { x: number; y: number; w: number; h: number }; point: { x: number; y: number }; object: { file?: string; note?: string }; ctrl: boolean }): void;
   setMovePieces: unknown;
   onPlayArtboard: SlotHeader["onPlayArtboard"];
   onExpandArtboard: SlotHeader["onExpandArtboard"];
@@ -230,62 +244,62 @@ interface CanvasInteractionLayerProps {
   onExportArtboardHtmlZip: SlotExports["onExportArtboardHtmlZip"];
   exportDisabledReason: SlotExports["exportDisabledReason"];
   exportRules: SlotExports["exportRules"];
-  onArtboardSettings: (...args: unknown[]) => unknown;
-  onOpenTweaks: (...args: unknown[]) => unknown;
+  onArtboardSettings(...args: unknown[]): unknown;
+  onOpenTweaks(...args: unknown[]): unknown;
   onToggleTweaks: SlotHeader["onToggleTweaks"];
   tweaksOpenFile: SlotHeader["tweaksOpenFile"];
   tweakRows: SlotHeader["tweakRows"];
-  onTweaksRow: (...args: unknown[]) => unknown;
-  onTweaksDirty: (...args: unknown[]) => unknown;
+  onTweaksRow(...args: unknown[]): unknown;
+  onTweaksDirty(...args: unknown[]): unknown;
   artboardSettings: unknown;
   canvasObject: AnnotationInspectorSettings | null;
   outlineArtboards: unknown;
   presentPropsTick: number;
-  onPresentPropsHandled: (...args: unknown[]) => unknown;
+  onPresentPropsHandled(...args: unknown[]): unknown;
   fullscreenFile: string | null;
   fullscreenBox: { w: number; h: number } | null;
   livePins: ReadonlySet<string> | null;
-  inUseFiles: unknown;
+  inUseFiles: ReadonlySet<string> | null | undefined;
   onRenameArtboard: SlotHeader["onRenameArtboard"];
-  onCanvasMenu: (...args: unknown[]) => unknown;
+  onCanvasMenu(...args: unknown[]): unknown;
   renameRef: { current: unknown } | null;
-  onPanZoom: (...args: unknown[]) => unknown;
+  onPanZoom(...args: unknown[]): unknown;
   streamDragFile: string | null | undefined;
-  onRepeatRefused: (...args: unknown[]) => unknown;
-  onHistoryPush: (...args: unknown[]) => unknown;
-  onModelReparsed: (...args: unknown[]) => unknown;
-  onHistoryApply: (...args: unknown[]) => unknown;
-  onHistoryRevoke: (...args: unknown[]) => unknown;
-  onHistoryDrop: (...args: unknown[]) => unknown;
-  onTweakEdit: (...args: unknown[]) => unknown;
+  onRepeatRefused(...args: unknown[]): unknown;
+  onHistoryPush(...args: unknown[]): unknown;
+  onModelReparsed(...args: unknown[]): unknown;
+  onHistoryApply(...args: unknown[]): unknown;
+  onHistoryRevoke(...args: unknown[]): unknown;
+  onHistoryDrop(...args: unknown[]): unknown;
+  onTweakEdit(...args: unknown[]): unknown;
   sessionEpoch: number;
   actionsRef: CanvasActionsRef;
   elementSelection: CanvasElementSelection | null;
   selectedTidsByFile: Readonly<Record<string, readonly number[]>> | null | undefined;
   selectedRectsByFile: Readonly<Record<string, { x: number; y: number; w: number; h: number }>> | null | undefined;
-  onSelectionEvent: (...args: unknown[]) => unknown;
-  onSelectionSeq: (...args: unknown[]) => unknown;
+  onSelectionEvent(...args: unknown[]): unknown;
+  onSelectionSeq(...args: unknown[]): unknown;
   exitGuardRef: { current: unknown };
   textEditOpenRef: { current: unknown };
   settleSessionRef: { current: unknown };
   commitOpenTextEditRef: { current: unknown };
-  onSessionDirtyChange: (...args: unknown[]) => unknown;
-  onEditInput: (...args: unknown[]) => unknown;
-  onLocalEdit: (...args: unknown[]) => unknown;
-  onUndoStack: (...args: unknown[]) => unknown;
-  onToolChange: (...args: unknown[]) => unknown;
+  onSessionDirtyChange(...args: unknown[]): unknown;
+  onEditInput(...args: unknown[]): unknown;
+  onLocalEdit(...args: unknown[]): unknown;
+  onUndoStack(...args: unknown[]): unknown;
+  onToolChange(...args: unknown[]): unknown;
   toolResetTick: number;
   armedTool: string | null | undefined;
   keyboard: SlotHeader["keyboardController"] & { inside: string | null };
-  onDrawArtboard: (...args: unknown[]) => unknown;
-  onImageDrop: (items: File[], x: number, y: number, operation?: string, file?: string, detail?: unknown, argument?: unknown) => void;
-  onPlaceTool: (...args: unknown[]) => unknown;
-  onAddShape: (...args: unknown[]) => unknown;
-  onAddPen: (...args: unknown[]) => unknown;
-  onPlaceBlocked: (...args: unknown[]) => unknown;
+  onDrawArtboard(...args: unknown[]): unknown;
+  onImageDrop(items: File[], x: number, y: number, operation?: string, file?: string, detail?: unknown, argument?: unknown): void;
+  onPlaceTool(...args: unknown[]): unknown;
+  onAddShape(...args: unknown[]): unknown;
+  onAddPen(...args: unknown[]): unknown;
+  onPlaceBlocked(...args: unknown[]): unknown;
   placeRequest: { file: string } | null;
-  onPlaceHandled: (...args: unknown[]) => unknown;
-  onOpenFile: (...args: unknown[]) => unknown;
+  onPlaceHandled(...args: unknown[]): unknown;
+  onOpenFile(...args: unknown[]): unknown;
   onRevealComment: CommentProps["onReveal"];
   onCommentsController: ((controller: CommentsController | null) => void) | undefined;
   onCommenting: ((commenting: boolean) => void) | undefined;
@@ -488,7 +502,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
         onHandle(file, handle, handleMeta);
       },
     ),
-    [commentsController, setCommentsController] = (0, React.useState)(
+    [commentsController, setCommentsController] = (0, React.useState)<CommentsController | null>(
       null,
     ),
     commentsControllerRef = (0, React.useRef)(commentsController);
@@ -530,20 +544,21 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
               .catch(() => {});
         }
       : null,
-    canvasRootRef = (0, React.useRef)(null),
+    canvasRootRef = (0, React.useRef)<HTMLDivElement | null>(null),
     [measuredNoteSizes, setMeasuredNoteSizes] = (0,
-    React.useState)({}),
+    React.useState)<Record<string, { w: number; h: number }>>({}),
     getAnnotationWidth = (0, React.useCallback)(
-      (source: CanvasLayerAnnotation) =>
+      (source: CanvasLayerAnnotation | CommentNote): number =>
         isShapeAnnotation(source)
           ? annotationBounds(source).w
           : source.kind === "title1"
             ? (measuredNoteSizes[source.id]?.w ??
               NotesLinkEditingKind(source))
-            : source.w,
+            // 运行时保证：便签宽度在解析层写入数字，恢复产物里的可选字段此时已有值。
+            : source.w!,
       [measuredNoteSizes],
     ),
-    artboardOrderRef = (0, React.useRef)([]),
+    artboardOrderRef = (0, React.useRef)<string[]>([]),
     stackedArtboards = artboardStackOrder(
       artboardOrderRef.current,
       manifest.artboards,
@@ -611,7 +626,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
   selectedTidsByFileRef.current = selectedTidsByFile;
   let [isTouchPointer, setIsTouchPointer] = (0,
     React.useState)(false),
-    coverPressRef = (0, React.useRef)(null),
+    coverPressRef = (0, React.useRef)<Promise<void> | null>(null),
     [hasPressedSinceSelection, setHasPressedSinceSelection] = (0,
     React.useState)(false);
   (0, React.useEffect)(() => {
@@ -628,8 +643,8 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
   );
   let usesCameraPortal = phone,
     [artboardsPortalHost, setArtboardsPortalHost] = (0,
-    React.useState)(null),
-    portalPlacementsRef = (0, React.useRef)(new Map()),
+    React.useState)<HTMLElement | null>(null),
+    portalPlacementsRef = (0, React.useRef)<Map<string, { el: HTMLElement; x: number; y: number }>>(new Map()),
     applyPortalTransform = (placement: { el: HTMLElement; x: number; y: number }) => {
       let cameraState = camera.get();
       placement.el.style.transform =
@@ -642,8 +657,8 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
         ")";
     },
     [artboardHeaderThemes, setArtboardHeaderThemes] = (0,
-    React.useState)(() => new Map()),
-    headerThemeRequestedRef = (0, React.useRef)(new Set()),
+    React.useState)<Map<string, ArtboardHeaderTheme | null>>(() => new Map()),
+    headerThemeRequestedRef = (0, React.useRef)<Set<string>>(new Set()),
     loadHeaderTheme = useLatestCallback(
       (file: string) => {
         let handle = artboardHandlesRef.current.get(file),
@@ -659,7 +674,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
                 pageFillColor,
               );
               setArtboardHeaderThemes(
-                (themes: Map<string, { bg?: string } | null>) =>
+                (themes: Map<string, ArtboardHeaderTheme | null>) =>
                   themes.has(file) && themes.get(file)?.bg === headerTheme?.bg
                     ? themes
                     : new Map(themes).set(file, headerTheme),
@@ -670,13 +685,13 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
       },
     ),
     [expandingFile, setExpandingFile] = (0,
-    React.useState)(null),
+    React.useState)<string | null>(null),
     expandingSeenFullscreenRef = (0, React.useRef)(false);
   (0, React.useEffect)(() => {
     if (expandingFile == null) return void (expandingSeenFullscreenRef.current = false);
     let clearExpandingFile = () =>
         setExpandingFile(
-          (file: string) => (file === expandingFile ? null : file),
+          (file: string | null): string | null => (file === expandingFile ? null : file),
         ),
       isFullscreenTarget = fullscreenFile === expandingFile;
     if (!isFullscreenTarget && expandingSeenFullscreenRef.current) return clearExpandingFile();
@@ -704,8 +719,8 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
     [expandingFile],
   );
   let [chromePortalHost, setChromePortalHost] = (0,
-    React.useState)(null),
-    transformTargetsRef = (0, React.useRef)(new Set()),
+    React.useState)<HTMLElement | null>(null),
+    transformTargetsRef = (0, React.useRef)<Set<HTMLElement>>(new Set()),
     registerTransformTarget = (element: HTMLElement | null) => {
       if (element) {
         transformTargetsRef.current.add(element);
@@ -725,8 +740,8 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
       });
     }),
     [objectsPortalHost, setObjectsPortalHost] = (0,
-    React.useState)(null),
-    annotationUnderCacheRef = (0, React.useRef)(new Map()),
+    React.useState)<HTMLElement | null>(null),
+    annotationUnderCacheRef = (0, React.useRef)<Map<string, boolean>>(new Map()),
     isAnnotationUnder = (source: CanvasLayerAnnotation) => {
       if (!usesCameraPortal || !isShapeAnnotation(source)) return false;
       let cachedUnder =
@@ -748,7 +763,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
       return isUnder;
     },
     [notesPortalHost, setNotesPortalHost] = (0,
-    React.useState)(null),
+    React.useState)<HTMLElement | null>(null),
     wrapInCameraPortal = (portalKey: string, children: ReactNode) =>
       usesCameraPortal ? (
         <ConditionalPortal key={portalKey} on={true} to={notesPortalHost}>
@@ -804,7 +819,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
     notes: selectedNotes,
   };
   let mountedPreviewsRef = (0, React.useRef)(
-      new Set(),
+      new Set<string>(),
     ),
     singleSelectedNoteId =
       selectedNotes.size === 1 && selectedArtboards.size === 0
@@ -947,7 +962,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
     return () => panZoomBinding.destroy();
   }, []);
   let isWheelingRef = (0, React.useRef)(false),
-    wheelStartRef = (0, React.useRef)(null),
+    wheelStartRef = (0, React.useRef)<number | null>(null),
     markWheelingRef = (0, React.useRef)(
       () => {},
     );
@@ -991,27 +1006,27 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
       },
       [],
     ),
-    dragSessionRef = (0, React.useRef)(null),
-    dragReleaseRef = (0, React.useRef)(null),
+    dragSessionRef = (0, React.useRef)<DragSession | null>(null),
+    dragReleaseRef = (0, React.useRef)<(() => void) | null>(null),
     [snapGuides, setSnapGuides] = (0,
-    React.useState)(null),
+    React.useState)<SnapGuide[] | null>(null),
     [gapGuides, setGapGuides] = (0,
-    React.useState)(null),
+    React.useState)<GapGuide[] | null>(null),
     [dragPreviewItems, setDragPreviewItems] = (0,
-    React.useState)(null),
+    React.useState)<{ x: number; y: number; w: number; h: number }[] | null>(null),
     [notePlacement, setNotePlacement] = (0,
-    React.useState)(null),
+    React.useState)<{ x: number; y: number } | null>(null),
     noteVariant = useNoteVariant();
   (0, React.useEffect)(() => {
     armedTool !== "note" && setNotePlacement(null);
   }, [armedTool]);
   let [pointerGhost, setPointerGhost] = (0,
-    React.useState)(null),
+    React.useState)<Rectangle | null>(null),
     backgroundPressRef = (0, React.useRef)(false),
     [shapeDraft, setShapeDraft] = (0,
-    React.useState)(null),
+    React.useState)<(Omit<CanvasPlacementDraft, "tool"> & { tool: string | null | undefined; onCanvas: boolean }) | null>(null),
     [frameDraft, setFrameDraft] = (0,
-    React.useState)(null),
+    React.useState)<FreehandAnnotationDraft | null>(null),
     onAddPenRef = (0, React.useRef)(onAddPen);
   onAddPenRef.current = onAddPen;
   let armedToolRef = (0, React.useRef)(
@@ -1020,16 +1035,16 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
   armedToolRef.current = armedTool;
   let [isMarqueeActive, setIsMarqueeActive] = (0,
     React.useState)(false),
-    marqueeRectRef = (0, React.useRef)(null),
-    marqueeElementRef = (0, React.useRef)(null),
+    marqueeRectRef = (0, React.useRef)<Rectangle | null>(null),
+    marqueeElementRef = (0, React.useRef)<HTMLElement | null>(null),
     setMarqueeElement = (0, React.useCallback)(
-      (element: Element) => {
+      (element: HTMLElement | null) => {
         marqueeElementRef.current = element;
         applyElementRectStyle(element, marqueeRectRef.current);
       },
       [],
     ),
-    marqueeStateRef = (0, React.useRef)(null),
+    marqueeStateRef = (0, React.useRef)<(() => void) | null>(null),
     clientToCanvasPoint = (
       clientX: number,
       clientY: number,
@@ -1044,7 +1059,8 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
     waitPointerRelease = (...args: Parameters<typeof waitPointerReleaseTravel> extends [unknown, ...infer Rest] ? Rest : never) => (waitPointerReleaseTravel)({ get canvasRootRef() { return canvasRootRef; } }, ...args),
     pressArtboardCoverBound = (...args: Parameters<typeof pressArtboardCover> extends [unknown, ...infer Rest] ? Rest : never) => (pressArtboardCover)({ get waitPointerRelease() { return waitPointerRelease; }, get beginMarquee() { return beginMarquee; }, get beginBoardDragBound() { return beginBoardDragBound; }, get beginElementMove() { return beginElementMove; }, get onArmArtboard() { return onArmArtboard; }, get onCoverPick() { return onCoverPick; }, get onCoverPress() { return onCoverPress; }, get onElementPress() { return onElementPress; }, get onFocus() { return onFocus; }, get onPressIntent() { return onPressIntent; }, get onSelectObjects() { return onSelectObjects; }, get onSetMoveCommit() { return onSetMoveCommit; }, get pressIntentIs() { return pressIntentIs; }, get artboardHandlesRef() { return artboardHandlesRef; }, get setHeldCover() { return setHeldCover; }, get selectedTidsByFileRef() { return selectedTidsByFileRef; }, get coverPressRef() { return coverPressRef; }, get selectionRef() { return selectionRef; }, get selectArtboard() { return selectArtboard; }, get onMarqueeBeginRef() { return onMarqueeBeginRef; } }, ...args),
     onMarqueeBeginRef = (0, React.useRef)(
-      onMarqueeBegin,
+      /* 画布在 picking 时把该回调传成 undefined，所以 ref 可空；回调参数只有可选 toggle。 */
+      onMarqueeBegin as ((toggle?: boolean) => unknown) | null,
     );
   onMarqueeBeginRef.current = onMarqueeBegin;
   let beginMarquee = (...args: Parameters<typeof beginCanvasMarquee> extends [unknown, ...infer Rest] ? Rest : never) => (beginCanvasMarquee)({ get clientToCanvasPoint() { return clientToCanvasPoint; }, get trackGesture() { return trackGesture; }, get manifestRef() { return manifestRef; }, get canEditCanvasRef() { return canEditCanvasRef; }, get artboardHandlesRef() { return artboardHandlesRef; }, get annotationBoxRef() { return annotationBoxRef; }, get cameraRef() { return cameraRef; }, get selectionRef() { return selectionRef; }, get onSelectObjectsRef() { return onSelectObjectsRef; }, get setIsMarqueeActive() { return setIsMarqueeActive; }, get marqueeRectRef() { return marqueeRectRef; }, get marqueeElementRef() { return marqueeElementRef; }, get canvasRootRef() { return canvasRootRef; }, get marqueeStateRef() { return marqueeStateRef; }, get onMarqueeBeginRef() { return onMarqueeBeginRef; } }, ...args),
@@ -1100,8 +1116,8 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
     titleHover = useArtboardTitleHover(),
     { hoveredFile, setHoveredFile, titleHoverRef, trackTitleHover, isPointerAboveOtherTitle } = titleHover,
     [chromeSlots, setChromeSlots] = (0,
-    React.useState)(new Map()),
-    chromeSlotRefs = (0, React.useRef)(new Map()),
+    React.useState)<Map<string, HTMLElement>>(new Map()),
+    chromeSlotRefs = (0, React.useRef)<Map<string, (slot: HTMLElement | null) => void>>(new Map()),
     getChromeSlotRef = (file: string) => {
       let slotRef = chromeSlotRefs.current.get(file);
       slotRef ||
@@ -1116,7 +1132,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
       return slotRef;
     },
     [renamingFile, setRenamingFile] = (0,
-    React.useState)(null),
+    React.useState)<string | null>(null),
     renameCancelledRef = (0, React.useRef)(false),
     startRename = (file: string) => {
       renameCancelledRef.current = false;
@@ -1124,24 +1140,26 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
     };
   renameRef && (renameRef.current = startRename);
   let handleCanvasMenu = useLatestCallback(
-      (menuTarget: unknown, menuPoint: MenuPoint) => {
+      (menuTarget: { kind: string; file?: string; id?: string }, menuPoint: MenuPoint) => {
         menuPoint.keyboard !== true &&
           (lastPointerRef.current = {
             x: menuPoint.x,
             y: menuPoint.y,
             inFrame: false,
           });
-        onCanvasMenu?.(menuTarget, menuPoint);
+        // 运行时保证：外层只在可识别的目标上触发菜单，参数就是菜单来源形状。
+        onCanvasMenu?.(menuTarget as { kind: string; file?: string; id?: string }, menuPoint);
       },
     ),
     [deferredContextClick] = (0, React.useState)(
       () =>
         createDeferredPointerClick(
           (menuPoint: MenuPoint, menuTarget: unknown) =>
-            handleCanvasMenu(menuTarget, menuPoint),
+            // 运行时保证：延迟点击只在可识别的菜单来源上触发。
+            handleCanvasMenu(menuTarget as { kind: string; file?: string; id?: string }, menuPoint),
         ),
     ),
-    scrimRightClickRef = (0, React.useRef)(null);
+    scrimRightClickRef = (0, React.useRef)<{ x: number; y: number } | null>(null);
   (0, React.useEffect)(() => {
     let recordScrimPointerDown = (event: PointerEvent) => {
       scrimRightClickRef.current =
@@ -1163,14 +1181,14 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
       );
   }, []);
   let [artboardPanel, setArtboardPanel] = (0,
-  React.useState)(null);
+  React.useState)<{ file: string; open: boolean } | null>(null);
   artboardPanel &&
     !manifest.artboards.some(
       (artboard: Artboard) => artboard.file === artboardPanel.file,
     ) &&
     setArtboardPanel(null);
   let [quickActionsState, setQuickActionsState] = (0,
-    React.useState)(null);
+    React.useState)<string | null>(null);
   let cropState = useImageCropState(),
     { cropSession, setCropSession } = cropState;
   let activeCropElement = useActiveCropElement(),
@@ -1197,7 +1215,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
   let isPanBlanketActive = spaceHeld || (armedTool === "hand" && !isCanvasInert);
   let [isGestureStreaming, setIsGestureStreaming] = (0,
     React.useState)(false),
-    streamTimerRef = (0, React.useRef)(null),
+    streamTimerRef = (0, React.useRef)<ReturnType<typeof setTimeout> | null>(null),
     handleGestureStream = useLatestCallback(
       (file: string, isStreaming: boolean) => {
         file === focusedFile &&
@@ -1214,9 +1232,9 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
       (clearTimeout(streamTimerRef.current), (streamTimerRef.current = null));
   }, [focusedFile]);
   let [textEditState, setTextEditState] = (0,
-    React.useState)(null),
+    React.useState)<TextFormatState | null>(null),
     handleTextEditState = useLatestCallback(
-      (file: string, editState: unknown) => {
+      (file: string, editState: TextFormatState | null) => {
         file === focusedFile && setTextEditState(editState);
       },
     );
@@ -1265,8 +1283,8 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
       frameSizesRef.current.set(spec.file, state);
       return state;
     },
-    lastPointerRef = (0, React.useRef)(null),
-    pendingInsertRef = (0, React.useRef)(null),
+    lastPointerRef = (0, React.useRef)<PointerPosition | null>(null),
+    pendingInsertRef = (0, React.useRef)<PendingInsert | null>(null),
     pointerScreenOffsetRef: { current: { x: number; y: number } | null } = (0, React.useRef)(null),
     trackPointerOver = (event: { target: EventTarget | null; currentTarget: Element; clientX: number; clientY: number; pointerType: string; screenX: number; screenY: number }) => {
       let isFrameTarget =
@@ -1592,7 +1610,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
     inUseFiles,
   );
   inUseFilesRef.current = inUseFiles;
-  let recentPreviewsRef = (0, React.useRef)([]),
+  let recentPreviewsRef = (0, React.useRef)<string[]>([]),
     [maxInteractivePreviewCount] = (0, React.useState)(
       maxInteractivePreviews,
     ),
@@ -1618,7 +1636,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
     limits: { maxInteractivePreviewCount, maxMountedPreviewCount },
   });
   let [blockedFiles, setBlockedFiles] = (0,
-    React.useState)(() => new Set()),
+    React.useState)<Set<string>>(() => new Set()),
     handleBlockedChange = useLatestCallback(
       (file: string, isBlocked: boolean) => {
         setBlockedFiles((files: Set<string>) => {
@@ -1663,7 +1681,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
           }
         : {}),
     }),
-    getAnnotationBox = (annotation: CanvasLayerAnnotation | CommentNote) =>
+    getAnnotationBox = (annotation: CanvasLayerAnnotation | CommentNote): Rectangle =>
       isShapeAnnotation(annotation)
         ? annotationBounds(annotation)
         : {
@@ -1773,7 +1791,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
       clientX: number,
       clientY: number,
       metaKey: boolean,
-      moveDetail: unknown,
+      moveDetail: boolean,
       bound: unknown,
       altKey = false,
     ) => {
@@ -1803,14 +1821,14 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
     );
   onSetMoveCommitRef.current = onSetMoveCommit;
   let [heldCover, setHeldCover] = (0,
-    React.useState)(null),
+    React.useState)<string | null | undefined>(null),
     onSetMoveSayRef = (0, React.useRef)(
       onSetMoveSay,
     );
   onSetMoveSayRef.current = onSetMoveSay;
   let [setMoveGhost, setSetMoveGhost] = (0,
-    React.useState)(null),
-    elementMoveSessionsRef = (0, React.useRef)(null),
+    React.useState)<Rectangle[] | null>(null),
+    elementMoveSessionsRef = (0, React.useRef)<ElementMoveSessions | null>(null),
     setMovePiecesRef = (0, React.useRef)(
       setMovePieces,
     );
@@ -1856,9 +1874,9 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
       }
       return null;
     },
-    showGhost: (ghost: unknown) =>
+    showGhost: (ghost: Rectangle[] | null) =>
       setSetMoveGhost(
-        (previousGhost: unknown) =>
+        (previousGhost: Rectangle[] | null) =>
           previousGhost === null && ghost === null ? previousGhost : ghost,
       ),
     say: (message: string) => onSetMoveSayRef.current?.(message),
@@ -1894,8 +1912,11 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
       trackGesture(gestureKind, isActive),
     claimKeyboard: focusCanvasDocument,
     setHeldCover: setHeldCover,
-    commit: (moveRequest: unknown) =>
-      onSetMoveCommitRef.current?.(moveRequest) ?? Promise.resolve(),
+    // 运行时保证：画布传入的提交函数返回 CommitResult 承诺，契约里只保留宽松的 presence 形状。
+    commit: (moveRequest: MoveCommitRequest) =>
+      onSetMoveCommitRef.current?.(moveRequest) ??
+      // 运行时保证：没有提交函数时返回已完成的空承诺，与 CommitResult 的可缺省语义一致。
+      (Promise.resolve() as Promise<CommitResult | null | undefined>),
     readOnly: () => !canEditCanvasRef.current,
     piecesAllowed: () => setMovePiecesRef.current === true,
     bounds: (file: string) => {
@@ -1950,7 +1971,8 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
           ...moveRequest,
           files: tidsByFile,
           canvas: canvasSelection,
-        }) ?? false
+          // 运行时保证：移动会话只按 leader 的字段存在性分支读取，恢复产物的宽松 leader 形状安全。
+        } as ElementMoveGesture) ?? false
       );
     },
     hasSelectedElements = () =>
@@ -1987,9 +2009,9 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
       }),
     isMultiSelection = selectedArtboardSpecs.length + selectedNoteEntries.length > 1,
     [groupTransformPreview, setGroupTransformPreview] = (0,
-    React.useState)(null),
+    React.useState)<{ box: Rectangle; deg: number; turning: boolean } | null>(null),
     [groupSnapTransforms, setGroupSnapTransforms] = (0,
-    React.useState)([]),
+    React.useState)<GroupTransformSnapshot[]>([]),
     translatedTransform = (() => {
       if (!isMultiSelection || groupSnapTransforms.length === 0) return null;
       let transformMembers = selectionTransformMembers(
@@ -2016,7 +2038,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
     selectionKeyRef.current !== selectionKey &&
       ((selectionKeyRef.current = selectionKey),
       setGroupSnapTransforms(
-        (items: readonly unknown[]) => (items.length > 0 ? [] : items),
+        (items: GroupTransformSnapshot[]) => (items.length > 0 ? [] : items),
       ));
   }, [selectionKey]);
   let elementGroupBox = hasMultiGroupSelection
@@ -2802,7 +2824,7 @@ function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
             dragPreviewItems.length > 0 && (wrapInCameraPortal(
               "dup-ghosts",
               dragPreviewItems.map(
-                (previewItem: { x: number; y: number; w: number; h: number; url: string; key: string }, index: number) => (
+                (previewItem: { x: number; y: number; w: number; h: number }, index: number) => (
                   <div
                     key={index}
                     data-testid={"mega-dup-ghost"}

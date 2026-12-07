@@ -8,7 +8,7 @@ import type { PreviewTarget, Ref } from "./selection-state";
 import type { PickerInspection } from "../../contracts/picker-bridge";
 
 /** 文字对比度背景：不透明底色与正文颜色。 */
-interface ContrastGround {
+export interface ContrastGround {
   readonly behind: string;
   readonly ink: string;
 }
@@ -35,7 +35,7 @@ interface SelectionInspectionDependencies {
   readonly clearSelectionRef: () => void;
   readonly storeSelection: (selection: SessionSelection | null) => void;
   readonly setSelection: (selection: SessionSelection | null) => void;
-  readonly setComputedSelectionStyle: (style: Record<string, unknown>) => void;
+  readonly setComputedSelectionStyle: (style: Record<string, string | undefined>) => void;
   readonly setIsSelectionRendered: (rendered: boolean) => void;
   readonly setSelectionParentDisplay: (display: string | undefined) => void;
   readonly setSelectionBackgroundLayers: (

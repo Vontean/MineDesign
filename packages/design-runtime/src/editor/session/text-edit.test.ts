@@ -48,12 +48,14 @@ function createHarness(options: {
   readonly propValues?: Record<string, unknown>;
 }) {
   const model = createModel(options.model);
+  // 运行时保证：测试夹具只构造编辑路径会读取的字段，其余字段由真实模型提供。
   const docState: TemplateState = {
     model,
     src: "",
     path: "index.html",
     ...options.docState,
-  };
+  /* 夹具展开真实 model/src/path，其余 TemplateState 字段在写回路径中不会被读取，断言只补齐测试需要的形状。 */
+  } as TemplateState;
   const propsState: ComponentPropsState = {
     propsMeta: options.propsMeta ?? {},
     values: options.propValues ?? {},

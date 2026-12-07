@@ -23,7 +23,7 @@ interface SelectionVerification {
 }
 
 interface LiveDomSyncContext {
-  readonly delegatedFileRef: Ref<string | null>;
+  readonly delegatedFileRef: Ref<boolean>;
   readonly modelRef: Ref<{
     state(templateName?: string): { model: { outline(): readonly OutlineNode[] } } | null | undefined;
   }>;
@@ -129,7 +129,7 @@ interface ModelReplacementContext {
   readonly pendingSelectionRef: Ref<{ readonly name?: string } | null>;
   readonly getPreviewFrame: () => PreviewTarget | null | undefined;
   readonly selectElementsRef: Ref<
-    | ((templateName?: string, tids?: number[], tag?: string, instances?: number, select?: boolean) => unknown)
+    | ((templateName: string, tids?: number[], tag?: string, instanceCount?: number, afterPaint?: boolean) => Promise<unknown>)
     | null
   >;
 }
@@ -178,7 +178,8 @@ export function remapSelectionAfterModelSwap(deps: ModelReplacementContext, temp
       }
       let { tids: selectedTids }: { readonly tids: number[] } = relocatedSelection;
       deps.typingQuietScheduler.shown() ||
-        deps.selectElementsRef.current?.(templateName, selectedTids, undefined, undefined, true);
+        // 运行时保证：模型替换事件总带模板名。
+        deps.selectElementsRef.current?.(templateName!, selectedTids, undefined, undefined, true);
       if (
         !previewFrame ||
         (templateName === deps.rootName && selectedTids.join() !== current?.tids.join())

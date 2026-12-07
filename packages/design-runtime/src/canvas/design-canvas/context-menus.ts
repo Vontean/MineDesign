@@ -17,7 +17,7 @@ import { emptyCanvasSelectionFiles } from "./shared";
 import type { CanvasAnnotation } from "../../contracts/canvas";
 import type { Artboard } from "../../contracts/canvas";
 import type { BoardSelection, CanvasSelection } from "../../editor/selection/canvas-selection";
-import type { OutlineMenuSourceItem } from "../../contracts/outline";
+import type { OutlineContextMenuState, OutlineMenuSourceItem } from "../../contracts/outline";
 import type { FlipAxis } from "../../editor/geometry/flip-elements";
 
 interface ArtboardMenuOptions {
@@ -345,7 +345,7 @@ function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId: s
 type MenuSource = { kind: "artboard"; file: string } | { kind: "object"; id: string } | { kind: "canvas" };
 type MenuPosition = { x: number; y: number; keyboard?: boolean };
 interface CanvasMenuOptions extends ArtboardMenuOptions, Omit<AnnotationMenuOptions, "manifest"> {
-  annotations: unknown[];
+  annotations?: unknown[];
   exportPicking: { current: boolean };
   isTextEditing: { current: (() => boolean) | null };
   focusCanvas(): void;
@@ -371,7 +371,7 @@ export function useCanvasContextMenus(options: CanvasMenuOptions) {
   const annotationRows = useMemo(() =>
     // 运行时保证：标注行只读取标注都有的 id 与可缺省的展示字段。
     reconcileAnnotationOutline((options.annotations ?? []) as { id: string; kind?: string; text: string; alt?: string; video?: string; spec?: unknown }[], annotationCache.current), [options.annotations]);
-  const [menu, setMenu] = useState(null);
+  const [menu, setMenu] = useState<OutlineContextMenuState | null>(null);
   const open = useCallback((source: MenuSource, position: MenuPosition) => {
     if (options.exportPicking.current || options.isTextEditing.current?.() === true ||
         (source.kind !== "object" && options.selection.current.elements.size > 1)) return;
@@ -384,7 +384,7 @@ export function useCanvasContextMenus(options: CanvasMenuOptions) {
         ?? source.file.replace(/\.dc\.html$/, "");
     } else if (source.kind === "object") {
       items = annotationMenu(source.id);
-      subject = annotationRows.find((annotation: CanvasAnnotation) => annotation.id === source.id)?.label ?? "Object";
+      subject = annotationRows.find((annotation: { id: string; label: string }) => annotation.id === source.id)?.label ?? "Object";
     } else {
       options.focusCanvas();
       items = emptyMenu();

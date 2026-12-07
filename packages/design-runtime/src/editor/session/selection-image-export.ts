@@ -24,13 +24,13 @@ interface ExportImageOutcome {
 
 /** 持有选区图片导出的状态、并发锁及导出请求。 */
 export function useSelectionImageExport(
-  selection: SessionSelection,
+  selection: SessionSelection | null,
   selectionRef: Ref<SessionSelection | null>,
   filePathRef: Ref<string>,
   getPreviewFrame: () => CaptureClient | null | undefined,
   exportTitle: string,
 ) {
-  let [pendingExportFormat, setPendingExportFormat]: [ImageExportFormat | null, (format: ImageExportFormat | null) => void] = (0, React.useState)(
+  let [pendingExportFormat, setPendingExportFormat]: [ImageExportFormat | null, (format: ImageExportFormat | null) => void] = (0, React.useState)<ImageExportFormat | null>(
       null,
     ),
     isCopyingImageRef = (0, React.useRef)(false),
@@ -38,7 +38,7 @@ export function useSelectionImageExport(
       false,
     );
   useProgressCursor(pendingExportFormat != null || isCopyingImage);
-  let [exportImageError, setExportImageError]: [ExportImageError | null, (error: ExportImageError | null) => void] = (0, React.useState)(
+  let [exportImageError, setExportImageError]: [ExportImageError | null, (error: ExportImageError | null) => void] = (0, React.useState)<ExportImageError | null>(
       null,
     ),
     areDownloadsWithheld: boolean | undefined = useDownloadsWithheld(),
@@ -46,11 +46,11 @@ export function useSelectionImageExport(
     [isExportSectionOpen, setIsExportSectionOpen]: [boolean, (value: boolean) => void] = (0, React.useState)(
       false,
     ),
-    [exportImageFormat, setExportImageFormat]: [ImageExportFormat, (value: string) => void] = (0, React.useState)(
+    [exportImageFormat, setExportImageFormat]: [ImageExportFormat, (value: ImageExportFormat) => void] = (0, React.useState)<ImageExportFormat>(
       "png",
     ),
     [exportImageScale, setExportImageScale]: [number, (value: number) => void] = (0, React.useState)(2),
-    [exportImagePreview, setExportImagePreview]: [ImageExportPreview, (preview: ImageExportPreview) => void] = (0, React.useState)(
+    [exportImagePreview, setExportImagePreview]: [ImageExportPreview, (preview: ImageExportPreview) => void] = (0, React.useState)<ImageExportPreview>(
       null,
     ),
     exportPreviewRequestRef = (0, React.useRef)(0);

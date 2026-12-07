@@ -230,7 +230,7 @@ export interface DetachScriptInfo {
 }
 
 export interface ContextActionView {
-  readonly label?: string;
+  readonly label: string;
   readonly hotkey?: string;
   readonly disabled?: boolean;
   readonly disabledReason?: string;

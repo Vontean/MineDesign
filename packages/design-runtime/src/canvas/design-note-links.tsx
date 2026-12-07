@@ -22,7 +22,7 @@ interface NoteLinkManifest {
 
 interface DesignNoteLinksProps {
   manifest: NoteLinkManifest;
-  selectedNoteIds: Set<string>;
+  selectedNoteIds: ReadonlySet<string>;
   hidden: boolean;
 }
 

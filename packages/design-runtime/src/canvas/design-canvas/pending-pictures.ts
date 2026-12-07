@@ -27,7 +27,7 @@ export function usePendingPictures(activePageId: string): PendingPicturesState {
   const [pendingPictures, setPendingPictures]: [
     PendingPicture[],
     (update: PendingPicture[] | ((pictures: PendingPicture[]) => PendingPicture[])) => void,
-  ] = React.useState([]);
+  ] = React.useState<PendingPicture[]>([]);
   const pendingPicturesRef: { current: PendingPicture[] } = React.useRef(pendingPictures);
   // 渲染期同步，放置动作在事件里读到最新占位列表
   pendingPicturesRef.current = pendingPictures;
