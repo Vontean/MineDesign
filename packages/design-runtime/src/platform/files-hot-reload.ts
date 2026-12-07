@@ -1,18 +1,18 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { listWritableFiles, retryAccessFailure } from "./access-retry";
 import { getCachedHostCapability } from "./host-capabilities";
 import { getHotReloadController } from "./hot-reload";
 import { isApplicationCodeFile } from "./project-paths";
+import type { HotVersion, HotFileChange, HotUpdate, HotAnswer, FilesHotCapability, HotVersionView, HotTimers, HotFileError,
+  HotListedFile, HotFileBytes, HotFetchedFile, IncomingChange, HotFilePort, HotRemoteUpdate, HotQueuedUpdate, HotOwedUpdate,
+  HotEvent, HotEarlyController, HotStats, HotHoldOptions, FilesHotReloadOptions, FilesHotReloadController } from "../contracts/hot-reload";
 
 const DEFAULT_FILE_READ_RETRY_DELAYS_MS = [
   150, 300, 600, 1e3, 2e3, 2e3, 2e3, 2e3, 2e3, 2e3, 2e3, 2e3,
 ];
 const MAX_FILE_READ_ATTEMPTS = 4;
-const readWindowName = () => {
+const readWindowName = (): string => {
   try {
     return typeof window === "undefined"
       ? ""
@@ -24,18 +24,19 @@ const readWindowName = () => {
 const RESTART_RATE_WINDOW_MS = 6e4;
 const MAX_RESTARTS_PER_WINDOW = 1;
 const MAX_RETAINED_HOT_EVENTS = 50;
-const changedFileSha: Dynamic = (source?: Dynamic): Dynamic =>
+const changedFileSha = (source: HotFileChange): string | null =>
   source.kind === "removed"
     ? null
     : typeof source.to == "string"
       ? source.to
       : null;
-const summarizeError: Dynamic = (error?: Dynamic) =>
+const summarizeError = (error?: unknown): string =>
   (error instanceof Error
     ? error.message
-    : String(error?.message ?? error)
+    // 入参来自 catch 与宿主错误对象，运行时按可选 message 读取
+    : String((error as { message?: unknown } | null | undefined)?.message ?? error)
   ).slice(0, 120);
-const readUpdateVersion: Dynamic = (updateVersion?: Dynamic): Dynamic => ({
+const readUpdateVersion = (updateVersion: HotVersion): HotVersionView => ({
   version: updateVersion.ver,
   ...(updateVersion.seq !== undefined
     ? {
@@ -43,23 +44,23 @@ const readUpdateVersion: Dynamic = (updateVersion?: Dynamic): Dynamic => ({
       }
     : {}),
 });
-const describeChangedFiles: Dynamic = (
-  changes?: Dynamic,
-  isCodePath?: Dynamic,
-): Dynamic =>
+const describeChangedFiles = (
+  changes: HotFileChange[] | null,
+  isCodePath: (path: string) => boolean,
+): { path: string; kind: string; klass: string }[] | null =>
   changes === null
     ? null
     : changes.map(
-        (source?: Dynamic): Dynamic => ({
+        (source: HotFileChange): { path: string; kind: string; klass: string } => ({
           path: source.path,
           kind: String(source.kind),
           klass: isCodePath(source.path) ? "code" : "content",
         }),
       );
-const describeUpdateMethods: Dynamic = (update?: Dynamic) =>
+const describeUpdateMethods = (update: HotUpdate): "calls" | "string" =>
   typeof update.adopt == "function" ? "calls" : "string";
-const HOT_RESTART_READY_TIMEOUT_MS: Dynamic = 4500;
-function getHotCapability() {
+const HOT_RESTART_READY_TIMEOUT_MS = 4500;
+function getHotCapability(): FilesHotCapability | null {
   let hotCapability = getCachedHostCapability("hot");
   return (typeof hotCapability == "object" || typeof hotCapability == "function") &&
     hotCapability !== null
@@ -67,35 +68,35 @@ function getHotCapability() {
     : null;
 }
 function hasHotRestartToken(
-  windowName = readWindowName(),
-) {
+  windowName: string = readWindowName(),
+): boolean {
   try {
-    let restartToken: Dynamic = JSON.parse(windowName)?.hot?.k;
+    let restartToken: unknown = JSON.parse(windowName)?.hot?.k;
     return typeof restartToken == "string" && restartToken !== "";
   } catch {
     return false;
   }
 }
 function canHotRestart(
-  hotCapability = getHotCapability(),
-  windowName?: Dynamic,
-) {
+  hotCapability: FilesHotCapability | null = getHotCapability(),
+  windowName?: string,
+): boolean {
   return typeof hotCapability?.restart == "function" && hasHotRestartToken(windowName);
 }
 function awaitHotRestartReady(
-  ready?: Dynamic,
-  holdOptions: Dynamic = {},
-) {
-  let timers: Dynamic = holdOptions.timers ?? {
-      setTimeout: (run?: Dynamic, delayMs?: number | undefined) =>
+  ready?: PromiseLike<unknown>,
+  holdOptions: HotHoldOptions = {},
+): Promise<void> {
+  let timers: HotTimers = holdOptions.timers ?? {
+      setTimeout: (run: () => void, delayMs?: number | undefined): ReturnType<typeof setTimeout> =>
         setTimeout(run, delayMs),
-      clearTimeout: (timer?: ReturnType<typeof setTimeout>) => clearTimeout(timer),
+      clearTimeout: (timer?: ReturnType<typeof setTimeout>): void => clearTimeout(timer),
     },
-    now: Dynamic = (): Dynamic => timers.now?.() ?? Date.now(),
-    holdStartedAt: Dynamic = now();
-  return new Promise((resolve?: Dynamic) => {
-    let finished: Dynamic = false,
-      finish: Dynamic = (timedOut?: Dynamic): Dynamic => {
+    now: () => number = (): number => timers.now?.() ?? Date.now(),
+    holdStartedAt = now();
+  return new Promise<void>((resolve: () => void) => {
+    let finished = false,
+      finish = (timedOut?: boolean): void => {
         if (!finished) {
           finished = true;
           timedOut || timers.clearTimeout?.(holdTimer);
@@ -110,27 +111,29 @@ function awaitHotRestartReady(
           resolve();
         }
       },
-      holdTimer: Dynamic = timers.setTimeout(
-        (): Dynamic => finish(true),
+      holdTimer: ReturnType<typeof setTimeout> = timers.setTimeout(
+        (): void => finish(true),
         holdOptions.holdMs ?? HOT_RESTART_READY_TIMEOUT_MS,
       );
     Promise.resolve(ready).then(
-      (): Dynamic => finish(false),
-      (): Dynamic => finish(false),
+      (): void => finish(false),
+      (): void => finish(false),
     );
   });
 }
-function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
-  let hotCapability: Dynamic =
+function createFilesHotReloadController(
+  controllerOptions: FilesHotReloadOptions,
+): FilesHotReloadController {
+  let hotCapability: FilesHotCapability | null =
       controllerOptions.hot !== undefined ? controllerOptions.hot : getHotCapability(),
-    stats: Dynamic = {
+    stats: HotStats = {
       updates: 0,
       applied: 0,
       deferred: 0,
       restarts: 0,
       fetchRetries: 0,
     },
-    recentEvents: Dynamic = [];
+    recentEvents: HotEvent[] = [];
   if (
     controllerOptions.embedded === true ||
     hotCapability === null ||
@@ -139,39 +142,39 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
     return {
       dispose: () => {},
       active: false,
-      stats: (): Dynamic => ({
+      stats: (): HotStats => ({
         ...stats,
       }),
       events: recentEvents,
     };
-  let { port: filePort }: Dynamic = controllerOptions,
-    listingPort: Dynamic = filePort,
-    isCodePath: Dynamic = controllerOptions.isCode ?? isApplicationCodeFile,
-    retryDelaysMs: Dynamic = controllerOptions.retryMs ?? DEFAULT_FILE_READ_RETRY_DELAYS_MS,
-    timers: Dynamic = controllerOptions.timers ?? {
-      setTimeout: (run?: Dynamic, delayMs?: number | undefined) =>
+  let { port: filePort }: FilesHotReloadOptions = controllerOptions,
+    listingPort: HotFilePort = filePort,
+    isCodePath: (path: string) => boolean = controllerOptions.isCode ?? isApplicationCodeFile,
+    retryDelaysMs: number[] = controllerOptions.retryMs ?? DEFAULT_FILE_READ_RETRY_DELAYS_MS,
+    timers: HotTimers = controllerOptions.timers ?? {
+      setTimeout: (run: () => void, delayMs?: number | undefined): ReturnType<typeof setTimeout> =>
         setTimeout(run, delayMs),
-      clearTimeout: (timer?: ReturnType<typeof setTimeout>) => clearTimeout(timer),
-      now: () => Date.now(),
+      clearTimeout: (timer?: ReturnType<typeof setTimeout>): void => clearTimeout(timer),
+      now: (): number => Date.now(),
     },
-    now: Dynamic = (): Dynamic => timers.now?.() ?? Date.now(),
+    now: () => number = (): number => timers.now?.() ?? Date.now(),
     disposed = false,
-    restartTimer: Dynamic,
-    queuedRestartReason: Dynamic,
-    restartTimes: Dynamic = [],
-    cachedListing: Dynamic;
+    restartTimer: ReturnType<typeof setTimeout> | undefined,
+    queuedRestartReason: string | undefined,
+    restartTimes: number[] = [],
+    cachedListing: Map<string, string | null> | undefined;
   listingPort.knownListing === undefined &&
     filePort.list().then(
-      (listedFiles?: Dynamic) => {
+      (listedFiles: HotListedFile[]) => {
         cachedListing ??= new Map(
           listedFiles.map(
-            (file?: Dynamic): Dynamic => [file.path, file.sha256],
+            (file: HotListedFile): [string, string | null] => [file.path, file.sha256],
           ),
         );
       },
       () => {},
     );
-  function recordEvent(event?: Dynamic) {
+  function recordEvent(event: HotEvent): void {
     recentEvents.push(event);
     recentEvents.length > MAX_RETAINED_HOT_EVENTS && recentEvents.shift();
     try {
@@ -183,12 +186,12 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
           );
     } catch {}
   }
-  let notifyBeforeRestart: Dynamic = (reason?: Dynamic) => {
+  let notifyBeforeRestart: (reason: string) => void = (reason: string): void => {
     try {
       controllerOptions.onBeforeRestart?.(reason);
     } catch {}
   };
-  function scheduleRestart(restartReason?: string, delayMs = 0) {
+  function scheduleRestart(restartReason?: string, delayMs = 0): void {
     queuedRestartReason ??= restartReason;
     if (restartTimer !== undefined || disposed) return;
     let restartWhenIdle = () => {
@@ -198,7 +201,7 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
         restartTimer = timers.setTimeout(restartWhenIdle, controllerOptions.busyPollMs ?? 250);
         return;
       }
-      let currentTime: Dynamic = now();
+      let currentTime = now();
       for (
         ;
         restartTimes.length > 0 &&
@@ -214,27 +217,28 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
         return;
       }
       restartTimes.push(currentTime);
-      let reason: Dynamic = queuedRestartReason;
+      let reason: string = queuedRestartReason;
       queuedRestartReason = undefined;
       stats.restarts += 1;
       notifyBeforeRestart(reason);
       try {
-        hotCapability.restart?.({
+        // 前面已排除 hotCapability 为 null，闭包内保留断言
+        hotCapability!.restart?.({
           note: reason,
         });
       } catch {}
     };
     restartTimer = timers.setTimeout(restartWhenIdle, delayMs);
   }
-  async function diffFileListing(): Promise<Dynamic> {
-    let previousListing = new Map(listingPort.knownListing?.() ?? cachedListing ?? []),
-      latestListing = new Map(
+  async function diffFileListing(): Promise<IncomingChange[]> {
+    let previousListing = new Map<string, string | null>(listingPort.knownListing?.() ?? cachedListing ?? []),
+      latestListing = new Map<string, string | null>(
         (await listWritableFiles(filePort)).map(
-          (file?: Dynamic): Dynamic => [file.path, file.sha256],
+          (file: HotListedFile): [string, string | null] => [file.path, file.sha256],
         ),
       );
     cachedListing = latestListing;
-    let changes = [];
+    let changes: IncomingChange[] = [];
     for (let [filePath, sha] of latestListing)
       previousListing.get(filePath) !== sha &&
         changes.push({
@@ -248,26 +252,26 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
           sha256: null,
         });
     return changes.sort(
-      (left?: Dynamic, right?: Dynamic) =>
+      (left: IncomingChange, right: IncomingChange) =>
         left.path < right.path ? -1 : 1,
     );
   }
-  function handleHotUpdate(update?: Dynamic): Dynamic {
+  function handleHotUpdate(update: HotUpdate): HotAnswer {
     if (disposed) return void update.restart?.();
     stats.updates += 1;
-    let previousVersion: Dynamic = readUpdateVersion(update.from),
-      nextVersion: Dynamic = readUpdateVersion(update.to),
+    let previousVersion = readUpdateVersion(update.from),
+      nextVersion = readUpdateVersion(update.to),
       isBusy = controllerOptions.isBusy?.() === true,
-      restartCause =
+      restartCause: string | undefined =
         update.required !== "none"
           ? "required"
           : update.changed !== null &&
               update.changed.some(
-                (change?: Dynamic): Dynamic => isCodePath(change.path),
+                (change: HotFileChange): boolean => isCodePath(change.path),
               )
             ? "code"
             : undefined,
-      updateEvent: Dynamic = {
+      updateEvent: HotEvent = {
         type: "update",
         from: previousVersion.version,
         to: nextVersion.version,
@@ -291,14 +295,14 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
           restartCause === "code"
             ? "a changed path is the page\u2019s own code: " +
               (update.changed ?? [])
-                .filter((change?: Dynamic): Dynamic => isCodePath(change.path))
-                .map((change?: Dynamic): Dynamic => change.path)
+                .filter((change: HotFileChange): boolean => isCodePath(change.path))
+                .map((change: HotFileChange): string => change.path)
                 .join(", ")
             : "required is " + String(update.required),
-        contentChanges: Dynamic =
+        contentChanges: HotFileChange[] =
           restartCause === "code" && update.changed !== null
             ? update.changed.filter(
-                (change?: Dynamic) => !isCodePath(change.path),
+                (change: HotFileChange) => !isCodePath(change.path),
               )
             : [];
       if (
@@ -330,13 +334,13 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
           reason: "code",
         });
         stats.deferred += 1;
-        let contentAdoptedAt: Dynamic = now();
+        let contentAdoptedAt = now();
         try {
           listingPort.noteAdopted?.(nextVersion, previousVersion);
         } catch {}
         scheduleRestart("deferred-update", controllerOptions.busyPollMs ?? 250);
         return applyHotUpdate(contentChanges, previousVersion, nextVersion, contentAdoptedAt, false).catch(
-          (applyError?: Dynamic) => (
+          (applyError: unknown) => (
             recordEvent({
               type: "restart",
               from: previousVersion.version,
@@ -405,12 +409,12 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
           ? "the shell sent no diff (changed: null); the listing is diffed after adopt"
           : "content only",
     });
-    let adoptedAt: Dynamic = now();
+    let adoptedAt = now();
     try {
       listingPort.noteAdopted?.(nextVersion, previousVersion);
     } catch {}
     return applyHotUpdate(update.changed, previousVersion, nextVersion, adoptedAt, false).catch(
-      (applyError?: Dynamic) => (
+      (applyError: unknown) => (
         recordEvent({
           type: "restart",
           from: previousVersion.version,
@@ -425,17 +429,20 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
     );
   }
   async function applyHotUpdate(
-    changedFiles?: Dynamic,
-    previousVersion?: Dynamic,
-    nextVersion?: Dynamic,
-    adoptedAt?: Dynamic,
-    isEarlyUpdate?: boolean,
-  ): Promise<Dynamic> {
+    changedFiles: HotFileChange[] | null,
+    previousVersion: HotVersionView,
+    nextVersion: HotVersionView,
+    adoptedAt: number,
+    isEarlyUpdate: boolean,
+  ): Promise<"applied"> {
     let fetchRetryCount = 0,
       reportedPendingFetch = false,
-      restartAfterApplyFailure: Dynamic = (
-        reason?: string,
-        error?: Dynamic,
+      restartAfterApplyFailure: (
+        reason: string,
+        error?: unknown,
+      ) => "applied" = (
+        reason: string,
+        error?: unknown,
       ) => (
         recordEvent({
           type: "restart",
@@ -452,23 +459,23 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
         scheduleRestart(reason),
         "applied"
       ),
-      readErrorStatus: Dynamic = (error?: Dynamic) => {
-        let status: Dynamic = error?.status;
+      readErrorStatus: (error: HotFileError) => number | undefined = (error: HotFileError) => {
+        let status: unknown = error?.status;
         return typeof status == "number" ? status : undefined;
       },
-      fetchWithRetry: Dynamic = (
-        filePath?: Dynamic,
-        fetchFile?: Dynamic,
-      ): Dynamic => {
+      fetchWithRetry: <T>(filePath: string, fetchFile: () => Promise<T>) => Promise<T> = <T>(
+        filePath: string,
+        fetchFile: () => Promise<T>,
+      ): Promise<T> => {
         let attempts = 0;
         return retryAccessFailure(
-          (): Dynamic => ((attempts += 1), fetchFile()),
+          (): Promise<T> => ((attempts += 1), fetchFile()),
           timers,
-          (attempt?: Dynamic, error?: Dynamic) => {
+          (attempt: number, error: HotFileError) => {
             fetchRetryCount += 1;
             stats.fetchRetries += 1;
-            let status: Dynamic = readErrorStatus(error),
-              redirectedTo: Dynamic = error?.redirectedTo;
+            let status: number | undefined = readErrorStatus(error),
+              redirectedTo: unknown = error?.redirectedTo;
             recordEvent({
               type: "fetch",
               to: nextVersion.version,
@@ -500,7 +507,7 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
           },
           retryDelaysMs,
         ).then(
-          (response?: Dynamic): Dynamic => (
+          (response: T): T => (
             recordEvent({
               type: "fetch",
               to: nextVersion.version,
@@ -513,13 +520,13 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
           ),
         );
       },
-      incomingChanges: Dynamic;
+      incomingChanges: IncomingChange[];
     try {
       incomingChanges =
         changedFiles === null
           ? await fetchWithRetry("_files.json", diffFileListing)
           : changedFiles.map(
-              (change?: Dynamic): Dynamic => ({
+              (change: HotFileChange): IncomingChange => ({
                 path: change.path,
                 sha256: changedFileSha(change),
               }),
@@ -529,12 +536,12 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
     }
     if (
       changedFiles === null &&
-      incomingChanges.some((change?: Dynamic): Dynamic => isCodePath(change.path))
+      incomingChanges.some((change: IncomingChange): boolean => isCodePath(change.path))
     )
       if (
         controllerOptions.contentWhileBusy !== false &&
         controllerOptions.isBusy?.() === true &&
-        incomingChanges.some((change?: Dynamic) => !isCodePath(change.path))
+        incomingChanges.some((change: IncomingChange) => !isCodePath(change.path))
       ) {
         recordEvent({
           type: "restart",
@@ -545,65 +552,65 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
         });
         scheduleRestart("code-after-adopt");
         incomingChanges = incomingChanges.filter(
-          (change?: Dynamic) => !isCodePath(change.path),
+          (change: IncomingChange) => !isCodePath(change.path),
         );
       } else return restartAfterApplyFailure("code-after-adopt");
     if (cachedListing !== undefined && changedFiles !== null)
-      for (let change of incomingChanges as Dynamic)
+      for (let change of incomingChanges)
         change.sha256 === null
           ? cachedListing.delete(change.path)
           : cachedListing.set(change.path, change.sha256);
     incomingChanges = incomingChanges.filter(
-      (change?: Dynamic) =>
+      (change: IncomingChange) =>
         listingPort.olderThanMyWrite?.(nextVersion.version, change.path) !== true,
     );
-    let applicableChanges: Dynamic = isEarlyUpdate
+    let applicableChanges: IncomingChange[] = isEarlyUpdate
       ? incomingChanges.slice()
-      : incomingChanges.filter((change?: Dynamic) => {
-          let heldSha: Dynamic = listingPort.heldSha?.(change.path);
+      : incomingChanges.filter((change: IncomingChange) => {
+          let heldSha = listingPort.heldSha?.(change.path);
           if (heldSha === undefined || heldSha !== change.sha256) return true;
-          let liveSha: Dynamic = listingPort.liveSha?.(change.path);
+          let liveSha = listingPort.liveSha?.(change.path);
           return liveSha !== undefined && liveSha !== change.sha256;
         });
     try {
       listingPort.noteIncoming?.(incomingChanges);
     } catch {}
-    let canReadByReference: Dynamic = (filePath?: Dynamic) => {
+    let canReadByReference: (filePath: string) => boolean = (filePath: string) => {
         try {
           return listingPort.answersByReference?.(filePath) === true;
         } catch {
           return false;
         }
       },
-      changedExistingFiles: Dynamic = applicableChanges.filter(
-        (change?: Dynamic) => change.sha256 !== null,
+      changedExistingFiles: IncomingChange[] = applicableChanges.filter(
+        (change: IncomingChange) => change.sha256 !== null,
       ),
-      filesToFetch: Dynamic = changedExistingFiles.filter(
-        (change?: Dynamic) => !canReadByReference(change.path),
+      filesToFetch: IncomingChange[] = changedExistingFiles.filter(
+        (change: IncomingChange) => !canReadByReference(change.path),
       ),
-      fetchedFiles: Dynamic = new Map(),
-      grantLagMs: Dynamic,
-      lastFetchError: Dynamic;
+      fetchedFiles: Map<string, HotFetchedFile> = new Map(),
+      grantLagMs: number | undefined,
+      lastFetchError: unknown;
     if (filesToFetch.length === 0 && changedExistingFiles.length > 0 && changedFiles !== null)
       try {
         await fetchWithRetry(
           "_files.json",
-          (): Dynamic => listWritableFiles(filePort),
+          (): Promise<unknown> => listWritableFiles(filePort),
         );
         grantLagMs = now() - adoptedAt;
       } catch (listingError) {
         return restartAfterApplyFailure("fetch-exhausted", listingError);
       }
-    let fetchResults: Dynamic = await Promise.all(
+    let fetchResults: boolean[] = await Promise.all(
       filesToFetch.map(
-        (change?: Dynamic): Dynamic =>
+        (change: IncomingChange): Promise<boolean> =>
           fetchWithRetry(
             change.path,
-            (): Dynamic => filePort.readBytes(change.path),
+            (): Promise<HotFileBytes> => filePort.readBytes(change.path),
           ).then(
-            (fileBytes?: Dynamic) => {
+            (fileBytes: HotFileBytes) => {
               grantLagMs ??= now() - adoptedAt;
-              let fetchedFile: Dynamic = {
+              let fetchedFile: HotFetchedFile = {
                 ...fileBytes,
                 sha256: change.sha256 ?? fileBytes.sha256,
               };
@@ -613,7 +620,7 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
               } catch {}
               return true;
             },
-            (error?: Dynamic) => ((lastFetchError = error), false),
+            (error: unknown) => ((lastFetchError = error), false),
           ),
       ),
     );
@@ -621,7 +628,7 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
       ((stats.lastGrantLagMs = grantLagMs),
       (stats.maxGrantLagMs = Math.max(stats.maxGrantLagMs ?? 0, grantLagMs)));
     if (fetchResults.includes(false)) return restartAfterApplyFailure("fetch-exhausted", lastFetchError);
-    let remoteUpdate: Dynamic = {
+    let remoteUpdate: HotRemoteUpdate = {
       from: previousVersion,
       to: nextVersion,
       changed: applicableChanges,
@@ -654,7 +661,7 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
           }
         : {}),
       ms: now() - adoptedAt,
-      paths: applicableChanges.map((change?: Dynamic): Dynamic => change.path),
+      paths: applicableChanges.map((change: IncomingChange): string => change.path),
       ...(isEarlyUpdate
         ? {
             early: true,
@@ -663,18 +670,18 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
     });
     return "applied";
   }
-  let earlyController: Dynamic =
+  let earlyController: HotEarlyController | undefined =
     controllerOptions.early ?? getHotReloadController(hotCapability);
   controllerOptions.snapshot !== undefined &&
     typeof hotCapability.snapshot == "function" &&
     hotCapability.snapshot(
-      (snapshotContext?: Dynamic): Dynamic =>
-        disposed ? undefined : controllerOptions.snapshot(snapshotContext),
+      (snapshotContext: unknown): unknown =>
+        disposed ? undefined : controllerOptions.snapshot!(snapshotContext),
     );
   earlyController?.attach === undefined &&
     (controllerOptions.restore !== undefined || controllerOptions.reveal !== undefined) &&
     typeof hotCapability.ready == "function" &&
-    hotCapability.ready((carriedState?: Dynamic) => {
+    hotCapability.ready((carriedState: unknown) => {
       if (!disposed) {
         try {
           controllerOptions.restore?.(carriedState);
@@ -694,14 +701,14 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
     earlyController.attach?.({
       ...(controllerOptions.snapshot !== undefined
         ? {
-            snapshot: (snapshotContext?: Dynamic): Dynamic =>
-              disposed ? undefined : controllerOptions.snapshot(snapshotContext),
+            snapshot: (snapshotContext: unknown): unknown =>
+              disposed ? undefined : controllerOptions.snapshot!(snapshotContext),
           }
         : {}),
       ...(controllerOptions.restore !== undefined
         ? {
-            restore: (carriedState?: Dynamic) => {
-              disposed || controllerOptions.restore(carriedState);
+            restore: (carriedState: unknown) => {
+              disposed || controllerOptions.restore!(carriedState);
             },
           }
         : {}),
@@ -714,7 +721,7 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
       onBeforeRestart: notifyBeforeRestart,
     });
     earlyController.release();
-    let owedRestart: Dynamic = earlyController.takeOwed?.();
+    let owedRestart: HotOwedUpdate | undefined = earlyController.takeOwed?.();
     owedRestart !== undefined &&
       (recordEvent({
         type: "restart",
@@ -724,18 +731,19 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
         asked: true,
       }),
       scheduleRestart("deferred-update", controllerOptions.busyPollMs ?? 250));
-    let queuedUpdates: Dynamic = earlyController.queued.splice(0);
+    let queuedUpdates: HotQueuedUpdate[] = earlyController.queued.splice(0);
     if (queuedUpdates.length > 0) {
-      let needsListingDiff: Dynamic = queuedUpdates.some(
-          (update?: Dynamic) => update.changed === null,
+      let needsListingDiff: boolean = queuedUpdates.some(
+          (update: HotQueuedUpdate) => update.changed === null,
         ),
-        changesByPath: Dynamic = new Map();
+        changesByPath: Map<string, HotFileChange> = new Map();
       if (!needsListingDiff)
-        for (let update of queuedUpdates as Dynamic)
-          for (let change of update.changed as Dynamic)
+        for (let update of queuedUpdates)
+          // needsListingDiff 为 false 时上面 some 已确认每条 queuedChanged 都不是 null
+          for (let change of update.changed as HotFileChange[])
             changesByPath.set(change.path, change);
-      let firstUpdate: Dynamic = queuedUpdates[0],
-        lastUpdate: Dynamic = queuedUpdates[queuedUpdates.length - 1];
+      let firstUpdate: HotQueuedUpdate = queuedUpdates[0],
+        lastUpdate: HotQueuedUpdate = queuedUpdates[queuedUpdates.length - 1];
       stats.updates += queuedUpdates.length;
       try {
         listingPort.noteAdopted?.(lastUpdate.to, firstUpdate.from);
@@ -746,7 +754,7 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
         lastUpdate.to,
         firstUpdate.at,
         true,
-      ).catch((applyError?: Dynamic) => {
+      ).catch((applyError: unknown) => {
         recordEvent({
           type: "restart",
           from: firstUpdate.from.version,
@@ -760,10 +768,10 @@ function createFilesHotReloadController(controllerOptions?: Dynamic): Dynamic {
     }
   }
   return {
-    get active(): Dynamic {
+    get active(): boolean {
       return !disposed;
     },
-    stats: (): Dynamic => ({
+    stats: (): HotStats => ({
       ...stats,
     }),
     events: recentEvents,
