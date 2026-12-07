@@ -130,14 +130,14 @@ function TooltipShortcut({
   spokenLabels: spokenLabels,
   className: className,
 }: {
-  keys?: string | readonly string[];
+  keys: string | readonly string[];
   spokenLabels?: Readonly<Record<string, string>>;
   className?: string;
 }): React.ReactElement {
   useUiLocale();
   return (
     <Shortcut
-      keys={keys as string}
+      keys={keys}
       spokenLabels={spokenLabels}
       variant={"text"}
       className={cn(
@@ -466,10 +466,12 @@ function Tooltip({
                                 <span className={"min-w-0 break-words"}>
                                   {secondaryHint.label}
                                 </span>
-                                <TooltipShortcut
-                                  keys={secondaryHint.shortcut}
-                                  spokenLabels={shortcutSpokenLabels}
-                                />
+                                {secondaryHint.shortcut && (
+                                  <TooltipShortcut
+                                    keys={secondaryHint.shortcut}
+                                    spokenLabels={shortcutSpokenLabels}
+                                  />
+                                )}
                               </span>)}
                             {detailText && (<span
                                 className={

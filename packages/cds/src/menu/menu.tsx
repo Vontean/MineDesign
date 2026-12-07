@@ -261,7 +261,8 @@ function useMenuItemText(
 function menuShortcutClassName(
   keys: string | readonly string[] | undefined,
 ): string {
-  return MenuMenuPattern.test(keys as string) ? "tabular-nums" : "";
+  let text = typeof keys == "string" ? keys : keys?.join(" ");
+  return text !== undefined && MenuMenuPattern.test(text) ? "tabular-nums" : "";
 }
 function MenuShortcut({
   keys: keys,
@@ -271,7 +272,7 @@ function MenuShortcut({
   useUiLocale();
   return (
     <Shortcut
-      keys={keys as string}
+      keys={keys}
       variant={"text"}
       aria-hidden={true}
       className={cn(
@@ -866,8 +867,7 @@ function ContextMenu(
       <npm_Menu_La.Trigger
         disabled={disabled}
         className={className}
-        // style 的公开类型来自 MenuPopup；同一函数也直接交给 trigger，Base UI 以 MenuTriggerState 调用（既有行为）。
-        style={style as React.CSSProperties | ((state: import("@base-ui/react/menu").Menu.Trigger.State) => React.CSSProperties | undefined)}
+        style={style}
         render={menuProps.renderTrigger}
       />
     );
@@ -881,6 +881,7 @@ function ContextMenu(
       triggerButton = (
         <npm_Menu_La.Trigger
           disabled={disabled}
+          style={style}
           render={
             <Button
               variant={menuProps.variant}
@@ -891,7 +892,6 @@ function ContextMenu(
               pressed={menuProps.pressed}
               tooltip={false}
               className={className}
-              style={style}
             />
           }
         />
@@ -916,6 +916,7 @@ function ContextMenu(
     triggerNode = (
       <npm_Menu_La.Trigger
         disabled={disabled}
+        style={style}
         render={
           <Button
             variant={menuProps.variant}
@@ -924,7 +925,6 @@ function ContextMenu(
             iconPosition={menuProps.iconPosition}
             aria-label={menuProps["aria-label"]}
             className={className}
-            style={style}
           >
             {menuProps.label}
             <MenuCaret size={menuProps.size} />
@@ -1679,7 +1679,7 @@ export {
           hasDisabledReason(disabledReason),
         state = {
           "aria-keyshortcuts": shortcut
-            ? parseSingleShortcut(shortcut as string, isAppleKeyboard)
+            ? parseSingleShortcut(shortcut, isAppleKeyboard)
             : undefined,
           "data-cds-icon-row":
             icon !== undefined &&
