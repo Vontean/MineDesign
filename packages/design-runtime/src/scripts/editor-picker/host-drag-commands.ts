@@ -15,7 +15,7 @@ interface HostDragCommandsOptions {
   transfer: ReturnType<typeof createHostDragSession>;
   activeDrag(): SourceDragGesture | null;
   canStart(): boolean;
-  rootName(): string | null;
+  rootName(): string | null | undefined;
   findInstances(id: string, name: string): Element[];
   declaredDragParent(hit: Element, element: Element): Element;
   elementTag(element: Element): string;

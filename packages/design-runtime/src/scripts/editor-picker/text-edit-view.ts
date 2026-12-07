@@ -1,22 +1,35 @@
 import { restoreDescendantAccessibility, restoreEditorAccessibility, selectTextRange, setEditorAccessibility } from "./text-edit-dom";
 import type { createSvgTextEditorController } from "./svg-text-editor";
-import type { Dynamic } from "../../runtime-types";
+
+/** 文本编辑会话中此视图读取的字段；会话完整形状由 text-edit-session 创建。 */
+export interface TextEditSessionView {
+  el: HTMLElement | SVGElement;
+  mount?: Element | null;
+  svg?: SVGElement | null;
+  svgText?: Text;
+  tid?: number | null;
+  scriptTarget?: unknown;
+  propTarget?: unknown;
+  importTarget?: unknown;
+  origCE?: string | null;
+}
 
 interface TextEditViewOptions {
-  readSession(): Dynamic;
+  readSession(): TextEditSessionView | null;
   svg: ReturnType<typeof createSvgTextEditorController>;
   finishDetachedSvgEdit(): boolean;
   updateTouchPolicy(): void;
-  emit(message: Dynamic): void;
+  emit(message: object): void;
 }
 
 const importedInputEvents = [
   "keydown", "keyup", "keypress", "mousedown", "mouseup", "pointerdown", "pointerup", "dblclick",
 ] as const;
 
-export function editedTemplateId(session: Dynamic) {
+export function editedTemplateId(session: TextEditSessionView | null) {
   const element = session && (session.mount || session.svg || session.el);
-  const id = element ? parseInt(element.getAttribute("data-dc-tpl"), 10) : NaN;
+  // 保持原实现：属性缺失时 parseInt 仍返回 NaN。
+  const id = element ? parseInt(element.getAttribute("data-dc-tpl")!, 10) : NaN;
   return Number.isNaN(id) ? session?.tid : id;
 }
 
@@ -73,11 +86,12 @@ export function createTextEditView(options: TextEditViewOptions) {
     if (options.finishDetachedSvgEdit()) return;
     const session = options.readSession();
     if (session?.svg) {
-      if (session.svgText.parentNode !== session.svg) {
+      // 会话带 svg 时控制器已创建 svgText。
+      if (session.svgText!.parentNode !== session.svg) {
         session.svg.textContent = "";
-        session.svg.appendChild(session.svgText);
+        session.svg.appendChild(session.svgText!);
       }
-      session.svgText.nodeValue = session.el.textContent;
+      session.svgText!.nodeValue = session.el.textContent;
     } else if (session) {
       restoreDescendantAccessibility(session.el);
     }
@@ -122,7 +136,8 @@ export function createTextEditView(options: TextEditViewOptions) {
 
   function onImportedInput(event: Event) {
     const session = options.readSession();
-    if (session?.importTarget && session.el.contains(event.target)) event.stopPropagation();
+    // DOM 事件目标来自节点树，contains 运行时只接受 Node。
+    if (session?.importTarget && session.el.contains(event.target as Node | null)) event.stopPropagation();
   }
 
   function attach(element: HTMLElement, imported = false) {
@@ -133,15 +148,17 @@ export function createTextEditView(options: TextEditViewOptions) {
     element.setAttribute("data-dc-editor-editing", imported ? "import" : "");
     setEditorAccessibility(element, imported);
     element.addEventListener("input", onInput);
-    element.addEventListener("paste", onPaste);
+    // paste 事件由浏览器派发，运行时参数必为 ClipboardEvent。
+    element.addEventListener("paste", onPaste as EventListener);
     document.addEventListener("selectionchange", scheduleState);
     element.focus();
   }
 
-  function release(session: Dynamic) {
+  function release(session: TextEditSessionView) {
     const { el } = session;
     el.removeEventListener("input", onInput);
-    el.removeEventListener("paste", onPaste);
+    // paste 事件由浏览器派发，运行时参数必为 ClipboardEvent。
+    el.removeEventListener("paste", onPaste as EventListener);
     document.removeEventListener("selectionchange", scheduleState);
     if (session.origCE != null) el.setAttribute("contenteditable", session.origCE);
     else el.removeAttribute("contenteditable");
@@ -155,7 +172,8 @@ export function createTextEditView(options: TextEditViewOptions) {
 
   function focus(caret?: "end" | "all") {
     const session = options.readSession();
-    const { el } = session;
+    // 保持原实现：focus 只会在存在编辑会话时由调用方触发。
+    const { el } = session!;
     let selectionInside = false;
     try {
       const selection = document.getSelection();
@@ -164,7 +182,8 @@ export function createTextEditView(options: TextEditViewOptions) {
     try { el.focus(); } catch {}
     if (!selectionInside) selectTextRange(el, caret);
     emitState(true);
-    if (session.svg) options.svg.positionSvgTextEditor();
+    // 保持原实现：focus 只会在存在编辑会话时由调用方触发。
+    if (session!.svg) options.svg.positionSvgTextEditor();
   }
 
   return { attach, release, releaseImported, focus, emitState };

@@ -18,6 +18,7 @@ import type {
   StyleRevertEvent,
   TransformElement,
   TransformGesture,
+  SelectionMember,
   TransformMember,
   TransformOrigin,
   TransformTarget,
@@ -54,7 +55,7 @@ interface TransformOptions {
   canStart(): boolean;
   selection: {
     read(): { tids: number[]; name: string | null };
-    members(): TransformMember[] | null;
+    members(): SelectionMember[] | null;
     findInstances(tid: string, name: string | null): Element[];
   };
   elements: {
@@ -99,7 +100,7 @@ export function createElementTransform(options: TransformOptions) {
   function resolveSelectionAnchors(
     this: unknown,
     stored: RotationRecord,
-    members: TransformMember[],
+    members: SelectionMember[],
     ..._unusedArgs: unknown[]
   ): GroupBox | null {
     if (stored.anchors.length !== members.length) return null;
@@ -113,7 +114,7 @@ export function createElementTransform(options: TransformOptions) {
     ) {
       for (
         var anchor = stored.anchors[anchorIndex],
-          member: TransformMember | null = null,
+          member: SelectionMember | null = null,
           memberIndex = 0;
         memberIndex < members.length;
         memberIndex++
@@ -162,7 +163,7 @@ export function createElementTransform(options: TransformOptions) {
   }
   function storedSelectionTransform(
     this: unknown,
-    members: TransformMember[],
+    members: SelectionMember[],
     ..._unusedArgs: unknown[]
   ): GroupBox | null {
     if (
@@ -386,7 +387,8 @@ export function createElementTransform(options: TransformOptions) {
           memberIndex < members.length;
           memberIndex++
         ) {
-          var member = members[memberIndex];
+          // 进入变换会话的成员对象会在下面补齐全套会话字段。
+          var member = members[memberIndex] as TransformMember;
           var element = member.el;
           var computed = member.cs;
           var memberBounds = member.r;
@@ -623,7 +625,8 @@ export function createElementTransform(options: TransformOptions) {
         input: Point,
         ..._unusedNestedArgs: unknown[]
       ): Point {
-        return rotatePointAround(input, initialBox.c, gesture.lastDeg);
+        // 上一行刚写入 lastDeg，此处必为数字。
+        return rotatePointAround(input, initialBox.c, gesture.lastDeg!);
       };
     } else {
       var pointerOffset: Point = pointInGroupCoordinates(

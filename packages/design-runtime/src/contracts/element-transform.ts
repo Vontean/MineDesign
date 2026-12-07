@@ -93,6 +93,25 @@ export interface ResizeDirections {
   sx: number;
   sy: number;
 }
+/** 选区在进入变换会话前的成员形状；会话开始时再补齐 *0/start* 字段。 */
+export interface SelectionMember {
+  el: TransformElement;
+  pe: Element;
+  tid: number;
+  r: DOMRect;
+  cs: CSSStyleDeclaration;
+  anc: PositioningAnchors | null;
+  sep: EditorLineGeometry | null;
+  pose: DecomposedPose | null;
+  deg: number;
+  scl: number;
+  fixed: boolean;
+  movable: boolean;
+  sizable: boolean;
+  rotatable: boolean;
+  turned: boolean;
+}
+
 /** 变换会话持有的选中元素快照；带 *0/start* 的字段在手势开始时写入。 */
 export interface TransformMember {
   el: TransformElement;

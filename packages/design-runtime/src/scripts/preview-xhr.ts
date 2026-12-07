@@ -1,21 +1,39 @@
 /** Restored injected script; compiled as an isolated IIFE before insertion into a preview. */
-import type { Dynamic } from "../runtime-types";
-(function (this: Dynamic, ..._scriptArgs: Dynamic[]): Dynamic {
-  var XMLHttpRequest: Dynamic = (window as Dynamic).XMLHttpRequest,
-    __dcLookup: Dynamic = (window as Dynamic).__dcLookup;
+
+/** 预览内已经取到的本地文件内容（由 __dcLookup 返回）。 */
+interface LocalFile {
+  key: string;
+  text: string;
+  mime: string;
+  bytes?: Uint8Array<ArrayBuffer>;
+}
+
+/** 补丁挂在 XMLHttpRequest 实例上的本地命中记录。 */
+interface LocalHit {
+  f: LocalFile;
+  async: boolean;
+  sent?: boolean;
+  done?: boolean;
+}
+
+type LocalRequest = XMLHttpRequest & Record<string, unknown> & { __dcHit?: LocalHit | null };
+
+(function (this: void, ..._scriptArgs: unknown[]): void {
+  var XMLHttpRequest: typeof globalThis.XMLHttpRequest = window.XMLHttpRequest,
+    __dcLookup: ((url: string) => LocalFile | null) | undefined = window.__dcLookup;
   if (
     !XMLHttpRequest ||
     !XMLHttpRequest.prototype ||
     typeof __dcLookup !== "function"
   )
     return;
-  var prototype: Dynamic = XMLHttpRequest.prototype,
-    open: Dynamic = prototype.open,
-    send: Dynamic = prototype.send,
-    setRequestHeader: Dynamic = prototype.setRequestHeader,
-    overrideMimeType: Dynamic = prototype.overrideMimeType,
-    abort: Dynamic = prototype.abort;
-  var overriddenProperties: Dynamic = [
+  var prototype = XMLHttpRequest.prototype,
+    open = prototype.open,
+    send = prototype.send,
+    setRequestHeader = prototype.setRequestHeader,
+    overrideMimeType = prototype.overrideMimeType,
+    abort = prototype.abort;
+  var overriddenProperties = [
     "readyState",
     "status",
     "statusText",
@@ -26,62 +44,64 @@ import type { Dynamic } from "../runtime-types";
     "getResponseHeader",
     "getAllResponseHeaders",
   ];
-  var setLocalResponseProperty: Dynamic = function (
-    this: Dynamic,
-    request?: Dynamic,
-    propertyName?: Dynamic,
-    propertyValue?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+  var setLocalResponseProperty = function (
+    this: void,
+    request: XMLHttpRequest,
+    propertyName: string,
+    propertyValue: unknown,
+    ..._unusedArgs: unknown[]
+  ): void {
     try {
-      (Object as Dynamic).defineProperty(request, propertyName, {
+      Object.defineProperty(request, propertyName, {
         value: propertyValue,
         configurable: true,
         writable: true,
       });
-    } catch (_error: Dynamic) {}
+    } catch (_error) {}
   };
   /* a reused object gets its native accessors back before each open */
-  var clearLocalResponse: Dynamic = function (
-    this: Dynamic,
-    request?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    for (var index: Dynamic = 0; index < overriddenProperties.length; index += 1) {
+  var clearLocalResponse = function (
+    this: void,
+    request: LocalRequest,
+    ..._unusedArgs: unknown[]
+  ): void {
+    for (var index = 0; index < overriddenProperties.length; index += 1) {
       try {
         delete request[overriddenProperties[index]];
-      } catch (_error: Dynamic) {}
+      } catch (_error) {}
     }
   };
-  var dispatchRequestEvent: Dynamic = function (
-    this: Dynamic,
-    request?: Dynamic,
-    eventName?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+  var dispatchRequestEvent = function (
+    this: void,
+    request: LocalRequest,
+    eventName: string,
+    ..._unusedArgs: unknown[]
+  ): void {
     try {
       request.dispatchEvent(new Event(eventName));
-    } catch (_error: Dynamic) {}
+    } catch (_error) {}
   };
   prototype.open = function (
-    this: Dynamic,
-    method?: Dynamic,
-    url?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: LocalRequest,
+    method: string,
+    url: string,
+    ..._unusedArgs: unknown[]
+  ): void {
     clearLocalResponse(this);
-    var localFile: Dynamic = /^get$/i.test(String(method))
-      ? __dcLookup(url)
+    var localFile = /^get$/i.test(String(method))
+      // 上方已确认 __dcLookup 是函数，否则整个脚本提前 return。
+      ? __dcLookup!(url)
       : null;
     if (!localFile) {
       this.__dcHit = null;
-      return open.apply(this, arguments);
+      // arguments 是原生 open 收到的同一组参数。
+      return open.apply(this, arguments as IArguments & Parameters<typeof open>);
     }
     /* a reused object: quiesce any native request still in flight, as a native open would */
     if (this.__dcHit === null) {
       try {
         abort.apply(this);
-      } catch (_error: Dynamic) {}
+      } catch (_error) {}
     }
     this.__dcHit = {
       f: localFile,
@@ -92,24 +112,27 @@ import type { Dynamic } from "../runtime-types";
     dispatchRequestEvent(this, "readystatechange");
   };
   prototype.setRequestHeader = function (
-    this: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    if (!this.__dcHit) return setRequestHeader.apply(this, arguments);
+    this: LocalRequest,
+    ..._unusedArgs: unknown[]
+  ): void {
+    // arguments 是原生 setRequestHeader 收到的同一组参数。
+    if (!this.__dcHit) return setRequestHeader.apply(this, arguments as IArguments & Parameters<typeof setRequestHeader>);
   };
   if (overrideMimeType)
     prototype.overrideMimeType = function (
-      this: Dynamic,
-      ..._unusedArgs: Dynamic[]
-    ): Dynamic {
-      if (!this.__dcHit) return overrideMimeType.apply(this, arguments);
+      this: LocalRequest,
+      ..._unusedArgs: unknown[]
+    ): void {
+      // arguments 是原生 overrideMimeType 收到的同一组参数。
+      if (!this.__dcHit) return overrideMimeType.apply(this, arguments as IArguments & Parameters<typeof overrideMimeType>);
     };
   prototype.abort = function (
-    this: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    var __dcHit: Dynamic = this.__dcHit;
-    if (!__dcHit) return abort.apply(this, arguments);
+    this: LocalRequest,
+    ..._unusedArgs: unknown[]
+  ): void {
+    var __dcHit = this.__dcHit;
+    // arguments 是原生 abort 收到的同一组参数。
+    if (!__dcHit) return abort.apply(this, arguments as IArguments & Parameters<typeof abort>);
     this.__dcHit = null;
     if (__dcHit.sent && !__dcHit.done) {
       setLocalResponseProperty(this, "readyState", 4);
@@ -120,29 +143,30 @@ import type { Dynamic } from "../runtime-types";
     clearLocalResponse(this);
   };
   prototype.send = function (
-    this: Dynamic,
-    ..._sendArgs: Dynamic[]
-  ): Dynamic {
-    var __dcHit: Dynamic = this.__dcHit;
-    if (!__dcHit) return send.apply(this, arguments);
+    this: LocalRequest,
+    ..._sendArgs: unknown[]
+  ): void {
+    var __dcHit = this.__dcHit;
+    // arguments 是原生 send 收到的同一组参数。
+    if (!__dcHit) return send.apply(this, arguments as IArguments & Parameters<typeof send>);
     if (__dcHit.sent) return;
     __dcHit.sent = true;
-    var request: Dynamic = this,
-      localFile: Dynamic = __dcHit.f,
-      responseType: Dynamic = "";
+    var request = this,
+      localFile = __dcHit.f,
+      responseType = "";
     try {
       responseType = String(request.responseType || "");
-    } catch (_error: Dynamic) {}
-    var finishLocalRequest: Dynamic = function (
-      this: Dynamic,
-      ..._completionArgs: Dynamic[]
-    ): Dynamic {
+    } catch (_error) {}
+    var finishLocalRequest = function (
+      this: void,
+      ..._completionArgs: unknown[]
+    ): void {
       if (request.__dcHit !== __dcHit) return; /* aborted or re-opened */
       /* as text: the file's characters (an image's bytes decoded, as fetch().text() gives), never the map's base64 */
-      var responseText: Dynamic = localFile.bytes
+      var responseText = localFile.bytes
         ? new TextDecoder().decode(localFile.bytes)
         : localFile.text;
-      var responseBody: Dynamic = responseText;
+      var responseBody: unknown = responseText;
       // MineDesign: restorer fix — the branches below test the request's responseType (`text`, `rt` in the original script);
       // the restored code tested the response text, so arraybuffer / blob / json / document responses came back as text.
       try {
@@ -164,7 +188,7 @@ import type { Dynamic } from "../runtime-types";
                 ? "image/svg+xml"
                 : "application/xml",
           );
-      } catch (_error: Dynamic) {
+      } catch (_error) {
         responseBody = null;
       }
       setLocalResponseProperty(request, "status", 200);
@@ -177,31 +201,32 @@ import type { Dynamic } from "../runtime-types";
             new URL(
               "/appifact/" +
                 localFile.key.split("/").map(encodeURIComponent).join("/"),
-              (document as Dynamic).baseURI,
+                      document.baseURI,
             ),
           ),
         );
-      } catch (_error: Dynamic) {}
+      } catch (_error) {}
       setLocalResponseProperty(request, "response", responseBody);
       if (responseType === "" || responseType === "text")
         setLocalResponseProperty(request, "responseText", responseText);
       if (responseType === "document")
         setLocalResponseProperty(request, "responseXML", responseBody);
       request.getResponseHeader = function (
-        this: Dynamic,
-        headerName?: Dynamic,
-        ..._unusedArgs: Dynamic[]
-      ): Dynamic {
+        this: LocalRequest,
+        headerName: string,
+        ..._unusedArgs: unknown[]
+      ): string | null {
         return /^content-type$/i.test(String(headerName)) ? localFile.mime : null;
       };
       request.getAllResponseHeaders = function (
-        this: Dynamic,
-        ..._unusedArgs: Dynamic[]
-      ): Dynamic {
+        this: LocalRequest,
+        ..._unusedArgs: unknown[]
+      ): string {
         return "content-type: " + localFile.mime + "\r\n";
       };
       setLocalResponseProperty(request, "readyState", 4);
-      __dcHit.done = true;
+      // 闭包只在 __dcHit 判空通过后创建并异步执行。
+      __dcHit!.done = true;
       dispatchRequestEvent(request, "readystatechange");
       dispatchRequestEvent(request, "load");
       dispatchRequestEvent(request, "loadend");

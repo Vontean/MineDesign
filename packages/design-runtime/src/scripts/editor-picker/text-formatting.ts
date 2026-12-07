@@ -14,7 +14,7 @@ interface EditableText {
 
 interface FormattingOptions {
   current(): EditableText | null;
-  templateId(): number | null;
+  templateId(): number | null | undefined;
   emitState(): void;
   emit(event: object): void;
   finish(): void;

@@ -322,7 +322,7 @@ export const extendLineEndpoint = function (
 export const resolveSelectedSvgElement = function (
   this: unknown,
   element: Element,
-  groupMembers: readonly { el: Element; sep?: unknown }[] | null,
+  groupMembers: readonly { el: Element; sep?: unknown }[] | null | undefined,
   getOuterSvgElement: (element: Element) => Element,
   getEditableGeometry: (element: Element) => unknown,
   ..._unusedArgs: unknown[]

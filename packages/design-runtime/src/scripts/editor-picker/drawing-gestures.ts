@@ -2,7 +2,6 @@ import { clickInsertDimensions, isLineTool, type DrawingContainer } from "./draw
 import { fitCubicBezierPath, maxPathLength, serializeBezierPath, serializePolyline, simplifyPenPath } from "./freehand-path";
 import { snapLineAngle } from "./resize-geometry";
 import { shortenLineEndpoint } from "./svg-line-geometry";
-import type { Dynamic } from "../../runtime-types";
 
 type Point = [number, number];
 
@@ -41,7 +40,7 @@ interface DrawingOptions {
   hidePlacement(): void;
   watchPendingInsert(node: Element): void;
   hasPendingInserts(): boolean;
-  emit(message: Dynamic): void;
+  emit(message: object): void;
 }
 
 const svgNamespace = "http://www.w3.org/2000/svg";
@@ -181,7 +180,7 @@ export function createDrawingGestures(options: DrawingOptions) {
     return true;
   }
 
-  function emitInsert(parent: DrawingContainer, rect: { x: number; y: number; w: number; h: number }, extra?: Dynamic) {
+  function emitInsert(parent: DrawingContainer, rect: { x: number; y: number; w: number; h: number }, extra?: object) {
     options.emit({
       type: "insert",
       name: parent.name,

@@ -29,7 +29,7 @@ interface TextEditOptions {
 }
 
 interface TextEditResult {
-  tid?: number;
+  tid?: number | null;
   name?: string | null;
   html?: string;
   text?: string;
