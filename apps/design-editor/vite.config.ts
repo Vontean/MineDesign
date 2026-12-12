@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { bundledPackageDirs, thirdPartyLicenses } from './licenses.mjs';
+import { srcdocAsyncChunksPlugin } from '../../scripts/vite-srcdoc-chunks.mjs';
 
 /** build.mjs 第 1 步的产物（packages/design-runtime/src/generated/）。 */
 const generated = resolve(import.meta.dirname, '../../packages/design-runtime/src/generated');
@@ -43,9 +44,10 @@ function editorLicenses(): Plugin {
 export default defineConfig({
   root: import.meta.dirname,
   base: './',
-  plugins: [designRuntimeFiles(), editorLicenses()],
+  plugins: [designRuntimeFiles(), editorLicenses(), srcdocAsyncChunksPlugin()],
   build: {
     target: 'es2022',
+    modulePreload: false,
     outDir: resolve(import.meta.dirname, 'dist'),
     emptyOutDir: true,
     // 运行时本身就是一个大包（React、画布与属性编辑、导出），还以文本内嵌了画板运行时与注入脚本

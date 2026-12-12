@@ -7,6 +7,7 @@ const ASSET_PATH = /^\/(design|design-system)\/[^/]+\/assets\/(.+)$/;
 const ARTIFACT_PATH = /^\/(design|design-system)\/[^/]+\/artifact-type\/(.+)$/;
 const BLOB_PATH = /^(?:\/(?:design|design-system)\/[^/]+)?\/_blob\/([0-9a-f]{32})$/;
 const URL_ATTRS = ['src', 'href', 'poster', 'xlink:href'];
+const JS_STATIC_SPECIFIER = /(^|[;}\n])(\s*(?:import(?:\s+[^"';\n]*?\s+from\s*|\s*)|export\s+[^"';\n]*?\s+from\s*))(['"])(\.\.?\/[^'"\s]+\.js)\3/g;
 // 只改写会加载资源的元素；<base>、<a> 等导航用的 href 保持原样
 const SELECTOR = 'img,picture source,video,audio,source,track,input[type=image],link[rel~=stylesheet],link[rel~=icon],link[rel~=preload],link[rel~=modulepreload],script[src],iframe[src],image,use,feImage,style,[style]';
 
@@ -201,6 +202,10 @@ async function gunzipBytes(bytes) {
       work.then(
         res => {
           if (cache.get(key) === entry) {
+            if (res.status !== 200) {
+              cache.delete(key);
+              return;
+            }
             entry.bytes = res.bytes.byteLength;
             totalCacheBytes += entry.bytes;
             trimCache();
@@ -228,7 +233,11 @@ async function gunzipBytes(bytes) {
       if (response.status !== 200) throw new Error(`${servicePath} 读取失败（${response.status}）`);
       const type = response.headers['content-type'] || 'application/octet-stream';
       let data = response.bytes;
-      if (type.startsWith('text/css')) data = await rewriteCss(new TextDecoder().decode(data), toUrl(servicePath));
+      if (type.startsWith('text/css')) {
+        data = await rewriteCss(new TextDecoder().decode(data), toUrl(servicePath));
+      } else if (/(?:^|[;/\s])javascript\b/i.test(type) && ASSET_PATH.test(servicePath.split('?')[0])) {
+        data = await rewriteJsModule(new TextDecoder().decode(data), toUrl(servicePath));
+      }
       const url = URL.createObjectURL(new Blob([data], { type }));
       if (key) {
         // blob: URL 已接管该静态资产，释放 cache 中冗余的原始字节副本避免双倍内存滞留
@@ -258,6 +267,20 @@ async function gunzipBytes(bytes) {
       );
     }
     return work;
+  }
+
+  async function rewriteJsModule(text, base) {
+    const matches = [...text.matchAll(JS_STATIC_SPECIFIER)];
+    if (!matches.length) return text;
+    const urls = await Promise.all(matches.map(m => {
+      const servicePath = toPath(m[4], base);
+      return servicePath ? objectUrl(servicePath).catch(() => null) : null;
+    }));
+    let i = 0;
+    return text.replace(JS_STATIC_SPECIFIER, (whole, sep, prefix, quote) => {
+      const url = urls[i++];
+      return url ? `${sep}${prefix}${quote}${url}${quote}` : whole;
+    });
   }
 
   async function rewriteCss(text, base) {

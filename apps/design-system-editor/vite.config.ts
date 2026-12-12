@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { bundledPackageDirs, thirdPartyLicenses } from './licenses.mjs';
+import { srcdocAsyncChunksPlugin } from '../../scripts/vite-srcdoc-chunks.mjs';
 
 /** 按 Node 的查找方式，从本目录往上找一个包装在哪（npm 别名包没有可解析的入口，不能用 require.resolve）。 */
 function packageDir(name: string): string {
@@ -53,9 +54,10 @@ function editorLicenses(): Plugin {
 export default defineConfig({
   root: import.meta.dirname,
   base: './',
-  plugins: [previewVendorFiles(), editorLicenses()],
+  plugins: [previewVendorFiles(), editorLicenses(), srcdocAsyncChunksPlugin()],
   build: {
     target: 'es2022',
+    modulePreload: false,
     outDir: resolve(import.meta.dirname, 'dist'),
     emptyOutDir: true,
     // 运行时本身就是一个大包（React、各章节的编辑器、预览与文件表）

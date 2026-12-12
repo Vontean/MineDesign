@@ -11,6 +11,35 @@
   }
   if(!bridge)return;
 
+  // srcdoc 中主脚本以 blob: URL 加载时无法解析相对 dynamic import；交由桥按虚拟路径拉取/缓存后再 import()。
+  var failedChunks={};
+  async function importWithRetry(url){
+    var target=url;
+    var baseUrl=/^https?:/.test(url)?url.split('?')[0]:null;
+    if(baseUrl&&failedChunks[baseUrl])target=baseUrl+(baseUrl.indexOf('?')>=0?'&':'?')+'_r='+failedChunks[baseUrl];
+    try{return await import(target);}catch(err){
+      if(baseUrl)failedChunks[baseUrl]=(failedChunks[baseUrl]||0)+1;
+      throw err;
+    }
+  }
+  window.__mdnImportChunk=async function(specifier,importerUrl){
+    var base=(typeof importerUrl==='string'&&/^https?:/.test(importerUrl))?importerUrl:new URL('assets/',document.baseURI).href;
+    var resolved;
+    try{resolved=new URL(specifier,base).href;}catch(e){return import(specifier);}
+    var servicePath=bridge.toPath(resolved,document.baseURI);
+    if(!servicePath&&bridge.directHttp){
+      try{
+        var u=new URL(resolved);
+        if(u.origin===location.origin&&/^\/(?:design|design-system)\/[^/]+\/(?:assets|artifact-type)\//.test(u.pathname)){
+          return importWithRetry(resolved);
+        }
+      }catch(e){}
+    }
+    if(!servicePath)return importWithRetry(resolved);
+    var url=await bridge.objectUrl(servicePath);
+    return importWithRetry(url);
+  };
+
   function scoped(store){
     var prefix='mdn:'+config.key+':';
     function keys(){var out=[];for(var i=0;i<store.length;i++){var k=store.key(i);if(k&&k.indexOf(prefix)===0)out.push(k.slice(prefix.length));}return out;}
