@@ -27,7 +27,8 @@ for(const [editor,kind] of [['design-editor','design'],['design-system-editor','
 await fs.mkdir(path.join(root,'dist'),{recursive:true});
 // frame-shim.js 以文本注入编辑器 srcdoc
 const shimAsText={name:'shim-as-text',setup(b){b.onLoad({filter:/frame-shim\.js$/},async args=>({contents:await fs.readFile(args.path,'utf8'),loader:'text'}));}};
-await build({entryPoints:[path.join(root,'src/frontend/app.mjs')],outfile:path.join(root,'dist/app.js'),bundle:true,format:'esm',platform:'browser',legalComments:'inline',plugins:[shimAsText],define:{__MDN_VERSION__:JSON.stringify(version)}});
+const minify=process.env.MDN_NO_MINIFY!=='1';
+await build({entryPoints:[path.join(root,'src/frontend/app.mjs')],outfile:path.join(root,'dist/app.js'),bundle:true,format:'esm',platform:'browser',minify,legalComments:'inline',plugins:[shimAsText],define:{__MDN_VERSION__:JSON.stringify(version)}});
 const js=(await fs.readFile(path.join(root,'dist/app.js'),'utf8')).replaceAll('</script','<\\/script');
 const css=await fs.readFile(path.join(root,'assets/app.css'),'utf8');
 const illustrationsCss=await fs.readFile(path.join(root,'assets/illustrations/illustrations.css'),'utf8');

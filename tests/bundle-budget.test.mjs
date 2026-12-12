@@ -8,11 +8,11 @@ import { ROOT } from '../src/paths.mjs';
 // 防止大依赖回流首屏；随 P1a / P3b 落地逐步收紧至 §1.2 目标上限。
 const KB = 1024;
 const BUDGETS = {
-  appHtml: 1700 * KB,
-  designEntryJs: 7200 * KB,
+  appHtml: 1200 * KB,
+  designEntryJs: 6400 * KB,
   designSystemEntryJs: 4400 * KB,
-  dcRuntimeJs: 1250 * KB,
-  fastEditWorkerJs: 2800 * KB,
+  dcRuntimeJs: 300 * KB,
+  fastEditWorkerJs: 10 * KB,
 };
 
 function findEntryJs(dirRel) {

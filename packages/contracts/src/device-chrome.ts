@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 export const devicePresets = {
   "iphone-18-pro": { kind: "mobile", w: 402, h: 874, radius: 46, bezel: 11, safeTop: 59, safeBottom: 34, island: true },
   "iphone-18-max": { kind: "mobile", w: 440, h: 956, radius: 48, bezel: 11, safeTop: 59, safeBottom: 34, island: true },
@@ -18,17 +16,90 @@ export const devicePresets = {
   "win-win": { kind: "window", os: "windows", w: 1280, h: 720 },
 } as const;
 
-export const devicePresetSchema = z.keyof(z.object(devicePresets));
-export const deviceChromeSchema = z.strictObject({
-  preset: devicePresetSchema,
-  finish: z.enum(["graphite", "silver", "mist"]).optional(),
-  orientation: z.enum(["portrait", "landscape"]).optional(),
-  status: z.enum(["dark", "light", "hidden"]).optional(),
-  safeGuides: z.boolean().optional(),
-});
+export type DevicePreset = keyof typeof devicePresets;
 
-export type DevicePreset = z.infer<typeof devicePresetSchema>;
-export type DeviceChromeSettings = z.infer<typeof deviceChromeSchema>;
+export type DeviceFinish = "graphite" | "silver" | "mist";
+export type DeviceOrientation = "portrait" | "landscape";
+export type DeviceStatus = "dark" | "light" | "hidden";
+
+export interface DeviceChromeSettings {
+  preset: DevicePreset;
+  finish?: DeviceFinish;
+  orientation?: DeviceOrientation;
+  status?: DeviceStatus;
+  safeGuides?: boolean;
+}
+
+export interface DeviceChromeIssue {
+  path: (string | number)[];
+  message: string;
+}
+
+export type DeviceChromeParseResult =
+  | { success: true; data: DeviceChromeSettings }
+  | { success: false; data?: undefined; error: { issues: DeviceChromeIssue[] } };
+
+const PRESET_OPTIONS = Object.keys(devicePresets) as DevicePreset[];
+const FINISH_OPTIONS = new Set<string>(["graphite", "silver", "mist"]);
+const ORIENTATION_OPTIONS = new Set<string>(["portrait", "landscape"]);
+const STATUS_OPTIONS = new Set<string>(["dark", "light", "hidden"]);
+const ALLOWED_KEYS = new Set<string>(["preset", "finish", "orientation", "status", "safeGuides"]);
+
+export const devicePresetSchema = {
+  options: PRESET_OPTIONS as readonly DevicePreset[],
+};
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isDevicePreset(value: unknown): value is DevicePreset {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(devicePresets, value);
+}
+
+export const deviceChromeSchema = {
+  safeParse(input: unknown): DeviceChromeParseResult {
+    if (!isPlainRecord(input)) {
+      return { success: false, error: { issues: [{ path: [], message: "Expected object" }] } };
+    }
+    const issues: DeviceChromeIssue[] = [];
+    const unknownKeys: string[] = [];
+    for (const key of Object.keys(input)) {
+      if (!ALLOWED_KEYS.has(key)) unknownKeys.push(key);
+    }
+    if (unknownKeys.length > 0) {
+      const quoted = unknownKeys.map(k => JSON.stringify(k)).join(", ");
+      issues.push({
+        path: [],
+        message: unknownKeys.length === 1 ? `Unrecognized key: ${quoted}` : `Unrecognized keys: ${quoted}`,
+      });
+    }
+    if (!isDevicePreset(input.preset)) {
+      issues.push({ path: ["preset"], message: `Invalid preset: expected one of ${PRESET_OPTIONS.join("|")}` });
+    }
+    if (input.finish !== undefined && (typeof input.finish !== "string" || !FINISH_OPTIONS.has(input.finish))) {
+      issues.push({ path: ["finish"], message: 'Invalid finish: expected "graphite" | "silver" | "mist"' });
+    }
+    if (input.orientation !== undefined && (typeof input.orientation !== "string" || !ORIENTATION_OPTIONS.has(input.orientation))) {
+      issues.push({ path: ["orientation"], message: 'Invalid orientation: expected "portrait" | "landscape"' });
+    }
+    if (input.status !== undefined && (typeof input.status !== "string" || !STATUS_OPTIONS.has(input.status))) {
+      issues.push({ path: ["status"], message: 'Invalid status: expected "dark" | "light" | "hidden"' });
+    }
+    if (input.safeGuides !== undefined && typeof input.safeGuides !== "boolean") {
+      issues.push({ path: ["safeGuides"], message: "Invalid safeGuides: expected boolean" });
+    }
+    if (issues.length > 0) {
+      return { success: false, error: { issues } };
+    }
+    const data: DeviceChromeSettings = { preset: input.preset as DevicePreset };
+    if ("finish" in input) data.finish = input.finish as DeviceFinish | undefined;
+    if ("orientation" in input) data.orientation = input.orientation as DeviceOrientation | undefined;
+    if ("status" in input) data.status = input.status as DeviceStatus | undefined;
+    if ("safeGuides" in input) data.safeGuides = input.safeGuides as boolean | undefined;
+    return { success: true, data };
+  },
+};
 
 export function parseDeviceChrome(input: unknown): DeviceChromeSettings | undefined {
   return deviceChromeSchema.safeParse(input).data;
