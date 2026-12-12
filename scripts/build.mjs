@@ -25,8 +25,13 @@ for(const [editor,kind] of [['design-editor','design'],['design-system-editor','
   await fs.writeFile(file,html);
 }
 await fs.mkdir(path.join(root,'dist'),{recursive:true});
-// frame-shim.js 以文本注入编辑器 srcdoc
-const shimAsText={name:'shim-as-text',setup(b){b.onLoad({filter:/frame-shim\.js$/},async args=>({contents:await fs.readFile(args.path,'utf8'),loader:'text'}));}};
+// frame-shim.js 以文本注入编辑器 srcdoc；外壳按端仅打包 shell 域双语文案（含 ui-error.ts 的相对引用）
+const shellMessages=path.join(root,'packages/contracts/src/ui-messages-shell.ts');
+const shimAsText={name:'shim-as-text',setup(b){
+  b.onLoad({filter:/frame-shim\.js$/},async args=>({contents:await fs.readFile(args.path,'utf8'),loader:'text'}));
+  b.onResolve({filter:/^@minedesign\/contracts\/ui-messages$/},()=>({path:shellMessages}));
+  b.onResolve({filter:/^\.\/ui-messages\.ts$/},args=>args.importer.includes('packages/contracts/src')?{path:shellMessages}:null);
+}};
 const minify=process.env.MDN_NO_MINIFY!=='1';
 await build({entryPoints:[path.join(root,'src/frontend/app.mjs')],outfile:path.join(root,'dist/app.js'),bundle:true,format:'esm',platform:'browser',minify,legalComments:'inline',plugins:[shimAsText],define:{__MDN_VERSION__:JSON.stringify(version)}});
 const js=(await fs.readFile(path.join(root,'dist/app.js'),'utf8')).replaceAll('</script','<\\/script');

@@ -44,6 +44,12 @@ function editorLicenses(): Plugin {
 export default defineConfig({
   root: import.meta.dirname,
   base: './',
+  resolve: {
+    alias: [
+      { find: '@minedesign/contracts/ui-messages', replacement: resolve(import.meta.dirname, '../../packages/contracts/src/ui-messages-design.ts') },
+      { find: /^\.\/ui-messages\.ts$/, replacement: resolve(import.meta.dirname, '../../packages/contracts/src/ui-messages-design.ts') },
+    ],
+  },
   plugins: [designRuntimeFiles(), editorLicenses(), srcdocAsyncChunksPlugin()],
   build: {
     target: 'es2022',

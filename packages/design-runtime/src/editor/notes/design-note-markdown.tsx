@@ -1,7 +1,29 @@
-import { renderMermaidSVG } from "beautiful-mermaid";
 import type { ReactElement } from "react";
 import { reactChromeTheme as React } from "../chrome/theme";
 import { renderNoteInlineMarkdown } from "./blocks";
+
+type RenderMermaidFn = (code: string, options?: Record<string, unknown>) => string;
+let cachedRenderMermaid: RenderMermaidFn | null = null;
+let mermaidLoaderPromise: Promise<RenderMermaidFn> | null = null;
+const pendingMermaidRenders = new Set<Promise<unknown>>();
+
+function loadRenderMermaid(): Promise<RenderMermaidFn> {
+  if (cachedRenderMermaid) return Promise.resolve(cachedRenderMermaid);
+  if (!mermaidLoaderPromise) {
+    mermaidLoaderPromise = import("beautiful-mermaid").then((mod) => {
+      cachedRenderMermaid = mod.renderMermaidSVG as RenderMermaidFn;
+      return cachedRenderMermaid;
+    });
+  }
+  return mermaidLoaderPromise;
+}
+
+/** 导出（HTML/图片/PDF）与复制图片前等待所有进行中的异步 Mermaid SVG 渲染完成，避免缺图。 */
+export async function waitForPendingMermaidRenders(): Promise<void> {
+  while (pendingMermaidRenders.size > 0) {
+    await Promise.all([...pendingMermaidRenders]);
+  }
+}
 
 function isDarkTheme(): boolean {
   if (typeof document === "undefined") return false;
@@ -61,15 +83,47 @@ function mermaidThemeOptions(dark: boolean) {
 
 function DesignNoteMermaidBlock({ code }: { code: string }) {
   const dark = useIsDarkTheme();
-  const result = React.useMemo(() => {
-    const trimmed = code.trim();
-    if (!trimmed) return { svg: null as string | null, failed: true };
+  const trimmed = code.trim();
+  const syncResult = React.useMemo(() => {
+    if (!trimmed) return { svg: null as string | null, failed: true, loading: false };
+    if (!cachedRenderMermaid) return { svg: null as string | null, failed: false, loading: true };
     try {
-      return { svg: renderMermaidSVG(trimmed, mermaidThemeOptions(dark)), failed: false };
+      return { svg: cachedRenderMermaid(trimmed, mermaidThemeOptions(dark)), failed: false, loading: false };
     } catch {
-      return { svg: null as string | null, failed: true };
+      return { svg: null as string | null, failed: true, loading: false };
     }
-  }, [code, dark]);
+  }, [trimmed, dark]);
+
+  const [asyncResult, setAsyncResult] = React.useState<{ key: string; svg: string | null; failed: boolean } | null>(null);
+  const renderKey = `${dark ? "d" : "l"}:${trimmed}`;
+
+  React.useEffect(() => {
+    if (!trimmed || !syncResult.loading) return;
+    let cancelled = false;
+    const task = loadRenderMermaid()
+      .then((renderSvg) => {
+        if (cancelled) return;
+        try {
+          setAsyncResult({ key: renderKey, svg: renderSvg(trimmed, mermaidThemeOptions(dark)), failed: false });
+        } catch {
+          setAsyncResult({ key: renderKey, svg: null, failed: true });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAsyncResult({ key: renderKey, svg: null, failed: true });
+      });
+    pendingMermaidRenders.add(task);
+    void task.finally(() => {
+      pendingMermaidRenders.delete(task);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [trimmed, dark, renderKey, syncResult.loading]);
+
+  const result = syncResult.loading
+    ? (asyncResult && asyncResult.key === renderKey ? asyncResult : { svg: null, failed: false })
+    : syncResult;
 
   if (result.svg) {
     return (

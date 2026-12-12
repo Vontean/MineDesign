@@ -8,18 +8,20 @@ import { ROOT } from '../src/paths.mjs';
 // 防止大依赖回流首屏；随 P1a / P3b 落地逐步收紧至 §1.2 目标上限。
 const KB = 1024;
 const BUDGETS = {
-  appHtml: 1200 * KB,
-  designEntryJs: 6400 * KB,
-  designSystemEntryJs: 4400 * KB,
+  appHtml: 750 * KB,
+  designEntryJs: 4600 * KB,
+  designSystemEntryJs: 2600 * KB,
   dcRuntimeJs: 300 * KB,
   fastEditWorkerJs: 10 * KB,
 };
 
-function findEntryJs(dirRel) {
-  const dir = path.join(ROOT, dirRel);
-  const match = fs.readdirSync(dir).find(name => /^index-[^/]+\.js$/.test(name));
-  assert.ok(match, `未找到入口脚本：${dirRel}/index-*.js（请先运行 npm run build）`);
-  return path.join(dir, match);
+function findEntryJs(editorDistRel) {
+  const htmlPath = path.join(ROOT, editorDistRel, 'index.html');
+  assert.ok(fs.existsSync(htmlPath), `缺少编辑器入口：${editorDistRel}/index.html（请先运行 npm run build）`);
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  const match = /<script[^>]+src="\.\/(assets\/[^"]+\.js)"/.exec(html);
+  assert.ok(match, `未在 ${editorDistRel}/index.html 中找到入口脚本`);
+  return path.join(ROOT, editorDistRel, match[1]);
 }
 
 function assertUnderBudget(label, filePath, maxBytes) {
@@ -33,8 +35,8 @@ function assertUnderBudget(label, filePath, maxBytes) {
 
 test('构建产物不超过体积预算上限', () => {
   assertUnderBudget('外壳 dist/app.html', path.join(ROOT, 'dist/app.html'), BUDGETS.appHtml);
-  assertUnderBudget('设计稿首屏入口 JS', findEntryJs('apps/design-editor/dist/assets'), BUDGETS.designEntryJs);
-  assertUnderBudget('设计系统首屏入口 JS', findEntryJs('apps/design-system-editor/dist/assets'), BUDGETS.designSystemEntryJs);
+  assertUnderBudget('设计稿首屏入口 JS', findEntryJs('apps/design-editor/dist'), BUDGETS.designEntryJs);
+  assertUnderBudget('设计系统首屏入口 JS', findEntryJs('apps/design-system-editor/dist'), BUDGETS.designSystemEntryJs);
   assertUnderBudget('画板运行时 dc-runtime.js', path.join(ROOT, 'apps/design-editor/dist/artifact-type/dc-runtime.js'), BUDGETS.dcRuntimeJs);
   assertUnderBudget('快速编辑 Worker', path.join(ROOT, 'apps/design-editor/dist/artifact-type/fast-edit-worker.js'), BUDGETS.fastEditWorkerJs);
 });

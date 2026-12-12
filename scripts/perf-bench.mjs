@@ -48,19 +48,26 @@ async function findAssetFiles(dirRel, predicate) {
   return entries.filter(predicate).sort().map(name => path.posix.join(dirRel, name));
 }
 
+async function findEntryAsset(editorDirRel, ext) {
+  const html = await fs.readFile(path.join(ROOT, editorDirRel, 'index.html'), 'utf8');
+  const pattern = ext === 'js'
+    ? /<script[^>]+src="\.\/(assets\/[^"]+\.js)"/
+    : /<link[^>]+href="\.\/(assets\/[^"]+\.css)"/;
+  const match = pattern.exec(html);
+  return match ? path.posix.join(editorDirRel, match[1]) : null;
+}
+
 async function measureBundles() {
   const designJsAll = await findAssetFiles('apps/design-editor/dist/assets', f => f.endsWith('.js'));
-  const designCssAll = await findAssetFiles('apps/design-editor/dist/assets', f => f.endsWith('.css'));
   const dsJsAll = await findAssetFiles('apps/design-system-editor/dist/assets', f => f.endsWith('.js'));
-  const dsCssAll = await findAssetFiles('apps/design-system-editor/dist/assets', f => f.endsWith('.css'));
 
-  const designEntryJs = designJsAll.find(f => /\/index-[^/]+\.js$/.test(f));
+  const designEntryJs = await findEntryAsset('apps/design-editor/dist', 'js');
   const designChunksJs = designJsAll.filter(f => f !== designEntryJs);
-  const designEntryCss = designCssAll.find(f => /\/index-[^/]+\.css$/.test(f));
+  const designEntryCss = await findEntryAsset('apps/design-editor/dist', 'css');
 
-  const dsEntryJs = dsJsAll.find(f => /\/index-[^/]+\.js$/.test(f));
+  const dsEntryJs = await findEntryAsset('apps/design-system-editor/dist', 'js');
   const dsChunksJs = dsJsAll.filter(f => f !== dsEntryJs);
-  const dsEntryCss = dsCssAll.find(f => /\/index-[^/]+\.css$/.test(f));
+  const dsEntryCss = await findEntryAsset('apps/design-system-editor/dist', 'css');
 
   const sumMetrics = list => list.reduce(
     (acc, item) => ({ raw: acc.raw + item.raw, gzip: acc.gzip + item.gzip, brotli: acc.brotli + item.brotli }),

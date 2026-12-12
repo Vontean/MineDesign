@@ -3,8 +3,8 @@ import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { reportExportEvent } from "../../editor/capture/analytics";
 import { maxExportFileBytes } from "../../platform/host-downloads";
 import { exportBaseFileName } from "../../editor/capture/file-names";
-import { collectArtboardFontDescriptors } from "../../export/font-usage";
-import { ExportHtmlError, produceStandaloneHtmlExport, selectHtmlExportArtboards, type HtmlExportManifest } from "../../export/html-producer";
+import type { HtmlExportManifest } from "../../export/html-producer";
+import { waitForPendingMermaidRenders } from "../../editor/notes/design-note-markdown";
 import { classifyHtmlDelivery, type DeliveryResult } from "../../editor/capture/outcomes";
 import { designAnalyticsEvents, reportExportOutcome } from "../../platform/health-and-analytics";
 import { isLoadingArtboardHtml } from "../../platform/design-document-adapter";
@@ -35,6 +35,7 @@ interface CanvasHtmlExportOptions {
 async function collectExportFonts(
   entries: Map<string, ArtboardExportEntry>,
   paths: string[],
+  collectArtboardFontDescriptors: typeof import("../../export/font-usage").collectArtboardFontDescriptors,
 ) {
   const fonts = await Promise.all(paths.map((path) => {
     const entry = entries.get(path);
@@ -47,6 +48,11 @@ async function collectExportFonts(
 async function buildCanvasHtml({
   assets, doc, filePath, artboards, manifest, activePage, playPreview, importerReady,
 }: CanvasHtmlExportOptions) {
+  await waitForPendingMermaidRenders();
+  const [{ ExportHtmlError, produceStandaloneHtmlExport, selectHtmlExportArtboards }, { collectArtboardFontDescriptors }] = await Promise.all([
+    import("../../export/html-producer"),
+    import("../../export/font-usage"),
+  ]);
   const title = document.title || exportBaseFileName(filePath);
   const signal = AbortSignal.timeout(55_000);
   const files = doc.content().files;
@@ -62,7 +68,7 @@ async function buildCanvasHtml({
   for (const entry of artboards.current.values()) await entry.flushPending();
   const selection = selectHtmlExportArtboards(manifest.current as unknown as HtmlExportManifest, activePage.current, playPreview.current);
   const fontLoads = importerReady
-    ? await collectExportFonts(artboards.current, selection.artboards.map((artboard: { file: string }) => artboard.file))
+    ? await collectExportFonts(artboards.current, selection.artboards.map((artboard: { file: string }) => artboard.file), collectArtboardFontDescriptors)
     : undefined;
   const exported = await produceStandaloneHtmlExport({
     kind: "canvas",
@@ -80,7 +86,11 @@ async function buildCanvasHtml({
 }
 
 function htmlExportErrorCode(error: unknown): string | undefined {
-  return error instanceof ExportHtmlError ? (error as { code: string }).code : undefined;
+  if (error instanceof Error && error.name === "ExportHtmlError") {
+    const code = (error as { code?: unknown }).code;
+    return typeof code === "string" ? code : undefined;
+  }
+  return undefined;
 }
 
 function describeHtmlExportError(error: unknown) {

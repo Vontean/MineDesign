@@ -54,6 +54,12 @@ function editorLicenses(): Plugin {
 export default defineConfig({
   root: import.meta.dirname,
   base: './',
+  resolve: {
+    alias: [
+      { find: '@minedesign/contracts/ui-messages', replacement: resolve(import.meta.dirname, '../../packages/contracts/src/ui-messages-design-system.ts') },
+      { find: /^\.\/ui-messages\.ts$/, replacement: resolve(import.meta.dirname, '../../packages/contracts/src/ui-messages-design-system.ts') },
+    ],
+  },
   plugins: [previewVendorFiles(), editorLicenses(), srcdocAsyncChunksPlugin()],
   build: {
     target: 'es2022',
@@ -63,10 +69,7 @@ export default defineConfig({
     // 运行时本身就是一个大包（React、各章节的编辑器、预览与文件表）
     chunkSizeWarningLimit: 4000,
     rollupOptions: {
-      output: {
-        inlineDynamicImports: true,
-      },
-      // @base-ui 等依赖带 "use client" 指令，打成单包时 Rollup 会逐个警告，这里没有意义。
+      // @base-ui 等依赖带 "use client" 指令，打包时 Rollup 会逐个警告，这里没有意义。
       onwarn(warning, warn) {
         if (warning.code === 'MODULE_LEVEL_DIRECTIVE') return;
         warn(warning);
