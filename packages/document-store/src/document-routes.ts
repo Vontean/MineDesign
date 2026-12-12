@@ -111,7 +111,6 @@ const MAX_PUBLISH_BYTES = 64 * 1024 * 1024;
 /** 批量文本读取路由（__deck/files-batch）的总字节上限。 */
 const MAX_BATCH_TEXT_BYTES = 16 * 1024 * 1024;
 const BATCH_TEXT_MIME = /^(?:text\/|application\/(?:json|javascript|xml)|image\/svg\+xml)/;
-const FILES_BATCH_ROUTE = '__deck/files-batch';
 /** 素材上限（视频也走这里）。 */
 const MAX_ASSET_BYTES = 256 * 1024 * 1024;
 const SSE_KEEPALIVE_MS = 25_000;
@@ -526,7 +525,7 @@ export class DocumentServer {
       sendJson(response, 200, await deck.store.listing());
       return;
     }
-    if (rest === FILES_BATCH_ROUTE) {
+    if (rest === DECK_ROUTES.filesBatch) {
       await this.#filesBatch(deck, response);
       return;
     }
@@ -565,14 +564,22 @@ export class DocumentServer {
   async #filesBatch(deck: OpenDeck, response: ServerResponse): Promise<void> {
     const listing = await deck.store.listing();
     const files: Record<string, { sha256: string; text: string }> = {};
-    let totalBytes = 0;
-    const textEntries = Object.entries(listing.files).filter(([, meta]) => BATCH_TEXT_MIME.test(meta.contentType));
+    // 读盘前先按清单 size 做总字节预算，避免超大项目无界预读
+    let plannedBytes = 0;
+    const plannedEntries: [string, { sha256: string; size: number; contentType: string }][] = [];
+    for (const [filePath, meta] of Object.entries(listing.files)) {
+      if (!BATCH_TEXT_MIME.test(meta.contentType)) continue;
+      if (plannedBytes + meta.size > MAX_BATCH_TEXT_BYTES) continue;
+      plannedBytes += meta.size;
+      plannedEntries.push([filePath, meta]);
+    }
     const reads = await Promise.all(
-      textEntries.map(async ([filePath, meta]) => {
+      plannedEntries.map(async ([filePath, meta]) => {
         const bytes = await deck.store.readProjectFile(filePath);
         return { filePath, meta, bytes };
       }),
     );
+    let totalBytes = 0;
     for (const { filePath, meta, bytes } of reads) {
       if (!bytes) continue;
       if (totalBytes + bytes.byteLength > MAX_BATCH_TEXT_BYTES) break;

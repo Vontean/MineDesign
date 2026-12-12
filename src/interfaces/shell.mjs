@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { ROOT } from '../paths.mjs';
 import { DISPLAY_NAME } from '../brand.mjs';
 
-// 外壳与两套编辑器入口共同决定构建标识；编辑器入口引用带哈希的资源，重建编辑器也会改变标识。
+// 外壳、两套编辑器入口与 artifact-type 运行时文件共同决定构建标识与内容哈希。
 const SHELL_FILE = path.join(ROOT, 'dist/app.html');
 const BUILD_FILES = [
   path.join(ROOT, 'apps/design-editor/dist/index.html'),
@@ -18,35 +18,44 @@ const ARTIFACT_DIRS = [
 
 let cached = null;
 
-async function collectArtifactHashes() {
-  const hashes = {};
+async function listArtifactFiles() {
+  const found = [];
   async function walk(kind, baseDir, currentDir) {
     let entries;
     try { entries = await fs.readdir(currentDir, { withFileTypes: true }); } catch { return; }
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const entry of entries) {
       const full = path.join(currentDir, entry.name);
       if (entry.isDirectory()) {
         await walk(kind, baseDir, full);
       } else if (entry.isFile()) {
         const rel = path.relative(baseDir, full).split(path.sep).join('/');
-        const buf = await fs.readFile(full);
-        hashes[`${kind}:${rel}`] = createHash('sha256').update(buf).digest('hex').slice(0, 16);
+        found.push({ key: `${kind}:${rel}`, file: full });
       }
     }
   }
   await Promise.all(ARTIFACT_DIRS.map(([kind, dir]) => walk(kind, dir, dir)));
-  return hashes;
+  found.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  return found;
 }
 
 async function readShellBase() {
-  const stats = await Promise.all(ALL_FILES.map(file => fs.stat(file)));
-  const statKey = stats.map(s => `${s.mtimeMs}:${s.size}`).join('|');
+  const artifactFiles = await listArtifactFiles();
+  const statTargets = [...ALL_FILES, ...artifactFiles.map(a => a.file)];
+  const stats = await Promise.all(statTargets.map(file => fs.stat(file)));
+  const statKey = stats.map((s, i) => `${statTargets[i]}:${s.mtimeMs}:${s.size}`).join('|');
   if (cached && cached.statKey === statKey) return cached;
   const raw = await fs.readFile(SHELL_FILE, 'utf8');
   const hash = createHash('sha256').update(raw);
   for (const file of BUILD_FILES) hash.update(await fs.readFile(file));
+  const artifactHashes = {};
+  for (const item of artifactFiles) {
+    const buf = await fs.readFile(item.file);
+    const digest = createHash('sha256').update(buf).digest('hex').slice(0, 16);
+    artifactHashes[item.key] = digest;
+    hash.update(item.key).update(digest);
+  }
   const build = hash.digest('hex').slice(0, 16);
-  const artifactHashes = await collectArtifactHashes();
   cached = { statKey, build, raw, artifactHashes };
   return cached;
 }

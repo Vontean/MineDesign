@@ -18,7 +18,8 @@ import { sha256 } from "../editor/index-file-store";
 import { encodeFileUrlPath, fileContentBytes, fileContentContainsRuntimeMarkers, fileMimeTypeFromPath, isHtmlFilePath, normalizeFilePublishInput, stripFrameRuntimeBlock, validateFilePublishBatch } from "./paths";
 import { capabilityHasMethod, getOrLoadClaudeCapability } from "../host/claude-capabilities";
 
-const FILE_LISTING_PATH: string = "_files.json";
+import { DECK_ROUTES } from "@minedesign/contracts/file-protocol";
+const FILE_LISTING_PATH: string = DECK_ROUTES.listing;
 const supportsFilesPublish: (value: unknown) => value is FilesPublishCapability = capabilityHasMethod("publish") as (
   value: unknown,
 ) => value is FilesPublishCapability;
@@ -947,7 +948,7 @@ function createBrowserFilesPort(portOptions: BrowserFilesPortOptions = {}) {
     async readTextBatch(filePaths: readonly string[]): Promise<Map<string, Files.FileTextRead> | null> {
       if (filePaths.length <= 1) return null;
       try {
-        const response = await fetchWithReadTelemetry("__deck/files-batch");
+        const response = await fetchWithReadTelemetry(DECK_ROUTES.filesBatch);
         if (!response.ok) return null;
         const payload = (await response.json()) as { files?: Record<string, { sha256?: unknown; text?: unknown }> };
         if (!payload || typeof payload.files !== "object" || payload.files === null) return null;

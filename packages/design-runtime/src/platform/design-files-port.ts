@@ -185,7 +185,8 @@ export interface DesignFilesPort {
   noteRemote(remoteChange: RemoteChangeSet): void;
 }
 
-const ARTIFACT_FILE_LIST_PATH = "_files.json";
+import { DECK_ROUTES } from "@minedesign/contracts/file-protocol";
+const ARTIFACT_FILE_LIST_PATH = DECK_ROUTES.listing;
 var publishCapabilityName: CapabilityGuard<"publish">;
 const PUBLISH_ACCESS_ERROR_CODES = new Set([
   "not_writer",
@@ -409,12 +410,12 @@ function createDesignFilesPort(
         narrowed: isNarrowed,
       };
     }
-    let value: Response = await readResponse(ARTIFACT_FILE_LIST_PATH);
+    let value: Response = await readResponse(DECK_ROUTES.listing);
     if (!value.ok)
       throw {
         code: value.status === 404 ? "not_found" : "http",
         status: value.status,
-        message: ARTIFACT_FILE_LIST_PATH + ": HTTP " + String(value.status),
+        message: DECK_ROUTES.listing + ": HTTP " + String(value.status),
       };
     let listingDocument: { files: Record<string, PortFileMetadataInput>; ver?: unknown; narrowed?: boolean } = await value.json();
     if (
@@ -428,7 +429,7 @@ function createDesignFilesPort(
         code: "http",
         status: value.status,
         malformed: true,
-        message: ARTIFACT_FILE_LIST_PATH + ": no files object",
+        message: DECK_ROUTES.listing + ": no files object",
       };
     typeof listingDocument.ver == "string" &&
       version.version === "" &&
@@ -1018,7 +1019,7 @@ function createDesignFilesPort(
     async readTextBatch(filePaths: readonly string[]): Promise<Map<string, PortReadText> | null> {
       if (filePaths.length <= 1) return null;
       try {
-        const response: Response = await readResponse("__deck/files-batch");
+        const response: Response = await readResponse(DECK_ROUTES.filesBatch);
         if (!response.ok) return null;
         const payload = (await response.json()) as { files?: Record<string, { sha256?: unknown; text?: unknown }> };
         if (!payload || typeof payload.files !== "object" || payload.files === null) return null;

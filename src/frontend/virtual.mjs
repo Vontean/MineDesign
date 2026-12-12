@@ -62,7 +62,7 @@ export function createBridge(transport, options = {}) {
   // 双 Map 缓存（仅存不可变资源键）：cache 存字节响应，objectUrls 存 blob: URL，按 LRU 同步回收。
   const cache = new Map();       // key -> { promise, bytes }
   const objectUrls = new Map();  // key -> { promise, url }
-  const ephemeralUrls = new Map(); // non-immutable project/* blob URLs -> url (LRU bounded)
+  const ephemeralUrls = new Map(); // per-document non-immutable project/* -> { promise, url } (cleared on document switch, never shared across grants)
   let totalCacheBytes = 0;
 
   function touchMap(map, key) {
@@ -99,24 +99,19 @@ export function createBridge(transport, options = {}) {
     }
   }
 
-  function trackEphemeral(key, url) {
-    if (!url || !url.startsWith('blob:')) return;
-    if (ephemeralUrls.has(key)) {
-      const prev = ephemeralUrls.get(key);
-      if (prev && prev !== url) URL.revokeObjectURL(prev);
-      ephemeralUrls.delete(key);
-    }
-    ephemeralUrls.set(key, url);
+  function trimEphemeral() {
     while (ephemeralUrls.size > maxEphemeralUrls) {
-      const [oldestKey, oldestUrl] = ephemeralUrls.entries().next().value;
+      const [oldestKey, entry] = ephemeralUrls.entries().next().value;
       ephemeralUrls.delete(oldestKey);
-      if (oldestUrl) URL.revokeObjectURL(oldestUrl);
+      if (entry.url && entry.url.startsWith('blob:')) URL.revokeObjectURL(entry.url);
+      else entry.promise.then(u => { if (typeof u === 'string' && u.startsWith('blob:')) URL.revokeObjectURL(u); }, () => {});
     }
   }
 
   function clearEphemeral() {
-    for (const url of ephemeralUrls.values()) {
-      if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+    for (const entry of ephemeralUrls.values()) {
+      if (entry.url && entry.url.startsWith('blob:')) URL.revokeObjectURL(entry.url);
+      else entry.promise.then(u => { if (typeof u === 'string' && u.startsWith('blob:')) URL.revokeObjectURL(u); }, () => {});
     }
     ephemeralUrls.clear();
   }
@@ -228,6 +223,10 @@ async function gunzipBytes(bytes) {
       if (cache.has(key)) touchMap(cache, key);
       return objectUrls.get(key).promise;
     }
+    if (!key && ephemeralUrls.has(servicePath)) {
+      touchMap(ephemeralUrls, servicePath);
+      return ephemeralUrls.get(servicePath).promise;
+    }
     const work = (async () => {
       const response = await request({ path: servicePath });
       if (response.status !== 200) throw new Error(`${servicePath} 读取失败（${response.status}）`);
@@ -246,8 +245,6 @@ async function gunzipBytes(bytes) {
           totalCacheBytes = Math.max(0, totalCacheBytes - c.bytes);
           cache.delete(key);
         }
-      } else {
-        trackEphemeral(servicePath, url);
       }
       return url;
     })();
@@ -264,6 +261,20 @@ async function gunzipBytes(bytes) {
           }
         },
         () => { if (objectUrls.get(key) === entry) objectUrls.delete(key); },
+      );
+    } else {
+      const entry = { promise: work, url: null };
+      ephemeralUrls.set(servicePath, entry);
+      work.then(
+        url => {
+          if (ephemeralUrls.get(servicePath) === entry) {
+            entry.url = url;
+            trimEphemeral();
+          } else if (url.startsWith('blob:')) {
+            URL.revokeObjectURL(url);
+          }
+        },
+        () => { if (ephemeralUrls.get(servicePath) === entry) ephemeralUrls.delete(servicePath); },
       );
     }
     return work;

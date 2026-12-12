@@ -115,6 +115,16 @@ describe('checkCanvas（docs/design/canvas §7.2）', () => {
       expect.stringContaining('boards["Main.dc.html"].deviceChrome.safeGuides'),
       expect.stringContaining('Unrecognized key: "enabled"'),
     ]));
+    const moreInvalid = canvas({
+      deviceChrome: ['not-an-object'],
+      boards: boards({ preset: 'iphone-18-pro', orientation: 'diagonal', status: 'auto' }),
+    });
+    const moreIssues = await messages({ ...GOOD, 'canvas.json': moreInvalid });
+    expect(moreIssues).toEqual(expect.arrayContaining([
+      expect.stringContaining('deviceChrome: Expected object'),
+      expect.stringContaining('boards["Main.dc.html"].deviceChrome.orientation'),
+      expect.stringContaining('boards["Main.dc.html"].deviceChrome.status'),
+    ]));
   });
 
   it('子目录里的画板与 ds/ 里的 .dc.html；实体转义的 data-props', async () => {

@@ -1,7 +1,8 @@
 import { gzipSync } from 'node:zlib';
 
 const PROXY_PATH = /^\/(?:(?:design|design-system)\/[A-Za-z0-9_-]+\/|_blob\/[0-9a-f]{32}$)/;
-const IMMUTABLE_STATIC = /^\/(?:design|design-system)\/[^/]+\/(?:assets|artifact-type)\//;
+// 仅对带 Vite 内容哈希文件名的 assets/* 做预压缩缓存，不按路径缓存非哈希的 artifact-type/*（防止等长重建返回过期内容）
+const IMMUTABLE_STATIC = /^\/(?:design|design-system)\/[^/]+\/assets\//;
 const COMPRESSIBLE_TYPE = /^(?:text\/|application\/(?:json|javascript|xml)|image\/svg\+xml)/;
 const CHUNK = 4 * 1024 * 1024;
 const MIN_GZIP_BYTES = 1024;

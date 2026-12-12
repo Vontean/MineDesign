@@ -4,7 +4,7 @@ import { en as en3 } from './ui-text/feedback.en.ts';
 import { zh as zh3 } from './ui-text/feedback.zh-Hans.ts';
 import { en as en4 } from './ui-text/errors.en.ts';
 import { zh as zh4 } from './ui-text/errors.zh-Hans.ts';
-import { getUiLocale } from './ui-locale.ts';
+import { formatUiMessage } from './ui-message-format.ts';
 
 // packages/cds 与 design-system-runtime 共用的 7 个 canvas.* 键（与 canvas.en/zh-Hans.ts 保持一致，由单测守卫）
 const cdsSharedEn = {
@@ -30,7 +30,5 @@ export const englishMessages = { ...cdsSharedEn, ...en2, ...en3, ...en4 };
 export const chineseMessages: Record<keyof typeof englishMessages, string> = { ...cdsSharedZh, ...zh2, ...zh3, ...zh4 };
 export type DesignSystemMessageKey = keyof typeof englishMessages;
 export function uiMessage(key: string, values?: Record<string, string | number>): string {
-  const dict = (getUiLocale() === 'zh-Hans' ? chineseMessages : englishMessages) as Record<string, string>;
-  const text = dict[key] ?? key;
-  return text.replace(/\{(\w+)\}/g, (token, name) => values?.[name] === undefined ? token : String(values[name]));
+  return formatUiMessage(englishMessages, chineseMessages, key, values);
 }
