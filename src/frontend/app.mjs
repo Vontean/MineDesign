@@ -525,7 +525,7 @@ async function initialize(){
   applyLocale();
   // 旧连接没有 about 工具时保持跟随 Codex
   client.about().then(info=>{preference=info.settings?.language??'system';applyLocale();},()=>{});
-  bridge=window.__mdnBridge=createBridge(client);
+  bridge=window.__mdnBridge=createBridge(client,{directHttp:!app,artifactHashes:config.artifactHashes});
   renderProjects();
   if(carried){setPanel(carried.panel!=='closed');$('message').value=carried.message||'';syncSend();}
   if(config.build)watchShell();
