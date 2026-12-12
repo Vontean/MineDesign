@@ -127,6 +127,7 @@ export async function serveMcp(service) {
       headers: z.record(z.string(), z.string()).optional(),
       body: z.string().optional(),
       offset: z.number().int().min(0).default(0),
+      encoding: z.enum(['gzip']).optional(),
     },
     _meta: { ui: { resourceUri: uri, visibility: ['app'] } },
   }, async input => ({ content: [], structuredContent: await service.proxy(input) }));

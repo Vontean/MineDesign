@@ -178,6 +178,25 @@ function createDesignSystemFilesPort(
         referenceSha(portInputE) !== undefined ||
         (lazy !== undefined &&
           lazyFileReadMode(lazy, portInputE) === "skipped"),
+      async readTextBatch(filePaths: readonly string[]): Promise<Map<string, Model.FileTextRead> | null> {
+        const batchFn = (port as { readTextBatch?: (paths: readonly string[]) => Promise<Map<string, Model.FileTextRead> | null> }).readTextBatch;
+        if (batchFn === undefined) return null;
+        const eligible = filePaths.filter(p => !isBinaryProjectFilePath(p) && referenceSha(p) === undefined);
+        if (eligible.length <= 1) return null;
+        const rawBatch = await batchFn(eligible);
+        if (rawBatch === null) return null;
+        const out = new Map<string, Model.FileTextRead>();
+        for (const [filePath, entry] of rawBatch) {
+          const mapped = portOptions.tableText === undefined
+            ? entry
+            : { text: portOptions.tableText(filePath, entry.text), sha256: entry.sha256 };
+          try {
+            portOptions.onReadText?.(filePath, mapped.text, mapped.sha256);
+          } catch {}
+          out.set(filePath, mapped);
+        }
+        return out;
+      },
       async readText(portInputF: string): Promise<Model.FileTextRead> {
         if (
           !isBinaryProjectFilePath(portInputF) &&

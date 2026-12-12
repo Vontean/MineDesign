@@ -170,6 +170,7 @@ export interface DesignFilesPort {
   peekBytes(filePath: string): Promise<PortPeekedBytes | undefined>;
   peekRows(): DesignFilesListing | undefined;
   readText(filePath: string): Promise<PortReadText>;
+  readTextBatch?(filePaths: readonly string[]): Promise<Map<string, PortReadText> | null>;
   readTextUnchecked(filePath: string): Promise<PortReadText>;
   publish(files: PortFileMap, options?: PublishOptions): Promise<PublishResult>;
   onRemoteChange(listener: RemoteChangeListener): () => void;
@@ -1014,6 +1015,26 @@ function createDesignFilesPort(
     peekRows: (): DesignFilesListing | undefined =>
       listing === undefined ? undefined : callback(listing),
     readText: (filePath: string): Promise<PortReadText> => readFileText(filePath, false),
+    async readTextBatch(filePaths: readonly string[]): Promise<Map<string, PortReadText> | null> {
+      if (filePaths.length <= 1) return null;
+      try {
+        const response: Response = await readResponse("__deck/files-batch");
+        if (!response.ok) return null;
+        const payload = (await response.json()) as { files?: Record<string, { sha256?: unknown; text?: unknown }> };
+        if (!payload || typeof payload.files !== "object" || payload.files === null) return null;
+        const result = new Map<string, PortReadText>();
+        for (const filePath of filePaths) {
+          const entry = payload.files[filePath];
+          if (!entry || typeof entry.text !== "string" || typeof entry.sha256 !== "string") continue;
+          const fileText = isHtmlPath(filePath) ? stripFrameRuntime(entry.text) : entry.text;
+          readHashes.set(filePath, entry.sha256);
+          result.set(filePath, { text: fileText, sha256: entry.sha256 });
+        }
+        return result;
+      } catch {
+        return null;
+      }
+    },
     readTextUnchecked: (filePath: string): Promise<PortReadText> =>
       readFileText(filePath, true),
     publish: enqueuePublish,

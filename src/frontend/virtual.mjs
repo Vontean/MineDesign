@@ -140,6 +140,14 @@ export function createBridge(transport, options = {}) {
     };
   }
 
+const supportsGzip = typeof DecompressionStream === 'function';
+const CHUNK_CONCURRENCY = 3;
+
+async function gunzipBytes(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
   async function request({ method = 'GET', path, headers = {}, body }) {
     const key = method === 'GET' ? immutableCacheKey(path, artifactHashes) : null;
     if (key && cache.has(key)) {
@@ -150,15 +158,41 @@ export function createBridge(transport, options = {}) {
     const work = (async () => {
       if (directHttp && key) return fetchDirect(path);
       const sent = await bytesOf(body);
-      const parts = []; let first, offset = 0;
-      do {
-        const result = await transport.http({ method, path, headers, ...(sent ? { body: toBase64(sent) } : {}), offset });
-        first ??= result;
-        const part = fromBase64(result.body); parts.push(part); offset += part.length;
-        if (method !== 'GET' && offset < result.size) throw new Error('响应过大');
-        if (!part.length) break;
-      } while (offset < first.size);
-      const bytes = new Uint8Array(offset); let at = 0; for (const part of parts) { bytes.set(part, at); at += part.length; }
+      const encoding = method === 'GET' && supportsGzip ? 'gzip' : undefined;
+      const baseReq = {
+        method,
+        path,
+        headers,
+        ...(sent ? { body: toBase64(sent) } : {}),
+        ...(encoding ? { encoding } : {}),
+      };
+      const first = await transport.http({ ...baseReq, offset: 0 });
+      const firstPart = fromBase64(first.body);
+      if (method !== 'GET' && firstPart.length < first.size) throw new Error('响应过大');
+      let rawBytes;
+      if (firstPart.length >= first.size || !firstPart.length) {
+        rawBytes = firstPart;
+      } else {
+        const chunkSize = firstPart.length;
+        const offsets = [];
+        for (let off = chunkSize; off < first.size; off += chunkSize) offsets.push(off);
+        const results = new Array(offsets.length);
+        let cursor = 0;
+        const worker = async () => {
+          while (cursor < offsets.length) {
+            const idx = cursor++;
+            const res = await transport.http({ ...baseReq, offset: offsets[idx] });
+            results[idx] = fromBase64(res.body);
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(CHUNK_CONCURRENCY, offsets.length) }, worker));
+        const total = firstPart.length + results.reduce((sum, p) => sum + p.length, 0);
+        rawBytes = new Uint8Array(total);
+        rawBytes.set(firstPart, 0);
+        let at = firstPart.length;
+        for (const part of results) { rawBytes.set(part, at); at += part.length; }
+      }
+      const bytes = first.encoding === 'gzip' ? await gunzipBytes(rawBytes) : rawBytes;
       return { status: first.status, headers: first.headers, bytes };
     })();
     if (key) {

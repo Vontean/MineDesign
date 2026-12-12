@@ -302,8 +302,27 @@ async function readFilesBootState(
         (bootInputK) => bootInputK.path !== indexPath && wantsEarlySlide(bootInputK),
       ),
     ].filter((bootInputL): boolean => bootEntries.get(bootInputL.path) !== bootInputL.sha256);
+    const batchFn = (normalizedPort as { readTextBatch?: (paths: readonly string[]) => Promise<Map<string, Model.FileTextRead> | null> }).readTextBatch;
+    const batchReads =
+      bootValueU.length > 1 && batchFn !== undefined
+        ? await batchFn(bootValueU.map((item) => item.path)).catch(() => null)
+        : null;
+    const remainingBootFiles = [];
+    for (const item of bootValueU) {
+      const hit = batchReads?.get(item.path);
+      if (hit !== undefined && hit.sha256 === item.sha256) {
+        if (item.path === indexPath) {
+          bootData = hit;
+        } else {
+          entries.set(item.path, hit);
+        }
+        bootEntries.set(item.path, item.sha256);
+      } else {
+        remainingBootFiles.push(item);
+      }
+    }
     await Promise.all(
-      bootValueU.map(async (bootInputM): Promise<void> => {
+      remainingBootFiles.map(async (bootInputM): Promise<void> => {
         let bootValueV = await bootValueE(
           bootInputM.path,
           () => port.readText(bootInputM.path),

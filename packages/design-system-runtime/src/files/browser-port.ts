@@ -944,6 +944,26 @@ function createBrowserFilesPort(portOptions: BrowserFilesPortOptions = {}) {
     peekRows: () =>
       listingCache === undefined ? undefined : listingToFiles(listingCache),
     readText: (portInputU: string) => readFileText(portInputU, false),
+    async readTextBatch(filePaths: readonly string[]): Promise<Map<string, Files.FileTextRead> | null> {
+      if (filePaths.length <= 1) return null;
+      try {
+        const response = await fetchWithReadTelemetry("__deck/files-batch");
+        if (!response.ok) return null;
+        const payload = (await response.json()) as { files?: Record<string, { sha256?: unknown; text?: unknown }> };
+        if (!payload || typeof payload.files !== "object" || payload.files === null) return null;
+        const result = new Map<string, Files.FileTextRead>();
+        for (const filePath of filePaths) {
+          const entry = payload.files[filePath];
+          if (!entry || typeof entry.text !== "string" || typeof entry.sha256 !== "string") continue;
+          const fileText = isHtmlFilePath(filePath) ? stripFrameRuntimeBlock(entry.text) : entry.text;
+          heldFileShas.set(filePath, entry.sha256);
+          result.set(filePath, { text: fileText, sha256: entry.sha256 });
+        }
+        return result;
+      } catch {
+        return null;
+      }
+    },
     readTextUnchecked: (portInputV: string) => readFileText(portInputV, true),
     publish: enqueuePublish,
     onRemoteChange(portInputW: (change: Files.FileRemoteChange) => void) {

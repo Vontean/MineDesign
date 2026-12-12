@@ -116,3 +116,34 @@ test('MCP 模式跨 grant 共享不可变资产且双 Map LRU 同步回收 blob 
     URL.revokeObjectURL = origRevoke;
   }
 });
+
+test('MCP 模式支持 gzip 压缩协商与并发分块拉取', async () => {
+  const { gzipSync } = await import('node:zlib');
+  const rawText = 'hello minedesign compressed payload '.repeat(200);
+  const gz = gzipSync(Buffer.from(rawText));
+  const chunkSize = 40;
+  const seenOffsets = [];
+  const bridge = createBridge(
+    {
+      async http({ offset = 0, encoding }) {
+        assert.equal(encoding, 'gzip');
+        seenOffsets.push(offset);
+        const part = gz.subarray(offset, offset + chunkSize);
+        return {
+          status: 200,
+          headers: { 'content-type': 'text/plain' },
+          size: gz.length,
+          offset,
+          body: part.toString('base64'),
+          encoding: 'gzip',
+        };
+      },
+      async events() { return { events: [], cursor: 0 }; },
+    },
+    { directHttp: false, locationHref: 'http://127.0.0.1:4321/app/tok/' },
+  );
+  const res = await bridge.request({ method: 'GET', path: '/design/grant1/project/note.txt' });
+  assert.equal(res.status, 200);
+  assert.equal(new TextDecoder().decode(res.bytes), rawText);
+  assert.ok(seenOffsets.length >= 2, 'should fetch multiple chunks');
+});
