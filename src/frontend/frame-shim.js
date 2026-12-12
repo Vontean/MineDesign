@@ -130,11 +130,12 @@
       var frames=node.localName==='iframe'?[node]:node.querySelectorAll('iframe');
       for(var i=0;i<frames.length;i++)try{if(frames[i].contentDocument&&frames[i].contentDocument.readyState!=='loading')watch(frames[i].contentWindow);}catch(e){}
     };
-    // 属性变化只看这一个属性，避免拖动时反复扫描整棵树
+    // 属性变化只看这一个属性，避免拖动时反复扫描整棵树；style 属性已在 selector 中，直接短路跳过 .matches()
     var visitAttribute=function(node,name){
+      if(name==='style'){var style=node.getAttribute('style');if(style&&style.indexOf('url(')>=0)rewrite(node);return;}
       if(!node.matches(bridge.selector))return;
       var value=node.getAttribute(name);if(!value)return;
-      if(name==='style'?value.indexOf('url(')>=0:name==='srcset'||bridge.toPath(value,doc.baseURI))rewrite(node);
+      if(name==='srcset'||bridge.toPath(value,doc.baseURI))rewrite(node);
     };
     new win.MutationObserver(function(records){records.forEach(function(record){
       if(record.type==='attributes')visitAttribute(record.target,record.attributeName);

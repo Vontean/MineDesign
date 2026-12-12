@@ -264,10 +264,13 @@ async function select(target){
     const current=await client.open(args);
     if(ticket!==loading)return;
     documentRecord=current;docs=docs.some(d=>d.id===current.id)?docs.map(d=>d.id===current.id?current:d):docs.concat(current);renderProjects();
-    const savedNotes=await drafts();
+    const notesPromise=drafts();
+    const htmlPromise=bridge.html(current.editorPath,current.path);
+    htmlPromise.catch(()=>{});
+    const savedNotes=await notesPromise;
     if(ticket!==loading)return;
     notes=savedNotes;renderNotes();
-    const html=await bridge.html(current.editorPath,current.path);
+    const html=await htmlPromise;
     if(ticket!==loading)return;
     frame.srcdoc=html;frame.hidden=false;
   }catch(error){if(ticket===loading)fail(error);}
@@ -329,11 +332,9 @@ function menuItem(label,{onClick,role='menuitem',checked,disabled,trailing}={}){
   item.onclick=()=>{closeMenus();onClick();};return item;
 }
 function menuPart(className,text){const part=document.createElement('div');part.className=className;if(text)part.textContent=text;else part.setAttribute('role','separator');return part;}
-function renderView(){
-  $('view-controls').hidden=!editorFeedback()||!view;
+function renderZoomMenu(){
   if(!view)return;
   const now=percent(view.scale),min=percent(view.minScale),max=percent(view.maxScale);
-  $('zoom-readout').textContent=`${now}%`;
   $('zoom-menu').replaceChildren(
     menuItem(t.zoomIn,{trailing:mac?'⌘+':'Ctrl +',disabled:now>=max,onClick:()=>viewAction({action:'zoom-in'})}),
     menuItem(t.zoomOut,{trailing:mac?'⌘−':'Ctrl −',disabled:now<=min,onClick:()=>viewAction({action:'zoom-out'})}),
@@ -342,19 +343,32 @@ function renderView(){
     ...view.presets.map(scale=>menuItem(`${percent(scale)}%`,{role:'menuitemradio',checked:percent(scale)===now,disabled:percent(scale)<min||percent(scale)>max,onClick:()=>viewAction({action:'zoom',scale})})),
     ...(view.toggles.length?[menuPart('menu-separator'),...view.toggles.map(toggle=>menuItem(viewLabel(toggle.label),{role:'menuitemcheckbox',checked:toggle.checked,onClick:()=>viewAction({action:'toggle',id:toggle.id})}))]:[]),
   );
-  // 撤销、重做与播放不可用时用 aria-disabled：仍可悬停与聚焦，提示照常显示
-  $('undo').setAttribute('aria-disabled',String(!view.canUndo));$('redo').setAttribute('aria-disabled',String(!view.canRedo));
-  $('play').setAttribute('aria-disabled',String(!view.play.length));
-  const playTip=view.play.length?t.play:t.noPlayable;$('play').dataset.tip=playTip;$('play').setAttribute('aria-label',playTip);
-  tooltips.refresh();
+}
+function renderPlayMenu(){
+  if(!view)return;
   $('play-menu').replaceChildren(...view.play.flatMap((group,i)=>[
     ...(i?[menuPart('menu-separator')]:[]),menuPart('menu-label',viewLabel(group.label)),
     ...group.items.map(item=>menuItem(item.title,{onClick:()=>viewAction({action:'play',file:item.file})})),
   ]));
 }
+function renderView(){
+  $('view-controls').hidden=!editorFeedback()||!view;
+  if(!view)return;
+  const now=percent(view.scale);
+  $('zoom-readout').textContent=`${now}%`;
+  if(!$('zoom-menu').hidden||!$('zoom-menu').childElementCount)renderZoomMenu();
+  // 撤销、重做与播放不可用时用 aria-disabled：仍可悬停与聚焦，提示照常显示
+  $('undo').setAttribute('aria-disabled',String(!view.canUndo));$('redo').setAttribute('aria-disabled',String(!view.canRedo));
+  $('play').setAttribute('aria-disabled',String(!view.play.length));
+  const playTip=view.play.length?t.play:t.noPlayable;$('play').dataset.tip=playTip;$('play').setAttribute('aria-label',playTip);
+  tooltips.refresh();
+  if(!$('play-menu').hidden||!$('play-menu').childElementCount)renderPlayMenu();
+}
 function closeMenus(){for(const id of ['project','zoom','play']){$(`${id}-menu`).hidden=true;$(id).setAttribute('aria-expanded','false');}}
 function toggleMenu(id){
   const open=$(`${id}-menu`).hidden;closeMenus();if(!open)return;
+  if(id==='zoom')renderZoomMenu();
+  else if(id==='play')renderPlayMenu();
   $(`${id}-menu`).hidden=false;$(id).setAttribute('aria-expanded','true');$(`${id}-menu`).querySelector('button:not(:disabled)')?.focus();
 }
 $('project').onclick=()=>toggleMenu('project');

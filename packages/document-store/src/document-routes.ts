@@ -506,7 +506,7 @@ export class DocumentServer {
     // 编辑器自己的保存不经文件监听（ownWrites 会过滤）；同一作品的其他页面靠这里收到改动（#41）
     const client = clientIdOf(request.headers[CLIENT_HEADER]);
     if (outcome.status === 200 && client !== null && deck.clients.size > 0) {
-      this.#broadcast(deck, { type: 'external-change', paths: Object.keys(files), ver: (await deck.store.listing()).ver }, client);
+      this.#broadcast(deck, { type: 'external-change', paths: Object.keys(files), ver: outcome.body.version }, client);
     }
   }
 
