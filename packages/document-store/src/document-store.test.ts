@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -353,6 +353,16 @@ describe('DocumentStore', () => {
     const del = await store.deleteBlob(uploaded.id);
     expect(del).toEqual({ deleted: true });
     expect(await store.hasBlob(uploaded.id)).toBe(false);
+  });
+
+  it('listBlobs 反映素材文件自身的 mtime 变化（目录与 index.json 都不变）', async () => {
+    const uploaded = await store.putBlob(Buffer.from('hello-blob'), 'text/plain');
+    expect((await store.listBlobs()).assets).toHaveLength(1);
+    const file = path.join(root, 'assets', `${uploaded.id}.${assetExtensionOf('text/plain')}`);
+    const earlier = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    await utimes(file, earlier, earlier);
+    const [asset] = (await store.listBlobs()).assets;
+    expect(Math.abs(Date.parse(asset!.createdAt) - earlier.getTime())).toBeLessThan(1000);
   });
 
   it('watchExternalEdits：即使外部改动保持等长与相同 mtime，flush 也会失效缓存并上报变更', async () => {
