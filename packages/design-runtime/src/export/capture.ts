@@ -1,4 +1,5 @@
 import { uniqueExportFileNames } from "../editor/capture/file-names";
+import { waitForPendingMermaidRenders } from "../editor/notes/design-note-markdown";
 import type { ExportWarningCounts } from "../editor/capture/warnings";
 import { artboardsInReadingOrder } from "./reading-order";
 import { createStoredZip } from "./stored-zip";
@@ -89,6 +90,7 @@ export async function drainArtboardExportCaptures<Scale>(
   timeLimit: number,
   { reserveMs: reserveMs = 25e3, now: now = Date.now }: { reserveMs?: number; now?: () => number } = {},
 ): Promise<DrainCaptureOutcome<Scale>> {
+  await waitForPendingMermaidRenders();
   let value: "failed" | "too_large" | null = null;
   for (let [artboardIndex, scale] of scales.entries()) {
     if (value !== null && now() + reserveMs > timeLimit)
@@ -135,6 +137,7 @@ export async function captureExportArtboards<T extends Pick<Artboard, "file" | "
   capture: (artboard: T) => Promise<ExportCapturedImage>,
   { signal: abortSignal }: { signal?: AbortSignal } = {},
 ): Promise<ExportCaptureBatch> {
+  await waitForPendingMermaidRenders();
   let value = uniqueExportFileNames(),
     items: { name: string; data: OwnedBytes }[] = [],
     clippedNames: string[] = [],

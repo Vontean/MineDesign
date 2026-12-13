@@ -18,7 +18,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, watch, type FSWatcher } from 'node:fs';
-import { lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   BLOB_ID_PATTERN,
@@ -244,6 +244,12 @@ export class DocumentStore {
   private seq = 0;
   private readonly onTruncated: ((limit: number) => void) | undefined;
   private truncationReported = false;
+  /** 安全增量缓存：按 (mtimeMs, size, ino) 跳过未变文件的读盘与哈希；publish 目标文件 ifMatch 始终实读磁盘。 */
+  private readonly fileCache = new Map<string, { mtimeMs: number; size: number; ino: number; sha256: Sha256 }>();
+  /** 素材内存索引：按 blobDir 与 index.json 的 mtimeMs 自动失效重建。 */
+  private blobIndex: Map<string, { file: string; contentType: string; size: number; mtimeMs: number }> | null = null;
+  private blobDirMtimeMs: number | null = null;
+  private blobIndexFileMtimeMs: number | null = null;
 
   constructor(root: string, layout: DocumentLayout = DECK_LAYOUT, options: DeckStoreOptions = {}) {
     this.root = root;
@@ -263,22 +269,44 @@ export class DocumentStore {
     return this.layout.isFile(rel) ? rel : null;
   }
 
+  private async diskPathWithRoot(rel: string, realRoot: string, dirCache?: Map<string, boolean>): Promise<string | null> {
+    const file = path.join(realRoot, ...rel.split('/'));
+    const parent = path.dirname(file);
+    let safeDir = dirCache?.get(parent);
+    if (safeDir === undefined) {
+      safeDir = true;
+      for (let dir = parent; ; dir = path.dirname(dir)) {
+        const real = await realpath(dir).catch(() => null);
+        if (real === null) continue;
+        if (real !== dir) { safeDir = false; break; }
+        break;
+      }
+      dirCache?.set(parent, safeDir);
+    }
+    if (!safeDir) return null;
+    const info = await lstat(file).catch(() => null);
+    return info && !info.isFile() ? null : file;
+  }
+
   /**
    * deck 目录里一个文件的磁盘路径（文件本身可以还不存在）。路径上任何一段是符号链接、或这个名字不是普通文件时 null。
    */
   private async diskPath(rel: string): Promise<string | null> {
     const realRoot = await realpath(this.root).catch(() => null);
     if (realRoot === null) return null;
-    const file = path.join(realRoot, ...rel.split('/'));
-    // 从文件所在目录往上找到第一个存在的目录，它的真实路径必须就是它自己
-    for (let dir = path.dirname(file); ; dir = path.dirname(dir)) {
-      const real = await realpath(dir).catch(() => null);
-      if (real === null) continue;
-      if (real !== dir) return null;
-      break;
+    return this.diskPathWithRoot(rel, realRoot);
+  }
+
+  /** 清除指定运行时路径（或全部）的增量哈希缓存，供外部改动监听在粗精度时间戳文件系统上强制重读。 */
+  invalidatePaths(paths: Iterable<string> | null): void {
+    if (paths === null) {
+      this.fileCache.clear();
+      return;
     }
-    const info = await lstat(file).catch(() => null);
-    return info && !info.isFile() ? null : file;
+    for (const p of paths) {
+      const rel = this.fileOf(p);
+      if (rel !== null) this.fileCache.delete(rel);
+    }
   }
 
   async listing(): Promise<FileListing> {
@@ -288,13 +316,46 @@ export class DocumentStore {
       this.truncationReported = true;
       this.onTruncated?.(limit);
     }
+    const sortedRels = rels.sort();
+    const realRoot = await realpath(this.root).catch(() => null);
+    if (realRoot === null) {
+      this.fileCache.clear();
+      return { ver: versionOf({}), files: {} };
+    }
+    const dirCache = new Map<string, boolean>();
+    const results: (ListingEntry | null)[] = new Array(sortedRels.length).fill(null);
+    const CONCURRENCY = 24;
+    let cursor = 0;
+    const worker = async (): Promise<void> => {
+      while (cursor < sortedRels.length) {
+        const idx = cursor++;
+        const rel = sortedRels[idx]!;
+        const file = await this.diskPathWithRoot(rel, realRoot, dirCache);
+        if (file === null) continue;
+        const info = await lstat(file).catch(() => null);
+        if (!info || !info.isFile()) continue;
+        const cached = this.fileCache.get(rel);
+        let hash: Sha256;
+        if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size && cached.ino === info.ino) {
+          hash = cached.sha256;
+        } else {
+          const bytes = await readFile(file).catch(() => null);
+          if (bytes === null) continue;
+          hash = sha256(bytes);
+          this.fileCache.set(rel, { mtimeMs: info.mtimeMs, size: info.size, ino: info.ino, sha256: hash });
+        }
+        results[idx] = { sha256: hash, size: info.size, contentType: contentTypeOf(rel) };
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, sortedRels.length) }, worker));
+    const active = new Set(sortedRels);
+    for (const cachedRel of this.fileCache.keys()) {
+      if (!active.has(cachedRel)) this.fileCache.delete(cachedRel);
+    }
     const files: Record<string, ListingEntry> = {};
-    for (const rel of rels.sort()) {
-      const file = await this.diskPath(rel);
-      if (file === null) continue;
-      const bytes = await readFile(file).catch(() => null);
-      if (bytes === null) continue;
-      files[`project/${rel}`] = { sha256: sha256(bytes), size: bytes.length, contentType: contentTypeOf(rel) };
+    for (let i = 0; i < sortedRels.length; i++) {
+      const entry = results[i];
+      if (entry !== null) files[`project/${sortedRels[i]!}`] = entry;
     }
     return { ver: versionOf(files), files };
   }
@@ -339,25 +400,38 @@ export class DocumentStore {
     if (maxBytes !== undefined && total > maxBytes) {
       return { status: 413, body: { code: 'too_large', message: `a publish can write at most ${maxBytes} bytes` } };
     }
-    const before = await this.listing();
+    // 红线：publish 写前 ifMatch 校验必须对 batch 中的目标文件实读磁盘算 SHA-256，绝不凭 mtime/size 缓存跳过
     const conflicts: ConflictPath[] = [];
     for (const [p, entry] of Object.entries(batch)) {
       const expected = entry?.ifMatch;
       // null 要求文件还不存在：与「不存在」的 null 相比，已经有了就冲突。
       if (expected === undefined) continue;
-      const actual = before.files[p]?.sha256 ?? null;
+      const file = files.get(p)!;
+      const info = await lstat(file).catch(() => null);
+      let actual: Sha256 | null = null;
+      if (info?.isFile()) {
+        const diskBytes = await readFile(file).catch(() => null);
+        if (diskBytes !== null) {
+          actual = sha256(diskBytes);
+          const rel = this.fileOf(p);
+          if (rel !== null) this.fileCache.set(rel, { mtimeMs: info.mtimeMs, size: info.size, ino: info.ino, sha256: actual });
+        }
+      }
       if (actual !== expected) conflicts.push({ path: p, actual, expected });
     }
     if (conflicts.length > 0) {
+      const before = await this.listing();
       return { status: 409, body: { code: 'conflict', live: before.ver, paths: conflicts } };
     }
 
     const shas: Record<string, Sha256> = {};
     for (const [p, entry] of Object.entries(batch)) {
       const file = files.get(p)!;
+      const rel = this.fileOf(p);
       if (!isWriteEntry(entry)) {
         this.ownWrites.set(p, '');
         await rm(file, { force: true });
+        if (rel !== null) this.fileCache.delete(rel);
         continue;
       }
       const bytes = Buffer.from(entry.base64, 'base64');
@@ -365,6 +439,14 @@ export class DocumentStore {
       // 先登记再写：fs.watch 的回调可能在写入返回前就到
       this.ownWrites.set(p, sha);
       await writeFileAtomic(file, bytes);
+      const writtenInfo = await lstat(file).catch(() => null);
+      if (rel !== null) {
+        if (writtenInfo?.isFile() && writtenInfo.size === bytes.byteLength) {
+          this.fileCache.set(rel, { mtimeMs: writtenInfo.mtimeMs, size: writtenInfo.size, ino: writtenInfo.ino, sha256: sha });
+        } else {
+          this.fileCache.delete(rel);
+        }
+      }
       shas[p] = sha;
     }
     const after = await this.listing();
@@ -391,12 +473,49 @@ export class DocumentStore {
     return run;
   }
 
+  private async syncBlobIndexMeta(): Promise<void> {
+    const dir = path.join(this.root, this.blobDir);
+    const dirStat = await stat(dir).catch(() => null);
+    const indexStat = await stat(path.join(dir, ASSET_INDEX)).catch(() => null);
+    this.blobDirMtimeMs = dirStat?.mtimeMs ?? null;
+    this.blobIndexFileMtimeMs = indexStat?.mtimeMs ?? null;
+  }
+
+  private async ensureBlobIndex(): Promise<Map<string, { file: string; contentType: string; size: number; mtimeMs: number }>> {
+    const dir = path.join(this.root, this.blobDir);
+    const dirStat = await stat(dir).catch(() => null);
+    const indexStat = await stat(path.join(dir, ASSET_INDEX)).catch(() => null);
+    const dirMtime = dirStat?.mtimeMs ?? null;
+    const indexMtime = indexStat?.mtimeMs ?? null;
+    if (this.blobIndex !== null && this.blobDirMtimeMs === dirMtime && this.blobIndexFileMtimeMs === indexMtime) {
+      return this.blobIndex;
+    }
+    const map = new Map<string, { file: string; contentType: string; size: number; mtimeMs: number }>();
+    if (dirStat?.isDirectory()) {
+      const names = await readdir(dir).catch(() => [] as string[]);
+      const index = await this.assetIndex();
+      for (const name of names.sort()) {
+        const id = name.slice(0, 32);
+        if (!BLOB_ID_PATTERN.test(id) || name[32] !== '.' || name.endsWith('.tmp')) continue;
+        const file = await this.diskPath(`${this.blobDir}/${name}`);
+        const info = file === null ? null : await lstat(file).catch(() => null);
+        if (file === null || !info?.isFile()) continue;
+        map.set(id, { file, contentType: index[id] ?? contentTypeOf(name), size: info.size, mtimeMs: info.mtimeMs });
+      }
+    }
+    this.blobIndex = map;
+    this.blobDirMtimeMs = dirMtime;
+    this.blobIndexFileMtimeMs = indexMtime;
+    return map;
+  }
+
   private async putBlobNow(bytes: Uint8Array, contentType: string): Promise<UploadResult> {
     const id = sha256(bytes).slice(0, 32);
     const type = contentType.split(';')[0]!.trim().toLowerCase() || 'application/octet-stream';
     const existing = await this.findBlobFile(id);
-    if (existing === null) {
-      const file = await this.diskPath(`${this.blobDir}/${id}.${assetExtensionOf(type)}`);
+    let file = existing;
+    if (file === null) {
+      file = await this.diskPath(`${this.blobDir}/${id}.${assetExtensionOf(type)}`);
       if (file === null) throw new Error(`${this.blobDir} directory is not writable`);
       await writeFileAtomic(file, bytes);
     }
@@ -406,23 +525,28 @@ export class DocumentStore {
       index[id] = type;
       await writeFileAtomic(indexFile, Buffer.from(JSON.stringify(index, null, 2) + '\n'));
     }
+    if (this.blobIndex !== null) {
+      const info = await lstat(file).catch(() => null);
+      if (info?.isFile()) {
+        this.blobIndex.set(id, { file, contentType: type, size: info.size, mtimeMs: info.mtimeMs });
+      }
+      await this.syncBlobIndexMeta();
+    }
     return { id, url: `/_blob/${id}`, sizeBytes: bytes.byteLength };
   }
 
   /** 列出 `_blobs/` 里的素材：只认 `<32 位 hex>.<ext>` 的普通文件，符号链接与临时文件不算。 */
   async listBlobs(): Promise<BlobListing> {
-    const dir = path.join(this.root, this.blobDir);
-    const names = await readdir(dir).catch(() => [] as string[]);
-    const index = await this.assetIndex();
-    const assets: BlobListing['assets'] = [];
-    for (const name of names.sort()) {
-      const id = name.slice(0, 32);
-      if (!BLOB_ID_PATTERN.test(id) || name[32] !== '.' || name.endsWith('.tmp')) continue;
-      const file = await this.diskPath(`${this.blobDir}/${name}`);
-      const info = file === null ? null : await lstat(file).catch(() => null);
-      if (file === null || !info?.isFile()) continue;
-      assets.push({ id, url: `/_blob/${id}`, contentType: index[id] ?? contentTypeOf(name), sizeBytes: info.size, createdAt: info.mtime.toISOString() });
-    }
+    const map = await this.ensureBlobIndex();
+    const assets: BlobListing['assets'] = [...map.entries()]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([id, entry]) => ({
+        id,
+        url: `/_blob/${id}`,
+        contentType: entry.contentType,
+        sizeBytes: entry.size,
+        createdAt: new Date(entry.mtimeMs).toISOString(),
+      }));
     return { assets, usage: { files: assets.length, bytes: assets.reduce((total, asset) => total + asset.sizeBytes, 0) } };
   }
 
@@ -453,31 +577,31 @@ export class DocumentStore {
       delete index[id];
       await writeFileAtomic(indexFile, Buffer.from(JSON.stringify(index, null, 2) + '\n'));
     }
+    if (this.blobIndex !== null) {
+      this.blobIndex.delete(id);
+      await this.syncBlobIndexMeta();
+    }
     return { deleted: true };
   }
 
   /** 素材目录里以 `<id>.` 开头的那个文件。 */
   private async findBlobFile(id: string): Promise<string | null> {
-    try {
-      const name = (await readdir(path.join(this.root, this.blobDir))).find(n => n.startsWith(`${id}.`) && !n.endsWith('.tmp'));
-      if (name === undefined) return null;
-      const file = await this.diskPath(`${this.blobDir}/${name}`);
-      return file !== null && (await lstat(file).catch(() => null))?.isFile() ? file : null;
-    } catch {
-      return null;
-    }
+    const map = await this.ensureBlobIndex();
+    return map.get(id)?.file ?? null;
   }
 
   async hasBlob(id: string): Promise<boolean> {
-    return BLOB_ID_PATTERN.test(id) && (await this.findBlobFile(id)) !== null;
+    if (!BLOB_ID_PATTERN.test(id)) return false;
+    const map = await this.ensureBlobIndex();
+    return map.has(id);
   }
 
   /** 素材的磁盘文件与 Content-Type（路由按文件流式返回）。 */
   async blobFile(id: string): Promise<{ file: string; contentType: string } | null> {
     if (!BLOB_ID_PATTERN.test(id)) return null;
-    const file = await this.findBlobFile(id);
-    if (file === null) return null;
-    return { file, contentType: (await this.assetIndex())[id] ?? contentTypeOf(file) };
+    const map = await this.ensureBlobIndex();
+    const found = map.get(id);
+    return found ? { file: found.file, contentType: found.contentType } : null;
   }
 
   async getBlob(id: string): Promise<{ bytes: Uint8Array; contentType: string } | null> {
@@ -545,6 +669,8 @@ export function watchExternalEdits(store: DocumentStore, onChange: (event: DeckC
     listing => new Map<string, Sha256 | ''>(Object.entries(listing.files).map(([p, f]) => [p, f.sha256])),
     () => new Map<string, Sha256 | ''>(),
   );
+  // null 表示本轮收到无文件名或目录级事件，需安全退回全量 stat 核对
+  let pendingPaths: Set<string> | null = new Set();
   const layout = store.layout;
   const maxDirectories = layout.maxFiles ?? Number.POSITIVE_INFINITY;
   const refresh = () => {
@@ -578,6 +704,13 @@ export function watchExternalEdits(store: DocumentStore, onChange: (event: DeckC
         if (name) {
           const rel = path.relative(store.root, path.join(dir, String(name))).split(path.sep).join('/');
           if (isIgnoredWatchPath(rel) || !layout.watches(rel)) return;
+          if (layout.isFile(rel)) {
+            pendingPaths?.add(`project/${rel}`);
+          } else {
+            pendingPaths = null;
+          }
+        } else {
+          pendingPaths = null;
         }
         clearTimeout(timer);
         timer = setTimeout(() => { queue = queue.then(flush); }, 300);
@@ -588,13 +721,40 @@ export function watchExternalEdits(store: DocumentStore, onChange: (event: DeckC
   };
   const flush = async () => {
     if (stopped) return;
+    const batch = pendingPaths;
+    pendingPaths = new Set();
     try {
-      refresh();
       const known = await seen;
+      // 快速通道：仅收到已知文件路径事件且磁盘内容哈希全部命中 ownWrites 时，直接跳过全量 listing 与扫描
+      if (batch !== null && batch.size > 0) {
+        let allOwnWrites = true;
+        const verified = new Map<string, Sha256 | ''>();
+        for (const p of batch) {
+          const own = store.ownWrites.get(p);
+          if (own === undefined) { allOwnWrites = false; break; }
+          const bytes = await store.readProjectFile(p);
+          const actual: Sha256 | '' = bytes === null ? '' : sha256(bytes);
+          if (actual !== own) { allOwnWrites = false; break; }
+          verified.set(p, actual);
+        }
+        if (allOwnWrites) {
+          for (const [p, sha] of verified) known.set(p, sha);
+          return;
+        }
+      }
+      refresh();
+      // 对监听报告变化的路径失效 fileCache（batch===null 时清空），防止粗粒度时间戳或保留 mtime 的工具漏报外部改动
+      store.invalidatePaths(batch);
+      // 单轮读盘复用：用 current.files 的哈希完成 ownWrites / seen 过滤，不再二次全量读盘或三次 listing()
       const current = await store.listing();
-      const external = await store.externalChanges(new Set([...known.keys(), ...Object.keys(current.files)]), known);
+      const external: string[] = [];
+      for (const p of new Set([...known.keys(), ...Object.keys(current.files)])) {
+        const sha: Sha256 | '' = current.files[p]?.sha256 ?? '';
+        if (store.ownWrites.get(p) !== sha && known.get(p) !== sha) external.push(p);
+        known.set(p, sha);
+      }
       if (stopped || external.length === 0) return;
-      onChange({ type: 'external-change', paths: external, ver: (await store.listing()).ver });
+      onChange({ type: 'external-change', paths: external, ver: current.ver });
     } catch (error) {
       onError(error);
     }

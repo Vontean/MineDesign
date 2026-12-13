@@ -140,6 +140,8 @@ flowchart TB
 | `scripts/build.mjs` | 分别打包前端外壳、稳定 Node CLI 与可重载 backend、内嵌插画/样式、注入编辑器主题 |
 | `scripts/install-local.mjs` | 本机 marketplace、绝对启动配置、覆盖三类构建产物的指纹与官方插件注册；按 `src/paths.mjs` 同一规则定位数据与作品目录，记住 `--workspace`，npm 安装首次带上示例作品 |
 | `scripts/verify-equivalence.mjs` | 对重构前后 service 运行同组文件/接口场景，比较实际响应 |
+| `scripts/perf-bench.mjs` | 全链路性能基准脚本（体积账单、后端微基准、浏览器与模拟 MCP 沙箱加载/切文档/内存、直连 `editorUrl` 冒烟），产物输出到 `output/perf/` |
+| `scripts/vite-srcdoc-chunks.mjs` | Vite 异步 Chunk 加载器插件，使 `srcdoc` 下 `blob:` 主模块的动态导入经 `frame-shim` / `virtual.mjs` 按需拉取与缓存 |
 | `package.json` / `package-lock.json` | scripts、工作区、依赖版本与包的交付清单 |
 | `tsconfig.json` | 工作区 TypeScript/JSX 编译约定；编译配置不是验证通过声明 |
 | `.codex-plugin/plugin.json` | 插件版本、技能、能力与资源元数据 |
@@ -164,6 +166,9 @@ flowchart TB
 | `tests/quality-metrics.test.mjs`、`scripts/quality-metrics.mjs` | 终局规范化的质量数字必须等于记录值；脚本打印当前值 |
 | `tests/runtime-deps.test.mjs`、`scripts/runtime-deps.mjs` | 依赖地图脚本的行为 / 按入口打印模块依赖地图 |
 | `tests/operator-precedence.test.mjs` | 源码中不得出现批量改写丢括号的两种写法 |
+| `tests/bundle-budget.test.mjs` | 产物体积预算守卫，防止大依赖回流外壳与编辑器首屏 |
+| `tests/virtual-cache.test.mjs` | 虚拟桥浏览器直连、跨 grant 安全缓存键、双 Map LRU 回收与 MCP gzip/并发分块回归 |
+| `tests/srcdoc-chunks.test.mjs` | 真实构建产物的 chunk 导入改写与主入口 URL 稳定（纯 Node，CI 必跑）；双模式加载、缓存复用与失败重试用真实 Chromium，未安装浏览器时跳过 |
 | `packages/**/src/*.test.ts`、`packages/editor-host/src/**/*.test.ts` | 自行维护的文件模块与浏览器宿主协议回归；独立 test:modules 命令 |
 | `AGENTS.md` | 每轮入口、完成标准和条件路由；各层局部 AGENTS 按路径披露 |
 | `ARCHITECTURE.md` | 本文：唯一当前模块地图与依赖契约 |
@@ -205,7 +210,7 @@ flowchart TB
 
 ### 沙箱、文件与反馈
 
-Codex 中通过接口工具把编辑器装为 srcdoc，图片、字体、脚本和 CSS 改为 blob 资源；浏览器模式仅更换 transport。路径授权检查 realpath；写入检查 grant、origin、ifMatch。Codex 消息保留精确 scheme/origin、source 和 MessagePort 检查。
+Codex 中通过接口工具把编辑器装为 srcdoc，图片、字体、脚本和 CSS 改为 blob 资源；浏览器模式仅更换 transport，且对不可变静态 GET 资源（`assets/*`、`artifact-type/*`、`/_blob/*`）直连同源 HTTP 跳过 Base64 中继。MCP 代理中继经 `DocumentServer.dispatch` 进程内直调复用同一套校验，支持可选 `encoding: 'gzip'` 压缩协商与并发分块；启动读取优先调用可选只读路由 `__deck/files-batch`（旧后端 404 时回退逐文件读取）。路径授权检查 realpath；写入检查 grant、origin、ifMatch（目标文件始终实读磁盘算哈希）。Codex 消息保留精确 scheme/origin、source 和 MessagePort 检查。
 
 外部改动（Agent 或其他工具写了作品文件）经 `__deck/events` 通知编辑器。`editor-host` 的 `hot` 能力把改动交给运行时就地应用：运行时对比 `_files.json`，不同位置的改动自动合并；同一处被双方改动、或正在编辑的文件被删除时，弹出采用对方、保留我的、另存副本三选一，不静默选边；外部改动不进入撤销栈，本地撤销历史保留。运行时判断只能重启时，宿主先发布未保存的改动再重新载入；没有登记 `hot` 的运行时（幻灯片）保持重新载入。同一作品在多个页面打开时，每个编辑器页面带自己的 id 订阅事件（`?client=`）和发布（`X-MineDesign-Client`），服务把一个页面的保存推给其他页面，不回推给发布者；插件页的事件中继按同一路径各开一条上游连接。
 
