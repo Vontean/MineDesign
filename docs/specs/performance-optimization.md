@@ -190,7 +190,8 @@ MineDesign 的**浏览器模式与 Codex / Antigravity MCP 沙箱模式当前共
      - **严禁绕过 `ownWrites` 过滤**，且当平台 `fs.watch` 未返回具体文件名或目录结构变动时，必须安全退回全量 stat 核对。
    - `publish()` 写入完成后，用本次实际写入并计算出的 `shas` 增量更新缓存，但保证返回的 `version` 与完整磁盘清单完全一致。
 3. **Blob 内存索引**
-   - 在 `DocumentStore` 内缓存 `Map<blobId, { file, contentType, size, mtimeMs }>`，通过 `putBlob` / `deleteBlob` 实时维护；若检测到 `blobDir` 的目录 `mtimeMs` 发生外部变化则自动重建索引。
+   - 在 `DocumentStore` 内缓存 `Map<blobId, { file, contentType }>`，通过 `putBlob` / `deleteBlob` 实时维护；若检测到 `blobDir` 的目录 `mtimeMs` 发生外部变化则自动重建索引。
+   - 索引只服务高频的存在性与路径查询（`hasBlob` / `blobFile`）；低频的素材列表每次重新读取文件大小与时间，单个文件在编辑器外被改动不会让清理入口失真。
 4. **专项回归补强**
    - 针对本阶段，在浏览器基线与模块测试中补齐并验证 3 条关键场景：外部 Agent 修改热更新、双向同时修改触发三选一冲突弹窗、同一作品多窗口保存同步。
 

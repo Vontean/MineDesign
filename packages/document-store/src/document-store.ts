@@ -246,8 +246,8 @@ export class DocumentStore {
   private truncationReported = false;
   /** 安全增量缓存：按 (mtimeMs, size, ino) 跳过未变文件的读盘与哈希；publish 目标文件 ifMatch 始终实读磁盘。 */
   private readonly fileCache = new Map<string, { mtimeMs: number; size: number; ino: number; sha256: Sha256 }>();
-  /** 素材内存索引：按 blobDir 与 index.json 的 mtimeMs 自动失效重建。 */
-  private blobIndex: Map<string, { file: string; contentType: string; size: number; mtimeMs: number }> | null = null;
+  /** 素材内存索引（id → 文件与类型）：按 blobDir 与 index.json 的 mtimeMs 自动失效重建。 */
+  private blobIndex: Map<string, { file: string; contentType: string }> | null = null;
   private blobDirMtimeMs: number | null = null;
   private blobIndexFileMtimeMs: number | null = null;
 
@@ -481,7 +481,7 @@ export class DocumentStore {
     this.blobIndexFileMtimeMs = indexStat?.mtimeMs ?? null;
   }
 
-  private async ensureBlobIndex(): Promise<Map<string, { file: string; contentType: string; size: number; mtimeMs: number }>> {
+  private async ensureBlobIndex(): Promise<Map<string, { file: string; contentType: string }>> {
     const dir = path.join(this.root, this.blobDir);
     const dirStat = await stat(dir).catch(() => null);
     const indexStat = await stat(path.join(dir, ASSET_INDEX)).catch(() => null);
@@ -490,7 +490,7 @@ export class DocumentStore {
     if (this.blobIndex !== null && this.blobDirMtimeMs === dirMtime && this.blobIndexFileMtimeMs === indexMtime) {
       return this.blobIndex;
     }
-    const map = new Map<string, { file: string; contentType: string; size: number; mtimeMs: number }>();
+    const map = new Map<string, { file: string; contentType: string }>();
     if (dirStat?.isDirectory()) {
       const names = await readdir(dir).catch(() => [] as string[]);
       const index = await this.assetIndex();
@@ -500,7 +500,7 @@ export class DocumentStore {
         const file = await this.diskPath(`${this.blobDir}/${name}`);
         const info = file === null ? null : await lstat(file).catch(() => null);
         if (file === null || !info?.isFile()) continue;
-        map.set(id, { file, contentType: index[id] ?? contentTypeOf(name), size: info.size, mtimeMs: info.mtimeMs });
+        map.set(id, { file, contentType: index[id] ?? contentTypeOf(name) });
       }
     }
     this.blobIndex = map;
@@ -526,27 +526,25 @@ export class DocumentStore {
       await writeFileAtomic(indexFile, Buffer.from(JSON.stringify(index, null, 2) + '\n'));
     }
     if (this.blobIndex !== null) {
-      const info = await lstat(file).catch(() => null);
-      if (info?.isFile()) {
-        this.blobIndex.set(id, { file, contentType: type, size: info.size, mtimeMs: info.mtimeMs });
-      }
+      this.blobIndex.set(id, { file, contentType: type });
       await this.syncBlobIndexMeta();
     }
     return { id, url: `/_blob/${id}`, sizeBytes: bytes.byteLength };
   }
 
-  /** 列出 `_blobs/` 里的素材：只认 `<32 位 hex>.<ext>` 的普通文件，符号链接与临时文件不算。 */
+  /**
+   * 列出 `_blobs/` 里的素材：只认 `<32 位 hex>.<ext>` 的普通文件，符号链接与临时文件不算。
+   * 索引只决定有哪些素材；大小与时间每次重新 lstat，单个文件在编辑器外被改动也能反映（#118）。
+   */
   async listBlobs(): Promise<BlobListing> {
     const map = await this.ensureBlobIndex();
-    const assets: BlobListing['assets'] = [...map.entries()]
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([id, entry]) => ({
-        id,
-        url: `/_blob/${id}`,
-        contentType: entry.contentType,
-        sizeBytes: entry.size,
-        createdAt: new Date(entry.mtimeMs).toISOString(),
-      }));
+    const entries = [...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const stats = await Promise.all(entries.map(([, entry]) => lstat(entry.file).catch(() => null)));
+    const assets: BlobListing['assets'] = entries.flatMap(([id, entry], index) => {
+      const info = stats[index];
+      if (!info?.isFile()) return [];
+      return [{ id, url: `/_blob/${id}`, contentType: entry.contentType, sizeBytes: info.size, createdAt: new Date(info.mtimeMs).toISOString() }];
+    });
     return { assets, usage: { files: assets.length, bytes: assets.reduce((total, asset) => total + asset.sizeBytes, 0) } };
   }
 
