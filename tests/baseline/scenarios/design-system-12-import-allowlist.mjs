@@ -2,6 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// 上传素材的缩略图：MCP 模式是 blob: 地址，浏览器模式直连同源 /_blob/；不放宽到任意 img，以免把占位图当成功
+const UPLOADED_IMAGE = 'img[src^="blob:"], img[src*="/_blob/"]';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
 
 const LOTTIE_JSON = Buffer.from('{"v":"5.7.0","fr":30,"ip":0,"op":60,"w":100,"h":100,"layers":[]}');
@@ -28,7 +30,7 @@ export default {
 
     await session.editor().getByText('“virus.exe” isn’t a supported asset type.').waitFor();
     await session.saved();
-    await session.editor().locator('img[src^="blob:"]').first().waitFor();
+    await session.editor().locator(UPLOADED_IMAGE).first().waitFor();
 
     const files = listFiles(session.workspace);
     if (files.some(file => file.endsWith('.exe'))) throw new Error('virus.exe 不应写入工作区');

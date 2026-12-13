@@ -1,5 +1,5 @@
 /** Restored application module; prepare first, initialize in original order. */
-import { injected_svgCapture as injected_svgCapture_r } from "../../dependencies";
+import { waitForPendingMermaidRenders } from "../notes/design-note-markdown";
 import { conversionFailedMessage as genericCopyFailureMessage } from "../accessibility/announcements";
 import { ClipboardPngCopyASwitchSet, ClipboardPngCopyDataImagePattern, ClipboardPngCopyPattern, ClipboardPngCopySubscribers, ClipboardPngCopyUrlAttributeSet as svgUrlAttributeNames, HttpWwwW3Org1999XlinkValue, svgNamespaceUriForCopy, HttpWwwW3Org2000XmlnsValue, HttpWwwW3OrgXML1998NamespaceValue } from "./png-copy";
 import { describeCaptureFailure } from "../capture/capture-warnings";
@@ -148,12 +148,21 @@ function parseSvgCaptureReply(reply: unknown): SvgCaptureReply {
         clipped: replyRecord.clipped === true,
       };
 }
+let cachedSvgCaptureScript: string | null = null;
+async function loadSvgCaptureScript(): Promise<string> {
+  if (cachedSvgCaptureScript !== null) return cachedSvgCaptureScript;
+  const mod = await import("../../generated/svg-capture.js?raw");
+  cachedSvgCaptureScript = mod.default;
+  return cachedSvgCaptureScript;
+}
+
 async function captureClipboardSvg(
   preview: SvgCapturePreview | null,
   captureOptions: unknown,
   captureContext: unknown = null,
 ): Promise<SvgCaptureReply> {
-  let injected_svgCapture: string = injected_svgCapture_r;
+  await waitForPendingMermaidRenders();
+  let injected_svgCapture: string = await loadSvgCaptureScript();
   if (!injected_svgCapture)
     return {
       ok: false,

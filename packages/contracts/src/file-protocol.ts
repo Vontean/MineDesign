@@ -167,6 +167,8 @@ export const DECK_ROUTES = {
   events: '__deck/events',
   /** 这次打开的权限：`{ canEdit }`。 */
   session: '__deck/session',
+  /** 可选启动批量文本读取路由（旧后端返回 404 时自动回退逐文件读取）。 */
+  filesBatch: '__deck/files-batch',
 } as const;
 
 /** `__deck/events` 推送的事件：deck 目录被编辑器以外的东西改了，`paths` 是运行时看到的路径。 */

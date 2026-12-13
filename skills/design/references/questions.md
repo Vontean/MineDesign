@@ -1,38 +1,38 @@
-# 动手前先问
+# 动手前提问：只问会改变结果的缺口
 
-<!-- Generated from skills/_shared/ask-first.md by
-scripts/inline-shared.ts — edit the fragment, never this block. -->
+本页说明在信息不足时，如何高效地向设计师确认关键决定，避免盲画返工，也避免机械表单式追问。
 
-<!-- shared:ask-first -->
-只在有人能回答时才问。MineDesign 没有提问卡片（`AskUserQuestion` 调用会被拒绝）：把问题以纯文本写在回复里，列出选项，用用户的语言，然后结束这一轮；否则（headless 运行、调用方是 agent、「直接做吧」）照 SKILL.md 说的做：自己决定、动手做，并用一行说明你的假设。
+---
 
-先读用户给你的材料。仍有两个或更多会改变结果的决定没定的 brief，值得在你第一次写入之前发**一条**消息，最多 4 个问题；只有一处你可以取默认值的、brief 齐全的，或只是小修改的，一条都不发。
+## 1. 何时问，何时直接做
 
-问题从用户的材料里来，不从表单里来：点出你读到了什么（「你的笔记讲了四件事」）、其中的矛盾或缺口，以及最能改变你要做的东西的那个决定，最关键的放最前面：只有读过他们 brief 的人才问得出的问题。绝不问对话里已经回答过的；场景已经隐含的就取默认值并说出来；套话式的需求收集问题（受众？篇幅？做界面还是原型？）只用于确实空白的 brief。
+- **先读再问**：先读完用户提供的材料、项目 `DESIGN.md`、已有设计系统和参考图。
+- **问的条件**：只要存在**会实质改变整体方向或导致大返工的关键缺口**（哪怕只有 1 个，例如没说清目标平台、主路径或核心受众），且当前会话有人能回答时，在首次落盘前发**一轮**聚焦问题；克制数量，只保留真正影响走向的问题。
+- **直接做的条件**：以下情况不发问，直接动手并在交付说明里用一行写明假设：
+  - brief 已经完整，或剩余缺口仅为容易微调的可逆细节；
+  - 局部小修改或按明确批注迭代；
+  - 用户明确说“直接做吧 / 先出一版看看”，或处于无人工交互的自动化流程。
 
-选项才是真功夫：为**这一份**作品给出 2–4 个具体方向（「先讲重组」，而不是「叙事」），每个在一条你说得出名字的维度上有区别，绝不是同一个想法的几种深浅；label 几个字，能承载这个选择；`description` 几个字，没增加信息就省掉；你的首选放第一个，标上「(Recommended)」，事实类问题不标。默认 `"multiSelect": true`，因为回答的人往往还在探索；只有选项互斥时（一种篇幅、一种格式）才用 `false`。不放「其他」或「你来定」这类选项（他们随时可以用自己的话回答），也不出只能用自由文本回答的问题。
+---
 
-把回答当作决定，并在你那一行假设里复述；他们留给你的，你来决定并说出你选了什么。只有在他们要求更多，或某个回答引出了你之前不可能问到的问题时，才再问一轮（最多 4 个新问题）；否则就动手做。绝不重复问。
-<!-- /shared:ask-first -->
+## 2. 怎么问与宿主工具适配
 
-## 设计稿要问的问题
+- **锚定具体材料，不套通用表单**：先点出你读到了什么、哪里有矛盾或缺口，把最影响走向的决定放第一位。绝不重复问对话或材料里已经答过的内容。
+- **给出具体选项（让设计师做选择，而不是填空）**：
+  - 每题给 2–4 个在明确维度上有差异的具体方向（例如「模板卡片引导」vs「导入现有仓库」），而不是同一思路的不同措辞；
+  - 首选放第一位并标 `(Recommended)`（纯事实类问题不标）；
+  - 不列「其他 / 你来定」之类的废话选项（用户随时可以直接用自然语言补充）。
+- **优先调用宿主交互提问工具**：
+  - 当前 Agent Harness 提供选项提问接口（如 `ask_question`、`request_user_input` 等）时优先调用；
+  - 不同宿主的单次提问数量上限各异，不硬性限定总题数：关键问题超过单次上限时，可分次调用，不为凑上限而强行压缩关键判断；
+  - 宿主无此类工具时，以简洁纯文本编号列出选项并结束当前轮次等待回复。
+- **收敛边界**：收到回答后，把用户选择当最终决定并在假设里复述；除非回答引出了此前无法预见的新分支，否则不再追问，立即动手。
 
-问用户给你的页面、应用或 PRD 对**这份**设计还没定下的地方：这个界面能做好几件事时先做哪一件，谁会来到这个界面，他们产品里哪些要沿用、哪些要打破，画板之间的哪些差异能帮他们做选择。用户提了某个产品却什么都没附？去要（一个链接、一张截图），而不是闭着眼设计。没有要对齐的东西，也看不出想要什么风格？给出两三个具体方向，或者用 2–4 块低保真画板来问。做界面还是做原型：按信号定（见 SKILL.md）；没有信号就选一个并说出来。
+---
 
-比如用户贴了他们应用的 Projects 页面链接（密集的 13px 表格，右上角一个「New project」按钮，隔两个标签页在 Settings 里有一个 Import from GitHub 流程），要「给还没有项目的团队做一个更好的 empty state」。一组合格的问题（这是它的内容；在 MineDesign 里你把它写成纯文本）：
+## 3. 设计任务高频判断点
 
-```json
-{"questions": [
-  {"question": "New project already sits top-right and Import from GitHub lives in Settings. What should the empty state push people toward?", "header": "Main path", "multiSelect": true, "options": [
-    {"label": "Starter templates (Recommended)", "description": "Three cards fill the empty table"},
-    {"label": "Import from GitHub", "description": "The Settings flow surfaces here"},
-    {"label": "Invite teammates", "description": "An inline invite field"},
-    {"label": "New project, centered", "description": "The existing button, moved center"}]},
-  {"question": "The page is all-business (tight tables, no illustration anywhere in the app). What may the empty state add?", "header": "Feel", "multiSelect": true, "options": [
-    {"label": "Stay in system (Recommended)", "description": "Your table's type, one line icon"},
-    {"label": "One warm moment", "description": "A small illustration, only here"},
-    {"label": "A sample row", "description": "A faint example project row"}]},
-  {"question": "A new team hits two more empties right after this one (Members, API keys). Cover them so they read as a set?", "header": "Scope", "multiSelect": false, "options": [
-    {"label": "Projects only (Recommended)", "description": "Three artboards of this screen"},
-    {"label": "All three empties", "description": "One direction carried across them"}]}]}
-```
+- **任务焦点**：一个页面承载多件事时，第一主路径是什么？
+- **视觉立场**：没有设计系统也无参考时，先对齐 2–3 个具体视觉方向（或先画 2–4 块低保真方向画板让设计师看图选）。
+- **范围边界**：例如做空态时，只做当前列表空态，还是把关联的几个子页空态做成一套。
+- **静态 vs 交互**：优先看用户信号（提到点击、流程、状态、试用 → 可交互原型）；无明确信号时自行判断并在回复里说明。

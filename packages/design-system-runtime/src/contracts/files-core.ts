@@ -366,6 +366,7 @@ export interface BrowserFilesPortExtended extends BrowserFilesPort {
   }>;
   peekRows(): import("../contracts").FileListing | undefined;
   noteAdopted(version: import("../contracts").FileVersion): void;
+  readTextBatch?(paths: readonly string[]): Promise<Map<string, import("../contracts").FileTextRead> | null>;
 }
 /** 只读清单与文本所需的最小端口；迁移与索引读取不读二进制。 */
 export type FilesReadPort = Pick<

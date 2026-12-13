@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -304,6 +304,81 @@ describe('DocumentStore', () => {
       await writeFile(file, 'next edit');
       await expect.poll(() => events.length, { timeout: 3000 }).toBe(2);
       expect(events[1]!.paths).toEqual(['project/slides/s02.html']);
+    } finally {
+      stop();
+    }
+  });
+
+  it('publish 的 ifMatch 始终实读磁盘算哈希，即使外部修改保持相同字节数与 mtime 也能拦截冲突', async () => {
+    const { stat, utimes } = await import('node:fs/promises');
+    const before = await store.listing();
+    const origSha = before.files['project/slides/s01.html']!.sha256;
+    const target = path.join(root, 'slides/s01.html');
+    const st = await stat(target);
+    const origText = await readFile(target, 'utf8');
+    // 外部 Agent 写入等长新内容并恢复原始 mtime（模拟粗粒度时间戳文件系统）
+    const mutated = origText.slice(0, -1) + (origText.endsWith('!') ? '?' : '!');
+    expect(Buffer.byteLength(mutated)).toBe(Buffer.byteLength(origText));
+    await writeFile(target, mutated);
+    await utimes(target, st.atime, st.mtime);
+
+    const outcome = await store.publish({
+      'project/slides/s01.html': {
+        base64: Buffer.from('editor overwrite').toString('base64'),
+        contentType: 'text/html',
+        ifMatch: origSha,
+      },
+    });
+    expect(outcome.status).toBe(409);
+    if (outcome.status === 409) {
+      expect(outcome.body.paths[0]!.path).toBe('project/slides/s01.html');
+      expect(outcome.body.paths[0]!.expected).toBe(origSha);
+      expect(outcome.body.paths[0]!.actual).not.toBe(origSha);
+    }
+  });
+
+  it('blob 内存索引随上传/删除更新，并在外部改动素材目录时自动失效重建', async () => {
+    const uploaded = await store.putBlob(Buffer.from('hello-blob'), 'text/plain');
+    expect(await store.hasBlob(uploaded.id)).toBe(true);
+    expect((await store.blobFile(uploaded.id))?.contentType).toBe('text/plain');
+    expect((await store.listBlobs()).assets.map(a => a.id)).toEqual([uploaded.id]);
+
+    // 外部工具直接向素材目录写入新素材（延迟确保目录 mtime 变化）
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const extId = '0123456789abcdef0123456789abcdef';
+    await writeFile(path.join(root, 'assets', `${extId}.svg`), '<svg/>');
+    expect(await store.hasBlob(extId)).toBe(true);
+    expect((await store.blobFile(extId))?.contentType).toBe('image/svg+xml');
+
+    const del = await store.deleteBlob(uploaded.id);
+    expect(del).toEqual({ deleted: true });
+    expect(await store.hasBlob(uploaded.id)).toBe(false);
+  });
+
+  it('listBlobs 反映素材文件自身的 mtime 变化（目录与 index.json 都不变）', async () => {
+    const uploaded = await store.putBlob(Buffer.from('hello-blob'), 'text/plain');
+    expect((await store.listBlobs()).assets).toHaveLength(1);
+    const file = path.join(root, 'assets', `${uploaded.id}.${assetExtensionOf('text/plain')}`);
+    const earlier = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    await utimes(file, earlier, earlier);
+    const [asset] = (await store.listBlobs()).assets;
+    expect(Math.abs(Date.parse(asset!.createdAt) - earlier.getTime())).toBeLessThan(1000);
+  });
+
+  it('watchExternalEdits：即使外部改动保持等长与相同 mtime，flush 也会失效缓存并上报变更', async () => {
+    const { stat, utimes } = await import('node:fs/promises');
+    const events: DeckChangeEvent[] = [];
+    const stop = watchExternalEdits(store, event => events.push(event));
+    try {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      const target = path.join(root, 'slides/s01.html');
+      const st = await stat(target);
+      const origText = await readFile(target, 'utf8');
+      const mutated = origText.slice(0, -1) + (origText.endsWith('!') ? '?' : '!');
+      await writeFile(target, mutated);
+      await utimes(target, st.atime, st.mtime);
+      await expect.poll(() => events.length, { timeout: 3000 }).toBe(1);
+      expect(events[0]!.paths).toEqual(['project/slides/s01.html']);
     } finally {
       stop();
     }

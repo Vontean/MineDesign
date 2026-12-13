@@ -5,6 +5,7 @@ import { maxExportFileBytes } from "../../platform/host-downloads";
 import { exportBaseFileName } from "../../editor/capture/file-names";
 import { collectArtboardFontDescriptors } from "../../export/font-usage";
 import { ExportHtmlError, produceStandaloneHtmlExport, selectHtmlExportArtboards, type HtmlExportManifest } from "../../export/html-producer";
+import { waitForPendingMermaidRenders } from "../../editor/notes/design-note-markdown";
 import { classifyHtmlDelivery, type DeliveryResult } from "../../editor/capture/outcomes";
 import { designAnalyticsEvents, reportExportOutcome } from "../../platform/health-and-analytics";
 import { isLoadingArtboardHtml } from "../../platform/design-document-adapter";
@@ -47,6 +48,7 @@ async function collectExportFonts(
 async function buildCanvasHtml({
   assets, doc, filePath, artboards, manifest, activePage, playPreview, importerReady,
 }: CanvasHtmlExportOptions) {
+  await waitForPendingMermaidRenders();
   const title = document.title || exportBaseFileName(filePath);
   const signal = AbortSignal.timeout(55_000);
   const files = doc.content().files;

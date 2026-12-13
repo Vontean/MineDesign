@@ -127,6 +127,7 @@ export async function serveMcp(service) {
       headers: z.record(z.string(), z.string()).optional(),
       body: z.string().optional(),
       offset: z.number().int().min(0).default(0),
+      encoding: z.enum(['gzip']).optional(),
     },
     _meta: { ui: { resourceUri: uri, visibility: ['app'] } },
   }, async input => ({ content: [], structuredContent: await service.proxy(input) }));
@@ -144,7 +145,7 @@ export async function serveMcp(service) {
     inputSchema: { build: z.string().optional() },
     annotations: { readOnlyHint: true },
     _meta: { ui: { resourceUri: uri, visibility: ['app'] } },
-  }, async ({ build }) => ({ content: [], structuredContent: await shellUpdate(await shellConfig(), build) }));
+  }, async ({ build }) => ({ content: [], structuredContent: await shellUpdate(shellConfig, build) }));
   // About：版本、本机更新与界面语言，只向插件页开放
   const appOnly = { ui: { resourceUri: uri, visibility: ['app'] } };
   registerBrandedTool(server, OPERATIONS.about.tool, {

@@ -27,6 +27,7 @@ interface BootReadPort {
   version(): PortVersion;
   list(): Promise<DesignFilesListing>;
   readText(filePath: string): Promise<PortReadText>;
+  readTextBatch?(filePaths: readonly string[]): Promise<Map<string, PortReadText> | null>;
   readTextUnchecked?(filePath: string): Promise<PortReadText>;
   noteAdopted?(version: PortVersion, previous?: PortVersion): void;
   forgetBootListing?(): void;
@@ -331,8 +332,22 @@ async function readBootFiles(readOptions: BootReadOptions): Promise<BootReadResu
     ].filter(
       (file: PortListedFile) => fileHashes.get(file.path) !== file.sha256,
     );
+    const batchReads: Map<string, PortReadText> | null =
+      filesToRead.length > 1 && readPort.readTextBatch !== undefined
+        ? await readPort.readTextBatch(filesToRead.map((file: PortListedFile) => file.path)).catch(() => null)
+        : null;
+    const remainingFiles: PortListedFile[] = [];
+    for (const file of filesToRead) {
+      const hit = batchReads?.get(file.path);
+      if (hit !== undefined && hit.sha256 === file.sha256) {
+        file.path === indexPath ? (fileVersion = hit) : entries.set(file.path, hit);
+        fileHashes.set(file.path, file.sha256);
+      } else {
+        remainingFiles.push(file);
+      }
+    }
     await Promise.all(
-      filesToRead.map(async (file: PortListedFile): Promise<void> => {
+      remainingFiles.map(async (file: PortListedFile): Promise<void> => {
         let fileContent: PortReadText | null = await readWithRetry(
           file.path,
           (): Promise<PortReadText> => port.readText(file.path),

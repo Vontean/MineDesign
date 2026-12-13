@@ -137,6 +137,7 @@ export interface DesignSystemPortOptions {
   onDownloadsRefused?(): void;
 }
 export interface DesignSystemFilesPort extends Model.BrowserFilesPort {
+  readTextBatch?(paths: readonly string[]): Promise<Map<string, Model.FileTextRead> | null>;
   answersByReference(path: string): boolean;
   entryProblem(path: string, input: Model.FilePublishInput): string | undefined;
   entryProblemDetail(

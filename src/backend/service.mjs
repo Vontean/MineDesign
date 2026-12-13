@@ -36,7 +36,9 @@ export async function startService({ workspace = DEFAULT_WORKSPACE, port = 0, re
   let origin;
   const getOrigin = () => origin;
   const documents = createDocumentService({ workspace, editors, origin: getOrigin, annotationRoot: path.join(DATA, 'annotations') });
-  const relay = createEditorRelay(getOrigin);
+  const relay = createEditorRelay(getOrigin, {
+    dispatch: req => editors.dispatch(req, { canEdit: true, blobScope: 'isolated' }),
+  });
   const settings = createSettings(path.join(DATA, 'settings.json'));
   // 更新完成后按 MCP 模式的 SIGHUP 入口重新加载后端；HTTP 模式没有该入口，需重启服务
   const updates = createUpdates({

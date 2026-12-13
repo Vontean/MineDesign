@@ -25,7 +25,8 @@ import { lstat, readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { contentTypeOf, DocumentStore, watchExternalEdits, type DocumentLayout } from './document-store.ts';
+import { contentTypeOf, DocumentStore, sha256, watchExternalEdits, type DocumentLayout } from './document-store.ts';
+import { runInProcessHandler, type InProcessRequest, type InProcessResponse } from './in-process-dispatch.ts';
 import { BLOB_ID_PATTERN, DECK_ROUTES, type DeckChangeEvent, type GenericPublishError, type WireEntry } from '../../contracts/src/file-protocol.ts';
 
 /** 这次请求的权限与响应头（网关与 Web 服务不同）。 */
@@ -107,6 +108,11 @@ interface KindConfig {
 
 /** 发布请求体上限：base64 后的整批文件。 */
 const MAX_PUBLISH_BYTES = 64 * 1024 * 1024;
+/** 批量文本读取路由（__deck/files-batch）的总字节上限。 */
+const MAX_BATCH_TEXT_BYTES = 16 * 1024 * 1024;
+const MAX_BATCH_REQUEST_BYTES = 256 * 1024;
+const BATCH_TEXT_MIME = /^(?:text\/|application\/(?:json|javascript|xml)|image\/svg\+xml)/;
+const batchTextDecoder = new TextDecoder('utf-8');
 /** 素材上限（视频也走这里）。 */
 const MAX_ASSET_BYTES = 256 * 1024 * 1024;
 const SSE_KEEPALIVE_MS = 25_000;
@@ -362,6 +368,14 @@ export class DocumentServer {
     this.#byDir.clear();
   }
 
+  /**
+   * 进程内直调分发入口（供 editor-relay 消除同进程回环 TCP 往返）。
+   * 完整复用 handle() 的路由、grant、origin、canEdit 与 blobScope 校验逻辑。
+   */
+  dispatch(req: InProcessRequest, options: DocumentRouteOptions): Promise<InProcessResponse | null> {
+    return runInProcessHandler(req, (request, response) => this.handle(request, response, options));
+  }
+
   /** 处理 `/slides/…`、`/design/…`、`/design-system/…` 与 `/_blob/…`；不是这几个前缀返回 false。 */
   handle(request: IncomingMessage, response: ServerResponse, options: DocumentRouteOptions): boolean {
     const url = new URL(request.url ?? '/', 'http://localhost');
@@ -426,6 +440,15 @@ export class DocumentServer {
       sendJson(response, 200, await deck.store.listBlobs());
       return;
     }
+    if (rest === DECK_ROUTES.filesBatch && (method === 'GET' || method === 'POST')) {
+      if (method === 'POST' && !sameOrigin(request)) {
+        request.resume();
+        publishError(response, 403, 'not_writer', 'cross-origin request');
+        return;
+      }
+      await this.#filesBatch(deck, request, response);
+      return;
+    }
     if (rest === DECK_ROUTES.publish || rest === DECK_ROUTES.assets) {
       if (method !== 'POST') {
         response.writeHead(405, { Allow: 'POST' }).end();
@@ -485,6 +508,63 @@ export class DocumentServer {
     await this.#serveEditor(deck.kind, rest, request, response, options);
   }
 
+  async #filesBatch(deck: OpenDeck, request: IncomingMessage, response: ServerResponse): Promise<void> {
+    let requestedPaths: string[] | null = null;
+    if (request.method === 'POST') {
+      const raw = await readBody(request, MAX_BATCH_REQUEST_BYTES);
+      try {
+        const parsed = JSON.parse(raw.toString('utf8')) as { paths?: unknown };
+        if (Array.isArray(parsed?.paths) && parsed.paths.every(p => typeof p === 'string')) {
+          requestedPaths = [...new Set(parsed.paths as string[])];
+        } else {
+          publishError(response, 400, 'invalid_content', 'malformed files-batch request');
+          return;
+        }
+      } catch {
+        publishError(response, 400, 'invalid_content', 'malformed files-batch request');
+        return;
+      }
+    } else {
+      const url = new URL(request.url ?? '/', 'http://localhost');
+      const params = url.searchParams.getAll('p');
+      if (params.length > 0) requestedPaths = [...new Set(params)];
+    }
+
+    const files: Record<string, { sha256: string; text: string }> = {};
+    let ver: string | undefined;
+    let candidatePaths: string[];
+    if (requestedPaths !== null) {
+      candidatePaths = requestedPaths.filter(p => deck.store.fileOf(p) !== null && BATCH_TEXT_MIME.test(contentTypeOf(p)));
+    } else {
+      const listing = await deck.store.listing();
+      ver = listing.ver;
+      let plannedBytes = 0;
+      candidatePaths = [];
+      for (const [filePath, meta] of Object.entries(listing.files)) {
+        if (!BATCH_TEXT_MIME.test(meta.contentType)) continue;
+        if (plannedBytes + meta.size > MAX_BATCH_TEXT_BYTES) continue;
+        plannedBytes += meta.size;
+        candidatePaths.push(filePath);
+      }
+    }
+
+    const reads = await Promise.all(
+      candidatePaths.map(async filePath => ({
+        filePath,
+        bytes: await deck.store.readProjectFile(filePath),
+      })),
+    );
+    let totalBytes = 0;
+    for (const { filePath, bytes } of reads) {
+      if (!bytes) continue;
+      if (totalBytes + bytes.byteLength > MAX_BATCH_TEXT_BYTES) break;
+      totalBytes += bytes.byteLength;
+      // 与逐文件 readFileText 一致：用 TextDecoder 去除 UTF-8 BOM，并按本次实读字节计算 sha256 保证原子一致
+      files[filePath] = { sha256: sha256(bytes), text: batchTextDecoder.decode(bytes) };
+    }
+    sendJson(response, 200, { ...(ver !== undefined ? { ver } : {}), files });
+  }
+
   async #publish(deck: OpenDeck, request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (!/^application\/json\b/i.test(request.headers['content-type'] ?? '')) {
       publishError(response, 415, 'invalid_content', 'expected application/json');
@@ -506,7 +586,7 @@ export class DocumentServer {
     // 编辑器自己的保存不经文件监听（ownWrites 会过滤）；同一作品的其他页面靠这里收到改动（#41）
     const client = clientIdOf(request.headers[CLIENT_HEADER]);
     if (outcome.status === 200 && client !== null && deck.clients.size > 0) {
-      this.#broadcast(deck, { type: 'external-change', paths: Object.keys(files), ver: (await deck.store.listing()).ver }, client);
+      this.#broadcast(deck, { type: 'external-change', paths: Object.keys(files), ver: outcome.body.version }, client);
     }
   }
 
