@@ -57,10 +57,16 @@ function isDevicePreset(value: unknown): value is DevicePreset {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(devicePresets, value);
 }
 
+function valueTypeLabel(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value;
+}
+
 export const deviceChromeSchema = {
   safeParse(input: unknown): DeviceChromeParseResult {
     if (!isPlainRecord(input)) {
-      return { success: false, error: { issues: [{ path: [], message: "Expected object" }] } };
+      return { success: false, error: { issues: [{ path: [], message: `Invalid input: expected object, received ${valueTypeLabel(input)}` }] } };
     }
     const issues: DeviceChromeIssue[] = [];
     const unknownKeys: string[] = [];
@@ -75,19 +81,19 @@ export const deviceChromeSchema = {
       });
     }
     if (!isDevicePreset(input.preset)) {
-      issues.push({ path: ["preset"], message: `Invalid preset: expected one of ${PRESET_OPTIONS.join("|")}` });
+      issues.push({ path: ["preset"], message: `Invalid option: expected one of ${PRESET_OPTIONS.map(o => JSON.stringify(o)).join("|")}` });
     }
     if (input.finish !== undefined && (typeof input.finish !== "string" || !FINISH_OPTIONS.has(input.finish))) {
-      issues.push({ path: ["finish"], message: 'Invalid finish: expected "graphite" | "silver" | "mist"' });
+      issues.push({ path: ["finish"], message: 'Invalid option: expected one of "graphite"|"silver"|"mist"' });
     }
     if (input.orientation !== undefined && (typeof input.orientation !== "string" || !ORIENTATION_OPTIONS.has(input.orientation))) {
-      issues.push({ path: ["orientation"], message: 'Invalid orientation: expected "portrait" | "landscape"' });
+      issues.push({ path: ["orientation"], message: 'Invalid option: expected one of "portrait"|"landscape"' });
     }
     if (input.status !== undefined && (typeof input.status !== "string" || !STATUS_OPTIONS.has(input.status))) {
-      issues.push({ path: ["status"], message: 'Invalid status: expected "dark" | "light" | "hidden"' });
+      issues.push({ path: ["status"], message: 'Invalid option: expected one of "dark"|"light"|"hidden"' });
     }
     if (input.safeGuides !== undefined && typeof input.safeGuides !== "boolean") {
-      issues.push({ path: ["safeGuides"], message: "Invalid safeGuides: expected boolean" });
+      issues.push({ path: ["safeGuides"], message: `Invalid input: expected boolean, received ${valueTypeLabel(input.safeGuides)}` });
     }
     if (issues.length > 0) {
       return { success: false, error: { issues } };

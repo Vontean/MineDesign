@@ -473,6 +473,16 @@ function MarkdownMermaidDiagram({
     );
   }
 
+  if (active.status === "loading") {
+    return (
+      <div
+        className={"ds-md-mermaid ds-md-mermaid-loading not-prose"}
+        style={{ minHeight: 120 }}
+        aria-busy="true"
+      />
+    );
+  }
+
   return fallback;
 }
 

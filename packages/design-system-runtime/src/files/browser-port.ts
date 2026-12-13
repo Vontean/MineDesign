@@ -948,7 +948,16 @@ function createBrowserFilesPort(portOptions: BrowserFilesPortOptions = {}) {
     async readTextBatch(filePaths: readonly string[]): Promise<Map<string, Files.FileTextRead> | null> {
       if (filePaths.length <= 1) return null;
       try {
-        const response = await fetchWithReadTelemetry(DECK_ROUTES.filesBatch);
+        const query = filePaths.map((p) => "p=" + encodeURIComponent(p)).join("&");
+        const response =
+          query.length <= 4000
+            ? await fetchWithReadTelemetry(`${DECK_ROUTES.filesBatch}?${query}`)
+            : await globalThis.fetch(DECK_ROUTES.filesBatch, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ paths: filePaths }),
+                credentials: "same-origin",
+              });
         if (!response.ok) return null;
         const payload = (await response.json()) as { files?: Record<string, { sha256?: unknown; text?: unknown }> };
         if (!payload || typeof payload.files !== "object" || payload.files === null) return null;

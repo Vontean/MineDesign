@@ -18,10 +18,16 @@ function loadRenderMermaid(): Promise<RenderMermaidFn> {
   return mermaidLoaderPromise;
 }
 
-/** 导出（HTML/图片/PDF）与复制图片前等待所有进行中的异步 Mermaid SVG 渲染完成，避免缺图。 */
+/** 导出（HTML/图片/PDF）与复制图片前等待所有进行中的异步 Mermaid SVG 渲染完成并提交到 DOM，避免缺图。 */
 export async function waitForPendingMermaidRenders(): Promise<void> {
+  if (mermaidLoaderPromise) {
+    await mermaidLoaderPromise.catch(() => {});
+  }
   while (pendingMermaidRenders.size > 0) {
     await Promise.all([...pendingMermaidRenders]);
+  }
+  if (typeof requestAnimationFrame === "function") {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   }
 }
 

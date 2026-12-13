@@ -297,6 +297,18 @@ export class DocumentStore {
     return this.diskPathWithRoot(rel, realRoot);
   }
 
+  /** 清除指定运行时路径（或全部）的增量哈希缓存，供外部改动监听在粗精度时间戳文件系统上强制重读。 */
+  invalidatePaths(paths: Iterable<string> | null): void {
+    if (paths === null) {
+      this.fileCache.clear();
+      return;
+    }
+    for (const p of paths) {
+      const rel = this.fileOf(p);
+      if (rel !== null) this.fileCache.delete(rel);
+    }
+  }
+
   async listing(): Promise<FileListing> {
     const limit = this.layout.maxFiles ?? Number.POSITIVE_INFINITY;
     const { rels, truncated } = await collectFiles(this.root, this.layout, limit);
@@ -428,8 +440,12 @@ export class DocumentStore {
       this.ownWrites.set(p, sha);
       await writeFileAtomic(file, bytes);
       const writtenInfo = await lstat(file).catch(() => null);
-      if (rel !== null && writtenInfo?.isFile()) {
-        this.fileCache.set(rel, { mtimeMs: writtenInfo.mtimeMs, size: writtenInfo.size, ino: writtenInfo.ino, sha256: sha });
+      if (rel !== null) {
+        if (writtenInfo?.isFile() && writtenInfo.size === bytes.byteLength) {
+          this.fileCache.set(rel, { mtimeMs: writtenInfo.mtimeMs, size: writtenInfo.size, ino: writtenInfo.ino, sha256: sha });
+        } else {
+          this.fileCache.delete(rel);
+        }
       }
       shas[p] = sha;
     }
@@ -727,6 +743,8 @@ export function watchExternalEdits(store: DocumentStore, onChange: (event: DeckC
         }
       }
       refresh();
+      // 对监听报告变化的路径失效 fileCache（batch===null 时清空），防止粗粒度时间戳或保留 mtime 的工具漏报外部改动
+      store.invalidatePaths(batch);
       // 单轮读盘复用：用 current.files 的哈希完成 ownWrites / seen 过滤，不再二次全量读盘或三次 listing()
       const current = await store.listing();
       const external: string[] = [];

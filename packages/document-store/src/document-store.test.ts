@@ -354,4 +354,23 @@ describe('DocumentStore', () => {
     expect(del).toEqual({ deleted: true });
     expect(await store.hasBlob(uploaded.id)).toBe(false);
   });
+
+  it('watchExternalEdits：即使外部改动保持等长与相同 mtime，flush 也会失效缓存并上报变更', async () => {
+    const { stat, utimes } = await import('node:fs/promises');
+    const events: DeckChangeEvent[] = [];
+    const stop = watchExternalEdits(store, event => events.push(event));
+    try {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      const target = path.join(root, 'slides/s01.html');
+      const st = await stat(target);
+      const origText = await readFile(target, 'utf8');
+      const mutated = origText.slice(0, -1) + (origText.endsWith('!') ? '?' : '!');
+      await writeFile(target, mutated);
+      await utimes(target, st.atime, st.mtime);
+      await expect.poll(() => events.length, { timeout: 3000 }).toBe(1);
+      expect(events[0]!.paths).toEqual(['project/slides/s01.html']);
+    } finally {
+      stop();
+    }
+  });
 });

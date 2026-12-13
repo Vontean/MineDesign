@@ -1019,7 +1019,16 @@ function createDesignFilesPort(
     async readTextBatch(filePaths: readonly string[]): Promise<Map<string, PortReadText> | null> {
       if (filePaths.length <= 1) return null;
       try {
-        const response: Response = await readResponse(DECK_ROUTES.filesBatch);
+        const query = filePaths.map((p) => "p=" + encodeURIComponent(p)).join("&");
+        const response: Response =
+          query.length <= 4000
+            ? await readResponse(`${DECK_ROUTES.filesBatch}?${query}`)
+            : await globalThis.fetch(DECK_ROUTES.filesBatch, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ paths: filePaths }),
+                credentials: "same-origin",
+              });
         if (!response.ok) return null;
         const payload = (await response.json()) as { files?: Record<string, { sha256?: unknown; text?: unknown }> };
         if (!payload || typeof payload.files !== "object" || payload.files === null) return null;

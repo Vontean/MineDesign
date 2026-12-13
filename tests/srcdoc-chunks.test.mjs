@@ -156,3 +156,108 @@ window.__runMode = async (directHttp) => {
     server.close();
   }
 });
+
+test('真实构建产物（Mermaid 与 lottie 压缩 chunk）在 MCP blob 沙箱模式下完整改写静态导入且可执行', async () => {
+  const fs = await import('node:fs');
+  const bundled = await esbuild({
+    entryPoints: [path.join(ROOT, 'src/frontend/virtual.mjs')],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'browser',
+    plugins: [{
+      name: 'shim-as-text',
+      setup(b) {
+        b.onLoad({ filter: /frame-shim\.js$/ }, async args => ({
+          contents: fs.readFileSync(args.path, 'utf8'),
+          loader: 'text',
+        }));
+      },
+    }],
+  });
+  const virtualCode = bundled.outputFiles[0].text;
+
+  // 收集两套编辑器真实 dist/assets/*.js 产物
+  const editors = [
+    { kind: 'design', dir: path.join(ROOT, 'apps/design-editor/dist') },
+    { kind: 'design-system', dir: path.join(ROOT, 'apps/design-system-editor/dist') },
+  ];
+  const distFiles = new Map();
+  const asyncChunks = [];
+  for (const { kind, dir } of editors) {
+    const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+    const entryMatch = /<script[^>]+src="\.\/(assets\/[^"]+\.js)"/.exec(html);
+    assert.ok(entryMatch, `${kind}: missing entry script in index.html`);
+    const entryName = path.basename(entryMatch[1]);
+    const assetsDir = path.join(dir, 'assets');
+    for (const name of fs.readdirSync(assetsDir).filter(n => n.endsWith('.js')).sort()) {
+      const route = `/${kind}/g1/assets/${name}`;
+      distFiles.set(route, fs.readFileSync(path.join(assetsDir, name)));
+      if (name !== entryName) asyncChunks.push({ kind, name, route });
+    }
+  }
+  assert.ok(asyncChunks.length >= 3, `expected >= 3 real async chunks (mermaid x2, lottie, svg-capture), got ${asyncChunks.length}`);
+
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://127.0.0.1');
+    if (url.pathname === '/harness.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html><html><body>
+<script type="module">
+import { createBridge } from '/virtual.mjs';
+window.__verifyRealChunks = async (chunks) => {
+  const transport = {
+    async http({ path }) {
+      const r = await fetch('/proxy?path=' + encodeURIComponent(path));
+      const buf = new Uint8Array(await r.arrayBuffer());
+      let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      return { status: r.status, headers: { 'content-type': 'text/javascript; charset=utf-8' }, size: buf.length, offset: 0, body: btoa(s) };
+    },
+    async events() { return { events: [], cursor: 0 }; },
+  };
+  const bridge = createBridge(transport, { directHttp: false });
+  const results = [];
+  for (const item of chunks) {
+    const blobUrl = await bridge.objectUrl(item.route);
+    const rewrittenText = await fetch(blobUrl).then(r => r.text());
+    results.push({ name: item.name, kind: item.kind, blobUrl, head: rewrittenText.slice(0, 4096) });
+  }
+  return results;
+};
+</script></body></html>`);
+      return;
+    }
+    if (url.pathname === '/virtual.mjs') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(virtualCode);
+      return;
+    }
+    if (url.pathname === '/proxy') {
+      const target = url.searchParams.get('path');
+      const buf = distFiles.get(target);
+      if (!buf) { res.writeHead(404).end(); return; }
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(buf);
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.goto(`http://127.0.0.1:${port}/harness.html`);
+    const results = await page.evaluate(list => window.__verifyRealChunks(list), asyncChunks);
+    const unrewrittenRe = /from\s*["']\.\.?\//;
+    const blobImportRe = /from\s*["']blob:/;
+    for (const r of results) {
+      assert.equal(unrewrittenRe.test(r.head), false, `${r.kind}/${r.name}: still has unrewritten relative import in blob module: ${r.head.slice(0, 200)}`);
+      if (!r.name.startsWith('svg-capture')) {
+        assert.equal(blobImportRe.test(r.head), true, `${r.kind}/${r.name}: expected static import from entry to be rewritten to blob: URL, got: ${r.head.slice(0, 200)}`);
+      }
+    }
+    await page.close();
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

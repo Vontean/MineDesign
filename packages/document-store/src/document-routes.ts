@@ -23,10 +23,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { lstat, readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { Readable, Writable } from 'node:stream';
 import os from 'node:os';
 import path from 'node:path';
-import { contentTypeOf, DocumentStore, watchExternalEdits, type DocumentLayout } from './document-store.ts';
+import { contentTypeOf, DocumentStore, sha256, watchExternalEdits, type DocumentLayout } from './document-store.ts';
+import { runInProcessHandler, type InProcessRequest, type InProcessResponse } from './in-process-dispatch.ts';
 import { BLOB_ID_PATTERN, DECK_ROUTES, type DeckChangeEvent, type GenericPublishError, type WireEntry } from '../../contracts/src/file-protocol.ts';
 
 /** 这次请求的权限与响应头（网关与 Web 服务不同）。 */
@@ -110,7 +110,9 @@ interface KindConfig {
 const MAX_PUBLISH_BYTES = 64 * 1024 * 1024;
 /** 批量文本读取路由（__deck/files-batch）的总字节上限。 */
 const MAX_BATCH_TEXT_BYTES = 16 * 1024 * 1024;
+const MAX_BATCH_REQUEST_BYTES = 256 * 1024;
 const BATCH_TEXT_MIME = /^(?:text\/|application\/(?:json|javascript|xml)|image\/svg\+xml)/;
+const batchTextDecoder = new TextDecoder('utf-8');
 /** 素材上限（视频也走这里）。 */
 const MAX_ASSET_BYTES = 256 * 1024 * 1024;
 const SSE_KEEPALIVE_MS = 25_000;
@@ -370,68 +372,8 @@ export class DocumentServer {
    * 进程内直调分发入口（供 editor-relay 消除同进程回环 TCP 往返）。
    * 完整复用 handle() 的路由、grant、origin、canEdit 与 blobScope 校验逻辑。
    */
-  async dispatch(
-    req: { method?: string; url: string; headers?: Record<string, string>; body?: Buffer },
-    options: DocumentRouteOptions,
-  ): Promise<{ status: number; headers: Record<string, string>; body: Buffer } | null> {
-    const bodyBuf = req.body;
-    const readable = new Readable({
-      read() {
-        if (bodyBuf && bodyBuf.byteLength > 0) this.push(bodyBuf);
-        this.push(null);
-      },
-    }) as unknown as IncomingMessage;
-    const lowerHeaders: Record<string, string> = {};
-    for (const [k, v] of Object.entries(req.headers ?? {})) lowerHeaders[k.toLowerCase()] = v;
-    readable.method = req.method ?? 'GET';
-    readable.url = req.url;
-    readable.headers = lowerHeaders;
-
-    const chunks: Buffer[] = [];
-    const resHeaders: Record<string, string> = {};
-    let status = 200;
-    let headersSent = false;
-    let resolveDone!: () => void;
-    const done = new Promise<void>(resolve => { resolveDone = resolve; });
-
-    const writable = new Writable({
-      write(chunk, encoding, callback) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
-        callback();
-      },
-      final(callback) {
-        callback();
-        resolveDone();
-      },
-    }) as unknown as ServerResponse;
-    writable.statusCode = 200;
-    Object.defineProperty(writable, 'headersSent', { get: () => headersSent, configurable: true });
-    writable.setHeader = ((name: string, value: string | number | readonly string[]) => {
-      resHeaders[name.toLowerCase()] = Array.isArray(value) ? value.join(', ') : String(value);
-      return writable;
-    }) as ServerResponse['setHeader'];
-    writable.getHeader = ((name: string) => resHeaders[name.toLowerCase()]) as ServerResponse['getHeader'];
-    writable.removeHeader = ((name: string) => { delete resHeaders[name.toLowerCase()]; }) as ServerResponse['removeHeader'];
-    writable.writeHead = ((code: number, headers?: Record<string, string | number | readonly string[]>) => {
-      status = code;
-      writable.statusCode = code;
-      headersSent = true;
-      if (headers && typeof headers === 'object') {
-        for (const [k, v] of Object.entries(headers)) {
-          if (v !== undefined) resHeaders[k.toLowerCase()] = Array.isArray(v) ? v.join(', ') : String(v);
-        }
-      }
-      return writable;
-    }) as ServerResponse['writeHead'];
-    const origDestroy = writable.destroy.bind(writable);
-    writable.destroy = ((error?: Error) => {
-      resolveDone();
-      return origDestroy(error);
-    }) as ServerResponse['destroy'];
-
-    if (!this.handle(readable, writable, options)) return null;
-    await done;
-    return { status, headers: resHeaders, body: Buffer.concat(chunks) };
+  dispatch(req: InProcessRequest, options: DocumentRouteOptions): Promise<InProcessResponse | null> {
+    return runInProcessHandler(req, (request, response) => this.handle(request, response, options));
   }
 
   /** 处理 `/slides/…`、`/design/…`、`/design-system/…` 与 `/_blob/…`；不是这几个前缀返回 false。 */
@@ -498,6 +440,15 @@ export class DocumentServer {
       sendJson(response, 200, await deck.store.listBlobs());
       return;
     }
+    if (rest === DECK_ROUTES.filesBatch && (method === 'GET' || method === 'POST')) {
+      if (method === 'POST' && !sameOrigin(request)) {
+        request.resume();
+        publishError(response, 403, 'not_writer', 'cross-origin request');
+        return;
+      }
+      await this.#filesBatch(deck, request, response);
+      return;
+    }
     if (rest === DECK_ROUTES.publish || rest === DECK_ROUTES.assets) {
       if (method !== 'POST') {
         response.writeHead(405, { Allow: 'POST' }).end();
@@ -523,10 +474,6 @@ export class DocumentServer {
     }
     if (rest === DECK_ROUTES.listing) {
       sendJson(response, 200, await deck.store.listing());
-      return;
-    }
-    if (rest === DECK_ROUTES.filesBatch) {
-      await this.#filesBatch(deck, response);
       return;
     }
     if (rest === DECK_ROUTES.session) {
@@ -561,32 +508,61 @@ export class DocumentServer {
     await this.#serveEditor(deck.kind, rest, request, response, options);
   }
 
-  async #filesBatch(deck: OpenDeck, response: ServerResponse): Promise<void> {
-    const listing = await deck.store.listing();
-    const files: Record<string, { sha256: string; text: string }> = {};
-    // 读盘前先按清单 size 做总字节预算，避免超大项目无界预读
-    let plannedBytes = 0;
-    const plannedEntries: [string, { sha256: string; size: number; contentType: string }][] = [];
-    for (const [filePath, meta] of Object.entries(listing.files)) {
-      if (!BATCH_TEXT_MIME.test(meta.contentType)) continue;
-      if (plannedBytes + meta.size > MAX_BATCH_TEXT_BYTES) continue;
-      plannedBytes += meta.size;
-      plannedEntries.push([filePath, meta]);
+  async #filesBatch(deck: OpenDeck, request: IncomingMessage, response: ServerResponse): Promise<void> {
+    let requestedPaths: string[] | null = null;
+    if (request.method === 'POST') {
+      const raw = await readBody(request, MAX_BATCH_REQUEST_BYTES);
+      try {
+        const parsed = JSON.parse(raw.toString('utf8')) as { paths?: unknown };
+        if (Array.isArray(parsed?.paths) && parsed.paths.every(p => typeof p === 'string')) {
+          requestedPaths = [...new Set(parsed.paths as string[])];
+        } else {
+          publishError(response, 400, 'invalid_content', 'malformed files-batch request');
+          return;
+        }
+      } catch {
+        publishError(response, 400, 'invalid_content', 'malformed files-batch request');
+        return;
+      }
+    } else {
+      const url = new URL(request.url ?? '/', 'http://localhost');
+      const params = url.searchParams.getAll('p');
+      if (params.length > 0) requestedPaths = [...new Set(params)];
     }
+
+    const files: Record<string, { sha256: string; text: string }> = {};
+    let ver: string | undefined;
+    let candidatePaths: string[];
+    if (requestedPaths !== null) {
+      candidatePaths = requestedPaths.filter(p => deck.store.fileOf(p) !== null && BATCH_TEXT_MIME.test(contentTypeOf(p)));
+    } else {
+      const listing = await deck.store.listing();
+      ver = listing.ver;
+      let plannedBytes = 0;
+      candidatePaths = [];
+      for (const [filePath, meta] of Object.entries(listing.files)) {
+        if (!BATCH_TEXT_MIME.test(meta.contentType)) continue;
+        if (plannedBytes + meta.size > MAX_BATCH_TEXT_BYTES) continue;
+        plannedBytes += meta.size;
+        candidatePaths.push(filePath);
+      }
+    }
+
     const reads = await Promise.all(
-      plannedEntries.map(async ([filePath, meta]) => {
-        const bytes = await deck.store.readProjectFile(filePath);
-        return { filePath, meta, bytes };
-      }),
+      candidatePaths.map(async filePath => ({
+        filePath,
+        bytes: await deck.store.readProjectFile(filePath),
+      })),
     );
     let totalBytes = 0;
-    for (const { filePath, meta, bytes } of reads) {
+    for (const { filePath, bytes } of reads) {
       if (!bytes) continue;
       if (totalBytes + bytes.byteLength > MAX_BATCH_TEXT_BYTES) break;
       totalBytes += bytes.byteLength;
-      files[filePath] = { sha256: meta.sha256, text: Buffer.from(bytes).toString('utf8') };
+      // 与逐文件 readFileText 一致：用 TextDecoder 去除 UTF-8 BOM，并按本次实读字节计算 sha256 保证原子一致
+      files[filePath] = { sha256: sha256(bytes), text: batchTextDecoder.decode(bytes) };
     }
-    sendJson(response, 200, { ver: listing.ver, files });
+    sendJson(response, 200, { ...(ver !== undefined ? { ver } : {}), files });
   }
 
   async #publish(deck: OpenDeck, request: IncomingMessage, response: ServerResponse): Promise<void> {

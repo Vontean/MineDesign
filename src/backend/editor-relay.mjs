@@ -1,4 +1,7 @@
-import { gzipSync } from 'node:zlib';
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
+
+const gzipAsync = promisify(gzip);
 
 const PROXY_PATH = /^\/(?:(?:design|design-system)\/[A-Za-z0-9_-]+\/|_blob\/[0-9a-f]{32}$)/;
 // 仅对带 Vite 内容哈希文件名的 assets/* 做预压缩缓存，不按路径缓存非哈希的 artifact-type/*（防止等长重建返回过期内容）
@@ -111,7 +114,7 @@ export function createEditorRelay(origin, { dispatch } = {}) {
         }
       }
       if (!appliedEncoding) {
-        const gz = gzipSync(payload, { level: 6 });
+        const gz = await gzipAsync(payload, { level: 6 });
         if (gz.length < payload.length) {
           if (staticKey) putLru(gzipCache, staticKey, { rawLength: payload.length, gz }, MAX_GZIP_CACHE);
           payload = gz;

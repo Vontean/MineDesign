@@ -67,7 +67,7 @@ test('浏览器模式不可变 GET 直连同源 HTTP，跳过 transport.http', a
   assert.deepEqual(directFetches, ['http://127.0.0.1:4321/design/grantA/artifact-type/babel.min.js']);
 });
 
-test('MCP 模式跨 grant 共享不可变资产且双 Map LRU 同步回收 blob URL，绝不共享 project/*', async () => {
+test('MCP 模式跨 grant 共享不可变资产、会话内绝不回收正在使用的入口与素材、仅在切换文档时回收非活跃条目', async () => {
   const proxyPaths = [];
   const revoked = [];
   const origCreate = URL.createObjectURL;
@@ -89,28 +89,37 @@ test('MCP 模式跨 grant 共享不可变资产且双 Map LRU 同步回收 blob 
         directHttp: false,
         locationHref: 'http://127.0.0.1:4321/app/tok/',
         artifactHashes: { 'design:babel.min.js': 'hashA' },
-        maxCacheEntries: 2,
+        maxInactiveBlobs: 2,
       },
     );
 
     // 1. 跨 grant 复用 assets/*
-    const u1 = await bridge.objectUrl('/design/grant1/assets/index-aaa.js');
-    const u2 = await bridge.objectUrl('/design/grant2/assets/index-aaa.js');
-    assert.equal(u1, u2);
+    const entryUrl1 = await bridge.objectUrl('/design/grant1/assets/index-aaa.js');
+    const entryUrl2 = await bridge.objectUrl('/design/grant2/assets/index-aaa.js');
+    assert.equal(entryUrl1, entryUrl2);
     assert.equal(proxyPaths.filter(p => p.includes('index-aaa.js')).length, 1);
 
-    // 2. project/* 绝不跨 grant 复用
+    // 2. 会话内加载大量 _blob 与 project/*，绝不回收入口 asset:* 或正在显示的 _blob URL
+    const blobIds = Array.from({ length: 10 }, (_, i) => i.toString(16).padStart(32, '0'));
+    const blobUrls = [];
+    for (const id of blobIds) blobUrls.push(await bridge.objectUrl(`/_blob/${id}`));
+    const projUrl = await bridge.objectUrl('/design/grant1/project/photo.png');
+    assert.equal(revoked.length, 0, 'mid-session must not revoke any active blob URL');
+    const entryUrlAfter = await bridge.objectUrl('/design/grant1/assets/index-aaa.js');
+    assert.equal(entryUrlAfter, entryUrl1, 'entry module URL must stay identical so browser never re-executes entry');
+
+    // 3. project/* 绝不跨 grant 复用
     await bridge.request({ path: '/design/grant1/project/canvas.json' });
     await bridge.request({ path: '/design/grant2/project/canvas.json' });
     assert.equal(proxyPaths.filter(p => p.includes('canvas.json')).length, 2);
 
-    // 3. 超过 maxCacheEntries=2 时同步回收 cache 与 objectUrls 并 revokeObjectURL
-    const u3 = await bridge.objectUrl('/design/grant1/assets/chunk-bbb.js');
-    const u4 = await bridge.objectUrl('/design/grant1/artifact-type/babel.min.js');
-    assert.ok(u3 && u4);
-    assert.ok(revoked.includes(u1), `expected oldest blob URL ${u1} to be revoked, got ${JSON.stringify(revoked)}`);
-    assert.ok(bridge.stats().objectUrlEntries <= 2);
-    assert.ok(bridge.stats().cacheEntries <= 2);
+    // 4. 切换文档时：清空旧文档 project/* URL，回收超出 maxInactiveBlobs 的旧 _blob，且入口 asset:* 依然保留
+    bridge.reclaimOnDocumentSwitch();
+    assert.ok(revoked.includes(projUrl), 'previous document project/* URL should be revoked on switch');
+    assert.ok(!revoked.includes(entryUrl1), 'entry asset:* URL must never be revoked');
+    assert.equal(bridge.stats().ephemeralEntries, 0);
+    assert.ok(bridge.stats().blobUrlEntries <= 2, `expected <= 2 inactive blobs, got ${bridge.stats().blobUrlEntries}`);
+    assert.equal(await bridge.objectUrl('/design/grant2/assets/index-aaa.js'), entryUrl1);
   } finally {
     URL.createObjectURL = origCreate;
     URL.revokeObjectURL = origRevoke;

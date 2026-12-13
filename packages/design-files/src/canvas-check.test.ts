@@ -121,7 +121,7 @@ describe('checkCanvas（docs/design/canvas §7.2）', () => {
     });
     const moreIssues = await messages({ ...GOOD, 'canvas.json': moreInvalid });
     expect(moreIssues).toEqual(expect.arrayContaining([
-      expect.stringContaining('deviceChrome: Expected object'),
+      expect.stringContaining('deviceChrome: Invalid input: expected object, received array'),
       expect.stringContaining('boards["Main.dc.html"].deviceChrome.orientation'),
       expect.stringContaining('boards["Main.dc.html"].deviceChrome.status'),
     ]));

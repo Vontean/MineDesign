@@ -1,19 +1,24 @@
 // 虚拟来源：Codex 的 MCP App 沙箱禁止访问本地 HTTP，编辑器改为 srcdoc 装载。
 // 编辑器看到的地址是 <插件页>/__mdn/<kind>/<grant>/…，请求经 transport（MCP 工具或浏览器 API）转给本地服务。
-// 浏览器模式下不可变静态 GET 资源直连同源 HTTP，跳过 Base64 中继；MCP 模式下按安全去 grant 键跨作品复用并带双 Map LRU 回收。
+// 浏览器模式下不可变静态 GET 资源直连同源 HTTP，跳过 Base64 中继；
+// MCP 模式下：
+// - asset:/artifact: 随构建天然有界，会话内常驻不淘汰（避免主入口模块被二次执行）
+// - blob: 与 project/* 在当前文档会话内绝不中途回收，仅在切换文档时回收非活跃条目
 import shimSource from './frame-shim.js';
 
 const ASSET_PATH = /^\/(design|design-system)\/[^/]+\/assets\/(.+)$/;
 const ARTIFACT_PATH = /^\/(design|design-system)\/[^/]+\/artifact-type\/(.+)$/;
 const BLOB_PATH = /^(?:\/(?:design|design-system)\/[^/]+)?\/_blob\/([0-9a-f]{32})$/;
 const URL_ATTRS = ['src', 'href', 'poster', 'xlink:href'];
-const JS_STATIC_SPECIFIER = /(^|[;}\n])(\s*(?:import(?:\s+[^"';\n]*?\s+from\s*|\s*)|export\s+[^"';\n]*?\s+from\s*))(['"])(\.\.?\/[^'"\s]+\.js)\3/g;
+// 同时匹配压缩（import{a as b}from"./x.js"）与未压缩（import { a } from "./x.js"）静态 ES 模块导入/重导出
+const JS_STATIC_SPECIFIER = /(^|[;}\n])(\s*(?:import(?:\s*(?:\{[^}]*\}|\*\s*as\s+[$\w]+|[$\w]+(?:\s*,\s*(?:\{[^}]*\}|\*\s*as\s+[$\w]+))?)\s*from\s*|\s*)|export\s*(?:\{[^}]*\}|\*(?:\s*as\s+[$\w]+)?)\s*from\s*))(['"])(\.\.?\/[^'"\s]+\.js)\3/g;
 // 只改写会加载资源的元素；<base>、<a> 等导航用的 href 保持原样
 const SELECTOR = 'img,picture source,video,audio,source,track,input[type=image],link[rel~=stylesheet],link[rel~=icon],link[rel~=preload],link[rel~=modulepreload],script[src],iframe[src],image,use,feImage,style,[style]';
 
-const DEFAULT_MAX_CACHE_ENTRIES = 64;
+const DEFAULT_MAX_INACTIVE_BLOBS = 64;
 const DEFAULT_MAX_CACHE_BYTES = 32 * 1024 * 1024;
-const DEFAULT_MAX_EPHEMERAL_URLS = 128;
+const CHUNK_CONCURRENCY = 3;
+const supportsGzip = typeof DecompressionStream === 'function';
 
 const toBase64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 const fromBase64 = text => { const s = atob(text), bytes = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i); return bytes; };
@@ -24,6 +29,10 @@ async function bytesOf(body) {
   if (ArrayBuffer.isView(body)) return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
   if (Object.prototype.toString.call(body) === '[object ArrayBuffer]') return new Uint8Array(body);
   return new TextEncoder().encode(String(body));
+}
+async function gunzipBytes(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 /**
@@ -47,22 +56,29 @@ export function immutableCacheKey(servicePath, artifactHashes = {}) {
   return null;
 }
 
+const isBuildStaticKey = key => key.startsWith('asset:') || key.startsWith('artifact:');
+
 export function createBridge(transport, options = {}) {
   const directHttp = !!options.directHttp;
   const artifactHashes = options.artifactHashes || {};
   const fetchImpl = options.fetchImpl || ((...args) => fetch(...args));
-  const maxCacheEntries = options.maxCacheEntries ?? DEFAULT_MAX_CACHE_ENTRIES;
+  const maxInactiveBlobs = options.maxInactiveBlobs ?? options.maxCacheEntries ?? DEFAULT_MAX_INACTIVE_BLOBS;
   const maxCacheBytes = options.maxCacheBytes ?? DEFAULT_MAX_CACHE_BYTES;
-  const maxEphemeralUrls = options.maxEphemeralUrls ?? DEFAULT_MAX_EPHEMERAL_URLS;
   const baseHref = options.locationHref || location.href;
   const root = new URL('/__mdn/', baseHref).href;
   const blobRoot = new URL('/_blob/', baseHref).href;
   const directOrigin = new URL('/', baseHref).origin;
 
-  // 双 Map 缓存（仅存不可变资源键）：cache 存字节响应，objectUrls 存 blob: URL，按 LRU 同步回收。
-  const cache = new Map();       // key -> { promise, bytes }
-  const objectUrls = new Map();  // key -> { promise, url }
-  const ephemeralUrls = new Map(); // per-document non-immutable project/* -> { promise, url } (cleared on document switch, never shared across grants)
+  // 双 Map 缓存：
+  // - cache: 不可变资源字节响应（受字节上限约束，仅释放原始字节，绝不触发正在使用的 objectUrl 回收）
+  // - staticObjectUrls: asset:/artifact: 构建静态资产（天然有界，永不淘汰，避免入口模块二次执行）
+  // - blobObjectUrls: blob: 内容寻址素材（会话内绝不淘汰；仅在切换文档时回收非活跃条目）
+  // - ephemeralUrls: 当前文档的 project/* blob URL（会话内绝不淘汰；仅在切换文档时全部回收）
+  const cache = new Map();            // key -> { promise, bytes }
+  const staticObjectUrls = new Map(); // asset:/artifact: key -> { promise, url }
+  const blobObjectUrls = new Map();   // blob: key -> { promise, url }
+  const activeBlobKeys = new Set();   // 当前文档正在使用的 blob: key
+  const ephemeralUrls = new Map();    // 当前文档的 project/* servicePath -> { promise, url }
   let totalCacheBytes = 0;
 
   function touchMap(map, key) {
@@ -72,48 +88,39 @@ export function createBridge(transport, options = {}) {
     map.set(key, entry);
   }
 
-  function evictKey(key) {
-    const c = cache.get(key);
-    if (c) {
-      totalCacheBytes = Math.max(0, totalCacheBytes - c.bytes);
-      cache.delete(key);
-    }
-    const o = objectUrls.get(key);
-    if (o) {
-      objectUrls.delete(key);
-      if (o.url && o.url.startsWith('blob:')) URL.revokeObjectURL(o.url);
-      else o.promise.then(u => { if (typeof u === 'string' && u.startsWith('blob:')) URL.revokeObjectURL(u); }, () => {});
-    }
+  function revokeEntry(entry) {
+    if (!entry) return;
+    if (entry.url && entry.url.startsWith('blob:')) URL.revokeObjectURL(entry.url);
+    else entry.promise.then(u => { if (typeof u === 'string' && u.startsWith('blob:')) URL.revokeObjectURL(u); }, () => {});
   }
 
-  function trimCache() {
-    while (cache.size > maxCacheEntries || totalCacheBytes > maxCacheBytes) {
+  function trimByteCache() {
+    while (totalCacheBytes > maxCacheBytes && cache.size > 0) {
       const oldest = cache.keys().next().value;
       if (oldest === undefined) break;
-      evictKey(oldest);
-    }
-    while (objectUrls.size > maxCacheEntries) {
-      const oldest = objectUrls.keys().next().value;
-      if (oldest === undefined) break;
-      evictKey(oldest);
+      const c = cache.get(oldest);
+      totalCacheBytes = Math.max(0, totalCacheBytes - (c?.bytes || 0));
+      cache.delete(oldest);
     }
   }
 
-  function trimEphemeral() {
-    while (ephemeralUrls.size > maxEphemeralUrls) {
-      const [oldestKey, entry] = ephemeralUrls.entries().next().value;
-      ephemeralUrls.delete(oldestKey);
-      if (entry.url && entry.url.startsWith('blob:')) URL.revokeObjectURL(entry.url);
-      else entry.promise.then(u => { if (typeof u === 'string' && u.startsWith('blob:')) URL.revokeObjectURL(u); }, () => {});
-    }
-  }
-
-  function clearEphemeral() {
-    for (const entry of ephemeralUrls.values()) {
-      if (entry.url && entry.url.startsWith('blob:')) URL.revokeObjectURL(entry.url);
-      else entry.promise.then(u => { if (typeof u === 'string' && u.startsWith('blob:')) URL.revokeObjectURL(u); }, () => {});
-    }
+  function reclaimOnDocumentSwitch() {
+    // 1. 清空上一文档的 project/* blob URL（绝不跨文档复用）
+    for (const entry of ephemeralUrls.values()) revokeEntry(entry);
     ephemeralUrls.clear();
+    // 2. 重置当前文档活跃 blob 集合，并按上限回收不再引用的旧 blob: 条目（同步清理双 Map 并 revokeObjectURL）
+    activeBlobKeys.clear();
+    for (const [key, entry] of [...blobObjectUrls.entries()]) {
+      if (blobObjectUrls.size <= maxInactiveBlobs) break;
+      if (activeBlobKeys.has(key)) continue;
+      blobObjectUrls.delete(key);
+      revokeEntry(entry);
+      const c = cache.get(key);
+      if (c) {
+        totalCacheBytes = Math.max(0, totalCacheBytes - c.bytes);
+        cache.delete(key);
+      }
+    }
   }
 
   // 编辑器内的地址 → 本地服务路径；不属于虚拟来源时返回 null
@@ -136,19 +143,11 @@ export function createBridge(transport, options = {}) {
     };
   }
 
-const supportsGzip = typeof DecompressionStream === 'function';
-const CHUNK_CONCURRENCY = 3;
-
-async function gunzipBytes(bytes) {
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
-
   async function request({ method = 'GET', path, headers = {}, body }) {
     const key = method === 'GET' ? immutableCacheKey(path, artifactHashes) : null;
     if (key && cache.has(key)) {
       touchMap(cache, key);
-      if (objectUrls.has(key)) touchMap(objectUrls, key);
+      if (blobObjectUrls.has(key)) touchMap(blobObjectUrls, key);
       return cache.get(key).promise;
     }
     const work = (async () => {
@@ -203,7 +202,7 @@ async function gunzipBytes(bytes) {
             }
             entry.bytes = res.bytes.byteLength;
             totalCacheBytes += entry.bytes;
-            trimCache();
+            trimByteCache();
           }
         },
         () => { if (cache.get(key) === entry) cache.delete(key); },
@@ -218,66 +217,63 @@ async function gunzipBytes(bytes) {
     if (directHttp && key) {
       return Promise.resolve(directOrigin + servicePath);
     }
-    if (key && objectUrls.has(key)) {
-      touchMap(objectUrls, key);
-      if (cache.has(key)) touchMap(cache, key);
-      return objectUrls.get(key).promise;
+    if (key) {
+      const targetMap = isBuildStaticKey(key) ? staticObjectUrls : blobObjectUrls;
+      if (!isBuildStaticKey(key)) activeBlobKeys.add(key);
+      if (targetMap.has(key)) {
+        touchMap(targetMap, key);
+        if (cache.has(key)) touchMap(cache, key);
+        return targetMap.get(key).promise;
+      }
+      const work = createBlobObjectUrl(servicePath, key);
+      const entry = { promise: work, url: null };
+      targetMap.set(key, entry);
+      work.then(
+        url => {
+          if (targetMap.get(key) === entry) entry.url = url;
+          else if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+        },
+        () => { if (targetMap.get(key) === entry) targetMap.delete(key); },
+      );
+      return work;
     }
-    if (!key && ephemeralUrls.has(servicePath)) {
+    if (ephemeralUrls.has(servicePath)) {
       touchMap(ephemeralUrls, servicePath);
       return ephemeralUrls.get(servicePath).promise;
     }
-    const work = (async () => {
-      const response = await request({ path: servicePath });
-      if (response.status !== 200) throw new Error(`${servicePath} 读取失败（${response.status}）`);
-      const type = response.headers['content-type'] || 'application/octet-stream';
-      let data = response.bytes;
-      if (type.startsWith('text/css')) {
-        data = await rewriteCss(new TextDecoder().decode(data), toUrl(servicePath));
-      } else if (/(?:^|[;/\s])javascript\b/i.test(type) && ASSET_PATH.test(servicePath.split('?')[0])) {
-        data = await rewriteJsModule(new TextDecoder().decode(data), toUrl(servicePath));
-      }
-      const url = URL.createObjectURL(new Blob([data], { type }));
-      if (key) {
-        // blob: URL 已接管该静态资产，释放 cache 中冗余的原始字节副本避免双倍内存滞留
-        const c = cache.get(key);
-        if (c && c.bytes > 256 * 1024) {
-          totalCacheBytes = Math.max(0, totalCacheBytes - c.bytes);
-          cache.delete(key);
-        }
-      }
-      return url;
-    })();
-    if (key) {
-      const entry = { promise: work, url: null };
-      objectUrls.set(key, entry);
-      work.then(
-        url => {
-          if (objectUrls.get(key) === entry) {
-            entry.url = url;
-            trimCache();
-          } else if (url.startsWith('blob:')) {
-            URL.revokeObjectURL(url);
-          }
-        },
-        () => { if (objectUrls.get(key) === entry) objectUrls.delete(key); },
-      );
-    } else {
-      const entry = { promise: work, url: null };
-      ephemeralUrls.set(servicePath, entry);
-      work.then(
-        url => {
-          if (ephemeralUrls.get(servicePath) === entry) {
-            entry.url = url;
-            trimEphemeral();
-          } else if (url.startsWith('blob:')) {
-            URL.revokeObjectURL(url);
-          }
-        },
-        () => { if (ephemeralUrls.get(servicePath) === entry) ephemeralUrls.delete(servicePath); },
-      );
-    }
+    const work = createBlobObjectUrl(servicePath, null);
+    const entry = { promise: work, url: null };
+    ephemeralUrls.set(servicePath, entry);
+    work.then(
+      url => {
+        if (ephemeralUrls.get(servicePath) === entry) entry.url = url;
+        else if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+      },
+      () => { if (ephemeralUrls.get(servicePath) === entry) ephemeralUrls.delete(servicePath); },
+    );
     return work;
+  }
+
+  async function createBlobObjectUrl(servicePath, key) {
+    const response = await request({ path: servicePath });
+    if (response.status !== 200) throw new Error(`${servicePath} 读取失败（${response.status}）`);
+    const type = response.headers['content-type'] || 'application/octet-stream';
+    let data = response.bytes;
+    if (type.startsWith('text/css')) {
+      data = await rewriteCss(new TextDecoder().decode(data), toUrl(servicePath));
+    } else if (/(?:^|[;/\s])javascript\b/i.test(type) && ASSET_PATH.test(servicePath.split('?')[0])) {
+      data = await rewriteJsModule(new TextDecoder().decode(data), toUrl(servicePath));
+    }
+    const url = URL.createObjectURL(new Blob([data], { type }));
+    if (key) {
+      // blob: URL 已接管该静态资产，释放 cache 中冗余的原始字节副本避免双倍内存滞留
+      const c = cache.get(key);
+      if (c && c.bytes > 256 * 1024) {
+        totalCacheBytes = Math.max(0, totalCacheBytes - c.bytes);
+        cache.delete(key);
+      }
+    }
+    return url;
   }
 
   async function rewriteJsModule(text, base) {
@@ -346,7 +342,7 @@ async function gunzipBytes(bytes) {
     return '<!doctype html>' + doc.documentElement.outerHTML.replace(/<head([^>]*)>/i, match => match + head);
   }
   async function html(servicePath, documentPath) {
-    if (documentPath) clearEphemeral();
+    if (documentPath) reclaimOnDocumentSwitch();
     const response = await request({ path: servicePath });
     if (response.status !== 200) throw new Error(`${servicePath} 读取失败（${response.status}）`);
     return prepareHtml(new TextDecoder().decode(response.bytes), servicePath, documentPath);
@@ -386,6 +382,14 @@ async function gunzipBytes(bytes) {
     selector: SELECTOR,
     events,
     directHttp,
-    stats: () => ({ cacheEntries: cache.size, objectUrlEntries: objectUrls.size, ephemeralEntries: ephemeralUrls.size, totalCacheBytes }),
+    reclaimOnDocumentSwitch,
+    stats: () => ({
+      cacheEntries: cache.size,
+      staticUrlEntries: staticObjectUrls.size,
+      blobUrlEntries: blobObjectUrls.size,
+      objectUrlEntries: staticObjectUrls.size + blobObjectUrls.size,
+      ephemeralEntries: ephemeralUrls.size,
+      totalCacheBytes,
+    }),
   };
 }
