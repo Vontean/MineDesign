@@ -1,11 +1,45 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { build as esbuild } from 'esbuild';
 import { chromium } from 'playwright';
 import { ROOT } from '../src/paths.mjs';
 import { srcdocAsyncChunksPlugin } from '../scripts/vite-srcdoc-chunks.mjs';
+
+// CI 不安装 Playwright 浏览器：真实 Chromium 用例在本机有浏览器时运行，缺浏览器时跳过；其他启动错误照常失败
+async function launchChromiumOrSkip(t) {
+  try {
+    return await chromium.launch();
+  } catch (error) {
+    if (/Executable doesn't exist/.test(String(error?.message))) {
+      t.skip('未安装 Playwright Chromium（npx playwright install chromium）');
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function bundleVirtual(platform) {
+  const result = await esbuild({
+    entryPoints: [path.join(ROOT, 'src/frontend/virtual.mjs')],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform,
+    logLevel: 'error',
+    plugins: [{
+      name: 'shim-as-text',
+      setup(b) {
+        b.onLoad({ filter: /frame-shim\.js$/ }, args => ({ contents: fs.readFileSync(args.path, 'utf8'), loader: 'text' }));
+      },
+    }],
+  });
+  return result.outputFiles[0].text;
+}
 
 test('srcdocAsyncChunksPlugin 输出兼容 srcdoc 与直连模式的动态导入包装', () => {
   const plugin = srcdocAsyncChunksPlugin();
@@ -15,25 +49,11 @@ test('srcdocAsyncChunksPlugin 输出兼容 srcdoc 与直连模式的动态导入
   assert.equal(rendered.right, ')');
 });
 
-test('srcdoc 异步 Chunk 加载器在浏览器直连与 MCP blob 沙箱双模式下加载、缓存复用与错误恢复', async () => {
+test('srcdoc 异步 Chunk 加载器在浏览器直连与 MCP blob 沙箱双模式下加载、缓存复用与错误恢复', async t => {
   // 打包 virtual.mjs（内联真实 frame-shim.js），并在真实 Chromium 中测试双模式
-  const bundled = await esbuild({
-    entryPoints: [path.join(ROOT, 'src/frontend/virtual.mjs')],
-    bundle: true,
-    write: false,
-    format: 'esm',
-    platform: 'browser',
-    plugins: [{
-      name: 'shim-as-text',
-      setup(b) {
-        b.onLoad({ filter: /frame-shim\.js$/ }, async args => {
-          const fs = await import('node:fs/promises');
-          return { contents: await fs.readFile(args.path, 'utf8'), loader: 'text' };
-        });
-      },
-    }],
-  });
-  const virtualCode = bundled.outputFiles[0].text;
+  const browser = await launchChromiumOrSkip(t);
+  if (!browser) return;
+  const virtualCode = await bundleVirtual('browser');
   const rendered = srcdocAsyncChunksPlugin().renderDynamicImport();
   const dynamicCall = spec => `${rendered.left}${JSON.stringify(spec)}${rendered.right}`;
 
@@ -126,10 +146,9 @@ window.__runMode = async (directHttp) => {
     res.writeHead(200, { 'Content-Type': item.type }).end(item.body);
   });
 
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address();
-  const browser = await chromium.launch();
   try {
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
     for (const directHttp of [true, false]) {
       failOnce = true;
       proxyCounts = {};
@@ -153,111 +172,63 @@ window.__runMode = async (directHttp) => {
     }
   } finally {
     await browser.close();
+    server.closeAllConnections();
     server.close();
   }
 });
 
-test('真实构建产物（Mermaid 与 lottie 压缩 chunk）在 MCP blob 沙箱模式下完整改写静态导入且可执行', async () => {
-  const fs = await import('node:fs');
-  const bundled = await esbuild({
-    entryPoints: [path.join(ROOT, 'src/frontend/virtual.mjs')],
-    bundle: true,
-    write: false,
-    format: 'esm',
-    platform: 'browser',
-    plugins: [{
-      name: 'shim-as-text',
-      setup(b) {
-        b.onLoad({ filter: /frame-shim\.js$/ }, async args => ({
-          contents: fs.readFileSync(args.path, 'utf8'),
-          loader: 'text',
-        }));
-      },
-    }],
-  });
-  const virtualCode = bundled.outputFiles[0].text;
-
-  // 收集两套编辑器真实 dist/assets/*.js 产物
-  const editors = [
-    { kind: 'design', dir: path.join(ROOT, 'apps/design-editor/dist') },
-    { kind: 'design-system', dir: path.join(ROOT, 'apps/design-system-editor/dist') },
-  ];
-  const distFiles = new Map();
-  const asyncChunks = [];
-  for (const { kind, dir } of editors) {
-    const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
-    const entryMatch = /<script[^>]+src="\.\/(assets\/[^"]+\.js)"/.exec(html);
-    assert.ok(entryMatch, `${kind}: missing entry script in index.html`);
-    const entryName = path.basename(entryMatch[1]);
-    const assetsDir = path.join(dir, 'assets');
-    for (const name of fs.readdirSync(assetsDir).filter(n => n.endsWith('.js')).sort()) {
-      const route = `/${kind}/g1/assets/${name}`;
-      distFiles.set(route, fs.readFileSync(path.join(assetsDir, name)));
-      if (name !== entryName) asyncChunks.push({ kind, name, route });
-    }
-  }
-  assert.ok(asyncChunks.length >= 3, `expected >= 3 real async chunks (mermaid x2, lottie, svg-capture), got ${asyncChunks.length}`);
-
-  const server = http.createServer((req, res) => {
-    const url = new URL(req.url, 'http://127.0.0.1');
-    if (url.pathname === '/harness.html') {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html><html><body>
-<script type="module">
-import { createBridge } from '/virtual.mjs';
-window.__verifyRealChunks = async (chunks) => {
-  const transport = {
-    async http({ path }) {
-      const r = await fetch('/proxy?path=' + encodeURIComponent(path));
-      const buf = new Uint8Array(await r.arrayBuffer());
-      let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-      return { status: r.status, headers: { 'content-type': 'text/javascript; charset=utf-8' }, size: buf.length, offset: 0, body: btoa(s) };
-    },
-    async events() { return { events: [], cursor: 0 }; },
-  };
-  const bridge = createBridge(transport, { directHttp: false });
-  const results = [];
-  for (const item of chunks) {
-    const blobUrl = await bridge.objectUrl(item.route);
-    const rewrittenText = await fetch(blobUrl).then(r => r.text());
-    results.push({ name: item.name, kind: item.kind, blobUrl, head: rewrittenText.slice(0, 4096) });
-  }
-  return results;
-};
-</script></body></html>`);
-      return;
-    }
-    if (url.pathname === '/virtual.mjs') {
-      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(virtualCode);
-      return;
-    }
-    if (url.pathname === '/proxy') {
-      const target = url.searchParams.get('path');
-      const buf = distFiles.get(target);
-      if (!buf) { res.writeHead(404).end(); return; }
-      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(buf);
-      return;
-    }
-    res.writeHead(404).end();
-  });
-
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address();
-  const browser = await chromium.launch();
+test('真实构建产物的压缩 chunk 在 MCP blob 沙箱模式下改写为与主入口同一个 blob URL（纯 Node，CI 必跑）', async () => {
+  // 守护 B1/B2：Vite 压缩后的 `import{a as b}from"./index-x.js"` 必须被改写；大量素材之后主入口 URL 仍保持不变，避免入口模块被二次执行
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mdn-chunks-'));
+  const bundleFile = path.join(tmp, 'virtual.mjs');
+  fs.writeFileSync(bundleFile, await bundleVirtual('neutral'));
+  const blobs = new Map();
+  const revoked = new Set();
+  let next = 0;
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+  URL.createObjectURL = blob => { const url = `blob:test/${++next}`; blobs.set(url, blob); return url; };
+  URL.revokeObjectURL = url => { revoked.add(url); };
   try {
-    const page = await browser.newPage();
-    await page.goto(`http://127.0.0.1:${port}/harness.html`);
-    const results = await page.evaluate(list => window.__verifyRealChunks(list), asyncChunks);
-    const unrewrittenRe = /from\s*["']\.\.?\//;
-    const blobImportRe = /from\s*["']blob:/;
-    for (const r of results) {
-      assert.equal(unrewrittenRe.test(r.head), false, `${r.kind}/${r.name}: still has unrewritten relative import in blob module: ${r.head.slice(0, 200)}`);
-      if (!r.name.startsWith('svg-capture')) {
-        assert.equal(blobImportRe.test(r.head), true, `${r.kind}/${r.name}: expected static import from entry to be rewritten to blob: URL, got: ${r.head.slice(0, 200)}`);
+    const { createBridge } = await import(pathToFileURL(bundleFile).href);
+    let rewrittenImports = 0;
+    for (const kind of ['design', 'design-system']) {
+      const dist = path.join(ROOT, kind === 'design' ? 'apps/design-editor/dist' : 'apps/design-system-editor/dist');
+      const entry = /<script[^>]+src="\.\/assets\/([^"]+\.js)"/.exec(fs.readFileSync(path.join(dist, 'index.html'), 'utf8'))?.[1];
+      assert.ok(entry, `${kind}: index.html 缺少入口脚本（请先运行 npm run build）`);
+      const transport = {
+        async http({ path: servicePath }) {
+          const asset = /\/assets\/([^/?]+)$/.exec(servicePath)?.[1];
+          const bytes = asset ? fs.readFileSync(path.join(dist, 'assets', asset)) : Buffer.from('PNG');
+          const type = asset ? 'text/javascript; charset=utf-8' : 'image/png';
+          return { status: 200, headers: { 'content-type': type }, size: bytes.length, offset: 0, body: bytes.toString('base64') };
+        },
+        async events() { return { events: [], cursor: 0 }; },
+      };
+      const bridge = createBridge(transport, { directHttp: false, locationHref: 'https://host.invalid/app/' });
+      const entryUrl = await bridge.objectUrl(`/${kind}/g1/assets/${entry}`);
+      const entrySource = fs.readFileSync(path.join(dist, 'assets', entry), 'utf8');
+      assert.equal(await blobs.get(entryUrl).text(), entrySource, `${kind}: 主入口不应被改写`);
+      // 先加载大量内容寻址素材，再懒加载 chunk（素材多的作品里首次打开 Mermaid 便签的场景）
+      for (let i = 0; i < 100; i++) await bridge.objectUrl(`/_blob/${i.toString(16).padStart(32, '0')}`);
+      for (const name of fs.readdirSync(path.join(dist, 'assets')).filter(file => file.endsWith('.js') && file !== entry)) {
+        const original = fs.readFileSync(path.join(dist, 'assets', name), 'utf8');
+        const rewritten = await blobs.get(await bridge.objectUrl(`/${kind}/g1/assets/${name}`)).text();
+        assert.doesNotMatch(rewritten, /from\s*["']\.\.?\//, `${kind}/${name}: blob 模块里残留相对导入`);
+        if (original.includes(`from"./${entry}"`)) {
+          const specifiers = [...rewritten.matchAll(/from\s*"(blob:[^"]+)"/g)].map(match => match[1]);
+          assert.ok(specifiers.length > 0 && specifiers.every(url => url === entryUrl), `${kind}/${name}: 静态导入必须指向主入口同一个 blob URL`);
+          rewrittenImports++;
+        }
       }
+      assert.equal(revoked.has(entryUrl), false, `${kind}: 会话内不得回收主入口 URL`);
+      assert.equal(await bridge.objectUrl(`/${kind}/g2/assets/${entry}`), entryUrl, `${kind}: 跨 grant 主入口 URL 必须保持不变`);
     }
-    await page.close();
+    // 防止测试空转：设计稿 Mermaid、设计系统 Mermaid 与 lottie 都从主入口静态导入
+    assert.ok(rewrittenImports >= 3, `expected >= 3 real chunks importing the entry, got ${rewrittenImports}`);
   } finally {
-    await browser.close();
-    server.close();
+    URL.createObjectURL = originalCreate;
+    URL.revokeObjectURL = originalRevoke;
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

@@ -168,7 +168,7 @@ flowchart TB
 | `tests/operator-precedence.test.mjs` | 源码中不得出现批量改写丢括号的两种写法 |
 | `tests/bundle-budget.test.mjs` | 产物体积预算守卫，防止大依赖回流外壳与编辑器首屏 |
 | `tests/virtual-cache.test.mjs` | 虚拟桥浏览器直连、跨 grant 安全缓存键、双 Map LRU 回收与 MCP gzip/并发分块回归 |
-| `tests/srcdoc-chunks.test.mjs` | `srcdoc` 异步 Chunk 加载器在浏览器直连与 MCP 沙箱双模式下的加载、缓存复用与失败重试回归 |
+| `tests/srcdoc-chunks.test.mjs` | 真实构建产物的 chunk 导入改写与主入口 URL 稳定（纯 Node，CI 必跑）；双模式加载、缓存复用与失败重试用真实 Chromium，未安装浏览器时跳过 |
 | `packages/**/src/*.test.ts`、`packages/editor-host/src/**/*.test.ts` | 自行维护的文件模块与浏览器宿主协议回归；独立 test:modules 命令 |
 | `AGENTS.md` | 每轮入口、完成标准和条件路由；各层局部 AGENTS 按路径披露 |
 | `ARCHITECTURE.md` | 本文：唯一当前模块地图与依赖契约 |
