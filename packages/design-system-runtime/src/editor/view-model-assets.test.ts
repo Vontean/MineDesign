@@ -58,4 +58,40 @@ describe("asset groups view-model, README extraction & kind policy", () => {
     expect(assetKindForPath("assets/Motion/config.json", '{"name":"x"}')).toBe("other");
     expect(assetKindForPath("assets/Icons/guide.pdf")).toBe("other");
   });
+
+  // #121：未声明顺序的分组按名称、组内素材按路径排列，与文件读进来的先后无关；声明过的分组保持声明顺序。
+  it("orders undeclared groups by name and assets by path, regardless of file read order", () => {
+    const svg = '<svg viewBox="0 0 24 24"><path d="M4 12"/></svg>';
+    const readOrder = [
+      "assets/Logos/wordmark.svg",
+      "assets/Documents/spec.pdf",
+      "assets/Motion/pulse.json",
+      "assets/Icons/flag.svg",
+      "assets/Logos/mark.svg",
+      "assets/Icons/check.svg",
+    ];
+    const contents: Record<string, string> = {
+      "assets/Documents/spec.pdf": "data:application/pdf;base64,JVBERi0xLjcK",
+      "assets/Motion/pulse.json": JSON.stringify({ v: "5.9.0", fr: 60, ip: 0, op: 60, w: 10, h: 10, layers: [{ ty: 4 }] }),
+    };
+    const order = (files: Record<string, string>) =>
+      parsedDesignSystem({ v: 2, files }).assetGroups.map((group) => `${group.name}:${group.assets.map((asset) => asset.name).join(",")}`);
+    const tableIn = (paths: string[], manifest?: unknown) =>
+      Object.fromEntries([
+        ...(manifest === undefined ? [] : [["manifest.json", JSON.stringify(manifest)]]),
+        ...paths.map((path) => [path, contents[path] ?? svg]),
+      ]);
+
+    const expected = ["Documents:spec.pdf", "Icons:check.svg,flag.svg", "Logos:mark.svg,wordmark.svg", "Motion:pulse.json"];
+    expect(order(tableIn(readOrder))).toEqual(expected);
+    expect(order(tableIn([...readOrder].reverse()))).toEqual(expected);
+
+    const declared = { manifestVersion: 3, assetGroups: [{ name: "Motion" }, { name: "Logos" }] };
+    expect(order(tableIn(readOrder, declared))).toEqual([
+      "Motion:pulse.json",
+      "Logos:mark.svg,wordmark.svg",
+      "Documents:spec.pdf",
+      "Icons:check.svg,flag.svg",
+    ]);
+  });
 });

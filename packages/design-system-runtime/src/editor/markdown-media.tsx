@@ -1,7 +1,21 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { renderMermaidSVG } from "beautiful-mermaid";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
+
+type RenderMermaidFn = (code: string, options?: Record<string, unknown>) => string;
+let cachedDsRenderMermaid: RenderMermaidFn | null = null;
+let dsMermaidLoaderPromise: Promise<RenderMermaidFn> | null = null;
+
+function loadDsRenderMermaid(): Promise<RenderMermaidFn> {
+  if (cachedDsRenderMermaid) return Promise.resolve(cachedDsRenderMermaid);
+  if (!dsMermaidLoaderPromise) {
+    dsMermaidLoaderPromise = import("beautiful-mermaid").then((mod) => {
+      cachedDsRenderMermaid = mod.renderMermaidSVG as RenderMermaidFn;
+      return cachedDsRenderMermaid;
+    });
+  }
+  return dsMermaidLoaderPromise;
+}
 import type { FileTable, StorageCatalog } from "../contracts";
 import type { ThumbnailEvent } from "../contracts/editor-runtime";
 import { binaryFileBytes, filePreviewUrl } from "../model/derive-system";
@@ -404,34 +418,72 @@ function mermaidThemeOptions(dark: boolean) {
 
 function MarkdownMermaidDiagram({
   code,
+  fallback,
 }: {
   code: string;
-}): React.ReactElement | null {
+  fallback: React.ReactElement;
+}): React.ReactElement {
   const dark = useDocumentDarkTheme();
-  const svg = React.useMemo(() => {
-    const trimmed = code.trim();
-    if (trimmed === "") {
-      return null;
-    }
+  const trimmed = code.trim();
+  const syncState = React.useMemo(() => {
+    if (trimmed === "") return { status: "failed" as const, svg: null as string | null };
+    if (!cachedDsRenderMermaid) return { status: "loading" as const, svg: null as string | null };
     try {
-      return renderMermaidSVG(trimmed, mermaidThemeOptions(dark));
+      return { status: "ready" as const, svg: cachedDsRenderMermaid(trimmed, mermaidThemeOptions(dark)) };
     } catch {
-      return null;
+      return { status: "failed" as const, svg: null as string | null };
     }
-  }, [code, dark]);
+  }, [trimmed, dark]);
 
-  if (svg === null) {
-    return null;
+  const renderKey = `${dark ? "d" : "l"}:${trimmed}`;
+  const [asyncState, setAsyncState] = React.useState<{ key: string; status: "ready" | "failed"; svg: string | null } | null>(null);
+
+  React.useEffect(() => {
+    if (trimmed === "" || syncState.status !== "loading") return;
+    let cancelled = false;
+    void loadDsRenderMermaid()
+      .then((renderSvg) => {
+        if (cancelled) return;
+        try {
+          setAsyncState({ key: renderKey, status: "ready", svg: renderSvg(trimmed, mermaidThemeOptions(dark)) });
+        } catch {
+          setAsyncState({ key: renderKey, status: "failed", svg: null });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAsyncState({ key: renderKey, status: "failed", svg: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [trimmed, dark, renderKey, syncState.status]);
+
+  const active = syncState.status === "loading"
+    ? (asyncState && asyncState.key === renderKey ? asyncState : { status: "loading" as const, svg: null })
+    : syncState;
+
+  if (active.status === "ready" && active.svg !== null) {
+    return (
+      <div
+        className={"ds-md-mermaid not-prose"}
+        data-testid={"ds-md-mermaid"}
+        // beautiful-mermaid 输出纯静态计算 SVG，无脚本标签
+        dangerouslySetInnerHTML={{ __html: active.svg }}
+      />
+    );
   }
 
-  return (
-    <div
-      className={"ds-md-mermaid not-prose"}
-      data-testid={"ds-md-mermaid"}
-      // beautiful-mermaid 输出纯静态计算 SVG，无脚本标签
-      dangerouslySetInnerHTML={{ __html: svg }}
-    />
-  );
+  if (active.status === "loading") {
+    return (
+      <div
+        className={"ds-md-mermaid ds-md-mermaid-loading not-prose"}
+        style={{ minHeight: 120 }}
+        aria-busy="true"
+      />
+    );
+  }
+
+  return fallback;
 }
 
 /** 带语言标签、轻量高亮与一键复制的围栏代码块；mermaid 围栏优先渲染矢量图 */
@@ -461,19 +513,6 @@ export function MarkdownCodeBlock({
     [code, lang, isMermaid],
   );
 
-  if (isMermaid) {
-    const diagram = <MarkdownMermaidDiagram code={code} />;
-    // 语法合法时渲染矢量图，语法错误回退到源码代码块
-    try {
-      if (code.trim() !== "") {
-        renderMermaidSVG(code.trim(), mermaidThemeOptions(isDocumentDarkTheme()));
-        return diagram;
-      }
-    } catch {
-      // fallback to code block below
-    }
-  }
-
   const handleCopy = (event: React.MouseEvent<HTMLButtonElement>): void => {
     event.preventDefault();
     event.stopPropagation();
@@ -492,7 +531,7 @@ export function MarkdownCodeBlock({
     });
   };
 
-  return (
+  const codeBlock = (
     <div
       className={"ds-md-codeblock not-prose"}
       data-md-no-edit={""}
@@ -532,6 +571,12 @@ export function MarkdownCodeBlock({
       </pre>
     </div>
   );
+
+  if (isMermaid && code.trim() !== "") {
+    return <MarkdownMermaidDiagram code={code} fallback={codeBlock} />;
+  }
+
+  return codeBlock;
 }
 
 /** 支持相对路径、SVG、>2 MB 阈值按需加载及点击放大灯箱的 Markdown 图片块 */

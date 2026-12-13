@@ -75,6 +75,7 @@ mkdirSync(generated, { recursive: true });
 const esbuild = await import('esbuild');
 /** 打进脚本文本里的源文件，Vite 的许可插件据此找出第三方包（licenses.mjs）。 */
 const bundled = new Set();
+const minify = process.env.MDN_NO_MINIFY !== '1';
 async function bundle(entry, filename, options = {}) {
   const result = await esbuild.build({
     entryPoints: [join(srcDir, entry)],
@@ -83,12 +84,13 @@ async function bundle(entry, filename, options = {}) {
     format: 'iife',
     platform: 'browser',
     target: 'es2022',
-    minify: false,
+    minify,
     legalComments: 'inline',
     absWorkingDir: repoRoot,
     metafile: true,
     logLevel: 'error',
     ...options,
+    define: { 'process.env.NODE_ENV': '"production"', ...(options.define || {}) },
   });
   for (const input of Object.keys(result.metafile.inputs)) bundled.add(resolve(repoRoot, input));
 }
@@ -110,7 +112,12 @@ for (const [name, file] of [
 await bundle('runtime/index.tsx', 'dc-runtime.js', {
   alias: { react: packageDir('react-18'), 'react-dom': packageDir('react-dom-18') },
 });
-await bundle('worker/sandbox.ts', 'fast-edit-worker.js', { plugins: [workerBrowserPlugin()] });
+if (process.env.MDN_BUILD_FAST_EDIT_WORKER === '1') {
+  await bundle('worker/sandbox.ts', 'fast-edit-worker.js', { plugins: [workerBrowserPlugin()] });
+} else {
+  // design_fast_edit 恒关闭；默认输出占位脚本，避免构建并分发 2.3+ MB 无用 Worker（设 MDN_BUILD_FAST_EDIT_WORKER=1 可按需完整构建）
+  writeFileSync(join(generated, 'fast-edit-worker.js'), '// Fast-edit worker disabled in MineDesign builds (design_fast_edit=false).\n');
+}
 writeFileSync(join(generated, 'bundled-inputs.json'), JSON.stringify([...bundled].sort(), null, 2) + '\n');
 
 // 2. 编辑器页面

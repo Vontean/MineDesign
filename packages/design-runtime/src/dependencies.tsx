@@ -21,7 +21,6 @@ import injected_X7t from "./generated/preview-storage.js?raw";
 import injected_Y7t from "./generated/preview-viewport.js?raw";
 import injected_Z7t from "./generated/preview-script-runner.js?raw";
 import injected_wZt from "./generated/preview-channel.js?raw";
-import injected_svgCapture from "./generated/svg-capture.js?raw";
 import injected_PTt from "./generated/export-page-loader.js?raw";
 import injected_K7t from "./generated/preview-bridge.js?raw";
 import react18UmdSource from "./generated/react.js?raw";
@@ -139,7 +138,6 @@ export {
   injected_K7t,
   injected_PTt,
   injected_q7t,
-  injected_svgCapture,
   injected_wZt,
   injected_X7t,
   injected_Y7t,

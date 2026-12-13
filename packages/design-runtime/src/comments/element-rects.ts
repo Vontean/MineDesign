@@ -111,7 +111,24 @@ export function useCommentElementRects(options: CommentElementRectsOptions): Com
       );
       !disposed &&
         ([...pageRectsRef.current.keys()].filter((file) => !entries.has(file)).forEach((file) => setPageRect(file, null)),
-        setElementRects((previous) => new Map([...previous, ...measuredRects])),
+        setElementRects((previous) => {
+          let changed = false;
+          for (const [file, scopes] of measuredRects) {
+            const prevScopes = previous.get(file);
+            if (!prevScopes || prevScopes.size !== scopes.size) {
+              changed = true;
+              break;
+            }
+            for (const [key, rect] of scopes) {
+              if (!prevScopes.has(key) || !commentRectsEqual(prevScopes.get(key) ?? null, rect)) {
+                changed = true;
+                break;
+              }
+            }
+            if (changed) break;
+          }
+          return changed ? new Map([...previous, ...measuredRects]) : previous;
+        }),
         (refreshTimer = setTimeout(() => {
           refreshElementRects();
         }, commentAnchorRefreshIntervalMs)));

@@ -57,7 +57,7 @@ export function createHttpHandler({ service, editors, token, getOrigin }) {
         if (action === OPERATIONS.update.http && req.method === 'POST') return json(res, 200, await service.update());
         if (action === OPERATIONS.pick.http && req.method === 'POST') return json(res, 200, await service.pick(body));
         if (action === OPERATIONS.shell.http && req.method === 'POST') {
-          return json(res, 200, await shellUpdate(await appConfig(), body.build));
+          return json(res, 200, await shellUpdate(appConfig, body.build));
         }
         return json(res, 404, { error: 'Unknown action' });
       }

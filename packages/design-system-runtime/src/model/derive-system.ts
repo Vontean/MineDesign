@@ -527,7 +527,8 @@ function parseDesignSystemFiles(
   }
   let assetsByGroup = new Map<string, Model.ParsedAsset[]>(),
     assetCount: number = 0;
-  for (let value of Object.keys(files)) {
+  // 按路径遍历：未声明顺序时组内素材按路径排列，不随文件读进来的先后变化（#121）
+  for (let value of Object.keys(files).sort()) {
     if (!value.startsWith(DESIGN_SYSTEM_PATHS.assetsDir)) {
       continue;
     }
@@ -560,11 +561,12 @@ function parseDesignSystemFiles(
     assetsByGroup.set(assetGroup, groupAssets);
     assetCount++;
   }
+  // 声明过的分组按声明顺序在前，其余按名称排序（#121）
   let groupNames = [
       ...assetsMeta.groups.filter((groupName) => assetsByGroup.has(groupName)),
-      ...[...assetsByGroup.keys()].filter(
-        (groupName): boolean => !assetsMeta.groups.includes(groupName),
-      ),
+      ...[...assetsByGroup.keys()]
+        .filter((groupName): boolean => !assetsMeta.groups.includes(groupName))
+        .sort(),
     ],
     usedSlugs = new Set<string>(),
     assetGroups = groupNames.map((groupName) => {

@@ -170,6 +170,7 @@ export interface DesignFilesPort {
   peekBytes(filePath: string): Promise<PortPeekedBytes | undefined>;
   peekRows(): DesignFilesListing | undefined;
   readText(filePath: string): Promise<PortReadText>;
+  readTextBatch?(filePaths: readonly string[]): Promise<Map<string, PortReadText> | null>;
   readTextUnchecked(filePath: string): Promise<PortReadText>;
   publish(files: PortFileMap, options?: PublishOptions): Promise<PublishResult>;
   onRemoteChange(listener: RemoteChangeListener): () => void;
@@ -184,7 +185,8 @@ export interface DesignFilesPort {
   noteRemote(remoteChange: RemoteChangeSet): void;
 }
 
-const ARTIFACT_FILE_LIST_PATH = "_files.json";
+import { DECK_ROUTES } from "@minedesign/contracts/file-protocol";
+const ARTIFACT_FILE_LIST_PATH = DECK_ROUTES.listing;
 var publishCapabilityName: CapabilityGuard<"publish">;
 const PUBLISH_ACCESS_ERROR_CODES = new Set([
   "not_writer",
@@ -408,12 +410,12 @@ function createDesignFilesPort(
         narrowed: isNarrowed,
       };
     }
-    let value: Response = await readResponse(ARTIFACT_FILE_LIST_PATH);
+    let value: Response = await readResponse(DECK_ROUTES.listing);
     if (!value.ok)
       throw {
         code: value.status === 404 ? "not_found" : "http",
         status: value.status,
-        message: ARTIFACT_FILE_LIST_PATH + ": HTTP " + String(value.status),
+        message: DECK_ROUTES.listing + ": HTTP " + String(value.status),
       };
     let listingDocument: { files: Record<string, PortFileMetadataInput>; ver?: unknown; narrowed?: boolean } = await value.json();
     if (
@@ -427,7 +429,7 @@ function createDesignFilesPort(
         code: "http",
         status: value.status,
         malformed: true,
-        message: ARTIFACT_FILE_LIST_PATH + ": no files object",
+        message: DECK_ROUTES.listing + ": no files object",
       };
     typeof listingDocument.ver == "string" &&
       version.version === "" &&
@@ -1014,6 +1016,35 @@ function createDesignFilesPort(
     peekRows: (): DesignFilesListing | undefined =>
       listing === undefined ? undefined : callback(listing),
     readText: (filePath: string): Promise<PortReadText> => readFileText(filePath, false),
+    async readTextBatch(filePaths: readonly string[]): Promise<Map<string, PortReadText> | null> {
+      if (filePaths.length <= 1) return null;
+      try {
+        const query = filePaths.map((p) => "p=" + encodeURIComponent(p)).join("&");
+        const response: Response =
+          query.length <= 4000
+            ? await readResponse(`${DECK_ROUTES.filesBatch}?${query}`)
+            : await globalThis.fetch(DECK_ROUTES.filesBatch, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ paths: filePaths }),
+                credentials: "same-origin",
+              });
+        if (!response.ok) return null;
+        const payload = (await response.json()) as { files?: Record<string, { sha256?: unknown; text?: unknown }> };
+        if (!payload || typeof payload.files !== "object" || payload.files === null) return null;
+        const result = new Map<string, PortReadText>();
+        for (const filePath of filePaths) {
+          const entry = payload.files[filePath];
+          if (!entry || typeof entry.text !== "string" || typeof entry.sha256 !== "string") continue;
+          const fileText = isHtmlPath(filePath) ? stripFrameRuntime(entry.text) : entry.text;
+          readHashes.set(filePath, entry.sha256);
+          result.set(filePath, { text: fileText, sha256: entry.sha256 });
+        }
+        return result;
+      } catch {
+        return null;
+      }
+    },
     readTextUnchecked: (filePath: string): Promise<PortReadText> =>
       readFileText(filePath, true),
     publish: enqueuePublish,
