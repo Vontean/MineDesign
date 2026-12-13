@@ -210,7 +210,7 @@ flowchart TB
 
 ### 沙箱、文件与反馈
 
-Codex 中通过接口工具把编辑器装为 srcdoc，图片、字体、脚本和 CSS 改为 blob 资源；浏览器模式仅更换 transport，且对不可变静态 GET 资源（`assets/*`、`artifact-type/*`、`/_blob/*`）直连同源 HTTP 跳过 Base64 中继。MCP 代理中继经 `DocumentServer.dispatch` 进程内直调复用同一套校验，支持可选 `encoding: 'gzip'` 压缩协商与并发分块；启动读取优先调用可选只读路由 `__deck/files-batch`（旧后端 404 时回退逐文件读取）。路径授权检查 realpath；写入检查 grant、origin、ifMatch（目标文件始终实读磁盘算哈希）。Codex 消息保留精确 scheme/origin、source 和 MessagePort 检查。
+Codex 中通过接口工具把编辑器装为 srcdoc，图片、字体、脚本和 CSS 改为 blob 资源；浏览器模式仅更换 transport，且对不可变静态 GET 资源（`assets/*`、`artifact-type/*`、`/_blob/*`）直连同源 HTTP 跳过 Base64 中继。MCP 代理中继经 `DocumentServer.dispatch` 进程内直调复用同一套校验，支持可选 `encoding: 'gzip'` 压缩协商与并发分块；启动读取优先调用可选只读路由 `__deck/files-batch`（旧后端 404 时回退逐文件读取）；按引用应答的素材不经网络，先于批量结果进入启动文件表，保持与逐文件读取相同的插入顺序（索引未记录分组顺序时，分组按此顺序排列）。路径授权检查 realpath；写入检查 grant、origin、ifMatch（目标文件始终实读磁盘算哈希）。Codex 消息保留精确 scheme/origin、source 和 MessagePort 检查。
 
 外部改动（Agent 或其他工具写了作品文件）经 `__deck/events` 通知编辑器。`editor-host` 的 `hot` 能力把改动交给运行时就地应用：运行时对比 `_files.json`，不同位置的改动自动合并；同一处被双方改动、或正在编辑的文件被删除时，弹出采用对方、保留我的、另存副本三选一，不静默选边；外部改动不进入撤销栈，本地撤销历史保留。运行时判断只能重启时，宿主先发布未保存的改动再重新载入；没有登记 `hot` 的运行时（幻灯片）保持重新载入。同一作品在多个页面打开时，每个编辑器页面带自己的 id 订阅事件（`?client=`）和发布（`X-MineDesign-Client`），服务把一个页面的保存推给其他页面，不回推给发布者；插件页的事件中继按同一路径各开一条上游连接。
 

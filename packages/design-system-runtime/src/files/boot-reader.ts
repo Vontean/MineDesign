@@ -302,13 +302,51 @@ async function readFilesBootState(
         (bootInputK) => bootInputK.path !== indexPath && wantsEarlySlide(bootInputK),
       ),
     ].filter((bootInputL): boolean => bootEntries.get(bootInputL.path) !== bootInputL.sha256);
+    const readBootFile = async (bootInputM: Model.FileListingRow): Promise<void> => {
+      let bootValueV = await bootValueE(
+        bootInputM.path,
+        () => port.readText(bootInputM.path),
+        bootHandlerB(bootInputM.path),
+        (bootInputN) => bootResult(bootInputN, bootInputM.path),
+      );
+      if (bootValueV === null) {
+        callback({
+          type: "boot-removed",
+          path: bootInputM.path,
+        });
+        entries.delete(bootInputM.path);
+        bootEntries.delete(bootInputM.path);
+        if (bootInputM.path === indexPath) {
+          bootData = undefined;
+        }
+        return;
+      }
+      if (bootInputM.path === indexPath) {
+        bootData = bootValueV;
+      } else {
+        entries.set(bootInputM.path, bootValueV);
+      }
+      bootEntries.set(bootInputM.path, bootInputM.sha256);
+    };
+    // 按引用应答的文件（素材指针）不经网络，逐个读取时总是最先进入文件表；
+    // 先读完它们再批量读取其余文件，两条路径的插入顺序才一致。
+    // 索引未记录分组顺序时，首次组装按文件表顺序排列分组并写回（#117）。
+    const answersByReference = (path: string): boolean => {
+      try {
+        return (normalizedPort as { answersByReference?: (path: string) => boolean }).answersByReference?.(path) === true;
+      } catch {
+        return false;
+      }
+    };
+    await Promise.all(bootValueU.filter((item) => answersByReference(item.path)).map(readBootFile));
+    const fetchedBootFiles = bootValueU.filter((item) => !answersByReference(item.path));
     const batchFn = (normalizedPort as { readTextBatch?: (paths: readonly string[]) => Promise<Map<string, Model.FileTextRead> | null> }).readTextBatch;
     const batchReads =
-      bootValueU.length > 1 && batchFn !== undefined
-        ? await batchFn(bootValueU.map((item) => item.path)).catch(() => null)
+      fetchedBootFiles.length > 1 && batchFn !== undefined
+        ? await batchFn(fetchedBootFiles.map((item) => item.path)).catch(() => null)
         : null;
     const remainingBootFiles = [];
-    for (const item of bootValueU) {
+    for (const item of fetchedBootFiles) {
       const hit = batchReads?.get(item.path);
       if (hit !== undefined && hit.sha256 === item.sha256) {
         if (item.path === indexPath) {
@@ -321,34 +359,7 @@ async function readFilesBootState(
         remainingBootFiles.push(item);
       }
     }
-    await Promise.all(
-      remainingBootFiles.map(async (bootInputM): Promise<void> => {
-        let bootValueV = await bootValueE(
-          bootInputM.path,
-          () => port.readText(bootInputM.path),
-          bootHandlerB(bootInputM.path),
-          (bootInputN) => bootResult(bootInputN, bootInputM.path),
-        );
-        if (bootValueV === null) {
-          callback({
-            type: "boot-removed",
-            path: bootInputM.path,
-          });
-          entries.delete(bootInputM.path);
-          bootEntries.delete(bootInputM.path);
-          if (bootInputM.path === indexPath) {
-            bootData = undefined;
-          }
-          return;
-        }
-        if (bootInputM.path === indexPath) {
-          bootData = bootValueV;
-        } else {
-          entries.set(bootInputM.path, bootValueV);
-        }
-        bootEntries.set(bootInputM.path, bootInputM.sha256);
-      }),
-    );
+    await Promise.all(remainingBootFiles.map(readBootFile));
     bootValue();
     let bootValueW = port.version().version;
     if (bootValueW === version || count >= value) {
