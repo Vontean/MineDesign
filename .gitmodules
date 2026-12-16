@@ -1,0 +1,12 @@
+[submodule "hosts/orca"]
+	path = hosts/orca
+	url = https://github.com/Vontean/OrcaMDN.git
+	branch = main
+[submodule "hosts/antigravity"]
+	path = hosts/antigravity
+	url = https://github.com/Vontean/Agy-MineDesign.git
+	branch = main
+[submodule "hosts/dsh"]
+	path = hosts/dsh
+	url = https://github.com/Vontean/vt-dsh-plugin.git
+	branch = main
