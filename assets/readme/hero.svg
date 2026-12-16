@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="t d">
+  <title id="t">MineDesign — Co-design, stay in the loop</title>
+  <desc id="d">像素字标 MineDesign，标语“Co-design, stay in the loop”。面向设计师与产品经理的本地 AI 协同设计画布，支持画板、交互原型、设计系统与批注回传。</desc>
+  <defs>
+    <clipPath id="frame"><rect width="1200" height="440" rx="24"/></clipPath>
+    <!-- 画布网点纸纹理：MineDesign 标志性画布底纹，向四周淡出 -->
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse" x="12" y="12">
+      <circle cx="12" cy="12" r="1.5" fill="#0d0d0d" fill-opacity="0.14"/>
+    </pattern>
+    <radialGradient id="fade" cx="50%" cy="46%" r="50%" gradientTransform="translate(.5 .46) scale(1 .78) translate(-.5 -.46)">
+      <stop offset=".3" stop-color="#fff"/><stop offset=".92" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="dots-mask"><rect width="1200" height="440" fill="url(#fade)"/></mask>
+    <path id="word" d="M146.7 252.0L146.7 174.0L177.9 174.0L177.9 189.6L209.1 189.6L209.1 174.0L240.3 174.0L240.3 252.0L209.1 252.0L209.1 220.8L177.9 220.8L177.9 252.0ZM261.3 252.0L261.3 174.0L292.5 174.0L292.5 252.0ZM313.5 252.0L313.5 174.0L344.7 174.0L344.7 189.6L360.3 189.6L360.3 205.2L375.9 205.2L375.9 174.0L407.1 174.0L407.1 252.0L375.9 252.0L375.9 236.4L360.3 236.4L360.3 220.8L344.7 220.8L344.7 252.0ZM428.1 252.0L428.1 174.0L490.5 174.0L490.5 189.6L459.3 189.6L459.3 205.2L490.5 205.2L490.5 220.8L459.3 220.8L459.3 236.4L490.5 236.4L490.5 252.0ZM511.5 252.0L511.5 174.0L573.9 174.0L573.9 189.6L589.5 189.6L589.5 236.4L573.9 236.4L573.9 252.0ZM542.7 236.4L558.3 236.4L558.3 189.6L542.7 189.6ZM610.5 252.0L610.5 174.0L672.9 174.0L672.9 189.6L641.7 189.6L641.7 205.2L672.9 205.2L672.9 220.8L641.7 220.8L641.7 236.4L672.9 236.4L672.9 252.0ZM693.9 252.0L693.9 236.4L740.7 236.4L740.7 220.8L709.5 220.8L709.5 205.2L693.9 205.2L693.9 189.6L709.5 189.6L709.5 174.0L771.9 174.0L771.9 189.6L725.1 189.6L725.1 205.2L756.3 205.2L756.3 220.8L771.9 220.8L771.9 236.4L756.3 236.4L756.3 252.0ZM792.9 252.0L792.9 174.0L824.1 174.0L824.1 252.0ZM860.7 252.0L860.7 236.4L845.1 236.4L845.1 189.6L860.7 189.6L860.7 174.0L923.1 174.0L923.1 189.6L876.3 189.6L876.3 236.4L907.5 236.4L907.5 220.8L891.9 220.8L891.9 205.2L938.7 205.2L938.7 236.4L923.1 236.4L923.1 252.0ZM959.7 252.0L959.7 174.0L990.9 174.0L990.9 189.6L1006.5 189.6L1006.5 205.2L1022.1 205.2L1022.1 174.0L1053.3 174.0L1053.3 252.0L1022.1 252.0L1022.1 236.4L1006.5 236.4L1006.5 220.8L990.9 220.8L990.9 252.0Z"/>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="440" fill="#ffffff"/>
+    <rect width="1200" height="440" fill="url(#dots)" mask="url(#dots-mask)"/>
+  </g>
+  <rect x=".5" y=".5" width="1199" height="439" rx="23.5" fill="none" stroke="#0d0d0d" stroke-opacity="0.08"/>
+
+  <!-- 顶部品牌胶囊 -->
+  <g transform="translate(494 44)">
+    <rect width="212" height="40" rx="20" fill="#ffffff" stroke="#0d0d0d" stroke-opacity="0.11"/>
+    <g transform="translate(16 8)" color="#0d0d0d" fill="none">
+      <path id="codex-outline" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M9.3316 2.03768C11.1644 1.54688 13.0268 2.04668 14.356 3.20174C16.0859 2.86512 17.9511 3.36418 19.2935 4.70663C20.6356 6.04882 21.1326 7.91288 20.7964 9.64217C21.9527 10.9716 22.4534 12.8349 21.9625 14.6685C21.4711 16.5025 20.1051 17.8657 18.439 18.439C17.8658 20.1047 16.503 21.47 14.6695 21.9615C12.8356 22.4528 10.9727 21.9519 9.64312 20.7955C7.91371 21.1319 6.04993 20.635 4.70757 19.2926C3.36558 17.9505 2.86659 16.0866 3.20269 14.357C2.04693 13.0273 1.54757 11.1638 2.03863 9.33065C2.52997 7.49759 3.89436 6.13282 5.56011 5.55917C6.13382 3.8935 7.49837 2.52891 9.3316 2.03768ZM13.2623 4.63534C12.3606 3.80149 11.067 3.4361 9.79742 3.77596C8.52745 4.11626 7.58924 5.0796 7.22515 6.25253C7.08145 6.71575 6.71753 7.07928 6.25445 7.22323C5.08133 7.58702 4.11844 8.52622 3.77789 9.79647C3.43759 11.0667 3.80148 12.3606 4.63531 13.2623C4.96467 13.6184 5.09776 14.1154 4.99078 14.5885C4.71939 15.7864 5.05109 17.0891 5.98101 18.0191C6.91085 18.949 8.21345 19.2801 9.41168 19.0084L9.58941 18.9791C9.94695 18.9432 10.3065 19.0397 10.5982 19.2496L10.7378 19.3639L10.9117 19.5142C11.8015 20.2407 13.0127 20.5413 14.2037 20.2223C15.4733 19.8818 16.4111 18.9191 16.775 17.7457C16.9189 17.2824 17.2832 16.9186 17.7466 16.775L17.9634 16.6998C19.0376 16.2923 19.9051 15.3936 20.2242 14.2027C20.5641 12.9328 20.1989 11.6385 19.3648 10.7369C19.0353 10.3806 18.9021 9.88399 19.0093 9.41073L19.0533 9.18514C19.2372 8.0514 18.8917 6.85176 18.0201 5.98006C17.0901 5.05003 15.7865 4.71826 14.5884 4.98983C14.1153 5.09712 13.6186 4.96467 13.2623 4.63534Z"/>
+      <g id="brush" transform="translate(6.24 6.24) scale(.48)" fill="currentColor">
+        <path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08Z"/>
+        <path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/>
+      </g>
+    </g>
+    <text x="50" y="26.5" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, sans-serif" font-size="18" fill="#0d0d0d" fill-opacity="0.65">AI 协同设计画布</text>
+  </g>
+
+  <!-- 像素字标：与 MineCodex 同系列阶梯描边与深度阴影 -->
+  <g>
+    <use href="#word" x="10.56" y="10.56" fill="#a3a3a3"/>
+    <use href="#word" x="8.45" y="8.45" fill="#0d0d0d"/>
+    <use href="#word" x="6.34" y="6.34" fill="#0d0d0d"/>
+    <use href="#word" x="4.22" y="4.22" fill="#0d0d0d"/>
+    <use href="#word" x="2.11" y="2.11" fill="#0d0d0d"/>
+    <use href="#word" fill="#f7f7f7" stroke="#0d0d0d" stroke-width="3" stroke-linejoin="miter" paint-order="stroke"/>
+  </g>
+
+  <text x="600" y="338" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, sans-serif" font-size="40" font-weight="600" letter-spacing="-0.8" fill="#0d0d0d">Co-design, stay in the loop</text>
+  <text x="600" y="384" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, sans-serif" font-size="20" fill="#0d0d0d" fill-opacity="0.65">多画板 · 交互原型 · 设计系统 · 批注回传 · 本地运行</text>
+</svg>
